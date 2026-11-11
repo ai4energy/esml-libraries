@@ -154,6 +154,33 @@ def validate(write_digests: bool) -> list[str]:
     for c in edges:
         visit(c, [])
 
+    # BOMs: every pinned coordinate must exist in the index, and an artifact may
+    # only appear once per BOM (resolve.py rejects multi-version conflicts).
+    bom_dir = ROOT / "bom"
+    for bom in sorted(bom_dir.glob("*.esml")) if bom_dir.exists() else []:
+        rel = bom.relative_to(ROOT)
+        try:
+            root = ET.parse(bom).getroot()
+        except ET.ParseError as e:
+            errors.append(f"{rel}: XML error {e}")
+            continue
+        for key, pat in (("groupId", GROUP), ("artifactId", ARTIFACT), ("version", SEMVER)):
+            if not pat.match(root.get(key, "")):
+                errors.append(f"{rel}: bad {key} {root.get(key)!r}")
+        by_artifact: dict[str, list[str]] = {}
+        for pkg in root.iter("package"):
+            c = pkg.get("coordinate", "")
+            p = parse_coord(c)
+            if p is None:
+                errors.append(f"{rel}: bad coordinate {c!r}")
+                continue
+            if c not in known:
+                errors.append(f"{rel}: coordinate not in index: {c}")
+            by_artifact.setdefault(p[1], []).append(p[2])
+        for a, vs in by_artifact.items():
+            if len(vs) > 1:
+                errors.append(f"{rel}: artifact {a} pinned at multiple versions: {', '.join(vs)}")
+
     if write_digests:
         header = list(rows[0].keys())
         lines = ["\t".join(header)] + ["\t".join(r[k] for k in header) for r in rows]
