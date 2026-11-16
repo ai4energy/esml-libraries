@@ -1,11 +1,11 @@
 # 分层与同层依赖
 
-五层：基础 0、接口 1、域 2、系统 3、场景 4。依赖只允许向下或同层，不允许向上。
+四层目录对应五层依赖拓扑：`core`（基础 0 / 接口 1）、`domains`（域 2）、`systems`（系统 3）、`prototypes`（数字孪生与原型场景 4）。依赖只允许向下或受控同层，不允许向上。
 
 域内再分两类：
 
 - **基础域**：`thermal`、`fluid`、`electrical`、`properties`、`control`；
-- **应用域**：`hvac`、`renewable`、`storage`、`chemical`。
+- **应用域与专用设备域**：`hvac`、`renewable`、`storage`、`chemical`、`tclab`。
 
 同层依赖只允许「应用域 → 基础域」，不允许反向，也不允许应用域之间成环。当前同层边与理由：
 

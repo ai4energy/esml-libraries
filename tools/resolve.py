@@ -2,13 +2,11 @@
 """Resolve ESML library coordinates to a dependency closure.
 
   python3 tools/resolve.py cn.ai4energy.esml:esml-thermal:0.1.0
-  python3 tools/resolve.py --bom bom/esml-bom-0.1.0.esml
 """
 from __future__ import annotations
 
 import argparse
 import sys
-import xml.etree.ElementTree as ET
 from collections import deque
 from pathlib import Path
 
@@ -29,16 +27,10 @@ def read_index() -> dict[str, dict[str, str]]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("coordinates", nargs="*")
-    ap.add_argument("--bom")
+    ap.add_argument("coordinates", nargs="+")
     args = ap.parse_args()
 
     roots = list(args.coordinates)
-    if args.bom:
-        for p in ET.parse(args.bom).getroot().findall("./packages/package"):
-            roots.append(p.get("coordinate", ""))
-    if not roots:
-        ap.error("give coordinates or --bom")
 
     index = read_index()
     order: list[str] = []

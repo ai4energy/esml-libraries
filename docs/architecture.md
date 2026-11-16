@@ -37,54 +37,44 @@ cn.ai4energy.esml:esml-thermal:0.1.0
 
 ### 2.3 包层
 
-每个包是一个目录：
+每个包按层级落在 `packages/{core,domains,systems,prototypes}/<name>/` 目录中：
 
 ```text
-libraries/esml-thermal/
+packages/domains/thermal/
   package.esml          元数据：坐标、命名空间、依赖、导出
   README.md
   src/*.comp.esml       模型类型
-  examples/             包内示例（可选）
+  scenarios/            可运行场景（原型包/示例，可选）
   tests/                包内判据（可选）
 ```
 
 `package.esml` 的根是 `<package>`，与模型文档的 `<esml>` 根分开；工具按根元素识别，不混用。
 
-## 3. 领域分层
+## 3. 四层组织与领域分层
 
 ```text
-esml-units         单位与量纲
-    ↑
-esml-connectors    端口类型（流体、热、电、信号）
-    ↑
-esml-thermal       换热、储热、热工设备
-esml-fluid         泵、阀、管、压缩机、透平
-esml-compressed-air 空压机、集管、储气罐、压缩空气管网
-esml-electrical    母线、线路、电机、负荷
-esml-control       PID、限幅、延时、信号
-esml-storage       电池、储热、储氢
-esml-renewable     光伏、风电
-    ↑
-esml-examples-*    场景包（只依赖领域包）
+core:        esml-units → esml-connectors / esml-properties
+                  ↑
+domains:     esml-thermal / esml-fluid / esml-electrical / esml-control / esml-tclab
+             → esml-hvac / esml-renewable / esml-storage / esml-chemical
+                  ↑
+systems:     esml-systems-energy / esml-systems-hvac / esml-systems-process
+                  ↑
+prototypes:  esml-compressed-air / esml-water-network / esml-steam-network / esml-heat-pump
+             thermal-two-capacities / fluid-two-tank / electrical-dc-circuit / ...
 ```
 
-依赖只允许**向下**：领域包依赖连接器与单位，场景包依赖领域包；同层包不互相依赖，避免环。确有共享需求时，抽出更底层的包，而不是横向引用。
+依赖只允许**向下**：领域包依赖核心包（连接器、物性与单位），系统包依赖领域包，原型场景包依赖系统包或领域包；同层基础包之间不互相依赖，避免成环。
 
 ## 4. 引用与解析
 
-ESML 文档引用包：
+ESML 文档通过显式三段坐标引用包：
 
 ```xml
 <use library="cn.ai4energy.esml:esml-thermal:0.1.0"/>
 ```
 
-解析器按注册表定位包，校验指纹，展开导出文件。BOM 提供一组默认版本：
-
-```xml
-<use library="cn.ai4energy.esml:esml-thermal"/>   <!-- 版本由 BOM 决定 -->
-```
-
-> 无版本引用只在 BOM 作用域内有效；脱离 BOM 必须写全坐标。
+解析器按注册表定位包，校验指纹，展开导出文件（跨文档引用必须写全三段坐标 `groupId:artifactId:version`）。
 
 ## 5. 生命周期
 
