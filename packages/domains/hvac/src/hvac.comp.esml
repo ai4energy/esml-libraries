@@ -12,7 +12,7 @@
         <port name="cold" portType="ThermalPort"/>
         <port name="hot" portType="ThermalPort"/>
       </ports>
-      <parameters><parameter name="COP" type="real" default="3.0"/></parameters>
+      <parameters><parameter name="COP" type="Dimensionless" default="3.0"/></parameters>
       <equations>
         <equation>hot.Q = -COP * power.i * power.v</equation>
         <equation>cold.Q = (COP - 1.0) * power.i * power.v</equation>
@@ -24,7 +24,7 @@
         <port name="cold" portType="ThermalPort"/>
         <port name="hot" portType="ThermalPort"/>
       </ports>
-      <parameters><parameter name="COP" type="real" default="4.0"/></parameters>
+      <parameters><parameter name="COP" type="Dimensionless" default="4.0"/></parameters>
       <equations>
         <equation>cold.Q = -COP * power.i * power.v</equation>
         <equation>hot.Q = (COP + 1.0) * power.i * power.v</equation>
@@ -37,8 +37,8 @@
         <port name="air" portType="ThermalPort"/>
       </ports>
       <parameters>
-        <parameter name="cp" type="real" default="4180.0"/>
-        <parameter name="eta" type="real" default="0.98"/>
+        <parameter name="cp" type="SpecificHeat" default="4180.0"/>
+        <parameter name="eta" type="Dimensionless" default="0.98"/>
       </parameters>
       <equations>
         <equation>water_in.m + water_out.m = 0</equation>

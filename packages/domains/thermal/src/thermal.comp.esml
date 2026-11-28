@@ -3,6 +3,11 @@
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Thermal">
   <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
+  <variableTypes name="thermal-types">
+    <type name="Length" unit="m" default="1.0"/>
+    <type name="ThermalConductivity" unit="W/(m*K)" default="0.6"/>
+    <type name="ThermalConductance" unit="W/K" default="1000.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="Pipe" discipline="thermal">
       <ports>
@@ -10,17 +15,18 @@
         <port name="outlet" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="L" type="real" default="1.0"/>
-        <parameter name="D" type="real" default="0.05"/>
-        <parameter name="lambda" type="real" default="0.6"/>
+        <parameter name="L" type="Length" default="1.0"/>
+        <parameter name="D" type="Length" default="0.05"/>
+        <parameter name="lambda" type="ThermalConductivity" default="0.6"/>
       </parameters>
       <variables>
-        <variable name="T" type="real" role="state" initial="300.0"/>
+        <variable name="T" type="Temperature" role="algebraic" initial="300.0"/>
       </variables>
       <equations>
         <equation>inlet.p = outlet.p</equation>
         <equation>inlet.m = outlet.m</equation>
         <equation>inlet.T = outlet.T</equation>
+        <equation>T = inlet.T</equation>
       </equations>
     </modelType>
     <modelType name="HeatExchanger" discipline="thermal">
@@ -31,7 +37,7 @@
         <port name="cold_out" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="UA" type="real" default="1000.0"/>
+        <parameter name="UA" type="ThermalConductance" default="1000.0"/>
       </parameters>
       <equations>
         <equation>hot_in.m = hot_out.m</equation>

@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "registry" / "index.tsv"
 NAMESPACES = ROOT / "registry" / "namespaces.tsv"
+ENGINE_REGISTRY = ROOT / "registry.tsv"
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-(?:rc|beta)\.\d+)?$")
 GROUP = re.compile(r"^[a-z0-9]+(?:\.[a-z0-9]+)+$")
 ARTIFACT = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
@@ -62,6 +63,7 @@ def validate(write_digests: bool) -> list[str]:
     ns = read_tsv(NAMESPACES)
 
     seen_coords: dict[str, int] = {}
+    active_artifacts: dict[tuple[str, str], str] = {}
     for i, row in enumerate(rows, start=2):
         c = coord(row)
         if c in seen_coords:
@@ -77,6 +79,11 @@ def validate(write_digests: bool) -> list[str]:
             errors.append(f"index.tsv:{i}: bad status {row['status']}")
         if row["status"] == "deprecated" and row["replacement"] == "-":
             errors.append(f"index.tsv:{i}: deprecated without replacement")
+        if row["status"] != "deprecated":
+            akey = (row["groupId"], row["artifactId"])
+            if akey in active_artifacts and active_artifacts[akey] != c:
+                errors.append(f"index.tsv:{i}: active version conflict {active_artifacts[akey]} vs {c}")
+            active_artifacts[akey] = c
 
     assigned: dict[str, str] = {}
     for i, row in enumerate(ns, start=2):
@@ -85,6 +92,8 @@ def validate(write_digests: bool) -> list[str]:
             errors.append(f"namespaces.tsv:{i}: namespace {n} assigned twice")
         assigned[n] = row["artifactId"]
 
+    exports_by_coord: dict[str, set[str]] = {}
+    local_pkg_dirs: set[Path] = set()
     for i, row in enumerate(rows, start=2):
         c = coord(row)
         n = row["namespace"]
@@ -93,6 +102,7 @@ def validate(write_digests: bool) -> list[str]:
 
         if row["repository"] == "local":
             pkg = ROOT / row["path"]
+            local_pkg_dirs.add(pkg.resolve())
             meta = pkg / "package.esml"
             if not meta.exists():
                 errors.append(f"index.tsv:{i}: missing {meta.relative_to(ROOT)}")
@@ -107,15 +117,25 @@ def validate(write_digests: bool) -> list[str]:
                     errors.append(f"{meta.relative_to(ROOT)}: {key} mismatch")
             if root.findtext("namespace") != n:
                 errors.append(f"{meta.relative_to(ROOT)}: namespace mismatch")
+            pkg_deps = [d.get("coordinate", "") for d in root.findall("./dependencies/dependency")]
+            idx_deps = [] if row["dependencies"] == "-" else row["dependencies"].split(",")
+            if set(pkg_deps) != set(idx_deps):
+                errors.append(
+                    f"{meta.relative_to(ROOT)}: dependencies mismatch index.tsv "
+                    f"(package={sorted(pkg_deps)} vs index={sorted(idx_deps)})"
+                )
+            exp_relpaths: set[str] = set()
             for exp in root.findall("./exports/export"):
                 ep = pkg / exp.get("path", "")
                 if not ep.exists():
                     errors.append(f"{meta.relative_to(ROOT)}: export missing {exp.get('path')}")
                 else:
+                    exp_relpaths.add(ep.relative_to(ROOT).as_posix())
                     try:
                         ET.parse(ep)
                     except ET.ParseError as e:
                         errors.append(f"{ep.relative_to(ROOT)}: XML error {e}")
+            exports_by_coord[c] = exp_relpaths
             digest = digest_package(pkg)
             if write_digests:
                 row["sha256"] = digest
@@ -127,9 +147,59 @@ def validate(write_digests: bool) -> list[str]:
             if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
                 errors.append(f"index.tsv:{i}: community package needs sha256")
 
+    # Every package.esml under packages/ must be registered in index.tsv.
+    for meta in sorted((ROOT / "packages").rglob("package.esml")):
+        if meta.parent.resolve() not in local_pkg_dirs:
+            errors.append(f"unregistered package directory: {meta.parent.relative_to(ROOT)}")
+
+    # Root registry.tsv must match local coordinates in index.tsv and point to exported files.
+    if not ENGINE_REGISTRY.exists():
+        errors.append("missing root registry.tsv")
+    else:
+        reg_map: dict[str, str] = {}
+        for i, line in enumerate(ENGINE_REGISTRY.read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            parts = line.split("\t")
+            if len(parts) != 2:
+                errors.append(f"registry.tsv:{i}: expected 2 tab-separated columns")
+                continue
+            rc, rp = parts
+            if rc in reg_map:
+                errors.append(f"registry.tsv:{i}: duplicate coordinate {rc}")
+            reg_map[rc] = rp
+            if rc not in exports_by_coord:
+                errors.append(f"registry.tsv:{i}: unknown local coordinate {rc}")
+            else:
+                target = ROOT / rp
+                if not target.exists():
+                    errors.append(f"registry.tsv:{i}: missing target file {rp}")
+                elif rp not in exports_by_coord[rc]:
+                    errors.append(f"registry.tsv:{i}: {rp} is not in {rc} package.esml exports")
+        for c in exports_by_coord:
+            if c not in reg_map:
+                errors.append(f"registry.tsv: missing local coordinate {c}")
+
+    # Every <use library="..."/> inside packages/ .esml models/scenarios must resolve in index.tsv.
+    known = set(seen_coords)
+    for esml_file in sorted((ROOT / "packages").rglob("*.esml")):
+        if esml_file.name == "package.esml":
+            continue
+        try:
+            eroot = ET.parse(esml_file).getroot()
+        except ET.ParseError as e:
+            errors.append(f"{esml_file.relative_to(ROOT)}: XML error {e}")
+            continue
+        ns_prefix = eroot.tag.split("}")[0] + "}" if eroot.tag.startswith("{") else ""
+        for u in eroot.findall(f".//{ns_prefix}use"):
+            lib = u.get("library", "")
+            if parse_coord(lib) is None:
+                errors.append(f"{esml_file.relative_to(ROOT)}: malformed <use library={lib!r}>")
+            elif lib not in known:
+                errors.append(f"{esml_file.relative_to(ROOT)}: unregistered <use library={lib!r}>")
+
     # Dependencies must exist and must not form a cycle.
     edges: dict[str, list[str]] = {}
-    known = set(seen_coords)
     for i, row in enumerate(rows, start=2):
         deps = [] if row["dependencies"] == "-" else row["dependencies"].split(",")
         edges[coord(row)] = deps

@@ -5,15 +5,10 @@
     <modelType name="FlowSource" discipline="fluid">
       <ports><port name="out" portType="FluidPort"/></ports>
       <parameters>
-        <parameter name="m" type="real" default="99.8"/>
-        <parameter name="T" type="real" default="300.0"/>
-        <parameter name="p" type="real" default="100000.0"/>
+        <parameter name="m" type="MassFlow" default="99.8"/>
+        <parameter name="T" type="Temperature" default="300.0"/>
+        <parameter name="p" type="Pressure" default="100000.0"/>
       </parameters>
-      <variables>
-        <variable name="out.m" type="real" role="algebraic"/>
-        <variable name="out.T" type="real" role="algebraic"/>
-        <variable name="out.p" type="real" role="algebraic"/>
-      </variables>
       <equations>
         <equation>out.m = -m</equation>
         <equation>out.T = T</equation>
@@ -22,12 +17,7 @@
     </modelType>
     <modelType name="FlowSink" discipline="fluid">
       <ports><port name="in" portType="FluidPort"/></ports>
-      <parameters><parameter name="p" type="real" default="100000.0"/></parameters>
-      <variables>
-        <variable name="in.m" type="real" role="algebraic"/>
-        <variable name="in.T" type="real" role="algebraic"/>
-        <variable name="in.p" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="p" type="Pressure" default="100000.0"/></parameters>
       <equations><equation>in.p = p</equation></equations>
     </modelType>
   </modelTypes>

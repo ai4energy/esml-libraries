@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="DCCircuit">
   <use library="cn.ai4energy.esml:esml-electrical:0.1.0"/>
+  <variableTypes name="dc-circuit-types">
+    <type name="Resistance" unit="Ohm" default="100.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="VoltageSource" discipline="electrical">
       <ports>
         <port name="p" portType="ElectricalPin"/>
         <port name="n" portType="ElectricalPin"/>
       </ports>
-      <parameters><parameter name="U" type="real" default="10.0"/></parameters>
-      <variables>
-        <variable name="p.v" type="real" role="algebraic"/>
-        <variable name="n.v" type="real" role="algebraic"/>
-        <variable name="p.i" type="real" role="algebraic"/>
-        <variable name="n.i" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="U" type="Voltage" default="10.0"/></parameters>
       <equations>
         <equation>p.v - n.v = U</equation>
         <equation>p.i + n.i = 0</equation>
@@ -24,13 +21,7 @@
         <port name="p" portType="ElectricalPin"/>
         <port name="n" portType="ElectricalPin"/>
       </ports>
-      <parameters><parameter name="R" type="real" default="100.0"/></parameters>
-      <variables>
-        <variable name="p.v" type="real" role="algebraic"/>
-        <variable name="n.v" type="real" role="algebraic"/>
-        <variable name="p.i" type="real" role="algebraic"/>
-        <variable name="n.i" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="R" type="Resistance" default="100.0"/></parameters>
       <equations>
         <equation>p.v - n.v = R * p.i</equation>
         <equation>p.i + n.i = 0</equation>
@@ -38,10 +29,6 @@
     </modelType>
     <modelType name="Ground" discipline="electrical">
       <ports><port name="g" portType="ElectricalPin"/></ports>
-      <variables>
-        <variable name="g.v" type="real" role="algebraic"/>
-        <variable name="g.i" type="real" role="algebraic"/>
-      </variables>
       <equations><equation>g.v = 0</equation></equations>
     </modelType>
   </modelTypes>

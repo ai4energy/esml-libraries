@@ -1,19 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Properties">
   <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
+  <variableTypes name="property-types">
+    <type name="Density" unit="kg/m^3" default="998.0"/>
+    <type name="SpecificHeat" unit="J/(kg*K)" default="4180.0"/>
+    <type name="ThermalConductivity" unit="W/(m*K)" default="0.6"/>
+    <type name="DynamicViscosity" unit="Pa*s" default="0.001"/>
+    <type name="MolarGasConstant" unit="J/(mol*K)" default="8.314462618"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="WaterProperties" discipline="properties">
       <parameters>
-        <parameter name="rho" type="real" default="998.0"/>
-        <parameter name="cp" type="real" default="4180.0"/>
-        <parameter name="k" type="real" default="0.6"/>
-        <parameter name="mu" type="real" default="0.001"/>
+        <parameter name="rho" type="Density" default="998.0"/>
+        <parameter name="cp" type="SpecificHeat" default="4180.0"/>
+        <parameter name="k" type="ThermalConductivity" default="0.6"/>
+        <parameter name="mu" type="DynamicViscosity" default="0.001"/>
       </parameters>
     </modelType>
     <modelType name="IdealGasProperties" discipline="properties">
       <parameters>
-        <parameter name="R" type="real" default="8.314462618"/>
-        <parameter name="cp" type="real" default="1005.0"/>
+        <parameter name="R" type="MolarGasConstant" default="8.314462618"/>
+        <parameter name="cp" type="SpecificHeat" default="1005.0"/>
       </parameters>
     </modelType>
   </modelTypes>

@@ -27,9 +27,9 @@
 
 `scenarios/net1-pda.esml` 用本库重搭 Net1 泵供分区（去定水头罐）：
 
-- 9 个 `PDALeakJunction`、12 根 `Pipe`、1 台 `PumpSpeed`、泵出口 `PRVCheck`；
+- 9 个 `PDALeakJunction`、11 根 `Pipe`、1 台 `PumpSpeed`、泵出口 `PRVCheck`；
 - 基荷 0.0694 m³/s，`k=1e-4`，基线漏损约 8.44 L/s（12.2%）；
-- `H_set=306.12 m` 时 74 个未知数、6 次 Newton、单位覆盖 **74/74**，
+- `H_set=306.12 m` 时 74 个未知数、6 次 Newton、单位覆盖 **74/74** 且 **0 条 I27**，
   泵流量 **0.07784 m³/s**，与 `esml-engine/examples/water-twin/net1_pda_leak.esml`
   逐值一致。
 

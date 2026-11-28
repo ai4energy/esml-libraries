@@ -20,25 +20,37 @@ ESML="${ESML_BIN:-esml}"
 echo "════ 1. Registry validation ════"
 python3 tools/validate_registry.py
 
-echo "════ 2. Coordinate closure resolution ════"
-python3 tools/resolve.py \
-    cn.ai4energy.esml:esml-systems-energy:0.1.0 \
-    cn.ai4energy.esml:esml-systems-hvac:0.1.0 \
-    cn.ai4energy.esml:esml-systems-process:0.1.0 \
-    cn.ai4energy.esml:esml-compressed-air:0.1.0 \
-    cn.ai4energy.esml:esml-water-network:0.1.0 \
-    cn.ai4energy.esml:esml-heat-pump:0.1.0 \
-    cn.ai4energy.esml:esml-steam-network:0.1.0
+echo "════ 2. Coordinate closure resolution (all registered packages) ════"
+mapfile -t ALL_COORDS < <(awk -F'\t' 'NR>1 && NF>=3 {print $1 ":" $2 ":" $3}' registry/index.tsv)
+python3 tools/resolve.py "${ALL_COORDS[@]}"
 
-echo "════ 3. Schema & model checks (esml check -L .) ════"
+echo "════ 3. Schema, unit, & typing checks (esml check / check-units -L .) ════"
 checked=0
 while IFS= read -r f; do
     "$ESML" check "$f" -L "$ROOT" >/dev/null
+    "$ESML" check-units "$f" -L "$ROOT" >/dev/null
     checked=$((checked + 1))
 done < <(find packages \( -name '*.comp.esml' -o -path '*/scenarios/*.esml' \) | sort)
-echo "PASS: $checked .esml files passed esml check"
+python3 - <<'PY'
+import pathlib, sys, xml.etree.ElementTree as ET
+bad = []
+for f in sorted(pathlib.Path("packages").rglob("*.esml")):
+    if f.name == "package.esml":
+        continue
+    root = ET.parse(f).getroot()
+    ns = root.tag.split("}")[0] + "}" if root.tag.startswith("{") else ""
+    for tag in ("parameter", "variable", "portVariable"):
+        for el in root.findall(f".//{ns}{tag}"):
+            if el.get("type") == "real":
+                bad.append(f"{f}: untyped {tag} {el.get('name')!r} (type='real')")
+if bad:
+    print("FAIL untyped declarations:\n  " + "\n  ".join(bad))
+    sys.exit(1)
+print("PASS: zero untyped type=\"real\" declarations")
+PY
+echo "PASS: $checked .esml files passed esml check + check-units"
 
-echo "════ 4. Runnable prototype solve / simulate checks ════"
+echo "════ 4. Runnable prototype inspect / solve / simulate / tasks checks ════"
 SOLVE_SCENARIOS=(
     "packages/prototypes/compressed-air/scenarios/three-machine.esml"
     "packages/prototypes/water-network/scenarios/net1-pda.esml"
@@ -50,21 +62,66 @@ SOLVE_SCENARIOS=(
     "packages/prototypes/chemical-cstr/scenarios/cstr.esml"
 )
 for s in "${SOLVE_SCENARIOS[@]}"; do
-    "$ESML" solve "$s" -L "$ROOT" --json >/dev/null
-    echo "  solve OK: $s"
+    "$ESML" inspect "$s" -L "$ROOT" >/dev/null
+    err_file="$(mktemp)"
+    out_json="$("$ESML" solve "$s" -L "$ROOT" --json 2>"$err_file")"
+    if grep -q "verify_dimensions\[I27\]" "$err_file"; then
+        echo "FAIL I27 dimensional warning in solve: $s"
+        cat "$err_file"
+        rm -f "$err_file"
+        exit 1
+    fi
+    rm -f "$err_file"
+    python3 -c 'import json, sys; j = json.loads(sys.stdin.read()); assert j["meta"]["converged"] is True and j["meta"]["unitCoverage"]["complete"] is True, j["meta"]' <<<"$out_json"
+    echo "  solve OK (0 I27, 100% units): $s"
 done
 
-"$ESML" simulate "packages/domains/tclab/src/tclab.comp.esml" --system Demo -L "$ROOT" --tspan 0,60 >/dev/null
-echo "  simulate OK: packages/domains/tclab/src/tclab.comp.esml (--system Demo)"
+run_sim() {
+    local file="$1"
+    local sys_arg="${2:-}"
+    local err_file out_json
+    err_file="$(mktemp)"
+    if [[ -n "$sys_arg" ]]; then
+        "$ESML" inspect "$file" --system "$sys_arg" -L "$ROOT" >/dev/null
+        out_json="$("$ESML" simulate "$file" --system "$sys_arg" -L "$ROOT" --tspan 0,60 --json 2>"$err_file")"
+    else
+        "$ESML" inspect "$file" -L "$ROOT" >/dev/null
+        out_json="$("$ESML" simulate "$file" -L "$ROOT" --tspan 0,60 --json 2>"$err_file")"
+    fi
+    if grep -q "verify_dimensions\[I27\]" "$err_file"; then
+        echo "FAIL I27 dimensional warning in simulate: $file"
+        cat "$err_file"
+        rm -f "$err_file"
+        exit 1
+    fi
+    rm -f "$err_file"
+    python3 -c 'import json, sys; j = json.loads(sys.stdin.read()); assert j["meta"]["unitCoverage"]["complete"] is True, j["meta"]' <<<"$out_json"
+    echo "  simulate OK (0 I27, 100% units): $file${sys_arg:+ (--system $sys_arg)}"
+}
 
-SIM_SCENARIOS=(
-    "packages/prototypes/thermal-two-capacities/scenarios/two-capacities.esml"
-    "packages/prototypes/fluid-two-tank/scenarios/two-tank.esml"
-    "packages/prototypes/storage-battery-charge/scenarios/battery-charge.esml"
+run_sim "packages/domains/tclab/src/tclab.comp.esml" "Demo"
+run_sim "packages/prototypes/thermal-two-capacities/scenarios/two-capacities.esml"
+run_sim "packages/prototypes/fluid-two-tank/scenarios/two-tank.esml"
+run_sim "packages/prototypes/storage-battery-charge/scenarios/battery-charge.esml"
+run_sim "packages/prototypes/heat-pump/scenarios/building-mpc.esml" "HP"
+"$ESML" inspect "packages/prototypes/heat-pump/scenarios/building-mpc.esml" --system HP_cold -L "$ROOT" >/dev/null
+
+TASK_SCENARIOS=(
+    "packages/prototypes/compressed-air/scenarios/three-machine.esml"
+    "packages/prototypes/heat-pump/scenarios/building-mpc.esml"
+    "packages/prototypes/steam-network/scenarios/header3-loss.esml"
 )
-for s in "${SIM_SCENARIOS[@]}"; do
-    "$ESML" simulate "$s" -L "$ROOT" --tspan 0,60 >/dev/null
-    echo "  simulate OK: $s"
+for s in "${TASK_SCENARIOS[@]}"; do
+    err_file="$(mktemp)"
+    "$ESML" tasks "$s" -L "$ROOT" --json >/dev/null 2>"$err_file"
+    if grep -q "verify_dimensions\[I27\]" "$err_file"; then
+        echo "FAIL I27 dimensional warning in tasks: $s"
+        cat "$err_file"
+        rm -f "$err_file"
+        exit 1
+    fi
+    rm -f "$err_file"
+    echo "  tasks OK (0 I27): $s"
 done
 
 echo "════ 5. Naming check (kebab-case) ════"

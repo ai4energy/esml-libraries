@@ -2,6 +2,12 @@
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Electrical">
   <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
+  <variableTypes name="electrical-types">
+    <type name="ResistancePerLength" unit="Ohm/m" default="0.02"/>
+    <type name="Length" unit="m" default="10.0"/>
+    <type name="Power" unit="W" default="1000.0"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="ACLine" discipline="electrical">
       <ports>
@@ -9,10 +15,10 @@
         <port name="to" portType="ElectricalPin"/>
       </ports>
       <parameters>
-        <parameter name="R" type="real" default="0.02"/>
-        <parameter name="X" type="real" default="0.01"/>
-        <parameter name="L" type="real" default="10.0"/>
-        <parameter name="U" type="real" default="10000.0"/>
+        <parameter name="R" type="ResistancePerLength" default="0.02"/>
+        <parameter name="X" type="ResistancePerLength" default="0.01"/>
+        <parameter name="L" type="Length" default="10.0"/>
+        <parameter name="U" type="Voltage" default="10000.0"/>
       </parameters>
       <equations>
         <equation>from.i + to.i = 0</equation>
@@ -25,9 +31,9 @@
         <port name="lv" portType="ElectricalPin"/>
       </ports>
       <parameters>
-        <parameter name="ratio" type="real" default="25.0"/>
-        <parameter name="p_fe" type="real" default="2000.0"/>
-        <parameter name="p_cu" type="real" default="10000.0"/>
+        <parameter name="ratio" type="Dimensionless" default="25.0"/>
+        <parameter name="p_fe" type="Power" default="2000.0"/>
+        <parameter name="p_cu" type="Power" default="10000.0"/>
       </parameters>
       <equations>
         <equation>lv.v = hv.v / ratio</equation>
@@ -40,23 +46,24 @@
         <port name="mech" portType="SignalPort"/>
       </ports>
       <parameters>
-        <parameter name="eta" type="real" default="0.92"/>
-        <parameter name="cosphi" type="real" default="0.85"/>
+        <parameter name="eta" type="Dimensionless" default="0.92"/>
+        <parameter name="cosphi" type="Dimensionless" default="0.85"/>
+        <parameter name="P_base" type="Power" default="1.0"/>
       </parameters>
       <equations>
-        <equation>power.i * power.v = mech.y / eta</equation>
+        <equation>power.i * power.v = P_base * mech.y / eta</equation>
       </equations>
     </modelType>
     <modelType name="GridSource" discipline="electrical">
       <ports><port name="pin" portType="ElectricalPin"/></ports>
-      <parameters><parameter name="U" type="real" default="400.0"/></parameters>
+      <parameters><parameter name="U" type="Voltage" default="400.0"/></parameters>
       <equations><equation>pin.v = U</equation></equations>
     </modelType>
     <!-- 恒功率负荷：吸收 P（与 PVArray 的「负 = 发电」同号约定）。
          编辑器 Load 组件映射到此（ems-platform ADR-37）。 -->
     <modelType name="ElectricalLoad" discipline="electrical">
       <ports><port name="pin" portType="ElectricalPin"/></ports>
-      <parameters><parameter name="P" type="real" default="1000.0"/></parameters>
+      <parameters><parameter name="P" type="Power" default="1000.0"/></parameters>
       <equations><equation>pin.i * pin.v = P</equation></equations>
     </modelType>
     <!-- 接地参考：把节点电位钉在 0，吸收任意电流（悬空系统的参考点）。 -->

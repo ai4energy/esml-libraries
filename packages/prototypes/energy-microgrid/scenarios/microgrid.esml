@@ -11,18 +11,6 @@
         <port name="load" portType="ElectricalPin"/>
         <port name="grid" portType="ElectricalPin"/>
       </ports>
-      <variables>
-        <variable name="pv.v" type="real" role="algebraic"/>
-        <variable name="wind.v" type="real" role="algebraic"/>
-        <variable name="batt.v" type="real" role="algebraic"/>
-        <variable name="load.v" type="real" role="algebraic"/>
-        <variable name="grid.v" type="real" role="algebraic"/>
-        <variable name="pv.i" type="real" role="algebraic"/>
-        <variable name="wind.i" type="real" role="algebraic"/>
-        <variable name="batt.i" type="real" role="algebraic"/>
-        <variable name="load.i" type="real" role="algebraic"/>
-        <variable name="grid.i" type="real" role="algebraic"/>
-      </variables>
       <equations>
         <equation>pv.v = wind.v</equation>
         <equation>pv.v = batt.v</equation>
@@ -33,20 +21,12 @@
     </modelType>
     <modelType name="FixedLoad" discipline="systems">
       <ports><port name="power" portType="ElectricalPin"/></ports>
-      <parameters><parameter name="P" type="real" default="20000.0"/></parameters>
-      <variables>
-        <variable name="power.v" type="real" role="algebraic"/>
-        <variable name="power.i" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="P" type="Power" default="20000.0"/></parameters>
       <equations><equation>power.i * power.v = P</equation></equations>
     </modelType>
     <modelType name="FixedStorage" discipline="systems">
       <ports><port name="power" portType="ElectricalPin"/></ports>
-      <parameters><parameter name="P" type="real" default="-5000.0"/></parameters>
-      <variables>
-        <variable name="power.v" type="real" role="algebraic"/>
-        <variable name="power.i" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="P" type="Power" default="-5000.0"/></parameters>
       <equations><equation>power.i * power.v = P</equation></equations>
     </modelType>
   </modelTypes>

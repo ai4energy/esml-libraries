@@ -4,6 +4,7 @@
 
 - `registry/index.tsv`：发布坐标索引，一行一个坐标。
 - `registry/namespaces.tsv`：命名空间分配，一行一个前缀。
+- `registry.tsv`：仓库根目录的引擎 `-L` 解析入口，将每个坐标映射到其导出 `.esml` 相对路径。
 
 两文件都是 UTF-8、Tab 分隔、首行表头；不允许空行与重复行。
 
@@ -59,9 +60,11 @@ python3 tools/validate_registry.py
 `tools/validate_registry.py` 检查：
 
 - 坐标三段非空、字符集合法、版本符合语义化；
-- 同一坐标只出现一次；
+- 同一坐标只出现一次，且同一活跃 `groupId:artifactId` 无多版本冲突；
 - 命名空间已分配且未被其他包占用；
-- 本仓包路径存在、`package.esml` 坐标一致；
+- 本仓包路径存在、无未登记孤儿包，`package.esml` 坐标、命名空间与依赖列表与 `index.tsv` 一致；
+- 根目录 `registry.tsv` 与 `index.tsv` 坐标一一对应且导出路径存在并归属对应包的 `<exports>`；
+- 包内全部 `.esml` 文档中的 `<use library="…"/>` 均指向已注册坐标；
 - 指纹匹配（除非显式 `--write-digests`）；
 - 依赖坐标都在注册表中；
 - 依赖不形成环；

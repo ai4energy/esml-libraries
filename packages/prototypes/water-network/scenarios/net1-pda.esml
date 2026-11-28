@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
 <!-- License: MIT (see LICENSE) -->
 <!-- 由 tools/inp2esml.py 从 EPANET .inp 转换（单位 GPM → SI）。

@@ -3,6 +3,14 @@
   <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-properties:0.1.0"/>
+  <variableTypes name="fluid-types">
+    <type name="Length" unit="m" default="1.0"/>
+    <type name="Area" unit="m^2" default="1.0"/>
+    <type name="Velocity" unit="m/s" default="0.0"/>
+    <type name="Acceleration" unit="m/s^2" default="9.80665"/>
+    <type name="Power" unit="W" default="0.0"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="Pipe" discipline="fluid">
       <ports>
@@ -10,12 +18,12 @@
         <port name="outlet" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="L" type="real" default="10.0"/>
-        <parameter name="D" type="real" default="0.1"/>
-        <parameter name="f" type="real" default="0.02"/>
-        <parameter name="rho" type="real" default="998.0"/>
+        <parameter name="L" type="Length" default="10.0"/>
+        <parameter name="D" type="Length" default="0.1"/>
+        <parameter name="f" type="Dimensionless" default="0.02"/>
+        <parameter name="rho" type="Density" default="998.0"/>
       </parameters>
-      <variables><variable name="v" type="real" role="algebraic"/></variables>
+      <variables><variable name="v" type="Velocity" role="algebraic"/></variables>
       <equations>
         <equation>inlet.m + outlet.m = 0</equation>
         <equation>inlet.T = outlet.T</equation>
@@ -29,15 +37,16 @@
         <port name="outlet" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="head" type="real" default="10.0"/>
-        <parameter name="eta" type="real" default="0.7"/>
-        <parameter name="rho" type="real" default="998.0"/>
+        <parameter name="head" type="Length" default="10.0"/>
+        <parameter name="eta" type="Dimensionless" default="0.7"/>
+        <parameter name="rho" type="Density" default="998.0"/>
+        <parameter name="g" type="Acceleration" default="9.80665"/>
       </parameters>
-      <variables><variable name="P_shaft" type="real" role="algebraic"/></variables>
+      <variables><variable name="P_shaft" type="Power" role="algebraic"/></variables>
       <equations>
         <equation>inlet.m + outlet.m = 0</equation>
-        <equation>outlet.p - inlet.p = rho * 9.80665 * head</equation>
-        <equation>P_shaft = 9.80665 * inlet.m * head / eta</equation>
+        <equation>outlet.p - inlet.p = rho * g * head</equation>
+        <equation>P_shaft = g * inlet.m * head / eta</equation>
       </equations>
     </modelType>
     <modelType name="Valve" discipline="fluid">
@@ -46,11 +55,11 @@
         <port name="outlet" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="K" type="real" default="5.0"/>
-        <parameter name="rho" type="real" default="998.0"/>
-        <parameter name="A" type="real" default="0.00785398"/>
+        <parameter name="K" type="Dimensionless" default="5.0"/>
+        <parameter name="rho" type="Density" default="998.0"/>
+        <parameter name="A" type="Area" default="0.00785398"/>
       </parameters>
-      <variables><variable name="v" type="real" role="algebraic"/></variables>
+      <variables><variable name="v" type="Velocity" role="algebraic"/></variables>
       <equations>
         <equation>inlet.m + outlet.m = 0</equation>
         <equation>v = inlet.m / (rho * A)</equation>
@@ -60,10 +69,10 @@
     <modelType name="Tank" discipline="fluid">
       <ports><port name="liquid" portType="FluidPort"/></ports>
       <parameters>
-        <parameter name="A" type="real" default="1.0"/>
-        <parameter name="rho" type="real" default="998.0"/>
+        <parameter name="A" type="Area" default="1.0"/>
+        <parameter name="rho" type="Density" default="998.0"/>
       </parameters>
-      <variables><variable name="level" type="real" role="state" initial="0.5"/></variables>
+      <variables><variable name="level" type="Length" role="state" initial="0.5"/></variables>
       <equations>
         <equation>Der(level) = liquid.m / (rho * A)</equation>
       </equations>

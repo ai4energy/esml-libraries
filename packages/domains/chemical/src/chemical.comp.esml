@@ -5,6 +5,10 @@
   <use library="cn.ai4energy.esml:esml-properties:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-fluid:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-thermal:0.1.0"/>
+  <variableTypes name="chemical-types">
+    <type name="Volume" unit="m^3" default="1.0"/>
+    <type name="RateConstant" unit="1/s" default="0.1"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="CSTR" discipline="chemical">
       <ports>
@@ -12,11 +16,11 @@
         <port name="product" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="V" type="real" default="1.0"/>
-        <parameter name="k" type="real" default="0.1"/>
-        <parameter name="rho" type="real" default="998.0"/>
+        <parameter name="V" type="Volume" default="1.0"/>
+        <parameter name="k" type="RateConstant" default="0.1"/>
+        <parameter name="rho" type="Density" default="998.0"/>
       </parameters>
-      <variables><variable name="X" type="real" role="algebraic"/></variables>
+      <variables><variable name="X" type="Dimensionless" role="algebraic"/></variables>
       <equations>
         <equation>feed.m + product.m = 0</equation>
         <equation>product.T = feed.T</equation>
@@ -30,8 +34,8 @@
         <port name="liquid" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="P" type="real" default="100000.0"/>
-        <parameter name="T" type="real" default="350.0"/>
+        <parameter name="P" type="Pressure" default="100000.0"/>
+        <parameter name="T" type="Temperature" default="350.0"/>
       </parameters>
       <equations>
         <equation>feed.m + vapor.m + liquid.m = 0</equation>
@@ -48,8 +52,8 @@
         <port name="bottom" portType="FluidPort"/>
       </ports>
       <parameters>
-        <parameter name="N" type="real" default="10.0"/>
-        <parameter name="R" type="real" default="2.0"/>
+        <parameter name="N" type="Dimensionless" default="10.0"/>
+        <parameter name="R" type="Dimensionless" default="2.0"/>
       </parameters>
       <equations>
         <equation>feed.m + top.m + bottom.m = 0</equation>

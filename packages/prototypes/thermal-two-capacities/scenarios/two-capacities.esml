@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="TwoCap">
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
+  <variableTypes name="two-capacities-types">
+    <type name="HeatCapacity" unit="J/K" default="1000.0"/>
+    <type name="ThermalResistanceType" unit="K/W" default="0.01"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="ThermalCapacitance" discipline="thermal">
       <ports><port name="node" portType="ThermalPort"/></ports>
-      <parameters><parameter name="C" type="real" default="1000.0"/></parameters>
+      <parameters><parameter name="C" type="HeatCapacity" default="1000.0"/></parameters>
       <variables>
-        <variable name="T" type="real" role="state" initial="300.0"/>
-        <variable name="node.T" type="real" role="algebraic"/>
-        <variable name="node.Q" type="real" role="algebraic"/>
+        <variable name="T" type="Temperature" role="state" initial="300.0"/>
       </variables>
       <equations>
         <equation>node.T = T</equation>
@@ -20,11 +23,7 @@
         <port name="a" portType="ThermalPort"/>
         <port name="b" portType="ThermalPort"/>
       </ports>
-      <parameters><parameter name="R" type="real" default="0.01"/></parameters>
-      <variables>
-        <variable name="a.Q" type="real" role="algebraic"/>
-        <variable name="b.Q" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="R" type="ThermalResistanceType" default="0.01"/></parameters>
       <equations>
         <equation>a.Q = (a.T - b.T) / R</equation>
         <equation>a.Q + b.Q = 0</equation>

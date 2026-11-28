@@ -24,6 +24,8 @@
     <type name="Area" unit="m^2" default="0.0"/>
     <type name="PumpK" unit="s^2/m^5" default="0.0"/>
     <type name="LeakCoeff" unit="m^2.5/s" default="0.0"/>
+    <type name="HeadPerFlow" unit="s/m^2" default="1.0"/>
+    <type name="HazenWilliamsK" unit="s^1.852/m^0.686" default="10.67"/>
     <type name="Dimensionless" unit="1" default="0.0"/>
   </variableTypes>
 
@@ -65,9 +67,11 @@
         <parameter name="length" type="Length" default="100.0"/>
         <parameter name="diameter" type="Length" default="0.3"/>
         <parameter name="C_hw" type="Dimensionless" default="100.0"/>
+        <parameter name="k_hw" type="HazenWilliamsK" default="10.67"/>
+        <parameter name="q_eps" type="FlowRate" default="1e-9"/>
       </parameters>
       <equations>
-        <equation>a.H - b.H = 10.67 * length * a.Q * (a.Q * a.Q + 1e-18)^0.426 / (C_hw^1.852 * diameter^4.87)</equation>
+        <equation>a.H - b.H = k_hw * length * a.Q * (a.Q * a.Q + q_eps * q_eps)^0.426 / (C_hw^1.852 * diameter^4.87)</equation>
         <equation>a.Q + b.Q = 0.0</equation>
       </equations>
     </modelType>
@@ -83,9 +87,10 @@
       <parameters>
         <parameter name="H0" type="Head" default="50.0"/>
         <parameter name="k" type="PumpK" default="0.05"/>
+        <parameter name="q_eps" type="FlowRate" default="1e-9"/>
       </parameters>
       <equations>
-        <equation>a.H + (SpeedIn.v^2 * H0 - k * a.Q * (a.Q * a.Q + 1e-18)^0.5) - b.H = 0.0</equation>
+        <equation>a.H + (SpeedIn.v^2 * H0 - k * a.Q * (a.Q * a.Q + q_eps * q_eps)^0.5) - b.H = 0.0</equation>
         <equation>a.Q + b.Q = 0.0</equation>
       </equations>
     </modelType>
@@ -106,9 +111,12 @@
          适合泵出口/罐出口等必须禁止倒流的位置。 -->
     <modelType name="PRVCheck">
       <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
-      <parameters><parameter name="H_set" type="Head" default="0.0"/></parameters>
+      <parameters>
+        <parameter name="H_set" type="Head" default="0.0"/>
+        <parameter name="r_close" type="HeadPerFlow" default="1.0"/>
+      </parameters>
       <equations>
-        <equation>ifelse(a.Q &lt; 0.0, a.Q, ifelse(b.H &gt; a.H, a.Q, ifelse(a.H &gt; H_set, b.H - H_set, b.H - a.H))) = 0.0</equation>
+        <equation>ifelse(a.Q &lt; 0.0, r_close * a.Q, ifelse(b.H &gt; a.H, r_close * a.Q, ifelse(a.H &gt; H_set, b.H - H_set, b.H - a.H))) = 0.0</equation>
         <equation>a.Q + b.Q = 0.0</equation>
       </equations>
     </modelType>

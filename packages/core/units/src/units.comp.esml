@@ -11,11 +11,13 @@
       <unit name="A"  base="A"  scale="1" offset="0"/>
     </unitsBase>
     <unitsDerived>
-      <unit name="Pa" base="kg/m/s^2" scale="1" offset="0"/>
-      <unit name="J"  base="kg*m^2/s^2" scale="1" offset="0"/>
-      <unit name="W"  base="kg*m^2/s^3" scale="1" offset="0"/>
-      <unit name="MW" base="W" scale="1e6" offset="0"/>
-      <unit name="bar" base="Pa" scale="1e5" offset="0"/>
+      <unit name="Pa"  base="kg/m/s^2"   scale="1"   offset="0"/>
+      <unit name="J"   base="kg*m^2/s^2" scale="1"   offset="0"/>
+      <unit name="W"   base="kg*m^2/s^3" scale="1"   offset="0"/>
+      <unit name="MW"  base="W"          scale="1e6" offset="0"/>
+      <unit name="bar" base="Pa"         scale="1e5" offset="0"/>
+      <unit name="V"   base="W/A"        scale="1"   offset="0"/>
+      <unit name="Ohm" base="V/A"        scale="1"   offset="0"/>
     </unitsDerived>
   </units>
 </esml>

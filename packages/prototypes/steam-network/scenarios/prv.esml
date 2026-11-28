@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SteamPRV">
   <use library="cn.ai4energy.esml:esml-steam-network:0.1.0"/>
   <units name="steam-units">

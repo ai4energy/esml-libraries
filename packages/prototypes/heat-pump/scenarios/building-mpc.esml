@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!-- 热泵 + 建筑热区 · 降阶 MPC
      热泵 COP 由 hp_map.csv 的 3×3 数据拟合（R²=0.99976，K 为单位）：
        COP_full = c0 + c1·Te + c2·Tc + c3·Te² + c4·Tc² + c5·Te·Tc
@@ -7,7 +7,7 @@
      没有部分负荷实验数据，只用于控制层演示）。
      建筑：C_room·dT_room/dt = Q_hp − UA·(T_room − T_out)
      MPC 操纵 PLR，保持 T_room = 293.15 K（20 °C）。
-     这是降阶控制模型；全属性循环见 r134a_cycle.esml。 -->
+     这是降阶控制模型；全属性循环见 r134a-cycle.esml。 -->
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="HeatPumpBuildingMPC">
   <use library="cn.ai4energy.esml:esml-heat-pump:0.1.0"/>
   <units name="hp-units">

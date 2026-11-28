@@ -4,27 +4,37 @@
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-electrical:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-thermal:0.1.0"/>
+  <variableTypes name="storage-types">
+    <type name="Energy" unit="J" default="36000000.0"/>
+    <type name="HeatCapacity" unit="J/K" default="3600000.0"/>
+    <type name="Mass" unit="kg" default="100.0"/>
+    <type name="SpecificEnergy" unit="J/kg" default="120000000.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="Battery" discipline="storage">
       <ports><port name="power" portType="ElectricalPin"/></ports>
       <parameters>
-        <parameter name="E_cap" type="real" default="10.0"/>
-        <parameter name="eta_ch" type="real" default="0.95"/>
-        <parameter name="eta_dis" type="real" default="0.95"/>
+        <parameter name="E_cap" type="Energy" default="10.0"/>
+        <parameter name="eta_ch" type="Dimensionless" default="0.95"/>
+        <parameter name="eta_dis" type="Dimensionless" default="0.95"/>
       </parameters>
-      <variables><variable name="SOC" type="real" role="state" initial="0.2"/></variables>
+      <variables>
+        <variable name="E" type="Energy" role="state" initial="2.0"/>
+        <variable name="SOC" type="Dimensionless" role="algebraic" initial="0.2"/>
+      </variables>
       <equations>
-        <equation>Der(SOC) = eta_ch * power.i * power.v / E_cap</equation>
+        <equation>Der(E) = eta_ch * power.i * power.v</equation>
+        <equation>SOC = E / E_cap</equation>
       </equations>
     </modelType>
     <modelType name="ThermalStorage" discipline="storage">
       <ports><port name="heat" portType="ThermalPort"/></ports>
       <parameters>
-        <parameter name="C" type="real" default="3600000.0"/>
-        <parameter name="T_amb" type="real" default="293.15"/>
-        <parameter name="UA" type="real" default="5.0"/>
+        <parameter name="C" type="HeatCapacity" default="3600000.0"/>
+        <parameter name="T_amb" type="Temperature" default="293.15"/>
+        <parameter name="UA" type="ThermalConductance" default="5.0"/>
       </parameters>
-      <variables><variable name="T" type="real" role="state" initial="300.0"/></variables>
+      <variables><variable name="T" type="Temperature" role="state" initial="300.0"/></variables>
       <equations>
         <equation>C * Der(T) = heat.Q - UA * (T - T_amb)</equation>
       </equations>
@@ -34,11 +44,12 @@
         <port name="flow" portType="SignalPort"/>
       </ports>
       <parameters>
-        <parameter name="capacity" type="real" default="100.0"/>
-        <parameter name="LHV" type="real" default="33.3"/>
+        <parameter name="capacity" type="Mass" default="100.0"/>
+        <parameter name="LHV" type="SpecificEnergy" default="33.3"/>
+        <parameter name="m_base" type="MassFlow" default="1.0"/>
       </parameters>
-      <variables><variable name="m" type="real" role="state" initial="0.0"/></variables>
-      <equations><equation>Der(m) = flow.y</equation></equations>
+      <variables><variable name="m" type="Mass" role="state" initial="0.0"/></variables>
+      <equations><equation>Der(m) = m_base * flow.y</equation></equations>
     </modelType>
   </modelTypes>
 </esml>

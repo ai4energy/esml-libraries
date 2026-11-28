@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!-- R134a 蒸气压缩热泵 · 稳态供热循环
      1 蒸发器出口饱和蒸气（T_evap）
      2s 等熵压缩到 p_cond；2 实测/给定的排气温度 T2

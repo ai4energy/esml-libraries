@@ -1,23 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="TwoTank">
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
+  <variableTypes name="two-tank-types">
+    <type name="Area" unit="m^2" default="0.1"/>
+    <type name="Density" unit="kg/m^3" default="998.0"/>
+    <type name="Length" unit="m" default="0.5"/>
+    <type name="Acceleration" unit="m/s^2" default="9.80665"/>
+    <type name="HydraulicResistance" unit="Pa*s/kg" default="1000.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="LiquidTank" discipline="fluid">
       <ports><port name="liquid" portType="FluidPort"/></ports>
       <parameters>
-        <parameter name="A" type="real" default="0.1"/>
-        <parameter name="rho" type="real" default="998.0"/>
-        <parameter name="p0" type="real" default="101325.0"/>
+        <parameter name="A" type="Area" default="0.1"/>
+        <parameter name="rho" type="Density" default="998.0"/>
+        <parameter name="p0" type="Pressure" default="101325.0"/>
+        <parameter name="g" type="Acceleration" default="9.80665"/>
+        <parameter name="T_liq" type="Temperature" default="298.15"/>
       </parameters>
       <variables>
-        <variable name="level" type="real" role="state" initial="0.5"/>
-        <variable name="liquid.p" type="real" role="algebraic"/>
-        <variable name="liquid.T" type="real" role="algebraic"/>
-        <variable name="liquid.m" type="real" role="algebraic"/>
+        <variable name="level" type="Length" role="state" initial="0.5"/>
       </variables>
       <equations>
-        <equation>liquid.p = p0 + rho * 9.80665 * level</equation>
-        <equation>liquid.T = 298.15</equation>
+        <equation>liquid.p = p0 + rho * g * level</equation>
+        <equation>liquid.T = T_liq</equation>
         <equation>Der(level) = liquid.m / (rho * A)</equation>
       </equations>
     </modelType>
@@ -26,15 +33,7 @@
         <port name="inlet" portType="FluidPort"/>
         <port name="outlet" portType="FluidPort"/>
       </ports>
-      <parameters><parameter name="R" type="real" default="1000.0"/></parameters>
-      <variables>
-        <variable name="inlet.p" type="real" role="algebraic"/>
-        <variable name="outlet.p" type="real" role="algebraic"/>
-        <variable name="inlet.T" type="real" role="algebraic"/>
-        <variable name="outlet.T" type="real" role="algebraic"/>
-        <variable name="inlet.m" type="real" role="algebraic"/>
-        <variable name="outlet.m" type="real" role="algebraic"/>
-      </variables>
+      <parameters><parameter name="R" type="HydraulicResistance" default="1000.0"/></parameters>
       <equations>
         <equation>inlet.p - outlet.p = R * inlet.m</equation>
         <equation>inlet.m + outlet.m = 0</equation>

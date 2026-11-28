@@ -2,6 +2,10 @@
 <esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Control">
   <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
   <use library="cn.ai4energy.esml:esml-connectors:0.1.0"/>
+  <variableTypes name="control-types">
+    <type name="Gain" unit="1" default="2.0"/>
+    <type name="Time" unit="s" default="1.0"/>
+  </variableTypes>
   <modelTypes>
     <modelType name="PID" discipline="control">
       <ports>
@@ -10,10 +14,10 @@
         <port name="u" portType="SignalPort"/>
       </ports>
       <parameters>
-        <parameter name="Kp" type="real" default="2.0"/>
-        <parameter name="Ti" type="real" default="5.0"/>
-        <parameter name="Td" type="real" default="0.5"/>
-        <parameter name="Ts" type="real" default="0.05"/>
+        <parameter name="Kp" type="Gain" default="2.0"/>
+        <parameter name="Ti" type="Time" default="5.0"/>
+        <parameter name="Td" type="Time" default="0.5"/>
+        <parameter name="Ts" type="Time" default="0.05"/>
       </parameters>
       <equations>
         <equation>u.y = Kp * (sp.y - pv.y)</equation>
@@ -25,14 +29,14 @@
         <port name="out" portType="SignalPort"/>
       </ports>
       <parameters>
-        <parameter name="min" type="real" default="0.0"/>
-        <parameter name="max" type="real" default="1.0"/>
+        <parameter name="min" type="Signal" default="0.0"/>
+        <parameter name="max" type="Signal" default="1.0"/>
       </parameters>
       <equations><equation>out.y = min(max(in.y, min), max)</equation></equations>
     </modelType>
     <modelType name="SignalSource" discipline="control">
       <ports><port name="out" portType="SignalPort"/></ports>
-      <parameters><parameter name="value" type="real" default="1.0"/></parameters>
+      <parameters><parameter name="value" type="Signal" default="1.0"/></parameters>
       <equations><equation>out.y = value</equation></equations>
     </modelType>
   </modelTypes>
