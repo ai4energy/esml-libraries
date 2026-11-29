@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Coupled Thermal Buffer Tank + Battery Energy Storage component library for constrained MIMO MPC -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ConstrainedMpcBuffer" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>蓄热水箱与电池储能耦合组件：面向带输入盒式界、爬坡率约束与输出安全走廊的 MIMO 滚动时域控制。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
+
+  <variableTypes name="mpc-buffer-types">
+    <type name="PowerW"    unit="W"   default="0.0"/>
+    <type name="EnergyJ"   unit="J"   default="0.0"/>
+    <type name="TempK"     unit="K"   default="298.15"/>
+    <type name="ThermCap"  unit="J/K" default="1.2e5"/>
+    <type name="ThermCond" unit="W/K" default="40.0"/>
+    <type name="Ratio"     unit="1"   default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="mpc-buffer-models">
+    <modelType name="ThermalBufferStorage" discipline="systems" description="热泵蓄热水箱与电池储能 2×2 耦合控制对象">
+      <parameters>
+        <parameter name="u_heat"  type="PowerW"    default="2000.0" description="热泵供热功率指令 (W)"/>
+        <parameter name="u_grid"  type="PowerW"    default="1000.0" description="电网充放电功率指令 (W)"/>
+        <parameter name="C_th"    type="ThermCap"  default="1.2e5"  description="蓄热水箱等效热容 (J/K)"/>
+        <parameter name="UA_loss" type="ThermCond" default="40.0"   description="水箱环境散热系数 (W/K)"/>
+        <parameter name="T_amb"   type="TempK"     default="293.15" description="环境温度 (K)"/>
+        <parameter name="Q_load"  type="PowerW"    default="1500.0" description="末端恒定热负荷 (W)"/>
+        <parameter name="cop_hp"  type="Ratio"     default="3.0"    description="热泵制热性能系数"/>
+        <parameter name="eta_bat" type="Ratio"     default="0.95"   description="电池充放电转换效率"/>
+        <parameter name="P_aux"   type="PowerW"    default="100.0"  description="站用待机损耗 (W)"/>
+      </parameters>
+      <variables>
+        <variable name="T_tank" type="TempK"   role="state" initial="318.15" description="蓄热水箱温度 (K)"/>
+        <variable name="E_bat"  type="EnergyJ" role="state" initial="2.5e6"  description="电池储能量 (J)"/>
+      </variables>
+      <equations>
+        <equation>C_th * Der(T_tank) = u_heat - UA_loss * (T_tank - T_amb) - Q_load</equation>
+        <equation>Der(E_bat) = eta_bat * u_grid - u_heat / cop_hp - P_aux</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

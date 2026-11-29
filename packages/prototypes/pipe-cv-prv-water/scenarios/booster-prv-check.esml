@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Two-zone municipal water distribution showcase with PumpSpeed, PipeCV (check-valve main),
+     and PRVCheck (pressure-reducing check valve holding downstream zone <= 75 m head). -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BoosterPrvCheckScenario" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>双分区加压供水管网原型：泵站经 PipeCV 止回干管向高区供水，并经 PRVCheck 正流减压阀向低区稳压供水（75 m）。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-water-network:0.1.0"/>
+  <use library="cn.ai4energy.esml:esml-pipe-cv-prv-water:0.1.0"/>
+
+  <systems>
+    <system name="BoosterPrvCheckNetwork" description="泵站 + PipeCV 止回干管 + PRVCheck 低区减压稳压管网">
+      <instances>
+        <instance name="src" type="Reservoir">
+          <set path="total_head" value="40.0"/>
+        </instance>
+        <instance name="cmd" type="SpeedCommand">
+          <set path="speed" value="1.0"/>
+        </instance>
+        <instance name="pump" type="PumpSpeed">
+          <set path="H0" value="65.0"/>
+          <set path="k" value="120.0"/>
+        </instance>
+        <instance name="main_cv" type="PipeCV">
+          <set path="length" value="350.0"/>
+          <set path="diameter" value="0.25"/>
+          <set path="C_hw" value="110.0"/>
+        </instance>
+        <instance name="j_high" type="LeakJunction">
+          <set path="base_demand" value="0.035"/>
+          <set path="elevation" value="20.0"/>
+          <set path="leak_coeff" value="1.0e-4"/>
+        </instance>
+        <instance name="prv_low" type="PRVCheck">
+          <set path="H_set" value="75.0"/>
+        </instance>
+        <instance name="dist_low" type="Pipe">
+          <set path="length" value="250.0"/>
+          <set path="diameter" value="0.20"/>
+          <set path="C_hw" value="110.0"/>
+        </instance>
+        <instance name="j_low" type="LeakJunction">
+          <set path="base_demand" value="0.025"/>
+          <set path="elevation" value="10.0"/>
+          <set path="leak_coeff" value="1.0e-4"/>
+        </instance>
+      </instances>
+      <connections>
+        <connection from="cmd.Out" to="pump.SpeedIn"/>
+        <connection from="src.p" to="pump.a"/>
+        <connection from="pump.b" to="main_cv.a"/>
+        <connection from="main_cv.b" to="j_high.p"/>
+        <connection from="main_cv.b" to="prv_low.a"/>
+        <connection from="prv_low.b" to="dist_low.a"/>
+        <connection from="dist_low.b" to="j_low.p"/>
+      </connections>
+    </system>
+  </systems>
+
+  <computeTasks name="BoosterPrvTasks" target="BoosterPrvCheckNetwork">
+    <task name="pump_speed_sensitivity" kind="sensitivity">
+      <tspan from="0" to="1"/>
+      <solver steps="2"/>
+      <perturb name="cmd.speed" fraction="0.05"/>
+      <outputList>
+        <var name="j_high.p.H"/>
+        <var name="prv_low.b.H"/>
+        <var name="j_low.p.H"/>
+        <var name="main_cv.a.Q"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>

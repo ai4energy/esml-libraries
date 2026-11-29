@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Check-valve pipe (PipeCV) extension built on top of cn.ai4energy.esml:esml-water-network:0.1.0 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PipeCvPrvWater" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>止回管段（PipeCV）水力组件：在标准 Hazen-Williams 摩阻方程基础上集成单向止回互补关断，与 PRVCheck 配合实现分区供水防倒流与减压稳压。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
+  <use library="cn.ai4energy.esml:esml-water-network:0.1.0"/>
+
+  <modelTypes name="pipe-cv-models">
+    <!-- 单向止回管段（PipeCV）：
+         正向压差 (a.H >= b.H) 且正向流 (a.Q >= 0) 时按 Hazen-Williams 规律摩阻输水；
+         出现反向压差 (b.H > a.H) 或反向流 (a.Q < 0) 时止回阀关闭 (a.Q = 0)。 -->
+    <modelType name="PipeCV" discipline="hydraulic" description="单向止回 Hazen-Williams 管段">
+      <ports>
+        <port name="a" portType="Hydraulic"/>
+        <port name="b" portType="Hydraulic"/>
+      </ports>
+      <parameters>
+        <parameter name="length"   type="Length"         default="200.0" description="管段长度 (m)"/>
+        <parameter name="diameter" type="Length"         default="0.25"  description="管段内径 (m)"/>
+        <parameter name="C_hw"     type="Dimensionless"  default="110.0" description="Hazen-Williams 粗糙系数"/>
+        <parameter name="k_hw"     type="HazenWilliamsK" default="10.67" description="Hazen-Williams SI 系数"/>
+        <parameter name="q_eps"    type="FlowRate"       default="1e-9"  description="零流量平滑正则项 (m^3/s)"/>
+        <parameter name="r_close"  type="HeadPerFlow"    default="1.0"   description="止回关断等量纲残差系数 (s/m^2)"/>
+      </parameters>
+      <equations>
+        <equation>ifelse(b.H &gt; a.H, r_close * a.Q, ifelse(a.Q &lt; 0.0, r_close * a.Q, a.H - b.H - k_hw * length * a.Q * (a.Q * a.Q + q_eps * q_eps)^0.426 / (C_hw^1.852 * diameter^4.87))) = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

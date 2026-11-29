@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-pipe-cv-prv-water" version="0.1.0">
+  <namespace>PipeCvPrvWater</namespace>
+  <description>供水管网止回管段（PipeCV）与正流减压阀（PRVCheck）分区加压原型包。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+    <dependency coordinate="cn.ai4energy.esml:esml-water-network:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/pipe-cv-prv-water.comp.esml"/>
+    <export path="scenarios/booster-prv-check.esml"/>
+  </exports>
+</package>

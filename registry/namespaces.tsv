@@ -27,3 +27,5 @@ SteamNetwork	cn.ai4energy.esml	esml-steam-network	reserved
 StiffBenchmark	cn.ai4energy.esml	esml-stiff-benchmark	reserved
 GridFormingMicrogrid	cn.ai4energy.esml	esml-grid-forming-microgrid	reserved
 MultiEnergyHub	cn.ai4energy.esml	esml-multi-energy-hub	reserved
+ConstrainedMpcBuffer	cn.ai4energy.esml	esml-constrained-mpc-buffer	reserved
+PipeCvPrvWater	cn.ai4energy.esml	esml-pipe-cv-prv-water	reserved

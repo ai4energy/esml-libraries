@@ -62,6 +62,7 @@ SOLVE_SCENARIOS=(
     "packages/prototypes/chemical-cstr/scenarios/cstr.esml"
     "packages/prototypes/grid-forming-microgrid/scenarios/vsg-step-response.esml"
     "packages/prototypes/multi-energy-hub/scenarios/hub-dispatch.esml"
+    "packages/prototypes/pipe-cv-prv-water/scenarios/booster-prv-check.esml"
 )
 for s in "${SOLVE_SCENARIOS[@]}"; do
     "$ESML" inspect "$s" -L "$ROOT" >/dev/null
@@ -109,6 +110,7 @@ run_sim "packages/prototypes/heat-pump/scenarios/building-mpc.esml" "HP"
 run_sim "packages/prototypes/stiff-benchmark/scenarios/robertson-stiff.esml"
 run_sim "packages/prototypes/grid-forming-microgrid/scenarios/vsg-step-response.esml"
 run_sim "packages/prototypes/multi-energy-hub/scenarios/hub-dispatch.esml"
+run_sim "packages/prototypes/constrained-mpc-buffer/scenarios/buffer-mpc.esml"
 "$ESML" inspect "packages/prototypes/heat-pump/scenarios/building-mpc.esml" --system HP_cold -L "$ROOT" >/dev/null
 
 TASK_SCENARIOS=(
@@ -118,6 +120,8 @@ TASK_SCENARIOS=(
     "packages/prototypes/stiff-benchmark/scenarios/robertson-stiff.esml"
     "packages/prototypes/grid-forming-microgrid/scenarios/vsg-step-response.esml"
     "packages/prototypes/multi-energy-hub/scenarios/hub-dispatch.esml"
+    "packages/prototypes/constrained-mpc-buffer/scenarios/buffer-mpc.esml"
+    "packages/prototypes/pipe-cv-prv-water/scenarios/booster-prv-check.esml"
 )
 for s in "${TASK_SCENARIOS[@]}"; do
     err_file="$(mktemp)"

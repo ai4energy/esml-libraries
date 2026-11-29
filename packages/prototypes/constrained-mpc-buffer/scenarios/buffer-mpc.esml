@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BufferMpcScenario" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>蓄热水箱-电池储能耦合系统开环动态与带约束 MIMO MPC 调度场景。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-constrained-mpc-buffer:0.1.0"/>
+
+  <systems>
+    <system name="ThermalBufferMpcSystem">
+      <instances>
+        <instance name="plant" type="ThermalBufferStorage"/>
+      </instances>
+    </system>
+  </systems>
+
+  <computeTasks name="BufferMpcTasks" target="ThermalBufferMpcSystem">
+    <task name="open_loop_sim" kind="simulate">
+      <tspan from="0.0" to="300.0" steps="60"/>
+      <outputList>
+        <var name="plant.T_tank"/>
+        <var name="plant.E_bat"/>
+      </outputList>
+    </task>
+    <task name="constrained_mimo_mpc" kind="control">
+      <tspan from="0.0" to="480.0"/>
+      <mpc horizon="3" dt="60.0"/>
+      <estimate name="plant.u_heat" initial="2000.0"/>
+      <controlVars>
+        <var name="plant.u_heat"/>
+        <var name="plant.u_grid"/>
+      </controlVars>
+      <decision name="plant.u_heat" lower="0.0" upper="6000.0" rate="2000.0"/>
+      <decision name="plant.u_grid" lower="-4000.0" upper="4000.0" rate="1500.0"/>
+      <controlled var="plant.T_tank" setpoint="330.15" tolerance="1.0" lowerBound="315.15" upperBound="338.15"/>
+      <controlled var="plant.E_bat" setpoint="3.0e6" tolerance="5.0e4" lowerBound="1.8e6" upperBound="4.2e6"/>
+    </task>
+  </computeTasks>
+</esml>

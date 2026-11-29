@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-constrained-mpc-buffer" version="0.1.0">
+  <namespace>ConstrainedMpcBuffer</namespace>
+  <description>带执行器盒式/爬坡率约束与输出走廊的蓄热水箱-电池耦合 MIMO MPC 原型包。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/constrained-mpc-buffer.comp.esml"/>
+    <export path="scenarios/buffer-mpc.esml"/>
+  </exports>
+</package>
