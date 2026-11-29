@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Grid-Forming Virtual Synchronous Generator (VSG) microgrid component library -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="GridFormingMicrogrid" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>构网型虚拟同步机（VSG）与感性并网联络线组件：虚拟惯量摇摆方程、一次调频阻尼与无功-电压下垂。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
+
+  <variableTypes name="gfm-types">
+    <type name="AngleRad"       unit="1"   default="0.0"/>
+    <type name="PhaseTimeS"     unit="s"   default="0.0"/>
+    <type name="AngFreqPerSec"  unit="1/s" default="0.0"/>
+    <type name="PowerW"         unit="W"   default="0.0"/>
+    <type name="VirtualInertia" unit="J*s" default="5000.0"/>
+    <type name="SyncDamping"    unit="J"   default="20000.0"/>
+    <type name="VoltageV"       unit="V"   default="400.0"/>
+    <type name="ReactanceOhm"   unit="Ohm" default="0.8"/>
+    <type name="VoltageDroop"   unit="V/W" default="2.0e-4"/>
+  </variableTypes>
+
+  <modelTypes name="gfm-models">
+    <modelType name="VirtualSynchronousInverter" discipline="electrical" description="单机并网构网型虚拟同步机（惯量摇摆 + Q-V 下垂 + 感性联络线同步）">
+      <parameters>
+        <parameter name="omega_0" type="AngFreqPerSec"  default="314.1592653589793" description="额定电网同步角频率 50 Hz (rad/s)"/>
+        <parameter name="J_eff"   type="VirtualInertia" default="5000.0"  description="等效虚拟惯量系数 (J*s)"/>
+        <parameter name="D_eff"   type="SyncDamping"    default="20000.0" description="等效阻尼与一次调频系数 (J)"/>
+        <parameter name="P_ref"   type="PowerW"         default="40000.0" description="有功功率设定值 (W)"/>
+        <parameter name="Q_ref"   type="PowerW"         default="5000.0"  description="无功功率设定值 (var)"/>
+        <parameter name="V_0"     type="VoltageV"       default="405.0"   description="空载基准端电压 (V)"/>
+        <parameter name="V_grid"  type="VoltageV"       default="400.0"   description="并网点无穷大母线电压 (V)"/>
+        <parameter name="X_line"  type="ReactanceOhm"   default="0.8"     description="等效滤波与联络线电抗 (Ohm)"/>
+        <parameter name="K_q"     type="VoltageDroop"   default="2.0e-4"  description="无功-电压下垂斜率 (V/var)"/>
+      </parameters>
+      <variables>
+        <variable name="tau_sync"  type="PhaseTimeS"    role="state"     initial="3.183e-4" description="相位时间偏移 delta/omega_0 (s)"/>
+        <variable name="omega_dev" type="AngFreqPerSec" role="state"     initial="0.0"      description="角频率偏差 (rad/s)"/>
+        <variable name="delta"     type="AngleRad"      role="algebraic" initial="0.10"     description="功角 (rad)"/>
+        <variable name="V_inv"     type="VoltageV"      role="algebraic" initial="404.0"    description="逆变器内电势幅值 (V)"/>
+        <variable name="P_e"       type="PowerW"        role="algebraic" initial="20000.0"  description="输出电磁有功功率 (W)"/>
+        <variable name="Q_e"       type="PowerW"        role="algebraic" initial="2000.0"   description="输出无功功率 (var)"/>
+      </variables>
+      <equations>
+        <equation>omega_0 * Der(tau_sync) = omega_dev</equation>
+        <equation>delta = omega_0 * tau_sync</equation>
+        <equation>J_eff * Der(omega_dev) = P_ref - P_e - D_eff * omega_dev</equation>
+        <equation>V_inv = V_0 - K_q * (Q_e - Q_ref)</equation>
+        <equation>P_e = (V_inv * V_grid / X_line) * sin(delta)</equation>
+        <equation>Q_e = (V_inv * (V_inv - V_grid * cos(delta))) / X_line</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

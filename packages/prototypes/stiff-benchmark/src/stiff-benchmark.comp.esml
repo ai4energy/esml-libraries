@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Stiff Benchmark component: Robertson 3-species stiff index-1 DAE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="StiffBenchmark" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>三组分刚性反应动力学组件（Robertson 1966 基准），采用索引-1 DAE 形式显式保持总摩尔分数守恒。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
+
+  <variableTypes name="stiff-benchmark-types">
+    <type name="AmountMol"     unit="mol"       default="0.0"/>
+    <type name="FirstOrderK"   unit="1/s"       default="0.04"/>
+    <type name="SecondOrderK"  unit="1/(mol*s)" default="1.0e4"/>
+  </variableTypes>
+
+  <modelTypes name="stiff-benchmark-models">
+    <modelType name="RobertsonKinetics" discipline="chemical" description="Robertson 三组分刚性动力学索引-1 DAE（摩尔守恒）">
+      <parameters>
+        <parameter name="n_tot" type="AmountMol"    default="1.0"   description="总物质的量 (mol)"/>
+        <parameter name="k1"    type="FirstOrderK"  default="0.04"  description="一级反应速率常数 k1 (1/s)"/>
+        <parameter name="k2"    type="SecondOrderK" default="1.0e4" description="二级反应速率常数 k2 (1/(mol*s))"/>
+        <parameter name="k3"    type="SecondOrderK" default="3.0e7" description="二级反应速率常数 k3 (1/(mol*s))"/>
+      </parameters>
+      <variables>
+        <variable name="y1" type="AmountMol" role="state"     initial="1.0" description="组分 A 物质的量 (mol)"/>
+        <variable name="y2" type="AmountMol" role="state"     initial="0.0" description="中间组分 B 物质的量 (mol)"/>
+        <variable name="y3" type="AmountMol" role="algebraic" initial="0.0" description="产物 C 物质的量 (mol，代数守恒)"/>
+      </variables>
+      <equations>
+        <equation>Der(y1) = -k1 * y1 + k2 * y2 * y3</equation>
+        <equation>Der(y2) = k1 * y1 - k2 * y2 * y3 - k3 * y2 * y2</equation>
+        <equation>y1 + y2 + y3 = n_tot</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

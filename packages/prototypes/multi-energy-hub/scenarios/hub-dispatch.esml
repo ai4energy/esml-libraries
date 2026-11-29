@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="HubDispatchScenario" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>电-热-氢综合能源枢纽稳态与蓄热动态调度场景。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-multi-energy-hub:0.1.0"/>
+
+  <systems>
+    <system name="IntegratedEnergyHub">
+      <instances>
+        <instance name="hub" type="IntegratedHubPlant"/>
+      </instances>
+    </system>
+  </systems>
+
+  <computeTasks name="HubTasks" target="IntegratedEnergyHub">
+    <task name="hub_thermal_sim" kind="simulate">
+      <tspan from="0" to="3600"/>
+      <solver steps="120"/>
+      <outputList>
+        <var name="hub.T_tank"/>
+        <var name="hub.P_grid"/>
+        <var name="hub.m_h2"/>
+        <var name="hub.eta_hub"/>
+      </outputList>
+    </task>
+    <task name="cop_sensitivity" kind="sensitivity">
+      <tspan from="0" to="3600"/>
+      <solver steps="60"/>
+      <perturb name="hub.cop_hp" fraction="0.10"/>
+      <outputList>
+        <var name="hub.T_tank"/>
+        <var name="hub.eta_hub"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>

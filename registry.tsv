@@ -23,3 +23,6 @@ cn.ai4energy.esml:esml-compressed-air:0.1.0	packages/prototypes/compressed-air/s
 cn.ai4energy.esml:esml-water-network:0.1.0	packages/prototypes/water-network/src/water-network.comp.esml
 cn.ai4energy.esml:esml-heat-pump:0.1.0	packages/prototypes/heat-pump/src/heat-pump.comp.esml
 cn.ai4energy.esml:esml-steam-network:0.1.0	packages/prototypes/steam-network/src/steam-network.comp.esml
+cn.ai4energy.esml:esml-stiff-benchmark:0.1.0	packages/prototypes/stiff-benchmark/src/stiff-benchmark.comp.esml
+cn.ai4energy.esml:esml-grid-forming-microgrid:0.1.0	packages/prototypes/grid-forming-microgrid/src/grid-forming-microgrid.comp.esml
+cn.ai4energy.esml:esml-multi-energy-hub:0.1.0	packages/prototypes/multi-energy-hub/src/multi-energy-hub.comp.esml

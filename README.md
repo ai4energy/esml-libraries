@@ -11,7 +11,7 @@ ESML 的开放模型库、数字孪生原型场景与坐标注册系统（MIT Li
 | 核心基础层 | `packages/core/` | 单位体系（`units`）、物理端口连接器（`connectors`）、物性接口（`properties`） |
 | 专业域组件层 | `packages/domains/` | `thermal` · `fluid` · `electrical` · `control` · `chemical` · `hvac` · `renewable` · `storage` · `tclab` |
 | 系统集成层 | `packages/systems/` | `energy` · `hvac` · `process` |
-| 数字孪生与原型场景层 | `packages/prototypes/` | 压缩空气（`compressed-air`）、供水管网（`water-network`）、蒸汽管网（`steam-network`）、热泵（`heat-pump`）及 6 套可运行基础教学原型 |
+| 数字孪生与原型场景层 | `packages/prototypes/` | 压缩空气（`compressed-air`）、供水管网（`water-network`）、蒸汽管网（`steam-network`）、热泵（`heat-pump`）、刚性动力学基准（`stiff-benchmark`）、构网微网（`grid-forming-microgrid`）、电-热-氢综合能源枢纽（`multi-energy-hub`）及 6 套可运行基础教学原型 |
 
 ## 三层元数据结构
 

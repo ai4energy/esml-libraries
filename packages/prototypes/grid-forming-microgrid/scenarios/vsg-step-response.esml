@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="VsgStepResponse" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>构网型虚拟同步机（VSG）有功阶跃惯量响应与稳态同步平衡场景。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-grid-forming-microgrid:0.1.0"/>
+
+  <systems>
+    <system name="VsgMicrogrid">
+      <instances>
+        <instance name="vsg" type="VirtualSynchronousInverter"/>
+      </instances>
+    </system>
+  </systems>
+
+  <computeTasks name="VsgTasks" target="VsgMicrogrid">
+    <task name="vsg_inertia_step" kind="simulate">
+      <tspan from="0" to="10"/>
+      <solver steps="200"/>
+      <outputList>
+        <var name="vsg.delta"/>
+        <var name="vsg.omega_dev"/>
+        <var name="vsg.P_e"/>
+        <var name="vsg.Q_e"/>
+        <var name="vsg.V_inv"/>
+      </outputList>
+    </task>
+    <task name="damping_sensitivity" kind="sensitivity">
+      <tspan from="0" to="10"/>
+      <solver steps="100"/>
+      <perturb name="vsg.D_eff" fraction="0.10"/>
+      <outputList>
+        <var name="vsg.delta"/>
+        <var name="vsg.P_e"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>

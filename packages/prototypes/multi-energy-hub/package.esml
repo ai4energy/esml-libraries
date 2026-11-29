@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-multi-energy-hub" version="0.1.0">
+  <namespace>MultiEnergyHub</namespace>
+  <description>电-热-氢综合能源枢纽原型：光伏并网、电制氢电解槽、热泵与蓄热水箱协同耦合模型。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/multi-energy-hub.comp.esml"/>
+    <export path="scenarios/hub-dispatch.esml"/>
+  </exports>
+</package>

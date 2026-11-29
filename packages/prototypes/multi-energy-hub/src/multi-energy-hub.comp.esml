@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Integrated Electricity-Heat-Hydrogen Multi-Energy Hub component library -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="MultiEnergyHub" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>电-热-氢综合能源枢纽组件：耦合电功率母线平衡、电热泵-蓄热水箱热惯性动力学与 PEM 电解制氢质量流量。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-units:0.1.0"/>
+
+  <variableTypes name="hub-types">
+    <type name="PowerW"       unit="W"    default="0.0"/>
+    <type name="TempK"        unit="K"    default="320.0"/>
+    <type name="ThermCap"     unit="J/K"  default="4.2e6"/>
+    <type name="ThermCond"    unit="W/K"  default="120.0"/>
+    <type name="MassFlow"     unit="kg/s" default="0.0"/>
+    <type name="SpecHeating"  unit="J/kg" default="1.20e8"/>
+    <type name="Ratio"        unit="1"    default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="hub-models">
+    <modelType name="IntegratedHubPlant" discipline="systems" description="电-热-氢综合能源枢纽（光伏 + 电网 + 热泵蓄热 + PEM 制氢）">
+      <parameters>
+        <parameter name="P_pv"        type="PowerW"      default="120000.0" description="光伏发电功率 (W)"/>
+        <parameter name="P_load"      type="PowerW"      default="80000.0"  description="园区基础电负荷 (W)"/>
+        <parameter name="P_hp"        type="PowerW"      default="30000.0"  description="热泵耗电功率 (W)"/>
+        <parameter name="P_el"        type="PowerW"      default="50000.0"  description="PEM 电解槽耗电功率 (W)"/>
+        <parameter name="cop_hp"      type="Ratio"       default="3.5"      description="热泵制热性能系数"/>
+        <parameter name="Q_heat_load" type="PowerW"      default="95000.0"  description="园区供热负荷 (W)"/>
+        <parameter name="C_th"        type="ThermCap"    default="4.2e6"    description="蓄热水箱热容 (J/K)"/>
+        <parameter name="UA_tank"     type="ThermCond"   default="120.0"    description="水箱散热系数 (W/K)"/>
+        <parameter name="T_amb"       type="TempK"       default="293.15"   description="环境温度 20 C (K)"/>
+        <parameter name="eta_el"      type="Ratio"       default="0.68"     description="电解槽低位热值效率"/>
+        <parameter name="lhv_h2"      type="SpecHeating" default="1.20e8"   description="氢气低位热值 120 MJ/kg (J/kg)"/>
+      </parameters>
+      <variables>
+        <variable name="T_tank"   type="TempK"    role="state"     initial="323.15"   description="蓄热水箱温度 (K)"/>
+        <variable name="P_grid"   type="PowerW"   role="algebraic" initial="40000.0"  description="电网购电功率 (W)"/>
+        <variable name="Q_hp"     type="PowerW"   role="algebraic" initial="105000.0" description="热泵产热功率 (W)"/>
+        <variable name="m_h2"     type="MassFlow" role="algebraic" initial="2.83e-4"  description="氢气产量 (kg/s)"/>
+        <variable name="P_h2_lhv" type="PowerW"   role="algebraic" initial="34000.0"  description="氢气化学能功率 (W)"/>
+        <variable name="eta_hub"  type="Ratio"    role="algebraic" initial="1.0"      description="综合能源一次利用率"/>
+      </variables>
+      <equations>
+        <equation>P_grid + P_pv = P_load + P_hp + P_el</equation>
+        <equation>Q_hp = cop_hp * P_hp</equation>
+        <equation>C_th * Der(T_tank) = Q_hp - Q_heat_load - UA_tank * (T_tank - T_amb)</equation>
+        <equation>P_h2_lhv = eta_el * P_el</equation>
+        <equation>m_h2 * lhv_h2 = P_h2_lhv</equation>
+        <equation>eta_hub * (P_grid + P_pv) = P_load + Q_hp + P_h2_lhv</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

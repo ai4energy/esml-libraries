@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-grid-forming-microgrid" version="0.1.0">
+  <namespace>GridFormingMicrogrid</namespace>
+  <description>构网型虚拟同步机（VSG）微网并网动力学原型：虚拟惯量摇摆方程、阻尼下垂与联络线功率同步。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/grid-forming-microgrid.comp.esml"/>
+    <export path="scenarios/vsg-step-response.esml"/>
+  </exports>
+</package>

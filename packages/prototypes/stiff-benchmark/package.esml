@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-stiff-benchmark" version="0.1.0">
+  <namespace>StiffBenchmark</namespace>
+  <description>刚性动力学基准原型（Robertson 三组分刚性化学反应 DAE 基准，带质量守恒代数约束）。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/stiff-benchmark.comp.esml"/>
+    <export path="scenarios/robertson-stiff.esml"/>
+  </exports>
+</package>

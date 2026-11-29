@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="RobertsonStiffScenario" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>Robertson 刚性 DAE 基准可执行场景：验证刚性时间积分精度、总组分质量守恒与速率常数灵敏度。</description>
+  </metadata>
+
+  <use library="cn.ai4energy.esml:esml-stiff-benchmark:0.1.0"/>
+
+  <systems>
+    <system name="RobertsonBench">
+      <instances>
+        <instance name="rxn" type="RobertsonKinetics"/>
+      </instances>
+    </system>
+  </systems>
+
+  <computeTasks name="RobertsonTasks" target="RobertsonBench">
+    <task name="stiff_transient" kind="simulate">
+      <tspan from="0" to="40"/>
+      <solver steps="200"/>
+      <outputList>
+        <var name="rxn.y1"/>
+        <var name="rxn.y2"/>
+        <var name="rxn.y3"/>
+      </outputList>
+    </task>
+    <task name="k1_sensitivity" kind="sensitivity">
+      <tspan from="0" to="40"/>
+      <solver steps="80"/>
+      <perturb name="rxn.k1" fraction="0.05"/>
+      <outputList>
+        <var name="rxn.y1"/>
+        <var name="rxn.y3"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>
