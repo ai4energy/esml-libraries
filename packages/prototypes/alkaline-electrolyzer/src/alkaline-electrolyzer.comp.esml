@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Pure-SI Alkaline Water Electrolyzer (AWE) Ulleberg Polarization & Faraday Efficiency Model. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="AlkalineElectrolyzer" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>纯 SI 碱性电解水制氢槽（AWE）Ulleberg 极化曲线、法拉第效率与产氢能量平衡模型。</description>
+  </metadata>
+
+  <variableTypes name="awe-types">
+    <type name="UnitVoltage" unit="V" default="1.85"/>
+    <type name="UnitCurrent" unit="A" default="4000.0"/>
+    <type name="UnitCurrentDensity" unit="A/m^2" default="4000.0"/>
+    <type name="UnitArea" unit="m^2" default="1.0"/>
+    <type name="UnitAreaRes" unit="V*m^2/A" default="8.0e-5"/>
+    <type name="UnitAreaResTemp" unit="V*m^2/(A*K)" default="-1.0e-7"/>
+    <type name="UnitInvCurrDens" unit="m^2/A" default="0.02"/>
+    <type name="UnitCurrDensSq" unit="A^2/m^4" default="2.5e5"/>
+    <type name="UnitTemperature" unit="K" default="353.15"/>
+    <type name="UnitPower" unit="W" default="1.0e6"/>
+    <type name="UnitMassFlow" unit="kg/s" default="0.005"/>
+    <type name="UnitMolarMass" unit="kg/mol" default="0.002016"/>
+    <type name="UnitFaraday" unit="A*s/mol" default="96485.33212"/>
+    <type name="UnitHeatingValue" unit="J/kg" default="1.418e8"/>
+    <type name="Dimensionless" unit="1" default="0.98"/>
+  </variableTypes>
+
+  <modelTypes name="awe-models">
+    <modelType name="AlkalineElectrolyzerStack" discipline="chemical">
+      <description>碱性水电解槽（AWE）纯 SI 极化特性与法拉第效率模型：求解单池电压、电堆直流功率、氢气产率与 HHV 效率。</description>
+      <parameters>
+        <parameter name="nCells" type="Dimensionless" default="200.0"/>
+        <parameter name="aCell" type="UnitArea" default="1.0"/>
+        <parameter name="jCurr" type="UnitCurrentDensity" default="3500.0"/>
+        <parameter name="tStack" type="UnitTemperature" default="353.15"/>
+        <parameter name="tRef" type="UnitTemperature" default="298.15"/>
+        <parameter name="uRev" type="UnitVoltage" default="1.229"/>
+        <parameter name="r1" type="UnitAreaRes" default="8.05e-5"/>
+        <parameter name="r2" type="UnitAreaResTemp" default="-2.5e-7"/>
+        <parameter name="sAct" type="UnitVoltage" default="0.185"/>
+        <parameter name="tAct" type="UnitInvCurrDens" default="0.015"/>
+        <parameter name="f1Farad" type="UnitCurrDensSq" default="2.5e5"/>
+        <parameter name="f2Farad" type="Dimensionless" default="0.98"/>
+        <parameter name="mH2Mol" type="UnitMolarMass" default="0.002016"/>
+        <parameter name="fConst" type="UnitFaraday" default="96485.33212"/>
+        <parameter name="hhvH2" type="UnitHeatingValue" default="1.418e8"/>
+      </parameters>
+      <variables>
+        <variable name="uCell" type="UnitVoltage" initial="1.95"/>
+        <variable name="uStack" type="UnitVoltage" initial="390.0"/>
+        <variable name="iStack" type="UnitCurrent" initial="3500.0"/>
+        <variable name="pStackDC" type="UnitPower" initial="1.36e6"/>
+        <variable name="etaFaraday" type="Dimensionless" initial="0.96"/>
+        <variable name="mH2" type="UnitMassFlow" initial="0.007"/>
+        <variable name="etaHhv" type="Dimensionless" initial="0.72"/>
+      </variables>
+      <equations>
+        <equation>uCell = uRev + (r1 + r2 * (tStack - tRef)) * jCurr + sAct * ln(tAct * jCurr + 1.0)</equation>
+        <equation>uStack = nCells * uCell</equation>
+        <equation>iStack = jCurr * aCell</equation>
+        <equation>pStackDC = uStack * iStack</equation>
+        <equation>etaFaraday = f2Farad * (jCurr * jCurr) / (f1Farad + jCurr * jCurr)</equation>
+        <equation>mH2 = etaFaraday * nCells * iStack * mH2Mol / (2.0 * fConst)</equation>
+        <equation>etaHhv = mH2 * hhvH2 / pStackDC</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="awe-demo">
+    <system name="Demo" type="chemical" description="200 节 1 m^2 碱性电解槽（3500 A/m^2，80 C）极化电压与产氢效率示范系统">
+      <instances>
+        <instance name="awe" type="AlkalineElectrolyzerStack"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

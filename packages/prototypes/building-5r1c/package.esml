@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-building-5r1c" version="0.1.0">
+  <namespace>Building5r1c</namespace>
+  <description>纯 SI ISO 13790 建筑围护结构 5R1C 热网络开源示范包。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/building-5r1c.comp.esml"/>
+  </exports>
+</package>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Pure-SI ISO 13790 / EN 52016 5R1C Building Thermal Zone Network. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Building5r1c" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>纯 SI ISO 13790 建筑围护结构 5R1C 热网络模型：外窗传热、通风换气、内表面与热质节点耦合及室内负荷计算。</description>
+  </metadata>
+
+  <variableTypes name="b5r1c-types">
+    <type name="UnitTemperature" unit="K" default="293.15"/>
+    <type name="UnitThermalConductance" unit="W/K" default="200.0"/>
+    <type name="UnitPower" unit="W" default="1.0e4"/>
+  </variableTypes>
+
+  <modelTypes name="b5r1c-models">
+    <modelType name="BuildingZone5R1C" discipline="thermal">
+      <description>ISO 13790 5R1C 建筑热区稳态节点网络：联立室内空气 T_air、内表面 T_s 与蓄热体 T_m 三节点热平衡，求解供暖/供冷需求。</description>
+      <parameters>
+        <parameter name="tAirSet" type="UnitTemperature" default="293.15"/>
+        <parameter name="tOut" type="UnitTemperature" default="268.15"/>
+        <parameter name="hVe" type="UnitThermalConductance" default="180.0"/>
+        <parameter name="hTrW" type="UnitThermalConductance" default="140.0"/>
+        <parameter name="hTrIs" type="UnitThermalConductance" default="1200.0"/>
+        <parameter name="hTrMs" type="UnitThermalConductance" default="2500.0"/>
+        <parameter name="hTrEm" type="UnitThermalConductance" default="220.0"/>
+        <parameter name="phiIa" type="UnitPower" default="1200.0"/>
+        <parameter name="phiSt" type="UnitPower" default="1800.0"/>
+        <parameter name="phiM" type="UnitPower" default="1500.0"/>
+      </parameters>
+      <variables>
+        <variable name="tSurf" type="UnitTemperature" initial="291.0"/>
+        <variable name="tMass" type="UnitTemperature" initial="290.0"/>
+        <variable name="qHvac" type="UnitPower" initial="8.0e3"/>
+        <variable name="qLossTotal" type="UnitPower" initial="1.25e4"/>
+      </variables>
+      <equations>
+        <equation>hTrMs * (tSurf - tMass) + phiM = hTrEm * (tMass - tOut)</equation>
+        <equation>hTrIs * (tAirSet - tSurf) + phiSt = hTrW * (tSurf - tOut) + hTrMs * (tSurf - tMass)</equation>
+        <equation>qHvac + phiIa = hVe * (tAirSet - tOut) + hTrIs * (tAirSet - tSurf)</equation>
+        <equation>qLossTotal = hVe * (tAirSet - tOut) + hTrW * (tSurf - tOut) + hTrEm * (tMass - tOut)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="b5r1c-demo">
+    <system name="Demo" type="thermal" description="ISO 13790 5R1C 建筑热区冬季设计工况（-5 C 室外 / 20 C 室内）示范系统">
+      <instances>
+        <instance name="zone" type="BuildingZone5R1C"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

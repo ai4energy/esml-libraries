@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-alkaline-electrolyzer" version="0.1.0">
+  <namespace>AlkalineElectrolyzer</namespace>
+  <description>纯 SI 碱性电解水制氢槽（AWE）Ulleberg 极化曲线与法拉第效率开源示范包。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/alkaline-electrolyzer.comp.esml"/>
+  </exports>
+</package>

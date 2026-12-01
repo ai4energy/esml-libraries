@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-regenerative-rankine" version="0.1.0">
+  <namespace>RegenerativeRankine</namespace>
+  <description>纯 SI 单级抽汽回热朗肯循环（开式除氧器 + 真实 IAPWS-95 水蒸气物性）开源示范包。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/regenerative-rankine.comp.esml"/>
+  </exports>
+</package>
