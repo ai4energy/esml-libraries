@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package groupId="cn.ai4energy.esml" artifactId="esml-pwr-kinetics" version="0.1.0">
+  <namespace>PwrKinetics</namespace>
+  <description>纯 SI 压水堆单群缓发中子点堆动力学与热工负反馈动态仿真及灵敏度开源示范包。</description>
+  <license>MIT</license>
+  <dependencies>
+    <dependency coordinate="cn.ai4energy.esml:esml-units:0.1.0"/>
+  </dependencies>
+  <exports>
+    <export path="src/pwr-kinetics.comp.esml"/>
+  </exports>
+</package>

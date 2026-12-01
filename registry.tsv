@@ -31,3 +31,4 @@ cn.ai4energy.esml:esml-pipe-cv-prv-water:0.1.0	packages/prototypes/pipe-cv-prv-w
 cn.ai4energy.esml:esml-regenerative-rankine:0.1.0	packages/prototypes/regenerative-rankine/src/regenerative-rankine.comp.esml
 cn.ai4energy.esml:esml-alkaline-electrolyzer:0.1.0	packages/prototypes/alkaline-electrolyzer/src/alkaline-electrolyzer.comp.esml
 cn.ai4energy.esml:esml-building-5r1c:0.1.0	packages/prototypes/building-5r1c/src/building-5r1c.comp.esml
+cn.ai4energy.esml:esml-pwr-kinetics:0.1.0	packages/prototypes/pwr-kinetics/src/pwr-kinetics.comp.esml

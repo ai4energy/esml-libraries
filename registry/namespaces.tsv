@@ -32,3 +32,4 @@ PipeCvPrvWater	cn.ai4energy.esml	esml-pipe-cv-prv-water	reserved
 RegenerativeRankine	cn.ai4energy.esml	esml-regenerative-rankine	reserved
 AlkalineElectrolyzer	cn.ai4energy.esml	esml-alkaline-electrolyzer	reserved
 Building5r1c	cn.ai4energy.esml	esml-building-5r1c	reserved
+PwrKinetics	cn.ai4energy.esml	esml-pwr-kinetics	reserved

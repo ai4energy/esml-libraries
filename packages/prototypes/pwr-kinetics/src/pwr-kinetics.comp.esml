@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MIT License — Copyright (c) 2026 Ai4Energy -->
+<!-- Pure-SI PWR 1-Group Point Kinetics + Fuel/Coolant Thermal Feedback Dynamics + ComputeTasks. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PwrKinetics" version="0.1.0">
+  <metadata>
+    <author>Ai4Energy Contributors</author>
+    <license>MIT</license>
+    <description>纯 SI 压水堆单群缓发中子点堆动力学与燃料/冷却剂热工负反馈瞬态及灵敏度计算任务示范包。</description>
+  </metadata>
+
+  <variableTypes name="pwr-dyn-types">
+    <type name="UnitPower" unit="W" default="3.0e9"/>
+    <type name="UnitTemperature" unit="K" default="580.0"/>
+    <type name="UnitHeatCapacity" unit="J/K" default="2.5e7"/>
+    <type name="UnitThermalConductance" unit="W/K" default="1.0e7"/>
+    <type name="UnitTime" unit="s" default="0.001"/>
+    <type name="UnitRate" unit="1/s" default="0.08"/>
+    <type name="UnitReactivityCoeff" unit="1/K" default="-2.5e-5"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="pwr-dyn-models">
+    <modelType name="PWRPointKineticsThermal" discipline="nuclear">
+      <description>压水堆点堆中子动力学与燃料-冷却剂两节点动态热平衡耦合模型，包含多普勒与慢化剂温度负反馈。</description>
+      <parameters>
+        <parameter name="pRated" type="UnitPower" default="3.0e9"/>
+        <parameter name="betaEff" type="Dimensionless" default="0.0065"/>
+        <parameter name="genTime" type="UnitTime" default="0.001"/>
+        <parameter name="lambdaPre" type="UnitRate" default="0.08"/>
+        <parameter name="rhoExt" type="Dimensionless" default="0.0005"/>
+        <parameter name="alphaDoppler" type="UnitReactivityCoeff" default="-2.5e-5"/>
+        <parameter name="alphaMod" type="UnitReactivityCoeff" default="-2.0e-4"/>
+        <parameter name="cFuel" type="UnitHeatCapacity" default="2.5e7"/>
+        <parameter name="cCool" type="UnitHeatCapacity" default="8.0e7"/>
+        <parameter name="uaFuel" type="UnitThermalConductance" default="1.0e7"/>
+        <parameter name="uaSG" type="UnitThermalConductance" default="1.0e8"/>
+        <parameter name="tSec" type="UnitTemperature" default="550.0"/>
+        <parameter name="tFuelRef" type="UnitTemperature" default="880.0"/>
+        <parameter name="tCoolRef" type="UnitTemperature" default="580.0"/>
+      </parameters>
+      <variables>
+        <variable name="nRel" type="Dimensionless" role="state" initial="1.0"/>
+        <variable name="cRel" type="Dimensionless" role="state" initial="1.0"/>
+        <variable name="tFuel" type="UnitTemperature" role="state" initial="880.0"/>
+        <variable name="tCool" type="UnitTemperature" role="state" initial="580.0"/>
+        <variable name="rhoNet" type="Dimensionless" initial="0.0005"/>
+        <variable name="qCore" type="UnitPower" initial="3.0e9"/>
+      </variables>
+      <equations>
+        <equation>rhoNet = rhoExt + alphaDoppler * (tFuel - tFuelRef) + alphaMod * (tCool - tCoolRef)</equation>
+        <equation>qCore = pRated * nRel</equation>
+        <equation>Der(nRel) = ((rhoNet - betaEff) / genTime) * nRel + (betaEff / genTime) * cRel</equation>
+        <equation>Der(cRel) = lambdaPre * (nRel - cRel)</equation>
+        <equation>cFuel * Der(tFuel) = qCore - uaFuel * (tFuel - tCool)</equation>
+        <equation>cCool * Der(tCool) = uaFuel * (tFuel - tCool) - uaSG * (tCool - tSec)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="pwr-dyn-demo">
+    <system name="Demo" type="nuclear" description="压水堆正反应性阶跃（+50 pcm）负反馈自稳动态与灵敏度示范系统">
+      <instances>
+        <instance name="pwr" type="PWRPointKineticsThermal"/>
+      </instances>
+      <schedule><sequence><continueFor time="60.0"/></sequence></schedule>
+    </system>
+  </systems>
+
+  <computeTasks name="PWRDynamicsTasks" target="Demo">
+    <task name="reactivity_step_sim" kind="simulate">
+      <tspan from="0" to="60"/>
+      <solver steps="120"/>
+      <outputList>
+        <var name="pwr.nRel"/>
+        <var name="pwr.tFuel"/>
+        <var name="pwr.tCool"/>
+      </outputList>
+    </task>
+    <task name="doppler_sensitivity" kind="sensitivity">
+      <tspan from="0" to="60"/>
+      <solver steps="60"/>
+      <perturb name="pwr.alphaDoppler" fraction="0.10"/>
+      <outputList>
+        <var name="pwr.nRel"/>
+        <var name="pwr.tFuel"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>

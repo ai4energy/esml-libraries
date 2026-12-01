@@ -32,3 +32,4 @@ cn.ai4energy.esml	esml-pipe-cv-prv-water	0.1.0	PipeCvPrvWater	packages/prototype
 cn.ai4energy.esml	esml-regenerative-rankine	0.1.0	RegenerativeRankine	packages/prototypes/regenerative-rankine	local	-	1cc05fbe0744431ad3ea6008bf8f99ccf1f968f5b61b5048d74334fcb6f7c8e1	stable	MIT	cn.ai4energy.esml:esml-units:0.1.0	-
 cn.ai4energy.esml	esml-alkaline-electrolyzer	0.1.0	AlkalineElectrolyzer	packages/prototypes/alkaline-electrolyzer	local	-	c634ac360a07525e6d93834fbc95e6b946d81868a1d82db0fd02c4f2a6929d29	stable	MIT	cn.ai4energy.esml:esml-units:0.1.0	-
 cn.ai4energy.esml	esml-building-5r1c	0.1.0	Building5r1c	packages/prototypes/building-5r1c	local	-	ad1d0d3b6ecf07e2029333aa9ce146015602b6429aa319f042cc21cf96ff46f4	stable	MIT	cn.ai4energy.esml:esml-units:0.1.0	-
+cn.ai4energy.esml	esml-pwr-kinetics	0.1.0	PwrKinetics	packages/prototypes/pwr-kinetics	local	-	a8143d8bef01e0ff3037f50f5e7e53c9b93dd2455ea465ea0ee47939c0ee751c	stable	MIT	cn.ai4energy.esml:esml-units:0.1.0	-
