@@ -1,0 +1,294 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Deaerator —— 除氧器(加热给水并脱氧;Utilities 域 4-var 端口)（除氧器）· ESML 域库实现
+     （独立目录 examples/steam-gas-equipment/，canonical camelCase，2026-09-29，
+     新 units 口径 ADR-0005 §2：带单位声明的值一律按相干 SI 存取
+     v_SI = v·scale + offset；复合单位名一律不重声明、按名字查表；
+     本文件数值口径 = SI，webhelp 原单位（bar、%、°C、GJ/t、t/h）仅注释对照）。
+     权威定义: 源库文档(版本见台账 provenance)
+        源库 Utilities/Deaerator/
+        {Deaerator,Ports,Specifications,Variables}.htm
+        —— **无 Key equations 页**（Utilities 域通例）⇒ 按 Overview/Ports/
+        Specifications/Variables 语义 + 守恒实现**功能核心极小 pass**。
+     注：与 power/Deareator 同源（同名异址，Power 域的用 MaterialStream
+     口带组分 w[i]，本 Utilities 件用 SteamStream 4-var 口 F/p/T/h）——
+     webhelp 的 Overview 描述、vent 分数定义一致；本 pass 走 Utilities 域
+     的 SteamStream 端口束（不带 w 组分，O2/不凝气不建模 = A6''）。
+
+     构件语义（Overview 原文）：The Deaerator model is used to heat boiler
+     feed water and remove traces of oxygen and other non-condensable gases.
+     Part of the inlet steam is condensed as it mixes with the feed water,
+     and the rest carries the oxygen and other non-condensable gases that are
+     removed from the feed water. The two outlets (vent and feed water) are
+     assumed to be in equilibrium with each other.
+     Ports 原文：1 inlet_steam | SteamStream | Inlet；
+                 2 inlet_water | SteamStream | Inlet；
+                 3 outlet_water | SteamStream | Outlet。
+     Specifications 原文：Deaerator pressure | bar | The vessel pressure；
+                 Vent ratio | % | The percentage of steam which is vented to
+                 the atmosphere。
+     Variables 原文：T、p、dp、Unit_ON、h_in（Steam inlet enthalpy, GJ/t）、
+                 h_out（Outlet enthalpy, GJ/t）、h_wat（Feedwater inlet enthalpy,
+                 GJ/t）、F_v（Vent mass flow rate, t/h）。
+
+     极小 pass 口径（webhelp 无公式页 ⇒ 守恒 + 规格语义 + 假设，逐条登记）：
+       * vent（释出到大气）= ventFrac·Fsteam（按规格 Vent ratio）：
+         (1) F_v = ventFrac * InletSteam.F
+         vent 蒸汽的焓带走到大气，不计入 outlet_water 能量衡算。
+       * 蒸汽入口线性物性（T 由构件定 ⇒ 上游源只规格 F/p/h）：
+         (2) InletSteam.T = Tref + InletSteam.h / cp_steam   蒸汽线性物性
+         (3) InletWater.T = Tref + InletWater.h / c_p_w     给水线性物性
+       * 出口规格（vessel pressure pset），h 由能量衡算定：
+         (4) OutletWater.p = pset
+         (5) OutletWater.F = InletWater.F + (1 - ventFrac) * InletSteam.F
+              质量衡算（蒸汽未释出部分冷凝入给水）
+         (6) OutletWater.F * OutletWater.h
+              = InletWater.F * InletWater.h + (1 - ventFrac) * InletSteam.F * InletSteam.h
+              能量衡算（vent 部分焓带走到大气）
+         (7) OutletWater.T = Tref + OutletWater.h / c_p_w    出口线性物性
+         (8) 【假设 A1：双出口同 p】  vent 流出口 = outlet_water 同压
+              实际模型 vent 排大气 ⇒ p_v ≈ atmospheric，但 webhelp 释义
+              "in equilibrium with each other" ⇒ 两出口同 p = pset（登记）。
+       * 内部变量：F_v、h_in、h_out、h_wat、dp 报表量、Unit_ON 不建模
+         （webhelp 显式 Unit_ON 未在 Specifications 给出 ⇒ 缺口登记）。
+     命名（webhelp snake_case → canonical camelCase）：
+        inlet_steam → InletSteam，inlet_water → InletWater，outlet_water → OutletWater；
+        规格 Vent ratio → ventFrac。
+     物性口径（ADR-40）：
+        蒸汽 h = h_g0 + cp_steam·(T − T_g0)，h_g0=2676 kJ/kg @ T_g0=100°C, cp_steam=2 kJ/(kg·K)
+        给水 h = c_p_w·(T − Tref)，c_p_w=4.18 kJ/(kg·K), Tref=273.15 K
+
+     缺口登记（OBSERVATIONS §2）：
+        1. Unit_ON（webhelp Variables 列出但 Specifications 未给规格）= 缺口
+           （本 pass 不建模 switch on/off，恒通）。
+        2. vent 出口（webhelp Overview 描述 vent 蒸汽带走 O2，但 Ports 只列
+           1 outlet = outlet_water）⇒ vent 蒸汽在 Ports 上一律忽略，仅
+           衡算中扣除能量；建 vent 端口 = 缺口。
+        3. bleedMode=1 档（"Determined from steam flow" ⇒ 需 O2/不凝气
+           去除衡算闭方程，webhelp 未发布）= 缺口，本 pass 仅给 0 档
+           （"Specified here"，ventFrac 参数）。
+        4. O2/不凝气组分变量 = 物性包缺口（同 Duct_burner §9）。
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Deaerator" version="0.1"
+       coordinate="cn.ai4energy.esml.thermal:deaerator:0.1">
+  <units name="deaerator-units">
+    <unitsBase>
+      <unit name="kg" base="kg"     scale="1" offset="0"/>
+      <unit name="s"  base="s"     scale="1" offset="0"/>
+      <unit name="K"  base="K" scale="1" offset="0"/>
+    </unitsBase>
+  </units>
+
+    <variableTypes name="deaerator-types">
+      <type name="real"     unit="1"     default="0.0"/>
+      <type name="MASSFLOW" unit="kg/s"  default="0.0"/>
+      <type name="PRESSURE" unit="bar"   default="0.0"/>
+      <type name="MASSENTH" unit="kJ/kg" default="0.0"/>
+      <type name="TEMP"     unit="K"     default="0.0"/>
+      <type name="CP"       unit="kJ/kg/K" default="0.0"/>
+      <!-- Phase 4 batch F (refactor/units4): deaerator 1 type="real" → declared type.
+           ② 量纲无关 / vent 释出分数 → DIM_RATIO（unit="1"·无量纲分数）。
+           复合单位（kg/s、bar、kJ/kg、K、kJ/kg/K）按引擎 resolve 走（铁律 b）· 不重声明。 -->
+      <type name="DIM_RATIO" unit="1" default="0.0" description="无量纲比值/分数"/>
+    </variableTypes>
+
+  <portTypes name="deaerator-ports">
+    <portType name="SteamStream" connectorFamily="steam-stream">
+      <variables>
+        <portVariable name="F" type="MASSFLOW" portRole="flow" initial="1.0"/>
+        <portVariable name="p" type="PRESSURE" portRole="potential" initial="5.0"/>
+        <portVariable name="T" type="TEMP" portRole="stream"     initial="373.15"/>
+        <portVariable name="h" type="MASSENTH" portRole="stream" initial="418.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="deaerator-models">
+
+    <!-- ═══ SourceSteamSpec ═══ demo-only：F/p/h 规格蒸汽源（T 由下游
+         Deaerator 入口线性物性导出，避免冗余约束） -->
+    <modelType name="SourceSteamSpec">
+      <annotation>
+        <icon src="symbol:fluid/source-material" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Outlet" side="right" offset="0.50"/>
+      </annotation>
+      <description>Demo-only：F/p/h 规格蒸汽源（T 由下游 Deaerator 入口线性物性导出）。</description>
+      <parameters>
+        <parameter name="Fset" type="MASSFLOW"  default="1.0"/>
+        <parameter name="pset" type="PRESSURE"  default="5.0"/>
+        <parameter name="hset" type="MASSENTH"  default="2876.0"/>
+      </parameters>
+      <ports><port name="Outlet" portType="SteamStream"/></ports>
+      <equations>
+        <equation>Outlet.F = Fset</equation>
+        <equation>Outlet.p = pset</equation>
+        <equation>Outlet.h = hset</equation>
+      </equations>
+    </modelType>
+
+    <!-- ═══ SourceWaterSpec ═══ demo-only：F/p/h 规格给水源 -->
+    <modelType name="SourceWaterSpec">
+      <annotation>
+        <icon src="symbol:fluid/source-material" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Outlet" side="right" offset="0.50"/>
+      </annotation>
+      <description>Demo-only：F/p/h 规格给水源（T 由下游 Deaerator 入口线性物性导出）。</description>
+      <parameters>
+        <parameter name="Fset" type="MASSFLOW"  default="10.0"/>
+        <parameter name="pset" type="PRESSURE"  default="6.0"/>
+        <parameter name="hset" type="MASSENTH"  default="167.2"/>
+      </parameters>
+      <ports><port name="Outlet" portType="SteamStream"/></ports>
+      <equations>
+        <equation>Outlet.F = Fset</equation>
+        <equation>Outlet.p = pset</equation>
+        <equation>Outlet.h = hset</equation>
+      </equations>
+    </modelType>
+
+    <!-- ═══ SinkWater ═══ demo-only：脱氧给水汇 -->
+    <modelType name="SinkWater">
+      <annotation>
+        <icon src="symbol:fluid/sink-material" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Inlet" side="left" offset="0.50"/>
+      </annotation>
+      <description>Demo-only：脱氧给水汇（无方程）。</description>
+      <ports><port name="Inlet" portType="SteamStream"/></ports>
+      <equations></equations>
+    </modelType>
+
+    <!-- Deaerator — —— 除氧器（SteamStream 端口） -->
+    <modelType name="Deaerator">
+      <annotation>
+        <icon src="symbol:thermal/deaerator" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="InletSteam" side="left" offset="0.25"/>
+        <port name="InletWater" side="left" offset="0.75"/>
+        <port name="OutletWater" side="right" offset="0.50"/>
+      </annotation>
+      <description>除氧器（SteamStream 端口；vent 分数 + 质量/能量衡算 + 双出口同 p A1；Unit_ON/vent 端口/bleedMode=1/O2 组分=缺口 OBSERVATIONS §2）。</description>
+      <parameters>
+        <parameter name="pset"     type="PRESSURE" default="5.0"/>
+        <parameter name="ventFrac" type="DIM_RATIO"     default="0.05"/>
+        <parameter name="c_p_w"    type="CP"       default="4.18"/>
+        <parameter name="cp_steam" type="CP"       default="2.0"/>
+        <parameter name="h_g0"     type="MASSENTH" default="2676.0"/>
+        <parameter name="T_g0"     type="TEMP"     default="373.15"/>
+        <parameter name="Tref"     type="TEMP"     default="273.15"/>
+      </parameters>
+      <variables>
+        <variable name="F_v"   type="MASSFLOW" initial="0.05"/>
+        <variable name="h_in"  type="MASSENTH" initial="2876.0"/>
+        <variable name="h_out" type="MASSENTH" initial="500.0"/>
+        <variable name="h_wat" type="MASSENTH" initial="167.2"/>
+        <variable name="dp"    type="PRESSURE" initial="0.0"/>
+      </variables>
+      <ports>
+        <port name="InletSteam"  portType="SteamStream"/>
+        <port name="InletWater"  portType="SteamStream"/>
+        <port name="OutletWater" portType="SteamStream"/>
+      </ports>
+      <equations>
+        <!-- (1) vent 释出流量（按规格 Vent ratio） -->
+        <equation>F_v = ventFrac * InletSteam.F</equation>
+        <!-- (2)(3) 双入口线性物性（T 由 h 导出） -->
+        <equation>InletSteam.T = T_g0 + (InletSteam.h - h_g0) / cp_steam</equation>
+        <equation>InletWater.T = Tref + InletWater.h / c_p_w</equation>
+        <!-- (4) 出口规格 pset（vessel pressure） -->
+        <equation>OutletWater.p = pset</equation>
+        <!-- (5) 质量衡算（vent 部分不计入出口） -->
+        <equation>OutletWater.F = InletWater.F + (1 - ventFrac) * InletSteam.F</equation>
+        <!-- (6) 能量衡算（vent 部分焓带走到大气） -->
+        <equation>OutletWater.F * OutletWater.h = InletWater.F * InletWater.h + (1 - ventFrac) * InletSteam.F * InletSteam.h</equation>
+        <!-- (7) 出口线性物性 -->
+        <equation>OutletWater.T = Tref + OutletWater.h / c_p_w</equation>
+        <!-- 报表量 -->
+        <equation>h_in = InletSteam.h</equation>
+        <equation>h_out = OutletWater.h</equation>
+        <equation>h_wat = InletWater.h</equation>
+        <equation>dp = InletSteam.p - OutletWater.p</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <!-- ═══ Demo 1：DemoDeaeratorVent5 —— ventFrac=5% ═══
+         规格（SI 声明单位值；物性 c_p_w=4.18 kJ/(kg·K)：
+           蒸汽源（开口）：p=5 bar, h=2876 kJ/kg（T=200°C 自洽）
+           水源（开口）：p=6 bar, h=167.2 kJ/kg（T=40°C 自洽）
+           除氧器：pset=5 bar, ventFrac=0.05, 给水入口流量由蒸汽 Demand 平衡定
+         拓扑：SrcSteam ─► D.InletSteam；SrcWater ─► D.InletWater；
+               D.OutletWater ─► SnkWater
+         注：本 Demo 不让"开口源"也规格 F，引入 Demand_steam 平衡入口流量
+         ⇒ 改动为：蒸汽源 spec F + ventFrac + pset 即可求 outlet。
+         改用 SourceSteamSpec 显式规格 F。 -->
+    <system name="DemoDeaeratorVent5">
+      <instances>
+        <instance name="SrcSteam" type="SourceSteamSpec"/>
+        <instance name="SrcWater" type="SourceWaterSpec"/>
+        <instance name="D"        type="Deaerator"/>
+        <instance name="Snk"      type="SinkWater"/>
+      </instances>
+      <connections>
+        <connection from="SrcSteam.Outlet" to="D.InletSteam"/>
+        <connection from="SrcWater.Outlet" to="D.InletWater"/>
+        <connection from="D.OutletWater"   to="Snk.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="SrcSteam">
+          <set path="Fset" value="1.0"/>
+          <set path="pset" value="5.0"/>
+          <set path="hset" value="2876.0"/>
+        </scope>
+        <scope instance="SrcWater">
+          <set path="Fset" value="10.0"/>
+          <set path="pset" value="6.0"/>
+          <set path="hset" value="167.2"/>
+        </scope>
+        <scope instance="D">
+          <set path="pset"     value="5.0"/>
+          <set path="ventFrac" value="0.05"/>
+        </scope>
+      </sets>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+
+    <!-- ═══ Demo 2：DemoDeaeratorVent20 —— ventFrac=20% ═══
+         同 Demo 1 规格，仅 ventFrac=0.20。验证 vent 分数对出口的影响。 -->
+    <system name="DemoDeaeratorVent20">
+      <instances>
+        <instance name="SrcSteam" type="SourceSteamSpec"/>
+        <instance name="SrcWater" type="SourceWaterSpec"/>
+        <instance name="D"        type="Deaerator"/>
+        <instance name="Snk"      type="SinkWater"/>
+      </instances>
+      <connections>
+        <connection from="SrcSteam.Outlet" to="D.InletSteam"/>
+        <connection from="SrcWater.Outlet" to="D.InletWater"/>
+        <connection from="D.OutletWater"   to="Snk.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="SrcSteam">
+          <set path="Fset" value="1.0"/>
+          <set path="pset" value="5.0"/>
+          <set path="hset" value="2876.0"/>
+        </scope>
+        <scope instance="SrcWater">
+          <set path="Fset" value="10.0"/>
+          <set path="pset" value="6.0"/>
+          <set path="hset" value="167.2"/>
+        </scope>
+        <scope instance="D">
+          <set path="pset"     value="5.0"/>
+          <set path="ventFrac" value="0.20"/>
+        </scope>
+      </sets>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

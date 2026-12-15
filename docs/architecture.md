@@ -37,15 +37,14 @@ cn.ai4energy.esml:esml-thermal:0.1.0
 
 ### 2.3 包层
 
-每个包按层级落在 `packages/{core,domains,systems,prototypes}/<name>/` 目录中：
+每个学科库落在 `00-core/` .. `10-multi-energy/` 规范目录中（见根目录 `modules.json` 与 `registry.tsv`）：
 
 ```text
-packages/domains/thermal/
-  package.esml          元数据：坐标、命名空间、依赖、导出
-  README.md
-  src/*.comp.esml       模型类型
-  scenarios/            可运行场景（原型包/示例，可选）
-  tests/                包内判据（可选）
+02-thermal-power/
+  library.toml          模块声明（tier = "open_standard"）
+  DOMAIN_MANIFEST.json  域资产清单与端口契约
+  components/*.esml     标准组件模型
+  cycles/*.esml         可运行经典循环与教学算例
 ```
 
 `package.esml` 的根是 `<package>`，与模型文档的 `<esml>` 根分开；工具按根元素识别，不混用。

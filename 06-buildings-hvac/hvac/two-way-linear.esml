@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="TwoWayLinear">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="USG" base="m^3" scale="0.003785411784"/>
+      <unit name="psi" base="Pa" scale="6894.757293168"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        <type name="MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="PressureDifference" unit="Pa" default="0.0"/><type name="BuildingHVAC_Fluid_Types_CvTypes" unit="1" default="0.0"/>
+        <type name="Medium_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Interfaces_RealOutput" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Types_Init" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Area" unit="m2" default="0.0"/>
+        <type name="Standard_Units_SI_Density" unit="kg/m3" default="0.0"/>
+        <type name="Standard_Units_SI_DynamicViscosity" unit="Pa*s" default="0.0"/>
+        <type name="Standard_Units_SI_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Standard_Units_SI_PressureDifference" unit="Pa" default="0.0"/>
+        <type name="Standard_Units_SI_Time" unit="s" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Real" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+  <type name="UnitValveKvSI" unit="kg/(s*Pa^(1/2))" default="0.0"/>
+  <type name="UnitValveFlowCoeffFixed" unit="(kg*m)^(1/2)" default="0.0"/>
+  <type name="UnitValveKvMetric" unit="m^3/(h*bar^(1/2))" default="0.0"/>
+  <type name="UnitValveCvUS" unit="USG/(min*psi^(1/2))" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Real"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Standard_Blocks_Interfaces_RealInput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Interfaces_RealOutput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Nonlinear_SlewRateLimiter"><variables><portVariable name="output" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_a"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_b"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Units_SI_MassFlowRate"><variables><portVariable name="flow" portRole="flow" type="MassFlowRate"/></variables></portType>
+    <portType name="Standard_Units_SI_PressureDifference"><variables><portVariable name="p" portRole="flow" type="PressureDifference"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="TwoWayLinear" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="port_a" side="left" offset="0.12"/>
+      <port name="m_flow" side="left" offset="0.38"/>
+      <port name="y_internal" side="left" offset="0.62"/>
+      <port name="kVal" side="left" offset="0.88"/>
+      <port name="y" side="right" offset="0.10"/>
+      <port name="port_b" side="right" offset="0.30"/>
+      <port name="dp" side="right" offset="0.50"/>
+      <port name="actPos" side="right" offset="0.70"/>
+      <port name="k" side="right" offset="0.90"/>
+    </annotation>
+  <ports>
+    <port name="port_a" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="m_flow" portType="Standard_Units_SI_MassFlowRate" size="1" description="Standard.Units.SI.MassFlowRate"/>
+    <port name="dp" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="y" portType="Standard_Blocks_Interfaces_RealInput" size="1" description="Standard.Blocks.Interfaces.RealInput"/>
+    <port name="y_internal" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="actPos" portType="Standard_Blocks_Nonlinear_SlewRateLimiter" size="1" description="Standard.Blocks.Nonlinear.SlewRateLimiter"/>
+    <port name="kVal" portType="Real" size="1" description="Real"/>
+    <port name="k" portType="Real" size="1" description="Real"/>
+  </ports>
+  <parameters>
+    <parameter name="allowFlowReversal" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal"/>
+    <parameter name="m_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m_flow_small" type="Standard_Units_SI_MassFlowRate" default="1E-4*abs(
+    m_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="show_T" type="Boolean" default="false" description="= true, if actual temperature at port is computed"/>
+    <parameter name="from_dp" type="Boolean" default="false" description="= true, use m_flow = f(dp) else dp = f(m_flow)"/>
+    <parameter name="n" type="Dimensionless" default="2" description="Flow exponent, n=1 for laminar, n=2 for turbulent"/>
+    <parameter name="dp_nominal" type="Standard_Units_SI_PressureDifference" default="" description="Pressure drop at nominal mass flow rate"/>
+    <parameter name="linearized" type="Boolean" default="false" description="= true, use linear relation between m_flow and dp for any flow rate"/>
+    <parameter name="m_flow_turbulent" type="Standard_Units_SI_MassFlowRate" default="" description="Turbulent flow if |m_flow| &gt;= m_flow_turbulent"/>
+    <parameter name="sta_default" type="Medium_ThermodynamicState" default="Medium.setState_pTX(T=Medium.T_default, p=Medium.p_default, X=Medium.X_default)" description=""/>
+    <parameter name="eta_default" type="Standard_Units_SI_DynamicViscosity" default="Medium.dynamicViscosity(sta_default)" description="Dynamic viscosity, used to compute transition to turbulent flow regime"/>
+    <parameter name="CvData" type="BuildingHVAC_Fluid_Types_CvTypes" default="BuildingHVAC.Fluid.Types.CvTypes.OpPoint" description="Selection of flow coefficient"/>
+    <parameter name="Kv" type="UnitValveKvMetric" default="" description="Kv (metric) flow coefficient [m3/h/(bar)^(1/2)]"/>
+    <parameter name="Cv" type="UnitValveCvUS" default="" description="Cv (US) flow coefficient [USG/min/(psi)^(1/2)]"/>
+    <parameter name="Av" type="Standard_Units_SI_Area" default="" description="Av (metric) flow coefficient"/>
+    <parameter name="deltaM" type="Dimensionless" default="0.02" description="Fraction of nominal flow rate where linearization starts, if y=1"/>
+    <parameter name="dpValve_nominal" type="Standard_Units_SI_PressureDifference" default="" description="Nominal pressure drop of fully open valve, used if CvData=BuildingHVAC.Fluid.Types.CvTypes.OpPoint"/>
+    <parameter name="rhoStd" type="Standard_Units_SI_Density" default="" description="Inlet density for which valve coefficients are defined"/>
+    <parameter name="Kv_SI" type="UnitValveKvSI" default="" description="Flow coefficient for fully open valve in SI units, Kv=m_flow/sqrt(dp) [kg/s/(Pa)^(1/2)]"/>
+    <parameter name="use_strokeTime" type="Boolean" default="true" description="Set to true to continuously open and close valve using strokeTime"/>
+    <parameter name="strokeTime" type="Standard_Units_SI_Time" default="120" description="Time needed to fully open or close actuator"/>
+    <parameter name="init" type="Standard_Blocks_Types_Init" default="Standard.Blocks.Types.Init.InitialOutput" description="Type of initialization (no init/steady state/initial state/initial output)"/>
+    <parameter name="y_start" type="Dimensionless" default="1" description="Initial position of actuator"/>
+    <parameter name="casePreInd" type="Boolean" default="false" description="In case of PressureIndependent the model I/O is modified"/>
+    <parameter name="dpFixed_nominal" type="Standard_Units_SI_PressureDifference" default="0" description="Pressure drop of pipe and other resistances that are in series"/>
+    <parameter name="l" type="Dimensionless" default="0.0001" description="Valve leakage, l=Kv(y=0)/Kv(y=1)"/>
+    <parameter name="kFixed" type="UnitValveFlowCoeffFixed" default="" description="Flow coefficient of fixed resistance that may be in series with valve, k=m_flow/sqrt(dp), with unit=(kg.m)^(1/2)."/>
+  </parameters>
+  <variables>
+    <variable name="sta_a" type="Medium_ThermodynamicState" default="" description="Medium properties in port_a"/>
+    <variable name="sta_b" type="Medium_ThermodynamicState" default="" description="Medium properties in port_b"/>
+    <variable name="CvData" type="Real" default="= BuildingHVAC.Fluid.Types.CvTypes.Kv then
+    Kv_SI =           Kv*rhoStd/3600/sqrt(1E5)" description="Unit conversion m3/(h*sqrt(bar)) to kg/(s*sqrt(Pa))"/>
+    <variable name="y_actual" type="Standard_Blocks_Interfaces_RealOutput" default="" description="Actual actuator position"/>
+    <variable name="k" type="Real" default="kVal" description=""/>
+    <variable name="dp" type="Real" default="homotopy(actual=BuildingHVAC.Fluid.BaseClasses.FlowModels.basicFlowFunction_m_flow(m_flow=m_flow, k=k,
+                                m_flow_turbulent=m_flow_turbulent),
+                                simplified=dp_nominal_pos*m_flow/m_flow_nominal_pos)" description=""/>
+  </variables>
+  <equations>
+    <equation>dpValve_nominal = (m_flow_nominal/Kv_SI)^2</equation>
+    <equation>kVal = phi*Kv_SI</equation>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

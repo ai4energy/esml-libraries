@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Retired D4-placeholder-else debt -> Canonical 3-group nuclear fission-product decay heat DAE model.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="NuclearDecayHeat" version="1.0.0">
+  <units name="decay-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="1/s" base="1/s" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="decay-types">
+    <type name="Power" unit="W" default="1.0e8"/>
+    <type name="DecayConst" unit="1/s" default="0.01"/>
+    <type name="Dimensionless" unit="1" default="0.02"/>
+  </variableTypes>
+
+  <modelTypes name="decay-models">
+    <modelType name="NuclearDecayHeat" discipline="nuclear" description="Three-group delayed fission-product nuclear decay heat precursor dynamics and steady-state equilibrium.">
+      <annotation>
+        <icon src="symbol:nuclear/reactor-core" w="100" h="60"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="pFission" type="Power" default="3.0e9" description="Reactor thermal fission power baseline (W)"/>
+        <parameter name="fGroup1" type="Dimensionless" default="0.024" description="Short-lived decay heat group yield fraction"/>
+        <parameter name="fGroup2" type="Dimensionless" default="0.021" description="Medium-lived decay heat group yield fraction"/>
+        <parameter name="fGroup3" type="Dimensionless" default="0.015" description="Long-lived decay heat group yield fraction"/>
+        <parameter name="lam1" type="DecayConst" default="0.085" description="Group-1 decay constant (1/s)"/>
+        <parameter name="lam2" type="DecayConst" default="0.0042" description="Group-2 decay constant (1/s)"/>
+        <parameter name="lam3" type="DecayConst" default="0.00025" description="Group-3 decay constant (1/s)"/>
+      </parameters>
+      <variables>
+        <variable name="pGroup1" type="Power" role="state" initial="7.2e7" description="Decay heat contribution from group 1 (W)"/>
+        <variable name="pGroup2" type="Power" role="state" initial="6.3e7" description="Decay heat contribution from group 2 (W)"/>
+        <variable name="pGroup3" type="Power" role="state" initial="4.5e7" description="Decay heat contribution from group 3 (W)"/>
+        <variable name="pDecayTot" type="Power" role="algebraic" initial="1.80e8" description="Total fission-product decay thermal power (W)"/>
+        <variable name="decayFrac" type="Dimensionless" role="algebraic" initial="0.06" description="Decay heat fraction relative to fission power"/>
+      </variables>
+      <equations>
+        <equation>Der(pGroup1) = lam1 * (fGroup1 * pFission - pGroup1)</equation>
+        <equation>Der(pGroup2) = lam2 * (fGroup2 * pFission - pGroup2)</equation>
+        <equation>Der(pGroup3) = lam3 * (fGroup3 * pFission - pGroup3)</equation>
+        <equation>(pDecayTot - (pGroup1 + pGroup2 + pGroup3)) / 1.0e6 = 0.0</equation>
+        <equation>decayFrac = pDecayTot / pFission</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="ReactorDecayHeatSystem">
+      <instances>
+        <instance name="decay" type="NuclearDecayHeat"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="WaterJunction" version="1.0.0">
+
+  <units name="water-junction-units">
+    <unitsBase><unit name="s" base="T" scale="1" offset="0"/>
+      <unit name="kg" base="M" scale="1" offset="0"/>
+      <unit name="m" base="L" scale="1" offset="0"/>
+    <unit name="L/s" base="m^3/s" scale="1000" offset="0"/>
+        <unit name="mg/L" base="kg/m^3" scale="1" offset="0"/>
+        <unit name="ug/L" base="mg/m^3" scale="0.001" offset="0"/>
+      </unitsBase></units>
+  <variableTypes name="junction-types">
+    <typesGeneric><type name="head" unit="m" default="0.0"/>
+      <type name="flow" unit="L/s" default="0.0"/>
+      <type name="demand" unit="L/s" default="0.0"/>
+      <type name="chlorine_concentration" unit="mg/L" default="0.0"/>
+      <type name="water_age" unit="s" default="0.0"/>
+      <type name="thm_concentration" unit="ug/L" default="0.0"/>
+    </typesGeneric></variableTypes>
+  <portTypes name="junction-port-types">
+    <portType name="HydraulicPort" connectorFamily="hydraulic">
+      <variables>
+        <portVariable name="Q" type="flow" portRole="flow"/>
+        <portVariable name="H" type="head" portRole="potential"/>
+      </variables>
+    </portType>
+    <portType name="WaterQualityPort" connectorFamily="water-quality">
+      <variables>
+        <portVariable portRole="stream" name="chlorine" type="chlorine_concentration"/>
+        <portVariable portRole="stream" name="age" type="water_age"/>
+        <portVariable portRole="stream" name="thm" type="thm_concentration"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="water-junction-components">
+    <modelType name="Junction" discipline="hydraulic" description="Flow junction with nodal mass balance.">
+      <annotation>
+        <icon src="symbol:water/junction" w="60" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="50" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.25"/>
+        <port name="quality_in" side="left" offset="0.75"/>
+        <port name="out" side="right" offset="0.25"/>
+        <port name="quality_out" side="right" offset="0.75"/>
+      </annotation>
+      <ports>
+        <port name="in" portType="HydraulicPort" category="inlet"/>
+        <port name="out" portType="HydraulicPort" category="outlet"/>
+        <port name="quality_in" portType="WaterQualityPort" category="inlet"/>
+        <port name="quality_out" portType="WaterQualityPort" category="outlet"/>
+      </ports>
+      <parameters>
+        <parameter name="elevation" type="head" default="0.0" description="Node elevation."/>
+        <parameter name="demand" type="demand" default="0.0" description="Outflow demand."/>
+        <parameter name="chlorine" type="chlorine_concentration" default="0.0" description="Initial chlorine."/>
+        <parameter name="age" type="water_age" default="0.0" description="Initial age."/>
+        <parameter name="thm" type="thm_concentration" default="0.0" description="Initial THM."/>
+      </parameters>
+      <variables>
+        <variable name="H" type="head" initial="100.0" role="algebraic" description="Hydraulic head."/>
+        <variable name="Q_net" type="flow" initial="0.0" role="algebraic" description="Nodal net flow."/>
+        <variable name="P" type="head" initial="0.0" role="algebraic" description="Gauge pressure head."/>
+        <variable name="C_chlorine" type="chlorine_concentration" initial="0.0" role="state" description="Mixed chlorine."/>
+        <variable name="Age" type="water_age" initial="0.0" role="state" description="Mixed water age."/>
+        <variable name="C_thm" type="thm_concentration" initial="0.0" role="state" description="Mixed THM."/>
+      </variables>
+      <equations>
+        <equation name="pressure">P = H - elevation</equation>
+        <equation name="mass_balance">Q_net = demand</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

@@ -1,0 +1,84 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 001 / pvsystems-thesis.pdf (Raul Rodriguez Pearson, UCM/UNED, 2017, Section 3.1, Table 3.1)
+  Model: Single-diode equivalent circuit calibrated for Kyocera KC200GT PV panel at STC / off-STC irradiance.
+  Parameters: Voc_n=32.9V, Isc_n=8.21A, Rs=0.221 Ohm, Rp=415.405 Ohm, Ns=54, a=1.3, KI=0.0032 A/K.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PvSingleDiodeKc200gt" version="1.0.0">
+  <units name="pv-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="A" base="A" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="V" base="kg*m^2/(s^3*A)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="W/m2" base="kg/s^3" scale="1" offset="0"/>
+      <unit name="V/K" base="kg*m^2/(s^3*A*K)" scale="1" offset="0"/>
+      <unit name="A/K" base="A/K" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="pv-types">
+    <type name="Voltage" unit="V" default="26.3"/>
+    <type name="Current" unit="A" default="7.61"/>
+    <type name="Power" unit="W" default="200.0"/>
+    <type name="Resistance" unit="Ohm" default="0.221"/>
+    <type name="Temperature" unit="K" default="298.15"/>
+    <type name="Irradiance" unit="W/m2" default="1000.0"/>
+    <type name="VoltagePerTemp" unit="V/K" default="8.6173324e-5"/>
+    <type name="CurrentPerTemp" unit="A/K" default="0.0032"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="pv-models">
+    <modelType name="Kc200gtSingleDiodeModule" discipline="renewable" description="Kyocera KC200GT calibrated single-diode PV module (Pearson 2017 Ch.3).">
+      <annotation>
+        <icon src="symbol:power/solar-array" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="G" type="Irradiance" default="1000.0" description="Solar irradiance (W/m2)"/>
+        <parameter name="Gn" type="Irradiance" default="1000.0" description="STC irradiance (W/m2)"/>
+        <parameter name="T" type="Temperature" default="298.15" description="Cell temperature (K)"/>
+        <parameter name="Tn" type="Temperature" default="298.15" description="STC temperature (K)"/>
+        <parameter name="iscN" type="Current" default="8.21" description="Nominal short-circuit current (A)"/>
+        <parameter name="vocN" type="Voltage" default="32.9" description="Nominal open-circuit voltage (V)"/>
+        <parameter name="rs" type="Resistance" default="0.221" description="Series resistance (Ohm)"/>
+        <parameter name="rp" type="Resistance" default="415.405" description="Shunt parallel resistance (Ohm)"/>
+        <parameter name="kI" type="CurrentPerTemp" default="0.0032" description="Short-circuit current temp coeff (A/K)"/>
+        <parameter name="kV" type="VoltagePerTemp" default="-0.1230" description="Open-circuit voltage temp coeff (V/K)"/>
+        <parameter name="kBoverQ" type="VoltagePerTemp" default="8.61733238496e-5" description="Boltzmann/elementary-charge ratio k/q (V/K)"/>
+        <parameter name="ideality" type="Dimensionless" default="1.3" description="Diode ideality factor a"/>
+        <parameter name="nCells" type="Dimensionless" default="54.0" description="Series cells Ns"/>
+        <parameter name="vPanel" type="Voltage" default="26.3" description="Operating terminal voltage V (V)"/>
+      </parameters>
+      <variables>
+        <variable name="vtCell" type="Voltage" role="algebraic" initial="0.0257" description="Thermal voltage k*T/q"/>
+        <variable name="ipv" type="Current" role="algebraic" initial="8.214" description="Light-generated current (A)"/>
+        <variable name="i0" type="Current" role="algebraic" initial="9.8e-8" description="Diode reverse saturation current (A)"/>
+        <variable name="iPanel" type="Current" role="algebraic" initial="7.61" description="Terminal current I (A)"/>
+        <variable name="pOut" type="Power" role="algebraic" initial="200.14" description="Electrical output power (W)"/>
+      </variables>
+      <equations>
+        <equation>vtCell = kBoverQ * T</equation>
+        <equation>ipv = ((rp + rs) / rp * iscN + kI * (T - Tn)) * (G / Gn)</equation>
+        <equation>i0 = (iscN + kI * (T - Tn)) / (exp((vocN + kV * (T - Tn)) / (nCells * vtCell * ideality)) - 1.0)</equation>
+        <equation>iPanel = ipv - i0 * (exp((vPanel + iPanel * rs) / (nCells * vtCell * ideality)) - 1.0) - (vPanel + iPanel * rs) / rp</equation>
+        <equation>pOut = vPanel * iPanel</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="StcMppOperatingPoint">
+      <instances>
+        <instance name="pv" type="Kc200gtSingleDiodeModule"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

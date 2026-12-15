@@ -1,0 +1,65 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Retired D4-placeholder-else debt -> Canonical 1D Fourier steady wall heat conduction model.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SingleLayerConduction" version="1.0.0">
+  <units name="conduction-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="m^2" base="m^2" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="W/m^2" base="kg/s^3" scale="1" offset="0"/>
+      <unit name="W/(m*K)" base="kg*m/(s^3*K)" scale="1" offset="0"/>
+      <unit name="K/W" base="s^3*K/(kg*m^2)" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="conduction-types">
+    <type name="Area" unit="m^2" default="10.0"/>
+    <type name="Length" unit="m" default="0.25"/>
+    <type name="Temperature" unit="K" default="293.15"/>
+    <type name="ThermalConductivity" unit="W/(m*K)" default="0.8"/>
+    <type name="ThermalResistance" unit="K/W" default="0.03125"/>
+    <type name="HeatFlow" unit="W" default="320.0"/>
+    <type name="HeatFlux" unit="W/m^2" default="32.0"/>
+  </variableTypes>
+
+  <modelTypes name="conduction-models">
+    <modelType name="SingleLayerConduction" discipline="buildings-hvac" description="1D Fourier steady heat conduction across a homogeneous building envelope layer.">
+      <annotation>
+        <icon src="symbol:heat-transfer/convection-to-ambient" w="100" h="60"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="area" type="Area" default="24.0" description="Wall heat transfer area (m^2)"/>
+        <parameter name="thickness" type="Length" default="0.24" description="Layer wall thickness (m)"/>
+        <parameter name="kWall" type="ThermalConductivity" default="0.72" description="Homogeneous wall thermal conductivity (W/(m*K))"/>
+        <parameter name="tHot" type="Temperature" default="295.15" description="Indoor surface temperature (K)"/>
+        <parameter name="tCold" type="Temperature" default="275.15" description="Outdoor surface temperature (K)"/>
+      </parameters>
+      <variables>
+        <variable name="rThermal" type="ThermalResistance" role="algebraic" initial="0.0139" description="Conductive thermal resistance (K/W)"/>
+        <variable name="qCond" type="HeatFlow" role="algebraic" initial="1440.0" description="Steady conductive heat transfer rate (W)"/>
+        <variable name="qFlux" type="HeatFlux" role="algebraic" initial="60.0" description="Specific conductive heat flux (W/m^2)"/>
+      </variables>
+      <equations>
+        <equation>rThermal = thickness / (kWall * area)</equation>
+        <equation>qCond = (tHot - tCold) / rThermal</equation>
+        <equation>qFlux = qCond / area</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="SingleLayerWallTest">
+      <instances>
+        <instance name="wall" type="SingleLayerConduction"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

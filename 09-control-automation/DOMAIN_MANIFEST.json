@@ -1,0 +1,40 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "09-control-automation",
+  "display_name": "Control & Automation Blocks (工业控制功能块与教学闭环库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 20,
+    "subpackages": [
+      "blocks",
+      "systems"
+    ]
+  },
+  "assets": [
+    "09-control-automation/blocks/cascade-thermal-control-loop.esml",
+    "09-control-automation/blocks/control-open.comp.esml",
+    "09-control-automation/blocks/control.esml",
+    "09-control-automation/blocks/counter.comp.esml",
+    "09-control-automation/blocks/delay.esml",
+    "09-control-automation/blocks/feedforward-ratio-controller.esml",
+    "09-control-automation/blocks/hysteresis-control.comp.esml",
+    "09-control-automation/blocks/interval-measure.comp.esml",
+    "09-control-automation/blocks/math-block.esml",
+    "09-control-automation/blocks/pid-antiwindup-fopdt-loop.esml",
+    "09-control-automation/blocks/pulse-generator.comp.esml",
+    "09-control-automation/blocks/sample-hold-speed.comp.esml",
+    "09-control-automation/blocks/schedule.comp.esml",
+    "09-control-automation/blocks/signal-demux.comp.esml",
+    "09-control-automation/blocks/signal-multiport-selector.comp.esml",
+    "09-control-automation/blocks/signal-state-space.comp.esml",
+    "09-control-automation/blocks/signal-transfer-function.comp.esml",
+    "09-control-automation/systems/constrained-mpc-buffer.comp.esml",
+    "09-control-automation/systems/constrained-mpc-buffer.esml",
+    "09-control-automation/systems/tclab.comp.esml"
+  ]
+}

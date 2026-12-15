@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Electrical/PowerFlow (Generator: PV/Slack 发电机)
+  Canonical form (post engine #329198e7c): single port pin1.
+  mode=1 PQ(负荷) / 2 PV(发电机) / 3 Slack(平衡)
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Generator" version="1.0.0">
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        <type name="angle" unit="rad" default="0.0"/>
+        <type name="current" unit="A" default="0.0"/>
+        <type name="power" unit="W" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/><type name="Integer" unit="1" default="0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="ElecPin" connectorFamily="electrical">
+      <variables>
+        <portVariable name="v" portRole="potential" type="voltage"/>
+        <portVariable name="i" portRole="flow" type="current"/>
+      </variables>
+    </portType>
+  </portTypes>
+  
+  <modelTypes>
+    <modelType name="Generator">
+      <annotation>
+        <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="pin1" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="pin1" portType="ElecPin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="mode" type="Integer" default="1" description="母线类型：1=PQ(负荷), 2=PV(发电机), 3=Slack(平衡)"/>
+        <parameter name="P_set" type="power" default="0.0" description="有功出力设定 [W]（PV/Slack 给定）"/>
+        <parameter name="Q_set" type="power" default="0.0" description="无功出力设定 [var]（Slack 可给定；PV 由 Q_min/Q_max 限幅）"/>
+        <parameter name="V_set" type="voltage" default="1.0" description="电压幅值设定 [p.u.]（PV/Slack）"/>
+        <parameter name="theta_set" type="angle" default="0.0" description="电压相角设定 [rad]（仅 Slack）"/>
+        <parameter name="Q_min" type="power" default="-1e9" description="无功出力下限 [var]（PV）"/>
+        <parameter name="Q_max" type="power" default="1e9" description="无功出力上限 [var]（PV）"/>
+      </parameters>
+      <variables>
+        <variable name="V" type="real" role="algebraic" description="机端电压幅值 [p.u.]"/>
+        <variable name="theta" type="real" role="algebraic" description="机端电压相角 [rad]"/>
+        <variable name="P" type="real" role="algebraic" description="有功出力 [W]"/>
+        <variable name="Q" type="real" role="algebraic" description="无功出力 [var]（PV 求解）"/>
+        <variable name="I" type="complex" role="algebraic" description="机端电流 [A]"/>
+      </variables>
+      <equations>
+        <equation>V = V_set</equation>
+        <equation>pin1.v = V * complex(cos(theta), sin(theta))</equation>
+        <equation>I = -conj(complex(P, Q) / pin1.v)</equation>
+        <!-- mode-specific equations: P/Q/theta set points; constraint Q in [Q_min, Q_max] for PV -->
+        <equation>P = P_set</equation>
+        <equation>Q = Q_set</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

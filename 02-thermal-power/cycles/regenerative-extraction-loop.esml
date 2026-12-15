@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Batch 1 Deepwater Benchmark 1: 3-Stage Regenerative Extraction Steam Turbine Closed Loop (HP Heater + Open Deaerator + LP Heater + Extraction Pipe Pressure Drops, Real IAPWS-95). -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="RegenerativeExtractionLoop" version="0.1" coordinate="cn.ai4energy.esml.thermal.power:regenerative-extraction-loop:0.1">
+  <metadata>
+    <description>三级抽汽回热汽轮机闭环热力系统（高加疏水逐级自流 + 开式除氧器 + 低加 + 抽汽管路二次压损耦合，真实 IAPWS-95 水蒸气物性）。</description>
+  </metadata>
+
+  <variableTypes name="reg-ext-types">
+    <type name="UnitPressure" unit="Pa" default="1.0e6"/>
+    <type name="UnitTemperature" unit="K" default="450.0"/>
+    <type name="UnitSpecEnthalpy" unit="J/kg" default="1.0e6"/>
+    <type name="UnitSpecEntropy" unit="J/(kg*K)" default="6000.0"/>
+    <type name="UnitSpecVolume" unit="m^3/kg" default="0.001"/>
+    <type name="UnitMassFlow" unit="kg/s" default="120.0"/>
+    <type name="UnitPower" unit="W" default="1.0e8"/>
+    <type name="UnitSpecHeat" unit="J/(kg*K)" default="4200.0"/>
+    <type name="UnitPipeDropCoeff" unit="Pa*s^2/kg^2" default="100.0"/>
+    <type name="Dimensionless" unit="1" default="0.1"/>
+  </variableTypes>
+
+  <modelTypes name="reg-ext-models">
+    <modelType name="ThreeStageRegenerativeTurbineLoop" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/deaerator" w="100" h="60" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>三级抽汽回热汽轮机闭环热力系统：联立求解高加/除氧器/低加三级抽汽份额、抽汽管路非线性二次压损、各级饱和温度与给水焓升、疏水自流能量耦合及全厂净热效率。</description>
+      <parameters>
+        <parameter name="pMain" type="UnitPressure" default="1.65e7"/>
+        <parameter name="tMain" type="UnitTemperature" default="813.15"/>
+        <parameter name="pExt1Tap" type="UnitPressure" default="3.8e6"/>
+        <parameter name="pExt2Tap" type="UnitPressure" default="1.0e6"/>
+        <parameter name="pExt3Tap" type="UnitPressure" default="2.5e5"/>
+        <parameter name="pCond" type="UnitPressure" default="5.0e3"/>
+        <parameter name="kPipe1" type="UnitPipeDropCoeff" default="800.0"/>
+        <parameter name="kPipe2" type="UnitPipeDropCoeff" default="350.0"/>
+        <parameter name="kPipe3" type="UnitPipeDropCoeff" default="150.0"/>
+        <parameter name="etaHP" type="Dimensionless" default="0.88"/>
+        <parameter name="etaIP" type="Dimensionless" default="0.89"/>
+        <parameter name="etaLP1" type="Dimensionless" default="0.87"/>
+        <parameter name="etaLP2" type="Dimensionless" default="0.85"/>
+        <parameter name="etaPump" type="Dimensionless" default="0.83"/>
+        <parameter name="ttdHP" type="UnitTemperature" default="3.0"/>
+        <parameter name="dcaHP" type="UnitTemperature" default="6.0"/>
+        <parameter name="ttdLP" type="UnitTemperature" default="4.0"/>
+        <parameter name="cpWater" type="UnitSpecHeat" default="4350.0"/>
+        <parameter name="vLiqCond" type="UnitSpecVolume" default="0.001005"/>
+        <parameter name="vLiqDeaer" type="UnitSpecVolume" default="0.001127"/>
+        <parameter name="mMain" type="UnitMassFlow" default="120.0"/>
+      </parameters>
+      <variables>
+        <!-- Turbine expansion states (IAPWS-95) -->
+        <variable name="hMain" type="UnitSpecEnthalpy" initial="3.4e6"/>
+        <variable name="sMain" type="UnitSpecEntropy" initial="6400.0"/>
+        <variable name="hExt1S" type="UnitSpecEnthalpy" initial="3.0e6"/>
+        <variable name="hExt1" type="UnitSpecEnthalpy" initial="3.05e6"/>
+        <variable name="hExt2S" type="UnitSpecEnthalpy" initial="2.7e6"/>
+        <variable name="hExt2" type="UnitSpecEnthalpy" initial="2.8e6"/>
+        <variable name="hExt3S" type="UnitSpecEnthalpy" initial="2.4e6"/>
+        <variable name="hExt3" type="UnitSpecEnthalpy" initial="2.55e6"/>
+        <variable name="hCondExS" type="UnitSpecEnthalpy" initial="2.0e6"/>
+        <variable name="hCondEx" type="UnitSpecEnthalpy" initial="2.15e6"/>
+        <!-- Extraction pipe pressure drops coupled to extraction mass flows -->
+        <variable name="pHPH" type="UnitPressure" initial="3.6e6"/>
+        <variable name="pDeaer" type="UnitPressure" initial="9.5e5"/>
+        <variable name="pLPH" type="UnitPressure" initial="2.4e5"/>
+        <!-- Saturation states inside heaters -->
+        <variable name="tSatHP" type="UnitTemperature" initial="517.0"/>
+        <variable name="tSatDeaer" type="UnitTemperature" initial="450.0"/>
+        <variable name="tSatLP" type="UnitTemperature" initial="400.0"/>
+        <variable name="tSatCond" type="UnitTemperature" initial="306.0"/>
+        <variable name="hSatHP" type="UnitSpecEnthalpy" initial="1.05e6"/>
+        <variable name="hSatDeaer" type="UnitSpecEnthalpy" initial="7.5e5"/>
+        <variable name="hSatLP" type="UnitSpecEnthalpy" initial="5.3e5"/>
+        <variable name="hSatCond" type="UnitSpecEnthalpy" initial="1.38e5"/>
+        <!-- Feedwater & drain states -->
+        <variable name="wCondPump" type="UnitSpecEnthalpy" initial="1.2e3"/>
+        <variable name="wFeedPump" type="UnitSpecEnthalpy" initial="2.1e4"/>
+        <variable name="hCondPumpOut" type="UnitSpecEnthalpy" initial="1.4e5"/>
+        <variable name="hLPHOut" type="UnitSpecEnthalpy" initial="5.1e5"/>
+        <variable name="hFeedPumpOut" type="UnitSpecEnthalpy" initial="7.7e5"/>
+        <variable name="hHPHOut" type="UnitSpecEnthalpy" initial="1.04e6"/>
+        <variable name="hDrainHP" type="UnitSpecEnthalpy" initial="8.0e5"/>
+        <!-- Coupled extraction fractions -->
+        <variable name="alpha1" type="Dimensionless" initial="0.12"/>
+        <variable name="alpha2" type="Dimensionless" initial="0.09"/>
+        <variable name="alpha3" type="Dimensionless" initial="0.10"/>
+        <!-- Cycle performance -->
+        <variable name="wTurb" type="UnitSpecEnthalpy" initial="1.05e6"/>
+        <variable name="wNet" type="UnitSpecEnthalpy" initial="1.03e6"/>
+        <variable name="qBoiler" type="UnitSpecEnthalpy" initial="2.35e6"/>
+        <variable name="etaTh" type="Dimensionless" initial="0.44"/>
+        <variable name="pNet" type="UnitPower" initial="1.24e8"/>
+      </variables>
+      <equations>
+        <!-- Real IAPWS-95 expansion line -->
+        <equation>hMain = h_water(tMain, pMain)</equation>
+        <equation>sMain = s_water(tMain, pMain)</equation>
+        <equation>hExt1S = h_isentropic_water(pExt1Tap, sMain)</equation>
+        <equation>hExt1 = hMain - etaHP * (hMain - hExt1S)</equation>
+        <equation>hExt2S = h_isentropic_water(pExt2Tap, sMain)</equation>
+        <equation>hExt2 = hExt1 - etaIP * (hExt1 - hExt2S)</equation>
+        <equation>hExt3S = h_isentropic_water(pExt3Tap, sMain)</equation>
+        <equation>hExt3 = hExt2 - etaLP1 * (hExt2 - hExt3S)</equation>
+        <equation>hCondExS = h_isentropic_water(pCond, sMain)</equation>
+        <equation>hCondEx = hExt3 - etaLP2 * (hExt3 - hCondExS)</equation>
+        <!-- Quadratic extraction pipe pressure drops coupled back to alpha_k -->
+        <equation>pHPH = pExt1Tap - kPipe1 * (alpha1 * mMain) * (alpha1 * mMain)</equation>
+        <equation>pDeaer = pExt2Tap - kPipe2 * (alpha2 * mMain) * (alpha2 * mMain)</equation>
+        <equation>pLPH = pExt3Tap - kPipe3 * (alpha3 * mMain) * (alpha3 * mMain)</equation>
+        <!-- Heater shell saturation states (IAPWS-95) -->
+        <equation>tSatHP = Tsat_water(pHPH)</equation>
+        <equation>tSatDeaer = Tsat_water(pDeaer)</equation>
+        <equation>tSatLP = Tsat_water(pLPH)</equation>
+        <equation>tSatCond = Tsat_water(pCond)</equation>
+        <equation>hSatHP = hf_water(tSatHP)</equation>
+        <equation>hSatDeaer = hf_water(tSatDeaer)</equation>
+        <equation>hSatLP = hf_water(tSatLP)</equation>
+        <equation>hSatCond = hf_water(tSatCond)</equation>
+        <!-- Pumps and feedwater enthalpy profile with TTD & DCA -->
+        <equation>wCondPump = vLiqCond * (pDeaer - pCond) / etaPump</equation>
+        <equation>wFeedPump = vLiqDeaer * (pMain - pDeaer) / etaPump</equation>
+        <equation>hCondPumpOut = hSatCond + wCondPump</equation>
+        <equation>hLPHOut = hSatLP - cpWater * ttdLP</equation>
+        <equation>hFeedPumpOut = hSatDeaer + wFeedPump</equation>
+        <equation>hHPHOut = hSatHP - cpWater * ttdHP</equation>
+        <equation>hDrainHP = hFeedPumpOut + cpWater * dcaHP</equation>
+        <!-- Closed-loop mass & energy balances across HPH, Deaerator (with HPH drain cascade), and LPH -->
+        <equation>alpha1 * (hExt1 - hDrainHP) = hHPHOut - hFeedPumpOut</equation>
+        <equation>alpha2 * (hExt2 - hLPHOut) + alpha1 * (hDrainHP - hLPHOut) = hSatDeaer - hLPHOut</equation>
+        <equation>alpha3 * (hExt3 - hSatLP) = (1.0 - alpha1 - alpha2) * (hLPHOut - hCondPumpOut)</equation>
+        <!-- Turbine shaft work & net cycle thermal efficiency -->
+        <equation>wTurb = (hMain - hExt1) + (1.0 - alpha1) * (hExt1 - hExt2) + (1.0 - alpha1 - alpha2) * (hExt2 - hExt3) + (1.0 - alpha1 - alpha2 - alpha3) * (hExt3 - hCondEx)</equation>
+        <equation>wNet = wTurb - (1.0 - alpha1 - alpha2) * wCondPump - wFeedPump</equation>
+        <equation>qBoiler = hMain - hHPHOut</equation>
+        <equation>etaTh = wNet / qBoiler</equation>
+        <equation>pNet = mMain * wNet</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="reg-ext-demo">
+    <system name="Demo" type="thermal" description="16.5 MPa / 540 C 三级抽汽回热汽轮机闭环（高加+除氧器+低加+抽汽压损耦合）IAPWS-95 基准系统">
+      <instances>
+        <instance name="plant" type="ThreeStageRegenerativeTurbineLoop"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

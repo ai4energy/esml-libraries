@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML 2D SCADA Precision Symbol (thermal/heat-pump-skid.icon.svg) -->
+  <defs>
+    <linearGradient id="thermal-heat-pump-skid-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-body-h" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="45%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-crimson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f87171"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="thermal-heat-pump-skid-solar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+<!-- Preserved skid ports: left heat-source/cold (0,22),(0,38) & right load (100,22),(100,38) -->
+  <rect x="2.8" y="19.4" width="9.0" height="5.2" fill="url(#thermal-heat-pump-skid-panel)" stroke="#334155" stroke-width="1.1"/>
+  <rect x="0.0" y="18.0" width="3.2" height="8.0" rx="0.8" fill="#94a3b8" stroke="#1e293b" stroke-width="1.0"/>
+  <rect x="2.8" y="35.4" width="9.0" height="5.2" fill="url(#thermal-heat-pump-skid-panel)" stroke="#334155" stroke-width="1.1"/>
+  <rect x="0.0" y="34.0" width="3.2" height="8.0" rx="0.8" fill="#94a3b8" stroke="#1e293b" stroke-width="1.0"/>
+  <rect x="88.2" y="19.4" width="9.0" height="5.2" fill="url(#thermal-heat-pump-skid-panel)" stroke="#334155" stroke-width="1.1"/>
+  <rect x="96.8" y="18.0" width="3.2" height="8.0" rx="0.8" fill="#94a3b8" stroke="#1e293b" stroke-width="1.0"/>
+  <rect x="88.2" y="35.4" width="9.0" height="5.2" fill="url(#thermal-heat-pump-skid-panel)" stroke="#334155" stroke-width="1.1"/>
+  <rect x="96.8" y="34.0" width="3.2" height="8.0" rx="0.8" fill="#94a3b8" stroke="#1e293b" stroke-width="1.0"/>
+  <rect x="11" y="7" width="78" height="46" rx="5" fill="url(#thermal-heat-pump-skid-body)" stroke="#334155" stroke-width="1.6"/>
+  <!-- Refrigerant loop: hot top condenser (orange) -> cold bottom evaporator (blue) -->
+  <path d="M 27 19 H 73 V 41 H 27 Z" fill="none" stroke="#334155" stroke-width="1.6"/>
+  <line x1="27" y1="19" x2="73" y2="19" stroke="#ea580c" stroke-width="2.4"/>
+  <line x1="27" y1="41" x2="73" y2="41" stroke="#0284c7" stroke-width="2.4"/>
+  <!-- Condenser & evaporator plate blocks -->
+  <rect x="37" y="13.5" width="26" height="11" rx="2" fill="url(#thermal-heat-pump-skid-screen)" stroke="#ea580c" stroke-width="1.1"/>
+  <rect x="37" y="35.5" width="26" height="11" rx="2" fill="url(#thermal-heat-pump-skid-screen)" stroke="#0284c7" stroke-width="1.1"/>
+  <!-- Compressor symbol (right) & expansion valve bowtie (left) -->
+  <circle cx="73" cy="30" r="7.5" fill="url(#thermal-heat-pump-skid-panel)" stroke="#1e293b" stroke-width="1.2"/>
+  <circle cx="73" cy="30" r="2.6" fill="#10b981"/>
+  <polygon points="22,25 32,25 22,35 32,35" fill="url(#thermal-heat-pump-skid-teal)" stroke="#1e293b" stroke-width="1.0"/>
+</svg>

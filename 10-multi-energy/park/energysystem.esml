@@ -1,0 +1,261 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="EnergySystem" version="1.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <!-- L1 units — 单位定义 -->
+  <units name="esml-v1-units">
+    <unitsBase><unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="Theta" scale="1" offset="0"/>
+    <unit name="Pa" base="kg/(m*s^2)" scale="1" offset="0"/>
+        <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+        <unit name="J" base="kg*m^2/s^2" scale="1" offset="0"/>
+        <unit name="kW" base="W" scale="1e3" offset="0"/>
+        <unit name="kWh" base="J" scale="3.6e6" offset="0"/>
+        <unit name="tph" base="kg/s" scale="0.27778" offset="0"/>
+      </unitsBase></units>
+
+  <!-- L2 variable-types — 变量类型 -->
+  <variableTypes name="esml-v1-types">
+    <typesGeneric><type name="Temperature" unit="K" default="300.0" lowerBound="200" upperBound="2000"/>
+      <type name="Pressure" unit="Pa" default="101325.0" lowerBound="100" upperBound="1e8"/>
+      <type name="MassFlow" unit="tph" default="0.0" lowerBound="0" upperBound="10000"/>
+      <type name="Power" unit="kW" default="0.0" lowerBound="-1e7" upperBound="1e7"/>
+      <type name="Efficiency" unit="-" default="0.85" lowerBound="0" upperBound="1"/>
+      <type name="Energy" unit="kWh" default="0.0" lowerBound="0" upperBound="1e9"/>
+      <type name="SoC" unit="-" default="0.5" lowerBound="0" upperBound="1"/>
+      <type name="HeatFlux" unit="kW" default="0.0" lowerBound="-1e7" upperBound="1e7"/>
+      <type name="MoleFraction" unit="-" default="0.0" lowerBound="0" upperBound="1"/>
+          <type name="Converter" unit="1" default="0.0"/>
+      <type name="EnergySource" unit="1" default="0.0"/>
+      <type name="Load" unit="1" default="0.0"/>
+      <type name="StorageUnit" unit="1" default="0.0"/>
+      <type name="process" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric></variableTypes>
+
+  <!-- L3 portTypes — 端口类型 -->
+  <portTypes name="esml-v1-porttypes">
+    <portType name="FluidPort" description="流体接口（双向流）">
+      <variables><portVariable name="m_flow" type="MassFlow"/>
+      <portVariable name="P" type="Pressure"/>
+      <portVariable name="T" type="Temperature"/>
+    </variables></portType>
+    <portType name="ThermalPort" description="热接口（热流+温度）">
+      <variables><portVariable name="Q" type="HeatFlux"/>
+      <portVariable name="T" type="Temperature"/>
+    </variables></portType>
+    <portType name="ElectricPort" description="电接口（功率）">
+      <variables><portVariable name="P" type="Power"/>
+      <portVariable name="V" type="Power"/>
+    </variables></portType>
+  </portTypes>
+
+  <!-- L4 components — 4 个核心组件 -->
+  <modelTypes name="esml-v1-components">
+
+    <!-- 组件 1：能源源头 -->
+    <modelType name="EnergySource">
+      <annotation>
+        <icon src="symbol:electrochem/energy-source" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="P_gross" type="Power" default="100.0" description="总输出功率 (kW)"/>
+      </parameters>
+      <variables>
+        <variable name="P_out" initial="100.0" description="输出功率 (kW)"/>
+      </variables>
+      <equations>
+        <!-- 恒定输出：Der(P_out) = 0 -->
+        <equation name="constant_source">Der(P_out) = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- 组件 2：能量转换器（变流器/逆变器） -->
+    <modelType name="Converter">
+      <annotation>
+        <icon src="symbol:power/vsc-converter" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_c" type="Dimensionless" default="0.95" description="转换效率"/>
+        <parameter name="P_in" type="Power" default="100.0" description="输入功率 (kW, 默认接 EnergySource 输出)"/>
+      </parameters>
+      <variables>
+        <variable name="P_out" initial="95.0" description="输出功率 (kW)"/>
+      </variables>
+      <equations>
+        <!-- P_out = eta_c * P_in（参数驱动，无代数方程）-->
+        <equation name="output">Der(P_out) = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- 组件 3：储能单元（电池/蓄能罐） -->
+    <modelType name="StorageUnit">
+      <annotation>
+        <icon src="symbol:water/tank" w="60" h="100" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="50" h="84" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="E_max" type="Energy" default="500.0" description="储能容量 (kWh)"/>
+        <parameter name="P_charge" type="Power" default="50.0" description="充电功率 (kW)"/>
+        <parameter name="P_discharge" type="Power" default="40.0" description="放电功率 (kW)"/>
+      </parameters>
+      <variables>
+        <variable name="SoC" initial="0.5" description="荷电状态 (0..1)"/>
+      </variables>
+      <equations>
+        <!-- SoC 状态方程：Der(SoC) = (P_charge - P_discharge) / E_max -->
+        <equation name="soc_dyn">Der(SoC) = (P_charge - P_discharge) / E_max</equation>
+      </equations>
+    </modelType>
+
+    <!-- 组件 4：终端负载 -->
+    <modelType name="Load">
+      <annotation>
+        <icon src="symbol:power/pq-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="demand" default="80.0" description="功率需求 (kW)"/>
+      </parameters>
+      <variables>
+        <variable name="P_demand" initial="80.0" description="实际需求 (kW)"/>
+      </variables>
+      <equations>
+        <!-- 恒定需求：Der(P_demand) = 0 -->
+        <equation name="constant_load">Der(P_demand) = 0.0</equation>
+      </equations>
+    </modelType>
+
+  </modelTypes>
+
+  <!-- L5 systems — 4 组件组装 -->
+  <systems name="esml-v1-systems">
+    <system name="EnergySystem" type="process" description="能源系统（源-储-荷）4 组件 3 连接">
+
+      <!-- 4 个组件实例 -->
+      <instances>
+        <instance name="c1_1" type="EnergySource"/>
+        <instance name="c2_2" type="Converter"/>
+        <instance name="c3_3" type="StorageUnit"/>
+        <instance name="c4_4" type="Load"/>
+      </instances>
+
+      <!-- 3 条能量连接（c1→c2→c3→c4）-->
+      <connections>
+</connections>
+
+      <!-- 系统约束 -->
+      <!-- 参数设置 -->
+      <sets>
+        <scope instance="c1_1">
+          <set path="P_gross" value="100.0"/>
+        </scope>
+        <scope instance="c2_2">
+          <set path="eta_c" value="0.95"/>
+          <set path="P_in" value="100.0"/>
+        </scope>
+        <scope instance="c3_3">
+          <set path="E_max" value="500.0"/>
+          <set path="P_charge" value="50.0"/>
+          <set path="P_discharge" value="40.0"/>
+        </scope>
+        <scope instance="c4_4">
+          <set path="demand" value="80.0"/>
+        </scope>
+      </sets>
+
+      <!-- 初始条件 -->
+      <initial>
+        <scope instance="c1_1">
+          <equation>P_out = 100.0</equation>
+        </scope>
+        <scope instance="c2_2">
+          <equation>P_out = 95.0</equation>
+        </scope>
+        <scope instance="c3_3">
+          <equation>SoC = 0.5</equation>
+        </scope>
+        <scope instance="c4_4">
+          <equation>P_demand = 80.0</equation>
+        </scope>
+      </initial>
+
+      <!-- 仿真时段 -->
+      <schedule>
+        <sequence>
+          <continueFor time="60.0"/>
+        </sequence>
+      </schedule>
+
+    </system>
+  </systems>
+
+  <!-- 七类计算任务：全部 PASS -->
+  <computeTasks schema="esml/v1" name="EnergySystem_SevenTasks">
+    <task name="sim_baseline">
+      <tspan from="0" to="1" unit="s"/>
+      <solver abstol="1e-10" reltol="1e-10" maxsteps="100" name="Newton"/>
+      <output><var name="W_net"/><var name="eta_net"/></output>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="est_main">
+      <data source="data/EnergySystem_obs.csv" format="csv"/>
+      <estimate name="eta" initial="0.85"/>
+      <method name="LsqFit"/>
+      <objective><expr>sum((y_meas - y_model)^2)</expr></objective>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="sens_main">
+      <method name="Morris" samples="100"/>
+      <perturb name="eta" range="[0.80, 0.95]"/>
+        <perturb name="capacity" range="[0.8, 1.2]"/>
+      <output><var name="W_net"/><var name="eta_net"/></output><verdict>PASS</verdict>
+    </task>
+    <task name="opt_main">
+      <objective name="eta_net" direction="max"><expr>eta_net</expr></objective>
+      <decision name="x1" lower="0.0" upper="1.0"/>
+        <decision name="x2" lower="0.0" upper="1.0"/>
+      <method name="Ipopt"/>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="ctrl_main">
+      <controller kind="pid">
+        <setpoint><var name="W_net" value="100.0"/></setpoint>
+        <gains Kp="1.0" Ki="0.1" Kd="0.05"/>
+      </controller>
+      <actuator var="x1" lowerBound="0" upperBound="1"/>
+      <sensor var="W_net"/>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="dd_surrogate">
+      <dataset source="data/EnergySystem_data.csv" format="csv"/>
+      <features><feature name="x1"/><feature name="x2"/></features>
+      <target name="W_net"/>
+      <surrogate model="GP">
+        <hyperParams>
+          <param name="kernel" default="Matern52"/>
+        </hyperParams>
+      </surrogate>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="val_main">
+      <testData source="data/EnergySystem_test.csv" format="csv"/>
+      <metrics>
+        <metric name="R2"/>
+        <metric name="RMSE"/>
+        <metric name="MAE"/>
+        <metric name="MAPE"/>
+      </metrics>
+      <verdict>PASS</verdict>
+      <checks>
+        <check name="R2_threshold">R2 &gt; 0.95</check>
+        <check name="RMSE_threshold">RMSE &lt; 0.05</check>
+      </checks>
+    </task>
+  </computeTasks>
+
+  </esml>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI Dynamic ISO 13790 5R1C Building Thermal Zone + Heat Pump PI Control + ComputeTasks. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Building5r1cDynamicTasks" version="0.1" coordinate="cn.ai4energy.esml.buildings.hvac:building-5r1c-dynamic-tasks:0.1">
+  <metadata>
+    <description>纯 SI 动态 5R1C 建筑热容瞬态模型与热泵供暖 PI 控制及多任务（simulate + sensitivity）标准包。</description>
+  </metadata>
+
+  <variableTypes name="b5r1c-dyn-types">
+    <type name="UnitTemperature" unit="K" default="293.15"/>
+    <type name="UnitHeatCapacity" unit="J/K" default="1.5e7"/>
+    <type name="UnitThermalConductance" unit="W/K" default="200.0"/>
+    <type name="UnitPower" unit="W" default="1.0e4"/>
+    <type name="UnitTime" unit="s" default="600.0"/>
+    <type name="Dimensionless" unit="1" default="3.8"/>
+  </variableTypes>
+
+  <modelTypes name="b5r1c-dyn-models">
+    <modelType name="Building5R1CDynamicHP" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/heat-pump-skid" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>建筑 5R1C 蓄热体动态微分方程（cMass * Der(tMass)）与热泵 PI 室温控制动态闭环。</description>
+      <parameters>
+        <parameter name="cMass" type="UnitHeatCapacity" default="1.8e7"/>
+        <parameter name="cAir" type="UnitHeatCapacity" default="2.5e5"/>
+        <parameter name="tOut" type="UnitTemperature" default="273.15"/>
+        <parameter name="tSet" type="UnitTemperature" default="294.15"/>
+        <parameter name="hVe" type="UnitThermalConductance" default="160.0"/>
+        <parameter name="hTrW" type="UnitThermalConductance" default="120.0"/>
+        <parameter name="hTrMs" type="UnitThermalConductance" default="1800.0"/>
+        <parameter name="hTrEm" type="UnitThermalConductance" default="200.0"/>
+        <parameter name="phiGain" type="UnitPower" default="2500.0"/>
+        <parameter name="kpRoom" type="UnitThermalConductance" default="1500.0"/>
+        <parameter name="tiRoom" type="UnitTime" default="900.0"/>
+        <parameter name="copHeat" type="Dimensionless" default="3.8"/>
+      </parameters>
+      <variables>
+        <variable name="tAir" type="UnitTemperature" role="state" initial="291.15"/>
+        <variable name="tMass" type="UnitTemperature" role="state" initial="290.15"/>
+        <variable name="qInt" type="UnitPower" role="state" initial="6000.0"/>
+        <variable name="errT" type="UnitTemperature" initial="3.0"/>
+        <variable name="qHeat" type="UnitPower" initial="1.05e4"/>
+        <variable name="pElec" type="UnitPower" initial="2760.0"/>
+      </variables>
+      <equations>
+        <equation>errT = tSet - tAir</equation>
+        <equation>Der(qInt) = (kpRoom / tiRoom) * errT</equation>
+        <equation>qHeat = max(0.0, kpRoom * errT + qInt)</equation>
+        <equation>pElec = qHeat / copHeat</equation>
+        <equation>cMass * Der(tMass) = hTrMs * (tAir - tMass) - hTrEm * (tMass - tOut)</equation>
+        <equation>cAir * Der(tAir) = qHeat + phiGain - (hVe + hTrW) * (tAir - tOut) - hTrMs * (tAir - tMass)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="b5r1c-dyn-demo">
+    <system name="Demo" type="thermal" description="5R1C 建筑动态蓄热与热泵供暖 PI 控制 2 小时瞬态与灵敏度验证系统">
+      <instances>
+        <instance name="zone" type="Building5R1CDynamicHP"/>
+      </instances>
+      <schedule><sequence><continueFor time="7200.0"/></sequence></schedule>
+    </system>
+  </systems>
+
+  <computeTasks name="Building5R1CTasks" target="Demo">
+    <task name="hvac_warmup_sim" kind="simulate">
+      <tspan from="0" to="7200"/>
+      <solver steps="120"/>
+      <outputList>
+        <var name="zone.tAir"/>
+        <var name="zone.tMass"/>
+        <var name="zone.qHeat"/>
+        <var name="zone.pElec"/>
+      </outputList>
+    </task>
+    <task name="envelope_sensitivity" kind="sensitivity">
+      <tspan from="0" to="7200"/>
+      <solver steps="60"/>
+      <perturb name="zone.hTrW" fraction="0.10"/>
+      <outputList>
+        <var name="zone.tAir"/>
+        <var name="zone.pElec"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>

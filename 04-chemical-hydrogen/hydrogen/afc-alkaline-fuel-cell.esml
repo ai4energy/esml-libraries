@@ -1,0 +1,100 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 003 / 7. 碱性燃料电池（2学时）.pptx (Slides 4-6, 20: KOH alkaline fuel cell 80-230 C, 2.2-45 bar, efficiency 50-55%, KOH loop thermal control)
+  Model: Pressurized Alkaline KOH Fuel Cell (AFC) electrochemical & circulating-electrolyte cooling model.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="AfcAlkalineFuelCell" version="1.0.0">
+  <units name="afc-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+      <unit name="A" base="A" scale="1" offset="0"/>
+      <unit name="mol" base="mol" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="V" base="kg*m^2/(s^3*A)" scale="1" offset="0"/>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="S/m" base="A^2*s^3/(kg*m^3)" scale="1" offset="0"/>
+      <unit name="m2" base="m^2" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="J/(kg*K)" base="m^2/(s^2*K)" scale="1" offset="0"/>
+      <unit name="J/(mol*K)" base="kg*m^2/(s^2*mol*K)" scale="1" offset="0"/>
+      <unit name="C/mol" base="A*s/mol" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="afc-types">
+    <type name="Temperature" unit="K" default="363.15"/>
+    <type name="Voltage" unit="V" default="0.72"/>
+    <type name="Current" unit="A" default="250.0"/>
+    <type name="Resistance" unit="Ohm" default="0.0003"/>
+    <type name="Conductivity" unit="S/m" default="45.0"/>
+    <type name="Length" unit="m" default="0.0005"/>
+    <type name="Area" unit="m2" default="0.04"/>
+    <type name="Power" unit="W" default="20000.0"/>
+    <type name="MassFlow" unit="kg/s" default="0.8"/>
+    <type name="SpecificHeat" unit="J/(kg*K)" default="3100.0"/>
+    <type name="MolarGasConst" unit="J/(mol*K)" default="8.314"/>
+    <type name="FaradayConst" unit="C/mol" default="96485.0"/>
+    <type name="Dimensionless" unit="1" default="0.54"/>
+  </variableTypes>
+
+  <modelTypes name="afc-models">
+    <modelType name="AlkalineKohFuelCellStack" discipline="hydrogen" description="KOH alkaline fuel cell stack voltage, LHV efficiency, and electrolyte loop cooling.">
+      <annotation>
+        <icon src="symbol:electrochem/electrochem-reactor-cell" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="nCells" type="Dimensionless" default="120.0" description="Number of series AFC cells"/>
+        <parameter name="tCell" type="Temperature" default="363.15" description="KOH operating temperature 90 C (K)"/>
+        <parameter name="iCell" type="Current" default="240.0" description="Stack operating current (A)"/>
+        <parameter name="eRev90" type="Voltage" default="1.174" description="Reversible cell voltage at 90 C baseline (V)"/>
+        <parameter name="rGas" type="MolarGasConst" default="8.314" description="Universal gas constant (J/(mol*K))"/>
+        <parameter name="faraday" type="FaradayConst" default="96485.0" description="Faraday constant (C/mol)"/>
+        <parameter name="pH2Bar" type="Dimensionless" default="3.0" description="Reactant H2 partial pressure (bar)"/>
+        <parameter name="pO2Bar" type="Dimensionless" default="3.0" description="Reactant O2 partial pressure (bar)"/>
+        <parameter name="vActAfc" type="Voltage" default="0.22" description="Alkaline low-barrier ORR/HOR activation loss (V)"/>
+        <parameter name="thickKoh" type="Length" default="0.0005" description="KOH asbestos matrix gap thickness (m)"/>
+        <parameter name="sigmaKoh" type="Conductivity" default="48.0" description="Concentrated KOH ionic conductivity at 90 C (S/m)"/>
+        <parameter name="areaCell" type="Area" default="0.045" description="Active cell area (m2)"/>
+        <parameter name="rContact" type="Resistance" default="0.0008" description="Bipolar plate + nickel mesh contact resistance (Ohm)"/>
+        <parameter name="vLhv" type="Voltage" default="1.253" description="Hydrogen LHV thermoneutral equivalent voltage (V)"/>
+        <parameter name="vTnf" type="Voltage" default="1.481" description="Hydrogen HHV thermoneutral voltage (V)"/>
+        <parameter name="tKohIn" type="Temperature" default="355.15" description="KOH coolant return temp (K)"/>
+        <parameter name="mKoh" type="MassFlow" default="0.90" description="Circulating KOH electrolyte mass flow (kg/s)"/>
+        <parameter name="cpKoh" type="SpecificHeat" default="3100.0" description="30 wt% KOH solution specific heat (J/(kg*K))"/>
+        <parameter name="pRef" type="Power" default="20000.0" description="Power normalization scale (W)"/>
+      </parameters>
+      <variables>
+        <variable name="eNernst" type="Voltage" role="algebraic" initial="1.20" description="Pressurized Nernst OCV (V)"/>
+        <variable name="rKoh" type="Resistance" role="algebraic" initial="0.0010" description="Total cell internal resistance (Ohm)"/>
+        <variable name="vCell" type="Voltage" role="algebraic" initial="0.72" description="Operating cell terminal voltage (V)"/>
+        <variable name="pElec" type="Power" role="algebraic" initial="20700.0" description="Stack DC electric output (W)"/>
+        <variable name="qHeat" type="Power" role="algebraic" initial="21900.0" description="Waste heat absorbed by circulating KOH (W)"/>
+        <variable name="tKohOut" type="Temperature" role="algebraic" initial="363.0" description="KOH outlet temperature (K)"/>
+        <variable name="etaLhv" type="Dimensionless" role="algebraic" initial="0.57" description="AFC electrical LHV efficiency"/>
+      </variables>
+      <equations>
+        <equation>eNernst = eRev90 + (rGas * tCell / (2.0 * faraday)) * ln(pH2Bar * (pO2Bar ^ 0.5))</equation>
+        <equation>rKoh = thickKoh / (sigmaKoh * areaCell) + rContact</equation>
+        <equation>vCell = eNernst - vActAfc - iCell * rKoh</equation>
+        <equation>(pElec - nCells * vCell * iCell) / pRef = 0.0</equation>
+        <equation>(qHeat - nCells * iCell * (vTnf - vCell)) / pRef = 0.0</equation>
+        <equation>(qHeat - mKoh * cpKoh * (tKohOut - tKohIn)) / pRef = 0.0</equation>
+        <equation>etaLhv = vCell / vLhv</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="PressurizedAfc90C">
+      <instances>
+        <instance name="afc" type="AlkalineKohFuelCellStack"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

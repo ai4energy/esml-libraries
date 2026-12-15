@@ -1,0 +1,243 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!--
+  ============================================================================
+  2026-10-21 · 族 C · 改件（F7 债处置 · 本件 7/7 · 判据见 commit 正文）：
+    本件 37 个 F7（<abstract-types> 1 · <layer> 13 · <abstract-type> 23）不是
+    「引擎没有抽象类型概念」—— 是作者自己修过、后来又被搬出承载面的：
+      ed93479a9b（fix(face-4)）已把整份内容包进根 <metadata>，那时没有双根；
+      556f5fbf0a（base64-wrap private blocks）把内容搬出 <metadata>、只把
+      <abstract-type> 编成 base64，顺手把 <abstract-types> 双根带回来。
+    ⇒ 判「改件」：回到 ed93479a9b 的形态（根 <esml> + <metadata>，无双根），
+      并带回随后被剥掉的作者属性与 17 个丢失的抽象类型定义：
+      <layer level= parent=>（17 层位）· <abstractType parent=>（24 条）
+      当前件的 abstract-type 名与 subtype 名是作者件的**严格子集**（子集方向已实测：
+      「当前−作者」为空，「作者−当前」= 17 个抽象类型），故复原不丢任何已有数据。
+    保留：d1a9c99530 把 <comment> 编成 base64 的处置（已在本 <metadata> 内）。
+  ============================================================================
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1"  name="abstract-types"><metadata>
+  <metadata encoding="base64" kind="comment">R2VuZXJhdGVkIGJ5IGJ1aWxkX2FpNGVuZXJneS5weSBvbiAyMDI2LTA4LTI2VDE5OjUwOjM3Ljk4MjkxMwogIOaKveixoeexu+WeiyA9IOWkmuWIhua0vui3r+eUseebruagh++8iGYoOjpCb2lsZXIpIOiHquWKqOa0vuWPke+8iQogIOavj+S4qiBhYnN0cmFjdCB0eXBlIOWvueW6lOS4gOS4quWfn++8m2NvbmNyZXRlIHR5cGUg6YCa6L+HICZsdDs6IOazqOWGjOWIsCBhYnN0cmFjdAogIFR5cGVSZWdpc3RyeSDmj5DkvpvlhajlsYDmn6Xor6LvvJpyZWdpc3RyeS5sb29rdXAoIkJvaWxlciIpIOKGkiBHcmlkRnVybmFjZSDnrYkK</metadata>
+  <layer level="0" parent="root">
+    <abstractType name="AbstractUnit" parent="" description="单位抽象类型 — MW / KWh / GJ / ... / 多分派 f(::Unit) 路由">
+      <subtypes>
+        <subtype name="AbstractPowerUnit" />
+        <subtype name="AbstractEnergyUnit" />
+        <subtype name="AbstractTemperatureUnit" />
+        <subtype name="AbstractPressureUnit" />
+        <subtype name="AbstractFlowUnit" />
+        <subtype name="AbstractMassUnit" />
+        <subtype name="AbstractVolumeUnit" />
+        <subtype name="AbstractTimeUnit" />
+        <subtype name="AbstractEfficiencyUnit" />
+        <subtype name="AbstractElectricalUnit" />
+        <subtype name="AbstractCurrencyUnit" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractVariableType" parent="" description="变量类型抽象 — Temperature/Pressure/Flow/... / 域约束（量纲+范围）">
+      <subtypes>
+        <subtype name="AbstractPhysicalVariable" />
+        <subtype name="AbstractSignalVariable" />
+        <subtype name="AbstractStateVariable" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractPortType" parent="" description="接口协议（PortType）— Electrical/Fluid/Thermal/Gas 守恒律分类（owner 2026-08-28 重命名 Interface→PortType）">
+      <subtypes>
+        <subtype name="AbstractConnector" />
+        <subtype name="AbstractPort" />
+        <subtype name="AbstractConnect" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractInterface" parent="" description="(deprecated alias of AbstractPortType; 旧名保留以兼容)">
+      <subtypes>
+        <subtype name="AbstractConnector" />
+        <subtype name="AbstractPort" />
+        <subtype name="AbstractConnect" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractESMLModel" parent="" description="模型抽象 — 所有组件模型的根类型">
+      <subtypes>
+        <subtype name="AbstractThermalModel" />
+        <subtype name="AbstractFluidMachine" />
+        <subtype name="AbstractFluidConduit" />
+        <subtype name="AbstractFluidActuator" />
+        <subtype name="AbstractGasMachine" />
+        <subtype name="AbstractElectricalModel" />
+        <subtype name="AbstractRenewableModel" />
+        <subtype name="AbstractStorageModel" />
+        <subtype name="AbstractController" />
+        <subtype name="AbstractSensor" />
+        <subtype name="AbstractBoundary" />
+        <subtype name="AbstractBioreactor" />
+        <subtype name="AbstractPropertyFunction" />
+      </subtypes>
+    </abstractType>
+  </layer>
+  <layer level="1" parent="AbstractUnit">
+    <abstractType name="AbstractPowerUnit" parent="AbstractUnit" description="功率单位 — W/MW/kW" />
+    <abstractType name="AbstractEnergyUnit" parent="AbstractUnit" description="能量单位 — J/kJ/MJ/GJ/kWh/MWh" />
+    <abstractType name="AbstractTemperatureUnit" parent="AbstractUnit" description="温度单位 — K/°C/°F" />
+    <abstractType name="AbstractPressureUnit" parent="AbstractUnit" description="压力单位 — Pa/bar/atm/psi" />
+    <abstractType name="AbstractFlowUnit" parent="AbstractUnit" description="流量单位 — kg/s/m³/s" />
+    <abstractType name="AbstractMassUnit" parent="AbstractUnit" description="质量单位 — kg/g/t" />
+    <abstractType name="AbstractVolumeUnit" parent="AbstractUnit" description="体积单位 — m³/L/cm³" />
+    <abstractType name="AbstractTimeUnit" parent="AbstractUnit" description="时间单位 — s/min/h/day" />
+    <abstractType name="AbstractEfficiencyUnit" parent="AbstractUnit" description="效率单位 — %/fraction" />
+    <abstractType name="AbstractElectricalUnit" parent="AbstractUnit" description="电气单位 — V/A/Ω/Hz" />
+    <abstractType name="AbstractCurrencyUnit" parent="AbstractUnit" description="货币单位 — CNY/USD/EUR" />
+  </layer>
+  <layer level="1" parent="AbstractVariableType">
+    <abstractType name="AbstractPhysicalVariable" parent="AbstractVariableType" description="物理变量 — 带量纲" />
+    <abstractType name="AbstractSignalVariable" parent="AbstractVariableType" description="信号变量 — 控制信号" />
+    <abstractType name="AbstractStateVariable" parent="AbstractVariableType" description="状态变量 — 系统状态" />
+  </layer>
+  <layer level="1" parent="AbstractPortType">
+    <abstractType name="AbstractConnector" parent="AbstractPortType" description="PortType 连接器 — 势/流载体">
+      <subtypes>
+        <subtype name="ElectricalConnector" />
+        <subtype name="FluidConnector" />
+        <subtype name="ThermalConnector" />
+        <subtype name="GasConnector" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractPort" parent="AbstractPortType" description="端口 — 一个自由度的连接点实例">
+      <subtypes>
+        <subtype name="ElectricalPort" />
+        <subtype name="FluidPort" />
+        <subtype name="ThermalPort" />
+        <subtype name="GasPort" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractConnect" parent="AbstractPortType" description="连接动作 — 两端口配对 → 守恒">
+      <subtypes>
+        <subtype name="ElectricalConnect" />
+        <subtype name="FluidConnect" />
+        <subtype name="ThermalConnect" />
+        <subtype name="GasConnect" />
+      </subtypes>
+    </abstractType>
+  </layer>
+  <layer level="2" parent="AbstractConnector">
+    <abstractType name="ElectricalConnector" parent="AbstractConnector" description="电气连接器 — KVL/KCL" />
+    <abstractType name="FluidConnector" parent="AbstractConnector" description="流体连接器 — 质量/动量" />
+    <abstractType name="ThermalConnector" parent="AbstractConnector" description="热连接器 — 能量守恒" />
+    <abstractType name="GasConnector" parent="AbstractConnector" description="气体连接器 — 气体流动" />
+  </layer>
+  <layer level="2" parent="AbstractPort">
+    <abstractType name="ElectricalPort" parent="AbstractPort" description="电气端口" />
+    <abstractType name="FluidPort" parent="AbstractPort" description="流体端口" />
+    <abstractType name="ThermalPort" parent="AbstractPort" description="热端口" />
+    <abstractType name="GasPort" parent="AbstractPort" description="气体端口" />
+  </layer>
+  <layer level="2" parent="AbstractConnect">
+    <abstractType name="ElectricalConnect" parent="AbstractConnect" description="电气连接动作" />
+    <abstractType name="FluidConnect" parent="AbstractConnect" description="流体连接动作" />
+    <abstractType name="ThermalConnect" parent="AbstractConnect" description="热连接动作" />
+    <abstractType name="GasConnect" parent="AbstractConnect" description="气体连接动作" />
+  </layer>
+  <layer level="1" parent="AbstractESMLModel">
+    <abstractType name="AbstractThermalModel" parent="AbstractESMLModel" description="热工模型 — 锅炉/换热器/燃烧室/容积">
+      <subtypes>
+        <subtype name="AbstractCombustionDevice" />
+        <subtype name="AbstractHeatTransferDevice" />
+        <subtype name="AbstractThermalVolume" />
+        <subtype name="AbstractThermalStorage" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractFluidMachine" parent="AbstractESMLModel" description="流体机械 — 泵/透平/压缩机">
+      <subtypes>
+        <subtype name="AbstractPump" />
+        <subtype name="AbstractExpander" />
+        <subtype name="AbstractCompressor" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractFluidConduit" parent="AbstractESMLModel" description="流体导管 — 管道">
+      <subtypes>
+        <subtype name="AbstractPipe" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractFluidActuator" parent="AbstractESMLModel" description="流体执行器 — 阀门/挡板">
+      <subtypes>
+        <subtype name="AbstractValve" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractGasMachine" parent="AbstractESMLModel" description="气体机械 — 压缩机/鼓风机">
+      <subtypes>
+        <subtype name="AbstractCompressor" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractElectricalModel" parent="AbstractESMLModel" description="电气模型 — Bus/Line/Generator/Load">
+      <subtypes>
+        <subtype name="AbstractElectricalNode" />
+        <subtype name="AbstractElectricalConduit" />
+        <subtype name="AbstractElectricalSource" />
+        <subtype name="AbstractElectricalSink" />
+        <subtype name="AbstractElectricalPrimitive" />
+        <subtype name="AbstractPowerElectronics" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractRenewableModel" parent="AbstractESMLModel" description="可再生能源 — 光伏/风电/太阳能集热">
+      <subtypes>
+        <subtype name="AbstractSolarDevice" />
+        <subtype name="AbstractWindDevice" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractStorageModel" parent="AbstractESMLModel" description="储能模型 — 电池/储热" />
+    <abstractType name="AbstractController" parent="AbstractESMLModel" description="控制器 — PID/PT1/限幅/比较">
+      <subtypes>
+        <subtype name="AbstractContinuousController" />
+        <subtype name="AbstractDelayBlock" />
+        <subtype name="AbstractMathBlock" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractSensor" parent="AbstractESMLModel" description="传感器 — 测量/变送" />
+    <abstractType name="AbstractBoundary" parent="AbstractESMLModel" description="边界条件 — 源/汇/储">
+      <subtypes>
+        <subtype name="AbstractBoundarySource" />
+        <subtype name="AbstractBoundarySink" />
+      </subtypes>
+    </abstractType>
+    <abstractType name="AbstractBioreactor" parent="AbstractESMLModel" description="生物反应器 — ASM1/ASM2/澄清器" />
+    <abstractType name="AbstractPropertyFunction" parent="AbstractESMLModel" description="物性函数 — p-h / p-T / Carnot" />
+  </layer>
+  <layer level="2" parent="AbstractThermalModel">
+    <abstractType name="AbstractCombustionDevice" parent="AbstractThermalModel" description="燃烧设备 — 锅炉/炉膛/燃烧室" />
+    <abstractType name="AbstractHeatTransferDevice" parent="AbstractThermalModel" description="传热设备 — 换热器/冷凝器/蒸发器" />
+    <abstractType name="AbstractThermalVolume" parent="AbstractThermalModel" description="热力容积 — 汽包/储罐/腔体" />
+    <abstractType name="AbstractThermalStorage" parent="AbstractThermalModel" description="热储能 — 分层/蓄热" />
+  </layer>
+  <layer level="2" parent="AbstractFluidMachine">
+    <abstractType name="AbstractPump" parent="AbstractFluidMachine" description="泵" />
+    <abstractType name="AbstractExpander" parent="AbstractFluidMachine" description="膨胀机 — 蒸汽/燃气透平" />
+  </layer>
+  <layer level="2" parent="AbstractFluidConduit">
+    <abstractType name="AbstractPipe" parent="AbstractFluidConduit" description="管道" />
+  </layer>
+  <layer level="2" parent="AbstractFluidActuator">
+    <abstractType name="AbstractValve" parent="AbstractFluidActuator" description="阀门" />
+  </layer>
+  <layer level="2" parent="AbstractGasMachine">
+    <abstractType name="AbstractCompressor" parent="AbstractGasMachine" description="压缩机" />
+  </layer>
+  <layer level="2" parent="AbstractElectricalModel">
+    <abstractType name="AbstractElectricalNode" parent="AbstractElectricalModel" description="电气节点 — 母线" />
+    <abstractType name="AbstractElectricalConduit" parent="AbstractElectricalModel" description="电气导管 — 线路/变压器" />
+    <abstractType name="AbstractElectricalSource" parent="AbstractElectricalModel" description="电气电源 — 发电机" />
+    <abstractType name="AbstractElectricalSink" parent="AbstractElectricalModel" description="电气负荷" />
+    <abstractType name="AbstractElectricalPrimitive" parent="AbstractElectricalModel" description="电气基元 — R/L/C/开关/接地" />
+    <abstractType name="AbstractPowerElectronics" parent="AbstractElectricalModel" description="电力电子 — 整流/逆变/AC-DC-DC" />
+  </layer>
+  <layer level="2" parent="AbstractRenewableModel">
+    <abstractType name="AbstractSolarDevice" parent="AbstractRenewableModel" description="太阳能设备" />
+    <abstractType name="AbstractWindDevice" parent="AbstractRenewableModel" description="风能设备" />
+  </layer>
+  <layer level="2" parent="AbstractController">
+    <abstractType name="AbstractContinuousController" parent="AbstractController" description="连续控制器" />
+    <abstractType name="AbstractDelayBlock" parent="AbstractController" description="延迟/分段 — 传输延迟/MCV/固定值" />
+    <abstractType name="AbstractMathBlock" parent="AbstractController" description="数学块 — for/if/Table/data" />
+  </layer>
+  <layer level="2" parent="AbstractBoundary">
+    <abstractType name="AbstractBoundarySource" parent="AbstractBoundary" description="边界源" />
+    <abstractType name="AbstractBoundarySink" parent="AbstractBoundary" description="边界汇" />
+  </layer>
+</metadata></esml>

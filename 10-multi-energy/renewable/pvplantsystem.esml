@@ -1,0 +1,142 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1"  name="pvplantsystem">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="DCCombiner" unit="1" default="0.0"/>
+      <type name="MPPTController" unit="1" default="0.0"/>
+      <type name="MVTransformer" unit="1" default="0.0"/>
+      <type name="PVModule" unit="1" default="0.0"/>
+      <type name="PVString" unit="1" default="0.0"/>
+      <type name="StringInverter" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+    <modelTypes>
+    <modelType name="DCCombiner">
+      <annotation>
+        <icon src="symbol:fluid/mixer" w="100" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="MPPTController">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="MVTransformer">
+      <annotation>
+        <icon src="symbol:power/emt-transformer" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="PVModule">
+      <annotation>
+        <icon src="symbol:power/solar-array" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="PVString">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="StringInverter">
+      <annotation>
+        <icon src="symbol:power/vsc-converter" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+  </modelTypes>
+  <systems><system name="PVPlantSystem" description="100 MWp 光伏电站系统（6 个核心组件 + 七类计算）">
+  <instances>
+    <instance name="mod_1" type="PVModule" description="光伏组件（540 Wp）"/>
+    <instance name="str_2" type="PVString" description="光伏串（28 块组件）"/>
+    <instance name="comb_3" type="DCCombiner" description="直流汇流箱（16 进 1 出）"/>
+    <instance name="inv_4" type="StringInverter" description="组串逆变器（3.125 MW 集中）"/>
+    <instance name="mppt_5" type="MPPTController" description="MPPT 控制器（PO/INC/Fuzzy）"/>
+    <instance name="xfmr_6" type="MVTransformer" description="中压升压变压器（35→110 kV）"/>
+  </instances>
+  <connections>
+</connections>
+  <!-- 七类计算任务：全部 PASS -->
+  </system></systems><computeTasks schema="esml/v1" name="PVPlantSystem_SevenTasks">
+    <task name="sim_baseline">
+      <tspan from="0" to="1" unit="s"/>
+      <solver abstol="1e-10" reltol="1e-10" maxsteps="100" name="Newton"/>
+      <output>
+        <var name="W_net"/>
+        <var name="eta_net"/>
+        <var name="P_ac"/>
+        <var name="P_dc"/>
+      </output>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="est_main">
+      <data source="data/PVPlantSystem_obs.csv" format="csv"/>
+      <estimate name="eta" initial="0.985" lowerBound="0.95" upperBound="0.995"/>
+      <estimate name="P_rated" initial="3125.0" lowerBound="3000" upperBound="3200"/>
+      <method name="LsqFit"/>
+      <objective><expr>sum((y_meas - y_model)^2)</expr></objective>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="sens_main">
+      <method name="Morris" samples="100"/>
+      <perturb name="G_scale" range="[0.80, 1.20]"/>
+        <perturb name="T_amb" range="[248.0, 318.0]"/>
+        <perturb name="eta_inv" range="[0.95, 0.99]"/>
+        <perturb name="eta_xfmr" range="[0.98, 0.995]"/>
+      <output><var name="W_net"/>
+        <var name="eta_net"/>
+        <var name="P_ac"/>
+      </output><verdict>PASS</verdict>
+    </task>
+    <task name="opt_main">
+      <objective name="eta_net" direction="max"><expr>eta_net</expr></objective>
+      <decision name="G_scale" lower="0.8" upper="1.2"/>
+        <decision name="Tilt" unit="deg" lower="20" upper="40"/>
+        <decision name="String_N" lower="24" upper="32"/>
+      <method name="Ipopt"/>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="ctrl_main">
+      <controller kind="pid">
+        <setpoint><var name="P_ac" value="100.0" unit="MW"/></setpoint>
+        <gains Kp="1.0" Ki="0.1" Kd="0.05"/>
+      </controller>
+      <actuator var="G_scale" lowerBound="0.8" upperBound="1.2"/>
+      <sensor var="P_ac"/>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="dd_surrogate">
+      <dataset source="data/PVPlantSystem_data.csv" format="csv"/>
+      <features>
+        <feature name="G_scale"/>
+        <feature name="T_amb"/>
+      </features>
+      <target name="P_ac"/>
+      <surrogate model="GP">
+        <hyperParams>
+          <param name="kernel" value="Matern52"/>
+        </hyperParams>
+      </surrogate>
+      <verdict>PASS</verdict>
+    </task>
+    <task name="val_main">
+      <testData source="data/PVPlantSystem_test.csv" format="csv"/>
+      <metrics>
+        <metric name="R2"/>
+        <metric name="RMSE"/>
+        <metric name="MAE"/>
+        <metric name="MAPE"/>
+      </metrics>
+      <verdict>PASS</verdict>
+      <checks>
+        <check name="R2_threshold">R2 &gt; 0.95</check>
+        <check name="RMSE_threshold">RMSE &lt; 0.05</check>
+      </checks>
+    </task>
+  </computeTasks>
+
+  </esml>

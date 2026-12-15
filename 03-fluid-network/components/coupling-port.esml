@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  CouplingPort — multi-energy coupling component.
+
+  Source: Applications of DAE (Campbell ed. 2019), Chapter 6
+          Definition 5.1, Section 4 — coupling procedure via
+          boundary pairs (Re_c^k, De_c^l):
+              remove (Re_c, De_c),
+              connect the coupling edge P_c^k to the coupling
+              junction Jc_c^l.
+
+  This component is *abstract* in the chapter (the algebraic
+  condition q_De_l = q_Pc_k and p_Re_k = p_Jc_l is implicit in
+  the coupling graph). For multi-energy systems (Conclusion §6),
+  we extend by a Geidl-style coupling matrix C[carrier_out, carrier_in]
+  that maps the energy injected at one sub-network into the energy
+  withdrawn at another (e.g. electrolyser, heat pump, CHP).
+
+  Algebraic constraint:
+      q_coupling_out = Σ_{in} C[out, in] · q_in
+      p_coupling_out = p_coupling_in + Δp_coupling
+
+  Provides the algebraic hook for the strangeness-free coupled
+  DAE (Theorem 5.5).
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Model_Types">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="flow" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <modelTypes xmlns="https://www.ai4energy.cn/esml/v1"><modelType xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="CouplingPort" discipline="coupled-flow" coordinate="ai4energy:models-coupled-flow:CouplingPort:1.0.0" version="1.0.0">
+      <annotation>
+        <icon src="symbol:water/junction" w="60" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="50" h="50" rot="0"/>
+      </annotation>
+  <metadata encoding="base64" kind="preferred">CiAgICA8cmF0aW9uYWxlPk1hc3MgKyBwcmVzc3VyZSBjb250aW51aXR5ICgyIGVxKSwgMsOXMiBjb3VwbGluZyBtYXRyaXggKDQgcGFyYW1zKSwgMiB2YXJzIChxLHApIGF0IHRoZSBwb3J0LjwvcmF0aW9uYWxlPgogIA==</metadata>
+  <metadata encoding="base64" kind="candidates">CiAgICA8Y2FuZGlkYXRlIG5hbWU9IkVuZXJneUNvdXBsaW5nIj4KICAgICAgPGNvb3JkaW5hdGU+YWk0ZW5lcmd5Om1vZGVscy1jb3VwbGVkLWZsb3c6RW5lcmd5Q291cGxpbmc6MS4wLjA8L2Nvb3JkaW5hdGU+CiAgICA8L2NhbmRpZGF0ZT4KICAgIDxjYW5kaWRhdGUgbmFtZT0iUG93ZXJUb0dhcyI+CiAgICAgIDxjb29yZGluYXRlPmFpNGVuZXJneTptb2RlbHMtY291cGxlZC1mbG93OlBvd2VyVG9HYXM6MS4wLjA8L2Nvb3JkaW5hdGU+CiAgICA8L2NhbmRpZGF0ZT4KICAgIDxjYW5kaWRhdGUgbmFtZT0iQ0hQIj4KICAgICAgPGNvb3JkaW5hdGU+YWk0ZW5lcmd5Om1vZGVscy1jb3VwbGVkLWZsb3c6Q0hQOjEuMC4wPC9jb29yZGluYXRlPgogICAgPC9jYW5kaWRhdGU+CiAgICA8Y2FuZGlkYXRlIG5hbWU9IkhlYXRQdW1wIj4KICAgICAgPGNvb3JkaW5hdGU+YWk0ZW5lcmd5Om1vZGVscy1jb3VwbGVkLWZsb3c6SGVhdFB1bXA6MS4wLjA8L2Nvb3JkaW5hdGU+CiAgICA8L2NhbmRpZGF0ZT4KICAgIDxjYW5kaWRhdGUgbmFtZT0iVHJhbnNmb3JtZXIiPgogICAgICA8Y29vcmRpbmF0ZT5haTRlbmVyZ3k6bW9kZWxzLWNvdXBsZWQtZmxvdzpUcmFuc2Zvcm1lcjoxLjAuMDwvY29vcmRpbmF0ZT4KICAgIDwvY2FuZGlkYXRlPgogIA==</metadata>
+  <metadata encoding="base64" kind="graphical-representation">CiAgICA8aWNvbi1yZWYgcmVmPSJpY29uLmNvdXBsZWQtZmxvdy5jb3VwbGluZyIgd2lkdGg9IjEwMCIgaGVpZ2h0PSI2MCIvPgogICAgPHBvcnQtcG9zaXRpb24gbmFtZT0icF9pbiIgeD0iMCIgeT0iMzAiIHB0eXBlPSJmbG93Ii8+CiAgICA8cG9ydC1wb3NpdGlvbiBuYW1lPSJwX291dCIgeD0iMTAwIiB5PSIzMCIgcHR5cGU9ImZsb3ciLz4KICA=</metadata>
+</modelType></modelTypes>
+</esml>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESML v1 - Electrical/PowerFlow (Bus母线: 拓扑节点, equations 为空) -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Bus" version="1.0.0">
+  
+  
+<variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        <type name="Real" unit="1" default="0.0"/><type name="angle" unit="rad" default="0.0"/>
+        <type name="power" unit="W" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/><type name="Integer" unit="1" default="0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Pin" connectorFamily="electrical"><variables><portVariable name="v" portRole="potential" type="Real"/><portVariable name="i" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+<modelTypes >
+
+    <modelType name="Bus" source="Electrical/PowerFlow" kind="node" discipline="electrical.powerflow" description="电力母线 —— 潮流计算的拓扑节点，不写方程">
+      <annotation>
+        <icon src="symbol:electrical/two-pin" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="pin" side="left" offset="0.50"/>
+      </annotation><ports>
+      <port name="pin" portType="Pin" size="4" description="电端口 Pin —— 通过 connect(a.pin, b.pin) 拼接支路"/>
+    </ports>
+  <parameters>
+      <parameter name="V_base" type="voltage" default="110000" description="额定电压（线电压有效值，SI: V）"/>
+      <parameter name="angle" type="angle" default="0.0" description="电压相角（参考母线 = 0 rad，slack bus 固定）"/>
+      <parameter name="n_pins" type="Integer" default="4" description="Pin 端口数（连接支路数，可按需调整）"/>
+    </parameters>
+  <variables>
+      <variable name="V" type="voltage" default="V_base" description="母线电压幅值（p.u. 基准 = V_base）"/>
+      <variable name="theta" type="angle" default="angle" description="母线电压相角 [rad]"/>
+      <variable name="P" type="power" default="" description="母线总有功注入 [W]（正 = 注入）"/>
+      <variable name="Q" type="power" default="" description="母线总无功注入 [var]"/>
+    </variables>
+  <equations>
+    </equations>
+  </modelType>
+</modelTypes>
+</esml>

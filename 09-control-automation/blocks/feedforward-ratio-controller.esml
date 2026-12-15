@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI Feedforward + Feedback Air-Fuel Ratio Combustion Trim Controller. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="FeedforwardRatioController" version="0.1" coordinate="cn.ai4energy.esml.control:feedforward-ratio-controller:0.1">
+  <metadata>
+    <description>纯 SI 前馈-反馈空燃比燃烧配风控制器：基于燃料流量前馈比值与烟气过量空气系数反馈微调实现精准配风。</description>
+  </metadata>
+
+  <variableTypes name="ff-ratio-types">
+    <type name="UnitMassFlow" unit="kg/s" default="10.0"/>
+    <type name="UnitTime" unit="s" default="15.0"/>
+    <type name="Dimensionless" unit="1" default="1.15"/>
+  </variableTypes>
+
+  <modelTypes name="ff-ratio-models">
+    <modelType name="AirFuelRatioTrimController" discipline="control">
+      <annotation>
+        <icon src="symbol:thermal/boiler" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>锅炉燃烧空燃比前馈+反馈微调控制器：根据理论空燃比 rStoich 与目标过量空气系数 lambdaSet 计算前馈风量，并由反馈积分消除配风偏差。</description>
+      <parameters>
+        <parameter name="mFuel" type="UnitMassFlow" default="1.20"/>
+        <parameter name="rStoich" type="Dimensionless" default="17.2"/>
+        <parameter name="lambdaSet" type="Dimensionless" default="1.15"/>
+        <parameter name="mAirLeak" type="UnitMassFlow" default="0.80"/>
+        <parameter name="kpTrim" type="UnitMassFlow" default="5.0"/>
+        <parameter name="tiTrim" type="UnitTime" default="20.0"/>
+      </parameters>
+      <variables>
+        <variable name="mAirTrim" type="UnitMassFlow" role="state" initial="-0.80"/>
+        <variable name="mAirFF" type="UnitMassFlow" initial="23.7"/>
+        <variable name="mAirCmd" type="UnitMassFlow" initial="22.9"/>
+        <variable name="mAirActual" type="UnitMassFlow" initial="23.7"/>
+        <variable name="lambdaAct" type="Dimensionless" initial="1.15"/>
+        <variable name="eLambda" type="Dimensionless" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>mAirFF = lambdaSet * rStoich * mFuel</equation>
+        <equation>eLambda = lambdaSet - lambdaAct</equation>
+        <equation>Der(mAirTrim) = (kpTrim / tiTrim) * eLambda</equation>
+        <equation>mAirCmd = mAirFF + kpTrim * eLambda + mAirTrim</equation>
+        <equation>mAirActual = mAirCmd + mAirLeak</equation>
+        <equation>lambdaAct = mAirActual / (rStoich * mFuel)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="ff-ratio-demo">
+    <system name="Demo" type="control" description="前馈+反馈空燃比燃烧配风控制器（含 0.8 kg/s 漏风扰动补偿）验证系统">
+      <instances>
+        <instance name="ctrl" type="AirFuelRatioTrimController"/>
+      </instances>
+      <schedule><sequence><continueFor time="120.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

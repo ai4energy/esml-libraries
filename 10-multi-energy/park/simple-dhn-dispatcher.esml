@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="SimpleDHNDispatcher">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>  <variableTypes>
+    <typesGeneric>
+        
+        
+        
+        <type name="HeatFlowRate" unit="W" default="0.0"/>
+        <type name="DHG_FeedForward_Controller" unit="1" default="0.0"/><type name="Temperature" unit="K" default="0.0"/><type name="Real" unit="1" default="0.0"/><type name="IntegratedGrid_Basics_Blocks_HoldBlock" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Basics_Interfaces_Electrical_ElectricPowerOut" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Basics_Interfaces_General_MassFlowRateOut" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Basics_Interfaces_Thermal_HeatFlowRateOut" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Basics_Tables_ElectricGrid_ElectricityPrices_SpotPriceElectricity_Phelix_3600s_2012" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Grid_Heat_HeatGridControl_Controllers_DHNPowerScheduler_L0" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Grid_Heat_HeatGridControl_SupplyAndReturnTemperatureDHG" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="HeatDemandPrediction_HeatingGenerationCharline"><variables><portVariable name="Q" portRole="flow" type="HeatFlowRate"/></variables></portType>
+    <portType name="IntegratedGrid_Basics_Tables_Ambient_Temperature_Hamburg_900s_2012"><variables><portVariable name="T" portRole="flow" type="Temperature"/></variables></portType>
+  <portType name="Standard_Blocks_Math_MultiSum"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Standard_Blocks_Math_Gain"><variables><portVariable name="gain" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Sources_RealExpression"><variables><portVariable name="real" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType name="SimpleDHNDispatcher" kind="component" discipline="energy.transient" description="1. Purpose of model Sets heat and mass flow as well as supply and return temperature according to outside temperature and charline of the city. Uses DHNPowerScheduler_L0 to determine Power of CHPs dep">
+    <annotation>
+      <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="temperatureHH_900s_01012012_0000_31122012_2345" side="left" offset="0.08"/>
+      <port name="sign" side="left" offset="0.25"/>
+      <port name="sign2" side="left" offset="0.42"/>
+      <port name="sign4" side="left" offset="0.58"/>
+      <port name="sign6" side="left" offset="0.75"/>
+      <port name="m_flow_center" side="left" offset="0.92"/>
+      <port name="PoutWWsum" side="right" offset="0.08"/>
+      <port name="sign1" side="right" offset="0.25"/>
+      <port name="sign3" side="right" offset="0.42"/>
+      <port name="sign5" side="right" offset="0.58"/>
+      <port name="Q_flow_center" side="right" offset="0.75"/>
+      <port name="heatingLoadCharline" side="right" offset="0.92"/>
+    </annotation><ports>
+    <port name="temperatureHH_900s_01012012_0000_31122012_2345" portType="IntegratedGrid_Basics_Tables_Ambient_Temperature_Hamburg_900s_2012" size="1" description="IntegratedGrid.Basics.Tables.Ambient.Temperature_Hamburg_900s_2012"/>
+    <port name="PoutWWsum" portType="Standard_Blocks_Math_MultiSum" size="1" description="Standard.Blocks.Math.MultiSum"/>
+    <port name="sign" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="sign1" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="sign2" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="sign3" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="sign4" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="sign5" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="sign6" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="Q_flow_center" portType="Standard_Blocks_Sources_RealExpression" size="1" description="Standard.Blocks.Sources.RealExpression"/>
+    <port name="m_flow_center" portType="Standard_Blocks_Sources_RealExpression" size="1" description="Standard.Blocks.Sources.RealExpression"/>
+    <port name="heatingLoadCharline" portType="HeatDemandPrediction_HeatingGenerationCharline" size="1" description="HeatDemandPrediction.HeatingGenerationCharline"/>
+  </ports>
+<parameters>
+  </parameters>
+<variables>
+    <variable name="dHN_PowerScheduler_L1" type="IntegratedGrid_Grid_Heat_HeatGridControl_Controllers_DHNPowerScheduler_L0" default="" description=""/>
+    <variable name="holdBlock" type="IntegratedGrid_Basics_Blocks_HoldBlock" default="" description=""/>
+    <variable name="spotPriceElectricity_Phelix_3600s_2012_1" type="IntegratedGrid_Basics_Tables_ElectricGrid_ElectricityPrices_SpotPriceElectricity_Phelix_3600s_2012" default="" description=""/>
+    <variable name="P_el_WT" type="IntegratedGrid_Basics_Interfaces_Electrical_ElectricPowerOut" default="" description=""/>
+    <variable name="P_el_WW" type="IntegratedGrid_Basics_Interfaces_Electrical_ElectricPowerOut" default="" description=""/>
+    <variable name="Q_flow_WT" type="IntegratedGrid_Basics_Interfaces_Thermal_HeatFlowRateOut" default="" description=""/>
+    <variable name="Q_flow_WW" type="IntegratedGrid_Basics_Interfaces_Thermal_HeatFlowRateOut" default="" description=""/>
+    <variable name="m_flow_WT" type="IntegratedGrid_Basics_Interfaces_General_MassFlowRateOut" default="" description=""/>
+    <variable name="m_flow_WW" type="IntegratedGrid_Basics_Interfaces_General_MassFlowRateOut" default="" description=""/>
+    <variable name="Q_flow_peak" type="IntegratedGrid_Basics_Interfaces_Thermal_HeatFlowRateOut" default="" description=""/>
+    <variable name="m_flow_peak" type="IntegratedGrid_Basics_Interfaces_General_MassFlowRateOut" default="" description=""/>
+    <variable name="supplyandReturnTemperature" type="IntegratedGrid_Grid_Heat_HeatGridControl_SupplyAndReturnTemperatureDHG" default="" description=""/>
+    <variable name="dHG_FeedForward_Controller" type="DHG_FeedForward_Controller" default="" description=""/>
+  </variables>
+<equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

@@ -1,0 +1,30 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "04-chemical-hydrogen",
+  "display_name": "Chemical Reactors & Hydrogen Basics (基础化工反应器与电解制氢库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 10,
+    "subpackages": [
+      "hydrogen",
+      "reactors"
+    ]
+  },
+  "assets": [
+    "04-chemical-hydrogen/hydrogen/afc-alkaline-fuel-cell.esml",
+    "04-chemical-hydrogen/hydrogen/alk-electrolyzer-polarization.esml",
+    "04-chemical-hydrogen/hydrogen/alkaline-electrolyzer.comp.esml",
+    "04-chemical-hydrogen/hydrogen/h2-pipeline.esml",
+    "04-chemical-hydrogen/hydrogen/pemfc-stack-thermal-loop.esml",
+    "04-chemical-hydrogen/reactors/chemical.comp.esml",
+    "04-chemical-hydrogen/reactors/cstr.esml",
+    "04-chemical-hydrogen/reactors/robertson-stiff.comp.esml",
+    "04-chemical-hydrogen/reactors/robertson-stiff.esml",
+    "04-chemical-hydrogen/reactors/systems-process.comp.esml"
+  ]
+}

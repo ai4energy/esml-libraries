@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "03-fluid-network"
+display_name = "Fluid & Pipe Networks (流体输配与管网水力标准库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.fluid.network", "cn.ai4energy.esml.fluid", "cn.ai4energy.esml.hydraulic", "cn.ai4energy.esml.water"]
+cross_references = ["00-core"]

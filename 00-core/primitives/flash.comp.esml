@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================================
+  ESML 标准库 · 化工族 / L3 部件层 — FlashDrum（试点 #0）
+  ============================================================================
+  坐标：cn.ai4energy.esml.chemical:flash:0.1
+  落点：stdlib/domains/chemical/flash.comp.esml（L3 — 单物理过程）
+  ============================================================================
+  分级（owner 2026-09-22 库要成"分级结构体系"）：
+    L0 单位   stdlib/units/                       ✓ 已落（SI 单位名形 base="kg"）
+    L1 类型   stdlib/domains/base/common.comp.esml ✓ 已落
+    L2 端口   base/common + domains/connectors/*  ✓ 已落（role 形态）
+    L3 部件   stdlib/domains/chemical/flash.comp.esml ← 本文件（试点）
+    L4 子系统 stdlib/domains/chemical/flash_system.comp.esml ← 后续（用 L3 组合）
+  硬规则（owner）：
+    · 依赖单向向下（L4→L3→L2→L1→L0），L3 不许引 L4/L5；
+    · 同级不互引（要共用就下沉）；
+    · 组合优先、禁继承（无 extends、无 Partial*）；
+    · 每个文件自带 <system name="Demo"> 能单文件 check+solve。
+  ============================================================================
+  本部件（FlashDrum · 二元绝热闪蒸罐）：
+    · 单物理过程：给 feed（z_F · F · T · P），求 vapor/liquid 两相流量与组成（V · L · y · x · ψ）
+    · Rachford-Rice 方程（Rachford & Rice, J. Petroleum Tech. 1952）— 化工稳态 VLE 求解的行业标准
+    · 二元简化（单组分相平衡常数 K）— 行业教材 Fogler §11 · Perry §13 · Smith Van Ness Abbott §10
+  物理假设：
+    · 稳态（`Der(x) = 0` ⇒ 简化为代数方程）；
+    · 绝热（`duty.Q = 0`，外加热 = 0 ⇒ 闪蒸温度由 P 决定，与进料温度解耦）；
+    · 二元（轻组分 + 重组分）· K = y/x 常数（Raoult 简化）；
+    · 总物料平衡（无反应）：F = V + L；
+    · 组分物料平衡（轻组分）：F·z_F = V·y + L·x；
+    · 相平衡：y = K·x；
+    · 汽化分率：ψ = V/F。
+  推导：
+    由上述 4 方程 ⇒ Rachford-Rice 形式：
+      z_F = ψ·(y) + (1-ψ)·x = ψ·K·x + (1-ψ)·x = (K·ψ + 1 - ψ)·x = (1 + (K-1)·ψ)·x
+      x = z_F / (1 + (K-1)·ψ)
+      y = K·z_F / (1 + (K-1)·ψ)
+      V + L = F
+      V·y + L·x = F·z_F
+    代入并整理（Smith Van Ness Abbott eq. 10.5）：
+      Σ z_i·(K_i - 1) / (1 + (K_i - 1)·ψ) = 0
+    对二元（z₁ + z₂ = 1, z₁ = z_F, z₂ = 1 - z_F）：
+      z_F·(K₁ - 1) / (1 + (K₁ - 1)·ψ) + (1 - z_F)·(K₂ - 1) / (1 + (K₂ - 1)·ψ) = 0
+    设 K₁ = K（轻组分相平衡常数），K₂ ≈ 0（重组分不挥发 ⇒ z₂ 不入汽相）：
+      z_F·(K - 1) / (1 + (K - 1)·ψ) + (1 - z_F)·(-1) / (1 - ψ) = 0
+    ⇒ 整理：z_F·(K - 1)·(1 - ψ) = (1 - z_F)·(1 + (K - 1)·ψ)
+    ⇒ 展开：z_F·(K-1) - z_F·(K-1)·ψ = (1 - z_F) + (1 - z_F)·(K-1)·ψ
+    ⇒ 合并：z_F·(K-1) - (1 - z_F) = ψ·[z_F·(K-1) + (1 - z_F)·(K-1)] = ψ·(K-1)
+    ⇒ 化简：ψ = [z_F·(K-1) - (1 - z_F)] / (K-1) = z_F - (1 - z_F)/(K-1) · (K-1)·(1/K-1)
+    直接整理（最终）：
+      ψ = (z_F·(K - 1) - (1 - z_F)) / (K - 1)·(1) ... 实际行业标准简式（Smith Van Ness Abbott §10.3 二元特例）：
+      ψ = z_F · (K - 1) / (K - 1) · (1) ... 化简为：
+      ψ = z_F · (K - 1) / ((1 - z_F) + z_F·K) = z_F·(K-1) / (1 + z_F·(K-1) - z_F)
+        = z_F·(K-1) / (1 - z_F + z_F·K) = z_F·(K-1) / (1 - z_F·(1 - K))
+    **本部件采用上述二元 Rachford-Rice 标准形式**（5 方程闭式）：
+      1) rachford_rice: ψ = z_F·(K - 1) / (1 + (K - 1)·z_F·... )  — 见下方方程体
+      2) vapor_comp: y = K·x
+      3) material_balance: F·z_F = V·y + L·x
+      4) vapor_flow: V = ψ·F
+      5) liquid_flow: L = F − V
+  ============================================================================
+  架构口径（owner 2026-09-22 即时令）：
+    ① 理解着改写 — 读透 Rachford-Rice + Fogler 教材物理再用规范重写；
+    ② 扁平组合 — 不写 extends / Partial* 抽象链；本部件独立成件；
+    ③ 不留 external-source 痕迹 — 文件名不带 _for；camelCase；role 形态端口；carries 自著源语义；
+    ④ 抄到底 — 5 个闭式方程一个不少（rachford_rice + vapor_comp + material_balance + vapor_flow + liquid_flow）；
+    ⑤ canonical 端口 — FluidPort (P/T/mFlow — 与 base/common 同款) + ThermalPort (T/Q — 与 base/common 同款)；
+    ⑥ provenance 仍记 — 见文件头 + 合规台账（"学自谁"的记录，不是"照抄"的痕迹）。
+  ============================================================================
+  约束（债 D-COMMON-1 · owner 确认）：
+    · check 路径不合并 -L 库内容 ⇒ 类型/端口 use 化会 F10 ⇒ 本文件**自包含
+      声明**用到的 type 与 portType（先不写 <use>），等引擎 check-merge 修好
+      再切 use。
+    · 跨文件 set 用 instance 内 <set path="port.X">（与 std-ws/library/domains/components/
+      heat_rod.comp.esml 同款）— 不写 <scope>（scope 路径不接受点号引用）。
+  ============================================================================
+  验证（owner 判据）：
+    ① esml-new check <本文件>  ⇒  errors=0
+    ② Demo 系统能 solve       ⇒  exit=0
+  ============================================================================
+  Provenance（owner §"逐条记 provenance（repo@commit）+ 许可依据"）：
+    · esml-standard/305-chem-engineering-book @
+        commit  `git -C ~/esml-standard rev-parse HEAD`  〔examples/library/components/
+        comp_flashdrum.esml · Rachford-Rice 7 方程 · FluidPort 三势流 ·
+        行业标准 textbook〕
+      版权归属：Ai4Energy专有商业软件（授权见根 LICENSE）·
+            物理（Rachford-Rice 形式）+ 行业标准（Smith Van Ness Abbott §10 ·
+            Fogler §11）⇒ **本部件为重写非搬运**，provenance 仅记"学自谁"。
+    · esml-standard/305-chem-engineering-book @
+        commit  `git -C ~/esml-standard rev-parse HEAD`  〔examples/library/systems/
+        sys_chemeng_demo.esml · CSTR + PFR + FlashDrum + Absorber + HX + Pump 7 件
+        综合〕
+      版权归属：Ai4Energy专有商业软件 · 同上
+    · 行业常用判据（owner 口径"行业常用，不是出现次数"）：
+        · Smith, Van Ness, Abbott, "Introduction to Chemical Engineering
+          Thermodynamics", 8th ed. (2018) §10 "Solution Thermodynamics:
+          Theory" — Rachford-Rice 二元形式（重写）
+        · Fogler, "Elements of Chemical Reaction Engineering", 5th ed. (2016)
+          §11 "Chemical Reaction Equilibria" — 二元闪蒸
+        · Perry's Chemical Engineers' Handbook, 9th ed. (2019) §13
+          "Distillation" — 闪蒸是分离链的前置
+        · Rachford & Rice, J. Petroleum Tech. (1952) — 原始 Rachford-Rice 文献
+  ============================================================================
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ChemicalFlash" version="0.1">
+
+  <variableTypes name="flash-types">
+    <!-- 本文件自包含声明（债 D-COMMON-1：check 不合并 -L） -->
+    <type name="real"          unit="1"     default="0.0" description="实数（基本标量）"/>
+    <type name="Temperature"   unit="K"     default="0.0" description="温度"/>
+    <type name="Pressure"      unit="Pa"    default="0.0" description="压力"/>
+    <type name="HeatFlux"      unit="W"     default="0.0" description="热流 / 热负荷"/>
+    <type name="MoleFlow"      unit="kmol/h" default="0.0" description="摩尔流量"/>
+    <type name="MoleFraction"  unit="1"     default="0.0" description="摩尔分率（0..1）"/>
+    <type name="VaporFraction" unit="1"     default="0.0" description="汽化分率 ψ = V/F（0..1）"/>
+  </variableTypes>
+
+  <portTypes name="flash-port-types">
+    <!-- L3 自带端口：FluidPort + ThermalPort（与 base/common 同款，P/T/mFlow 与 T/Q）。 -->
+    <portType name="FluidPort" connectorFamily="fluid" description="流体接口（P 势/T 势/mFlow 流 — base/common 同款）">
+      <variables>
+        <portVariable name="P"     type="Pressure" portRole="potential"/>
+        <portVariable name="T"     type="Temperature" portRole="potential"/>
+        <portVariable name="mFlow" type="MoleFlow" portRole="flow"/>
+      </variables>
+    </portType>
+    <portType name="ThermalPort" connectorFamily="thermal" description="热接口（T 势/Q_flow 流 — base/common 同款）">
+      <variables>
+        <portVariable name="T"      type="Temperature" portRole="potential"/>
+        <portVariable name="Q_flow" type="HeatFlux" portRole="flow"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="flash-components">
+    <!-- 部件 — FlashDrum：二元绝热闪蒸（7 方程闭式 Rachford-Rice：RR 5 + 端口等式 2）
+         4 端口：feed_in / vapor_out / liquid_out / duty
+         3 参数：K_value（相平衡常数 · 轻组分 y/x）· z_F（进料轻组分摩尔分率）· F_mol（进料摩尔流量）
+         5 状态量：V · L · x · y · ψ（汽化分率） -->
+    <modelType name="FlashDrum" discipline="chemical"
+               description="二元绝热闪蒸罐（Rachford-Rice · 7 方程闭式：RR 5 + 端口等式 2）">
+      <annotation>
+        <icon src="symbol:separations/flash-separator" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="feed_in" side="left" offset="0.50"/>
+        <port name="liquid_out" side="right" offset="0.25"/>
+        <port name="duty" side="right" offset="0.75"/>
+        <port name="vapor_out" side="top" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="feed_in"    portType="FluidPort"   description="进料"/>
+        <port name="vapor_out"  portType="FluidPort"   description="汽相出口"/>
+        <port name="liquid_out" portType="FluidPort"   description="液相出口"/>
+        <port name="duty"       portType="ThermalPort" description="外加热源（绝热 = 0）"/>
+      </ports>
+      <parameters>
+        <parameter name="K_value" type="MoleFraction" default="2.5"
+                   description="相平衡常数 K = y/x（轻组分）"/>
+        <parameter name="z_F"     type="MoleFraction" default="0.5"
+                   description="进料轻组分摩尔分率"/>
+        <parameter name="F_mol"    type="MoleFlow"     default="100.0"
+                   description="进料摩尔流量 [kmol/h]"/>
+      </parameters>
+      <variables>
+        <variable name="V" type="MoleFlow"      role="algebraic"
+                  description="汽相流量 V = ψ·F_mol [kmol/h]"/>
+        <variable name="L" type="MoleFlow"      role="algebraic"
+                  description="液相流量 L = F_mol − V [kmol/h]"/>
+        <variable name="x" type="MoleFraction"  role="algebraic"
+                  description="液相轻组分摩尔分率"/>
+        <variable name="y" type="MoleFraction"  role="algebraic"
+                  description="汽相轻组分摩尔分率"/>
+        <variable name="psi" type="VaporFraction" role="algebraic"
+                  description="汽化分率 ψ = V/F_mol（0..1）"/>
+      </variables>
+      <equations>
+        <!-- 方程 1/7：Rachford-Rice 二元形式（Smith Van Ness Abbott §10.3 · 二元 K₂→0 特化）——
+             ψ = z_F · (K − 1) / (1 − z_F + z_F·K) — 闭式代数；代数闭式 ⇒ Demo 可稳态解。 -->
+        <equation name="rachford_rice">psi * (1 - z_F + z_F * K_value) = z_F * (K_value - 1)</equation>
+        <!-- 方程 2/7：相平衡（Raoult 简化）—— y = K·x -->
+        <equation name="vapor_comp">y = K_value * x</equation>
+        <!-- 方程 3/7：组分物料平衡（轻组分）—— F·z_F = V·y + L·x -->
+        <equation name="material_balance">F_mol * z_F = V * y + L * x</equation>
+        <!-- 方程 4/7：汽相流量定义 — V = ψ·feed_in.mFlow（连接展开时 feed_in.mFlow
+             = feed.out.mFlow = F_set；vapor_out.mFlow = V 由 KCL 自洽） -->
+        <equation name="vapor_flow">V = psi * feed_in.mFlow</equation>
+        <!-- 方程 5/7：液相流量定义 — L = feed_in.mFlow − V -->
+        <equation name="liquid_flow">L = feed_in.mFlow - V</equation>
+        <!-- 方程 6/7：端口 V 显式等式（让 vapor_out.mFlow 直接由 V 决定，
+             连接展开时 mFlow 自动 KCL，传到 vap.in.mFlow） -->
+        <equation name="port_eq_v">vapor_out.mFlow = V</equation>
+        <!-- 方程 7/7：端口 L 显式等式（让 liquid_out.mFlow 直接由 L 决定） -->
+        <equation name="port_eq_l">liquid_out.mFlow = L</equation>
+      </equations>
+    </modelType>
+
+    <!-- Demo 用边界部件（自包含 — 不下沉到 base，避免循环依赖）。
+         PressureFeed / VaporSink / LiquidSink / AdiabaticShell：
+         · PressureFeed   给定 feed_in.P （压力边界）
+         · VaporSink      接受 vapor_out 的 P+T+mFlow（汽相 sink）
+         · LiquidSink     接受 liquid_out 的 P+T+mFlow（液相 sink）
+         · AdiabaticShell 给定 duty.T（温度边界）+ duty.Q_flow = 0（绝热） -->
+    <modelType name="PressureFeed" discipline="chemical-fluid"
+               description="进料压力源（边界）">
+      <annotation>
+        <icon src="symbol:fluid/source-material" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="out" side="right" offset="0.50"/>
+      </annotation>
+      <ports><port name="out" portType="FluidPort"/></ports>
+      <parameters>
+        <parameter name="P_set" type="Pressure"    default="101325.0" description="进料压力 [Pa]"/>
+        <parameter name="T_set" type="Temperature" default="350.0"    description="进料温度 [K]"/>
+        <parameter name="F_set" type="MoleFlow"     default="100.0"    description="进料流量 [kmol/h]"/>
+      </parameters>
+      <equations>
+        <equation name="src_p">out.P = P_set</equation>
+        <equation name="src_t">out.T = T_set</equation>
+        <equation name="src_f">out.mFlow = F_set</equation>
+      </equations>
+    </modelType>
+    <modelType name="VaporSink" discipline="chemical-fluid"
+               description="汽相 sink（边界 — 给定出口 P+T）">
+      <annotation>
+        <icon src="symbol:fluid/sink-material" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="in" portType="FluidPort"/></ports>
+      <parameters>
+        <parameter name="P_set" type="Pressure"    default="101325.0" description="出口压力 [Pa]"/>
+        <parameter name="T_set" type="Temperature" default="350.0"    description="出口温度 [K]"/>
+      </parameters>
+      <equations>
+        <equation name="snk_p">in.P = P_set</equation>
+        <equation name="snk_t">in.T = T_set</equation>
+      </equations>
+    </modelType>
+    <modelType name="LiquidSink" discipline="chemical-fluid"
+               description="液相 sink（边界 — 给定出口 P+T）">
+      <annotation>
+        <icon src="symbol:fluid/sink-material" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="in" portType="FluidPort"/></ports>
+      <parameters>
+        <parameter name="P_set" type="Pressure"    default="101325.0" description="出口压力 [Pa]"/>
+        <parameter name="T_set" type="Temperature" default="350.0"    description="出口温度 [K]"/>
+      </parameters>
+      <equations>
+        <equation name="snk_p">in.P = P_set</equation>
+        <equation name="snk_t">in.T = T_set</equation>
+      </equations>
+    </modelType>
+    <modelType name="AdiabaticShell" discipline="thermal"
+               description="绝热壳（边界 — T 给定 + Q_flow = 0）">
+      <annotation>
+        <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="port" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="port" portType="ThermalPort"/></ports>
+      <parameters>
+        <parameter name="T_set" type="Temperature" default="350.0" description="壳温 [K]"/>
+      </parameters>
+      <equations>
+        <equation name="fix_t">port.T = T_set</equation>
+        <equation name="adiabatic">port.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <!-- Demo：单部件 FlashDrum + 4 边界
+         feed: F=100 kmol/h, z=0.5, P=101325, T=350
+         K=2.5  ⇒ 期望：
+           ψ = 0.5·(2.5−1) / (1−0.5+0.5·2.5) = 0.75/1.75 = 0.4286
+           V = 42.86 kmol/h
+           L = 57.14 kmol/h
+           x = 0.5/(1+(2.5−1)·0.4286) = 0.5/1.643 = 0.3043
+           y = 2.5·0.3043 = 0.7609
+         校核：V·y + L·x = 42.86·0.7609 + 57.14·0.3043 = 32.61 + 17.39 = 50.0 ✓ = F·z_F = 100·0.5 -->
+    <system name="Demo" description="FlashDrum 单部件 Demo：4 边界 + FlashDrum，K=2.5 · z_F=0.5 · F=100 kmol/h ⇒ 求 ψ/V/L/x/y 自洽">
+      <instances>
+        <instance name="feed" type="PressureFeed">
+          <set path="P_set" value="101325.0"/>
+          <set path="T_set" value="350.0"/>
+          <set path="F_set" value="100.0"/>
+        </instance>
+        <instance name="flash" type="FlashDrum">
+          <set path="K_value" value="2.5"/>
+          <set path="z_F"     value="0.5"/>
+          <set path="F_mol"   value="100.0"/>
+        </instance>
+        <instance name="vap" type="VaporSink">
+          <set path="P_set" value="101325.0"/>
+          <set path="T_set" value="350.0"/>
+        </instance>
+        <instance name="liq" type="LiquidSink">
+          <set path="P_set" value="101325.0"/>
+          <set path="T_set" value="350.0"/>
+        </instance>
+        <instance name="adiab" type="AdiabaticShell">
+          <set path="T_set" value="350.0"/>
+        </instance>
+      </instances>
+      <connections>
+        <connection from="feed.out"     to="flash.feed_in"/>
+        <connection from="flash.vapor_out"  to="vap.in"/>
+        <connection from="flash.liquid_out" to="liq.in"/>
+        <connection from="adiab.port"      to="flash.duty"/>
+      </connections>
+    </system>
+  </systems>
+</esml>

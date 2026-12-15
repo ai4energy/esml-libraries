@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (connectors/torsional-spring.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="connectors-torsional-spring-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="connectors-torsional-spring-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="connectors-torsional-spring-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="connectors-torsional-spring-motor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.28" stop-color="#0f766e"/>
+      <stop offset="0.82" stop-color="#115e59"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="connectors-torsional-spring-liq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#0284c7" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#0369a1" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="connectors-torsional-spring-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.35" stop-color="#ea580c"/>
+      <stop offset="0.85" stop-color="#9a3412"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="connectors-torsional-spring-flame" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.48" stop-color="#f97316"/>
+      <stop offset="0.88" stop-color="#dc2626"/>
+      <stop offset="1" stop-color="#7f1d1d" stop-opacity="0.9"/>
+    </radialGradient>
+    <linearGradient id="connectors-torsional-spring-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="0.5" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="26.6" width="10.0" height="6.8" fill="url(#connectors-torsional-spring-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="0.6" y="24.2" width="2.8" height="11.6" rx="0.7" fill="url(#connectors-torsional-spring-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="2.0" cy="26.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="2.0" cy="33.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="87.5" y="26.6" width="10.0" height="6.8" fill="url(#connectors-torsional-spring-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="96.6" y="24.2" width="2.8" height="11.6" rx="0.7" fill="url(#connectors-torsional-spring-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="98.0" cy="26.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="98.0" cy="33.6" r="0.7" fill="#e2e8f0"/>
+  <line x1="10" y1="30" x2="24" y2="30" stroke="#334155" stroke-width="3.0"/>
+  <line x1="76" y1="30" x2="90" y2="30" stroke="#334155" stroke-width="3.0"/>
+  <path d="M 24 30 L 30 17 L 38 43 L 46 17 L 54 43 L 62 17 L 70 43 L 76 30" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linejoin="round"/>
+</svg>

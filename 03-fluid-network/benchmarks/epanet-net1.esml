@@ -1,0 +1,234 @@
+<?xml version="1.0"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="net1">
+<use library="cn.ai4energy.esml.hydraulic:water-network:0.1"/>
+  <variableTypes name="unit-types">
+    <type name="UnitLength" unit="m" default="0.0"/>
+  </variableTypes>
+<modelTypes>
+  <modelType name="Tank">
+      <annotation>
+        <icon src="symbol:water/tank" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    <ports><port name="p" portType="Hydraulic"/></ports><parameters><parameter name="total_head" type="UnitLength" default="100.0"/></parameters><equations><equation>p.H = total_head</equation></equations></modelType>
+</modelTypes>
+<systems>
+<system name="net1">
+<instances>
+<instance name="jJ1" type="Junction"/>
+<instance name="jJ2" type="Junction"/>
+<instance name="jJ3" type="Junction"/>
+<instance name="jJ4" type="Junction"/>
+<instance name="jJ5" type="Junction"/>
+<instance name="jJ6" type="Junction"/>
+<instance name="jJ7" type="Junction"/>
+<instance name="jJ8" type="Junction"/>
+<instance name="jJ9" type="Junction"/>
+<instance name="rR1" type="Reservoir"/>
+<instance name="rR2" type="Reservoir"/>
+<instance name="tT1" type="Tank"/>
+<instance name="pP1" type="Pipe"/>
+<instance name="pP2" type="Pipe"/>
+<instance name="pP3" type="Pipe"/>
+<instance name="pP4" type="Pipe"/>
+<instance name="pP5" type="Pipe"/>
+<instance name="pP6" type="Pipe"/>
+<instance name="pP7" type="Pipe"/>
+<instance name="pP8" type="Pipe"/>
+<instance name="pP9" type="Pipe"/>
+<instance name="uPU1" type="PumpCurve"/>
+<instance name="uPU2" type="PumpCurve"/>
+<instance name="vV1" type="PRVCheck"/>
+</instances>
+<connections>
+<connection from="jJ1.p" to="pP1.a"/>
+<connection from="pP1.b" to="jJ2.p"/>
+<connection from="jJ2.p" to="pP2.a"/>
+<connection from="pP2.b" to="jJ3.p"/>
+<connection from="jJ3.p" to="pP3.a"/>
+<connection from="pP3.b" to="jJ4.p"/>
+<connection from="jJ4.p" to="pP4.a"/>
+<connection from="pP4.b" to="jJ5.p"/>
+<connection from="jJ5.p" to="pP5.a"/>
+<connection from="pP5.b" to="jJ6.p"/>
+<connection from="jJ6.p" to="pP6.a"/>
+<connection from="pP6.b" to="jJ7.p"/>
+<connection from="jJ8.p" to="pP7.a"/>
+<connection from="pP7.b" to="jJ9.p"/>
+<connection from="jJ4.p" to="pP8.a"/>
+<connection from="pP8.b" to="tT1.p"/>
+<connection from="jJ7.p" to="pP9.a"/>
+<connection from="pP9.b" to="jJ8.p"/>
+<connection from="rR1.p" to="uPU1.a"/>
+<connection from="uPU1.b" to="jJ1.p"/>
+<connection from="rR2.p" to="uPU2.a"/>
+<connection from="uPU2.b" to="jJ7.p"/>
+<connection from="jJ7.p" to="vV1.a"/>
+<connection from="vV1.b" to="jJ8.p"/>
+</connections>
+<sets>
+<scope instance="jJ1">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="jJ2">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="jJ3">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="jJ4">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="jJ5">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="9.50000000000000000e+001"/>
+</scope>
+<scope instance="jJ6">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="9.50000000000000000e+001"/>
+</scope>
+<scope instance="jJ7">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="9.50000000000000000e+001"/>
+</scope>
+<scope instance="jJ8">
+<set path="base_demand" value="0.0"/>
+<set path="p.H" value="9.00000000000000000e+001"/>
+</scope>
+<scope instance="jJ9">
+<set path="base_demand" value="2.00000000000000004e-002"/>
+<set path="p.H" value="8.50000000000000000e+001"/>
+</scope>
+<scope instance="rR1">
+<set path="total_head" value="2.00000000000000000e+002"/>
+</scope>
+<scope instance="rR2">
+<set path="total_head" value="1.95000000000000000e+002"/>
+</scope>
+<scope instance="tT1">
+<set path="total_head" value="1.20000000000000000e+002"/>
+</scope>
+<scope instance="pP1">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP2">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP3">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP4">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP5">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP6">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP7">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP8">
+<set path="length" value="2.00000000000000000e+002"/>
+<set path="diameter" value="1.00000000000000006e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="pP9">
+<set path="length" value="5.00000000000000000e+002"/>
+<set path="diameter" value="2.00000000000000011e-001"/>
+<set path="C_hw" value="1.00000000000000000e+002"/>
+</scope>
+<scope instance="uPU1">
+<set path="Q_1" value="0.0"/>
+<set path="H_1" value="4.00000000000000000e+001"/>
+<set path="Q_2" value="2.99999999999999989e-002"/>
+<set path="H_2" value="3.50000000000000000e+001"/>
+<set path="Q_3" value="5.99999999999999978e-002"/>
+<set path="H_3" value="2.50000000000000000e+001"/>
+<set path="Q_4" value="8.99999999999999967e-002"/>
+<set path="H_4" value="1.00000000000000000e+001"/>
+<set path="Q_5" value="8.99999999999999967e-002"/>
+<set path="H_5" value="1.00000000000000000e+001"/>
+<set path="Q_6" value="8.99999999999999967e-002"/>
+<set path="H_6" value="1.00000000000000000e+001"/>
+<set path="Q_7" value="8.99999999999999967e-002"/>
+<set path="H_7" value="1.00000000000000000e+001"/>
+<set path="Q_8" value="8.99999999999999967e-002"/>
+<set path="H_8" value="1.00000000000000000e+001"/>
+<set path="Q_9" value="8.99999999999999967e-002"/>
+<set path="H_9" value="1.00000000000000000e+001"/>
+<set path="Q_10" value="8.99999999999999967e-002"/>
+<set path="H_10" value="1.00000000000000000e+001"/>
+<set path="Q_11" value="8.99999999999999967e-002"/>
+<set path="H_11" value="1.00000000000000000e+001"/>
+<set path="Q_12" value="8.99999999999999967e-002"/>
+<set path="H_12" value="1.00000000000000000e+001"/>
+<set path="Q_13" value="8.99999999999999967e-002"/>
+<set path="H_13" value="1.00000000000000000e+001"/>
+<set path="Q_14" value="8.99999999999999967e-002"/>
+<set path="H_14" value="1.00000000000000000e+001"/>
+<set path="Q_15" value="8.99999999999999967e-002"/>
+<set path="H_15" value="1.00000000000000000e+001"/>
+<set path="Q_16" value="8.99999999999999967e-002"/>
+<set path="H_16" value="1.00000000000000000e+001"/>
+</scope>
+<scope instance="uPU2">
+<set path="Q_1" value="0.0"/>
+<set path="H_1" value="4.00000000000000000e+001"/>
+<set path="Q_2" value="2.99999999999999989e-002"/>
+<set path="H_2" value="3.50000000000000000e+001"/>
+<set path="Q_3" value="5.99999999999999978e-002"/>
+<set path="H_3" value="2.50000000000000000e+001"/>
+<set path="Q_4" value="8.99999999999999967e-002"/>
+<set path="H_4" value="1.00000000000000000e+001"/>
+<set path="Q_5" value="8.99999999999999967e-002"/>
+<set path="H_5" value="1.00000000000000000e+001"/>
+<set path="Q_6" value="8.99999999999999967e-002"/>
+<set path="H_6" value="1.00000000000000000e+001"/>
+<set path="Q_7" value="8.99999999999999967e-002"/>
+<set path="H_7" value="1.00000000000000000e+001"/>
+<set path="Q_8" value="8.99999999999999967e-002"/>
+<set path="H_8" value="1.00000000000000000e+001"/>
+<set path="Q_9" value="8.99999999999999967e-002"/>
+<set path="H_9" value="1.00000000000000000e+001"/>
+<set path="Q_10" value="8.99999999999999967e-002"/>
+<set path="H_10" value="1.00000000000000000e+001"/>
+<set path="Q_11" value="8.99999999999999967e-002"/>
+<set path="H_11" value="1.00000000000000000e+001"/>
+<set path="Q_12" value="8.99999999999999967e-002"/>
+<set path="H_12" value="1.00000000000000000e+001"/>
+<set path="Q_13" value="8.99999999999999967e-002"/>
+<set path="H_13" value="1.00000000000000000e+001"/>
+<set path="Q_14" value="8.99999999999999967e-002"/>
+<set path="H_14" value="1.00000000000000000e+001"/>
+<set path="Q_15" value="8.99999999999999967e-002"/>
+<set path="H_15" value="1.00000000000000000e+001"/>
+<set path="Q_16" value="8.99999999999999967e-002"/>
+<set path="H_16" value="1.00000000000000000e+001"/>
+</scope>
+<scope instance="vV1">
+<set path="H_set" value="1.10000000000000000e+002"/>
+</scope>
+</sets>
+</system>
+</systems>
+</esml>

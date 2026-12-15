@@ -1,0 +1,558 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="H2_PipelineNetwork" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <units>
+    <unitsBase><unit name="kg"/>
+    <unit name="m"/>
+    <unit name="s"/>
+    <unit name="K"/>
+    <unit name="mol"/>
+    <unit name="A"/>
+    <unit name="Pa" base="kg/(m*s2)"/>
+    <unit name="W" base="kg*m2/s3"/>
+    <unit name="J" base="kg*m2/s2"/>
+    <unit name="V" base="kg*m2/(s3*A)"/>
+    <unit name="C" base="s*A"/>
+    <unit name="Hz" base="1/s"/>
+    <unit name="bar" scale="1e5" base="Pa"/>
+    <unit name="MPa" scale="1e6" base="Pa"/>
+    <unit name="atm" scale="101325" base="Pa"/>
+    <unit name="celsius" scale="+273.15" base="K"/>
+    <unit name="tpd" scale="1.1574e-2" base="kg/s"/>
+    <unit name="kWh" scale="3.6e6" base="J"/>
+    <unit name="kW" scale="1e3" base="W"/>
+    <unit name="MW" scale="1e6" base="W"/>
+    <unit name="kWh_per_kg" scale="3.6e6" base="J/kg"/>
+    <unit name="USD_per_kg" base="1/kg" scale="1" description="specific cost"/>
+    <unit name="USD_per_kWh" base="1/J" scale="1" description="specific cost"/>
+    <unit name="A_per_cm2" scale="1e4" base="A/m^2"/>
+    <unit name="W_per_cm2" scale="1e4" base="W/m^2"/>
+    <unit name="ohm_cm2" scale="1e-4" base="ohm*m^2"/>
+    <unit name="m2K_per_W" base="m^2*K/W" scale="1" description="thermal resistance"/>
+    <unit name="mol_per_m3" base="mol/m^3"/>
+    <unit name="kg_per_mol" base="kg/mol"/>
+    <unit name="Pa_s" base="Pa*s" scale="1" description="viscosity"/>
+    <unit name="W_per_mK" base="W/(m*K)" scale="1" description="thermal conductivity"/>
+    <unit name="W_per_m2K" base="W/(m^2*K)" scale="1" description="heat transfer coefficient"/>
+    <unit name="J_per_molK" base="J/(mol*K)" scale="1" description="molar specific heat"/>
+    <unit name="J_per_kgK" base="J/(kg*K)" scale="1" description="specific heat"/>
+    <unit name="kmol_per_h" scale="0.27778" base="mol/s"/>
+    <unit name="Nm3_per_h" scale="0.27778" base="m^3/s" description="标况体积流量"/>
+  </unitsBase></units>  
+  <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="-" unit="1" default="0.0"/>
+      <type name="Boundary_ElectricPort" unit="1" default="0.0"/>
+      <type name="Boundary_FluidPort" unit="1" default="0.0"/>
+      <type name="Boundary_ThermalPort" unit="1" default="0.0"/>
+      <type name="Density" unit="kg/m3" default="0.0"/>
+      <type name="Efficiency" unit="1" default="0.0"/>
+      <type name="H2CH4Mixer" unit="1" default="0.0"/>
+      <type name="H2Compressor" unit="1" default="0.0"/>
+      <type name="H2Expander" unit="1" default="0.0"/>
+      <type name="H2Pipeline" unit="1" default="0.0"/>
+      <type name="H2PipelineSegment" unit="1" default="0.0"/>
+      <type name="HeatFlow" unit="W" default="0.0"/>
+      <type name="K" unit="K" default="0.0"/>
+      <type name="MJ_per_m3" unit="MJ/m3" default="0.0"/>
+      <type name="MassFlow" unit="kg/s" default="0.0"/>
+      <type name="PSAPurifier" unit="1" default="0.0"/>
+      <type name="Pa_s" unit="Pa*s" default="0.0"/>
+      <type name="Power" unit="W" default="0.0"/>
+      <type name="Pressure" unit="Pa" default="0.0"/>
+      <type name="Real" unit="1" default="0.0"/>
+      <type name="Temperature" unit="K" default="0.0"/>
+      <type name="Voltage" unit="V" default="0.0"/>
+      <type name="bar" unit="bar" default="0.0"/>
+      <type name="kg_per_m3" unit="kg/m3" default="0.0"/>
+      <type name="km" unit="km" default="0.0"/>
+      <type name="m" unit="m" default="0.0"/>
+      <type name="mm" unit="mm" default="0.0"/>
+      <type name="s" unit="s" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+  <type name="UnitSpecificHeat" unit="J/(kg*K)" default="0.0"/>
+  <type name="UnitVolume" unit="m^3" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+<portTypes><portType name="FluidPort"><variables><portVariable name="m_flow" type="MassFlow"/><portVariable name="P" type="Pressure"/><portVariable name="T" type="Temperature"/></variables></portType><portType name="ElectricPort"><variables><portVariable name="P" type="Power"/><portVariable name="V" type="Voltage"/></variables></portType><portType name="ThermalPort"><variables><portVariable name="Q" type="HeatFlow"/><portVariable name="T" type="Temperature"/></variables></portType></portTypes>
+  <modelTypes>
+    <modelType name="H2CH4Mixer">
+      <annotation>
+        <icon src="symbol:fluid/mixer" w="100" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="h2_in" side="left" offset="0.25"/>
+        <port name="mix_out" side="left" offset="0.75"/>
+        <port name="ch4_in" side="right" offset="0.25"/>
+        <port name="heat_out" side="right" offset="0.75"/>
+      </annotation>
+  <ports>
+    <port name="h2_in" portType="FluidPort"/>
+    <port name="ch4_in" portType="FluidPort"/>
+    <port name="mix_out" portType="FluidPort"/>
+    <port name="heat_out" portType="ThermalPort"/>
+  </ports>
+  <parameters>
+    <parameter name="r_H2_vol" type="Dimensionless" default="0.20" description="体积掺氢比"/>
+    <parameter name="T_op" type="K" default="298.15" description="操作温度"/>
+    <parameter name="P_op" type="bar" default="50.0" description="操作压力"/>
+    <parameter name="rho_H2" type="kg_per_m3" default="6.8" description="H2 密度"/>
+    <parameter name="rho_CH4" type="kg_per_m3" default="50.0" description="CH4 密度"/>
+    <parameter name="LHV_H2" type="MJ_per_m3" default="10.78" description="H2 低热值（标况）"/>
+    <parameter name="LHV_CH4" type="MJ_per_m3" default="35.88" description="CH4 低热值"/>
+    <parameter name="HHV_H2" type="MJ_per_m3" default="12.74" description="H2 高热值"/>
+    <parameter name="HHV_CH4" type="MJ_per_m3" default="39.78" description="CH4 高热值"/>
+  
+        <parameter name="V_total" default="1.0" description="auto-generated (was undeclared RHS symbol)" type="UnitVolume"/>
+      </parameters>
+  
+  <variables>
+    <variable name="V_H2"/>
+    <variable name="V_CH4"/>
+    <variable name="m_H2"/>
+    <variable name="m_CH4"/>
+    <variable name="w_H2"/>
+    <variable name="LHV_mix"/>
+    <variable name="HHV_mix"/>
+    <variable name="WI"/>
+    <variable name="LFL"/>
+    <variable name="UFL"/>
+    <variable name="dT_mix"/>
+  
+    <variable name="rho_mix" type="Real" default="0.0" description="auto-stub: was unresolved RHS symbol"/>
+  
+    <variable name="rho_air" type="Density" default="0.0" description="auto-stub: was unresolved RHS symbol"/>
+  </variables>
+<equations>
+    <!-- 体积分数混合 -->
+    <equation name="h2_in_mix">V_H2 = r_H2_vol * V_total</equation>
+    <equation name="ch4_in_mix">V_CH4 = (1 - r_H2_vol) * V_total</equation>
+    <equation name="mass_H2">m_H2 = rho_H2 * V_H2</equation>
+    <equation name="mass_CH4">m_CH4 = rho_CH4 * V_CH4</equation>
+    <equation name="mass_H2_frac">w_H2 = m_H2 / (m_H2 + m_CH4)</equation>
+    <equation name="LHV_mix">LHV_mix = r_H2_vol*LHV_H2 + (1-r_H2_vol)*LHV_CH4</equation>
+    <equation name="HHV_mix">HHV_mix = r_H2_vol*HHV_H2 + (1-r_H2_vol)*HHV_CH4</equation>
+    <equation name="Wobbe_index_H">WI = HHV_mix / sqrt(rho_mix/rho_air)</equation>
+    <equation name="explosion_window_lo">LFL = 4.0 - 3.8*r_H2_vol</equation>
+    <equation name="explosion_window_hi">UFL = 15.0 + 22.0*r_H2_vol</equation>
+    <equation name="mix_temp_rise">dT_mix = -25 * r_H2_vol</equation>
+  
+        <equation>h2_in.m_flow = ch4_in.m_flow</equation>
+        <equation>h2_in.m_flow = mix_out.m_flow</equation>
+        <equation>ch4_in.m_flow = mix_out.m_flow</equation>
+        <equation>h2_in.P = ch4_in.P</equation>
+        <equation>h2_in.P = mix_out.P</equation>
+        <equation>ch4_in.P = mix_out.P</equation>
+        <equation>h2_in.T = ch4_in.T</equation>
+        <equation>h2_in.T = mix_out.T</equation>
+        <equation>ch4_in.T = mix_out.T</equation>
+</equations>
+  </modelType>
+    <modelType name="H2Compressor">
+      <annotation>
+        <icon src="symbol:fluid/compressor" w="100" h="60" equipmentClass="compressor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="H2_in" side="left" offset="0.17"/>
+        <port name="drive" side="left" offset="0.50"/>
+        <port name="coolant_out" side="left" offset="0.83"/>
+        <port name="H2_out" side="right" offset="0.25"/>
+        <port name="coolant_in" side="right" offset="0.75"/>
+      </annotation>
+  <ports>
+    <port name="H2_in" portType="FluidPort"/>
+    <port name="H2_out" portType="FluidPort"/>
+    <port name="drive" portType="ElectricPort"/>
+    <port name="coolant_in" portType="FluidPort"/>
+    <port name="coolant_out" portType="FluidPort"/>
+  </ports>
+  <parameters>
+    <parameter name="P1" type="Pressure" default="0.1" description="入口压力"/>
+    <parameter name="P2" type="Pressure" default="70.0" description="出口压力（70 MPa Type IV 瓶）"/>
+    <parameter name="T1" type="Temperature" default="298.15" description="入口温度"/>
+    <parameter name="gamma" type="Dimensionless" default="1.41" description="H₂ 比热比（单原子分子理想）"/>
+    <parameter name="eta_comp" type="Efficiency" default="0.85" description="多变效率（活塞 0.80–0.90）"/>
+    <parameter name="stages" type="Dimensionless" default="3" description="压缩级数（多级中间冷却）"/>
+  
+        <parameter name="R" type="UnitSpecificHeat" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+        <parameter name="cp_H2" type="UnitSpecificHeat" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+        <parameter name="m_flow" type="MassFlow" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+      </parameters>
+  
+  <variables>
+    <variable name="W_comp"/>
+    <variable name="T2"/>
+    <variable name="P_drive"/>
+    <variable name="W_multistage"/>
+    <variable name="Q_cool"/>
+  </variables>
+<equations>
+    <!-- 多变压缩功率（单级） -->
+    <equation name="W_comp">W_comp = (gamma/(gamma-1)) * R * T1 * (P2/P1)^((gamma-1)/gamma) / eta_comp / 1000</equation>
+    <!-- 出口温度（多变） -->
+    <equation name="T2">T2 = T1 * (1 + ((P2/P1)^((gamma-1)/gamma) - 1) / eta_comp)</equation>
+    <!-- 功耗（驱动） -->
+    <equation name="P_drive">P_drive = m_flow * W_comp</equation>
+    <!-- 多级节能（12% 节能 vs 单级） -->
+    <equation name="W_multistage">W_multistage = W_comp * (1 - 0.04 * (stages-1))</equation>
+    <!-- 冷却负荷 -->
+    <equation name="Q_cool">Q_cool = m_flow * cp_H2 * (T2 - T1)</equation>
+  
+        <equation>H2_in.m_flow = H2_out.m_flow</equation>
+        <equation>H2_in.m_flow = coolant_in.m_flow</equation>
+        <equation>H2_in.m_flow = coolant_out.m_flow</equation>
+        <equation>H2_out.m_flow = coolant_in.m_flow</equation>
+        <equation>H2_out.m_flow = coolant_out.m_flow</equation>
+        <equation>coolant_in.m_flow = coolant_out.m_flow</equation>
+        <equation>H2_in.P = H2_out.P</equation>
+        <equation>H2_in.P = coolant_in.P</equation>
+        <equation>H2_in.P = coolant_out.P</equation>
+        <equation>H2_out.P = coolant_in.P</equation>
+        <equation>H2_out.P = coolant_out.P</equation>
+        <equation>coolant_in.P = coolant_out.P</equation>
+        <equation>H2_in.T = H2_out.T</equation>
+        <equation>H2_in.T = coolant_in.T</equation>
+        <equation>H2_in.T = coolant_out.T</equation>
+        <equation>H2_out.T = coolant_in.T</equation>
+        <equation>H2_out.T = coolant_out.T</equation>
+        <equation>coolant_in.T = coolant_out.T</equation>
+</equations>
+  </modelType>
+    <modelType name="H2Expander">
+      <annotation>
+        <icon src="symbol:fluid/turbine" w="100" h="60" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="h2_in" side="left" offset="0.25"/>
+        <port name="power_out" side="left" offset="0.75"/>
+        <port name="h2_out" side="right" offset="0.25"/>
+        <port name="cooling" side="right" offset="0.75"/>
+      </annotation>
+  <ports>
+    <port name="h2_in" portType="FluidPort"/>
+    <port name="h2_out" portType="FluidPort"/>
+    <port name="power_out" portType="ElectricPort"/>
+    <port name="cooling" portType="ThermalPort"/>
+  </ports>
+  <parameters>
+    <parameter name="P_in" type="bar" default="200.0" description="入口压力"/>
+    <parameter name="P_out" type="bar" default="20.0" description="出口压力"/>
+    <parameter name="eta_exp" type="Dimensionless" default="0.80" description="膨胀效率"/>
+    <parameter name="gamma" type="Dimensionless" default="1.41" description="H2 比热比"/>
+    <parameter name="T_in" type="K" default="298.15" description="入口温度"/>
+  
+        <parameter name="cp_H2" type="UnitSpecificHeat" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+        <parameter name="m_dot" type="MassFlow" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+        <parameter name="m_out" type="MassFlow" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+      </parameters>
+  
+  <variables>
+    <variable name="W_exp"/>
+    <variable name="P_ratio"/>
+    <variable name="T_out"/>
+    <variable name="Q_cool"/>
+    <variable name="m_in"/>
+  </variables>
+<equations>
+    <!-- 膨胀功：W = m·cp·T_in·(1 - (P_out/P_in)^((γ-1)/γ))·η -->
+    <equation name="work_output">W_exp = m_dot * cp_H2 * T_in * (1 - (P_ratio^((gamma-1)/gamma))) * eta_exp</equation>
+    <equation name="pressure_ratio">P_ratio = P_in / P_out</equation>
+    <equation name="outlet_temp">T_out = T_in * P_ratio^((gamma-1)/gamma)</equation>
+    <equation name="cooling_duty">Q_cool = m_dot * cp_H2 * (T_in - T_out)</equation>
+    <equation name="mass_balance">m_in = m_out</equation>
+  
+        <equation>h2_in.m_flow = h2_out.m_flow</equation>
+        <equation>h2_in.P = h2_out.P</equation>
+        <equation>h2_in.T = h2_out.T</equation>
+</equations>
+  </modelType>
+    <modelType name="H2Pipeline">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="H2_in" side="left" offset="0.25"/>
+        <port name="perm_out" side="left" offset="0.75"/>
+        <port name="H2_out" side="right" offset="0.50"/>
+      </annotation>
+  <ports>
+    <port name="H2_in" portType="FluidPort"/>
+    <port name="H2_out" portType="FluidPort"/>
+    <port name="perm_out" portType="FluidPort"/>
+  </ports>
+  <parameters>
+    <parameter name="D" type="m" default="0.5" description="管径（DN500）"/>
+    <parameter name="L" type="km" default="100" description="管长"/>
+    <parameter name="P" type="Pressure" default="35" description="工作压力"/>
+    <parameter name="rho_H2" type="Density" default="8.0" description="H₂ 密度（35 bar, 298 K）"/>
+    <parameter name="mu_H2" type="Pa_s" default="8.76e-6" description="H₂ 粘度"/>
+    <parameter name="mdot" type="MassFlow" default="5.0" description="质量流"/>
+    <parameter name="roughness" type="mm" default="0.05" description="管壁粗糙度"/>
+  </parameters>
+  
+  <variables>
+    <variable name="A"/>
+    <variable name="u_H2"/>
+    <variable name="Re_H2"/>
+    <variable name="f_H2"/>
+    <variable name="dP"/>
+    <variable name="ratio"/>
+    <variable name="perm_rate"/>
+  </variables>
+<equations>
+    <!-- 截面积 -->
+    <equation name="A">A = pi * (D/2)^2</equation>
+    <!-- 流速 -->
+    <equation name="u_H2">u_H2 = mdot / (rho_H2 * A)</equation>
+    <!-- Reynolds 数 -->
+    <equation name="Re_H2">Re_H2 = rho_H2 * u_H2 * D / mu_H2</equation>
+    <!-- Blasius 摩阻系数（光滑管 + 过渡 Re） -->
+    <equation name="f_H2">f_H2 = 0.079 / Re_H2^0.25</equation>
+    <!-- 压降（Darcy-Weisbach） -->
+    <equation name="dP">dP = f_H2 * (L*1000/D) * (rho_H2 * u_H2^2 / 2)</equation>
+    <!-- 摩阻比（H₂ / CH₄） -->
+    <equation name="ratio_H2_CH4">ratio = 1.27</equation>
+    <!-- 渗透率（H₂ 在钢中） -->
+    <equation name="perm_rate">perm_rate = 0.0008 * D * L * 1</equation>
+  
+        <equation>H2_in.m_flow = H2_out.m_flow</equation>
+        <equation>H2_in.P = H2_out.P</equation>
+        <equation>H2_in.T = H2_out.T</equation>
+</equations>
+  </modelType>
+    <modelType name="H2PipelineSegment">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="h2_in" side="left" offset="0.50"/>
+        <port name="h2_out" side="right" offset="0.50"/>
+      </annotation>
+  <ports>
+    <port name="h2_in" portType="FluidPort"/>
+    <port name="h2_out" portType="FluidPort"/>
+  </ports>
+  <parameters>
+    <parameter name="L" type="km" default="50.0" description="管道长度"/>
+    <parameter name="D" type="m" default="0.5" description="管道内径"/>
+    <parameter name="roughness" type="mm" default="0.05" description="管壁绝对粗糙度"/>
+    <parameter name="rho_H2" type="kg_per_m3" default="6.8" description="H2 在 50 bar 下密度"/>
+    <parameter name="mu_H2" type="Pa_s" default="8.8e-6" description="H2 动力粘度"/>
+    <parameter name="T_op" type="K" default="288.15" description="操作温度 15°C"/>
+    <parameter name="P_in" type="bar" default="50.0" description="入口压力"/>
+  
+        <parameter name="V_dot_H2" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+        <parameter name="km" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+        <parameter name="m_dot" type="MassFlow" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+      </parameters>
+  
+  <variables>
+    <variable name="v"/>
+    <variable name="A_cross"/>
+    <variable name="Re"/>
+    <variable name="f"/>
+    <variable name="dP"/>
+    <variable name="P_out"/>
+    <variable name="leak"/>
+    <variable name="W_comp_recovery"/>
+    <variable name="eta_pipe"/>
+    <variable name="K_He"/>
+  </variables>
+<equations>
+    <!-- Darcy 摩阻：ΔP = f·(L/D)·(ρ·v²/2) -->
+    <equation name="velocity">v = m_dot / (rho_H2 * A_cross)</equation>
+    <equation name="cross_area">A_cross = pi * (D/2)^2</equation>
+    <equation name="reynolds">Re = rho_H2 * v * D / mu_H2</equation>
+    <equation name="friction_factor">f = 0.25 / (log(roughness/(3.7*D) + 5.74/Re^0.9))^2</equation>
+    <equation name="pressure_drop">dP = f * (L/D) * rho_H2 * v^2 / 2</equation>
+    <equation name="outlet_pressure">P_out = P_in - dP/1e5</equation>
+    <equation name="h2_leakage">leak = 1e-5 * m_dot / km</equation>
+    <equation name="compressor_recovery">W_comp_recovery = dP / 1e5 * V_dot_H2</equation>
+    <equation name="energy_efficiency">eta_pipe = 1 - dP/P_in</equation>
+    <equation name="embrittlement_factor">K_He = 1.27</equation>
+  
+        <equation>h2_in.m_flow = h2_out.m_flow</equation>
+        <equation>h2_in.P = h2_out.P</equation>
+        <equation>h2_in.T = h2_out.T</equation>
+</equations>
+  </modelType>
+    <modelType name="PSAPurifier">
+      <annotation>
+        <icon src="symbol:chemical/adsorption-bed" w="100" h="60" equipmentClass="column"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="h2_mix_in" side="left" offset="0.25"/>
+        <port name="tailgas_out" side="left" offset="0.75"/>
+        <port name="h2_pure_out" side="right" offset="0.25"/>
+        <port name="power_in" side="right" offset="0.75"/>
+      </annotation>
+  <ports>
+    <port name="h2_mix_in" portType="FluidPort"/>
+    <port name="h2_pure_out" portType="FluidPort"/>
+    <port name="tailgas_out" portType="FluidPort"/>
+    <port name="power_in" portType="ElectricPort"/>
+  </ports>
+  <parameters>
+    <parameter name="recovery" type="Dimensionless" default="0.85" description="H2 回收率"/>
+    <parameter name="purity" type="Dimensionless" default="0.9999" description="产品纯度"/>
+    <parameter name="P_ads" type="bar" default="20.0" description="吸附压力"/>
+    <parameter name="P_des" type="bar" default="1.0" description="解吸压力"/>
+    <parameter name="N_bed" type="Dimensionless" default="6" description="吸附塔数"/>
+    <parameter name="cycle_time" type="s" default="600.0" description="单塔循环周期"/>
+  
+        <parameter name="m_dot_H2_in" type="MassFlow" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+      </parameters>
+  
+  <variables>
+    <variable name="m_dot_H2_pure"/>
+    <variable name="m_dot_tailgas"/>
+    <variable name="x_H2_tailgas"/>
+    <variable name="P_psa"/>
+    <variable name="P_ratio"/>
+    <variable name="f_loss"/>
+    <variable name="m_dot_in"/>
+  </variables>
+<equations>
+    <equation name="h2_pure_rate">m_dot_H2_pure = recovery * m_dot_H2_in</equation>
+    <equation name="tailgas_rate">m_dot_tailgas = (1 - recovery) * m_dot_H2_in</equation>
+    <equation name="tailgas_composition">x_H2_tailgas = 0.30</equation>
+    <equation name="power_consumption">P_psa = m_dot_H2_in * 0.15</equation>
+    <equation name="pressure_ratio">P_ratio = P_ads / P_des</equation>
+    <equation name="switch_loss">f_loss = 0.02</equation>
+    <equation name="mass_balance">m_dot_in = m_dot_H2_pure + m_dot_tailgas</equation>
+  
+        <equation>h2_mix_in.m_flow = h2_pure_out.m_flow</equation>
+        <equation>h2_mix_in.m_flow = tailgas_out.m_flow</equation>
+        <equation>h2_pure_out.m_flow = tailgas_out.m_flow</equation>
+        <equation>h2_mix_in.P = h2_pure_out.P</equation>
+        <equation>h2_mix_in.P = tailgas_out.P</equation>
+        <equation>h2_pure_out.P = tailgas_out.P</equation>
+        <equation>h2_mix_in.T = h2_pure_out.T</equation>
+        <equation>h2_mix_in.T = tailgas_out.T</equation>
+        <equation>h2_pure_out.T = tailgas_out.T</equation>
+</equations>
+  </modelType>
+  
+    <modelType name="Boundary_FluidPort">
+      <annotation>
+        <icon src="symbol:chemical/reactor-tubular" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+    <port name="in" portType="FluidPort"/>
+    
+    
+      </ports>
+      <variables/>
+      <equations/>
+    </modelType>
+    <modelType name="Boundary_ElectricPort">
+      <annotation>
+        <icon src="symbol:chemical/reactor-tubular" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+    <port name="in" portType="ElectricPort"/>
+    
+      </ports>
+      <variables/>
+      <equations/>
+    </modelType>
+    <modelType name="Boundary_ThermalPort">
+      <annotation>
+        <icon src="symbol:chemical/reactor-tubular" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+    <port name="in" portType="ThermalPort"/>
+    
+      </ports>
+      <variables/>
+      <equations/>
+    </modelType>
+  </modelTypes><systems>
+    <system name="H2_PipelineNetwork" description="500 km 长距 H₂ 输配管网——多段管道 + 压缩站 + 掺氢 + PSA 终端">
+  <instances>
+    <instance name="prod" type="H2Compressor"/>
+    <instance name="pipe1" type="H2Pipeline"/>
+    <instance name="comp_mid1" type="H2Compressor"/>
+    <instance name="pipe2" type="H2PipelineSegment"/>
+    <instance name="comp_mid2" type="H2Compressor"/>
+    <instance name="pipe3" type="H2Pipeline"/>
+    <instance name="mixer" type="H2CH4Mixer"/>
+    <instance name="psa" type="PSAPurifier"/>
+    <instance name="expd" type="H2Expander"/>
+  
+      <instance name="prod_H2_in_bd" type="Boundary_FluidPort"/>
+      <instance name="prod_coolant_in_bd" type="Boundary_FluidPort"/>
+      <instance name="prod_coolant_out_bd" type="Boundary_FluidPort"/>
+      <instance name="comp_mid1_coolant_in_bd" type="Boundary_FluidPort"/>
+      <instance name="comp_mid1_coolant_out_bd" type="Boundary_FluidPort"/>
+      <instance name="comp_mid2_coolant_in_bd" type="Boundary_FluidPort"/>
+      <instance name="comp_mid2_coolant_out_bd" type="Boundary_FluidPort"/>
+      <instance name="mixer_ch4_in_bd" type="Boundary_FluidPort"/>
+      <instance name="psa_tailgas_out_bd" type="Boundary_FluidPort"/>
+      <instance name="expd_h2_out_bd" type="Boundary_FluidPort"/>
+      <instance name="prod_drive_bd" type="Boundary_ElectricPort"/>
+      <instance name="comp_mid1_drive_bd" type="Boundary_ElectricPort"/>
+      <instance name="comp_mid2_drive_bd" type="Boundary_ElectricPort"/>
+      <instance name="psa_power_in_bd" type="Boundary_ElectricPort"/>
+      <instance name="expd_power_out_bd" type="Boundary_ElectricPort"/>
+      <instance name="mixer_heat_out_bd" type="Boundary_ThermalPort"/>
+      <instance name="expd_cooling_bd" type="Boundary_ThermalPort"/></instances>
+  <metadata encoding="base64" kind="connections">CiAgICA8Y29ubmVjdCBmcm9tPSJwcm9kLkgyX291dCIgdG89InBpcGUxLkgyX2luIiBkZXNjcmlwdGlvbj0i5Lqn5Zyw4oaS56ysIDEg5q61Ii8+CiAgICA8Y29ubmVjdCBmcm9tPSJwaXBlMS5IMl9vdXQiIHRvPSJjb21wX21pZDEuSDJfaW4iIGRlc2NyaXB0aW9uPSLnrKwgMSDmrrXihpLljovnvKkgMSIvPgogICAgPGNvbm5lY3QgZnJvbT0iY29tcF9taWQxLkgyX291dCIgdG89InBpcGUyLmgyX2luIiBkZXNjcmlwdGlvbj0i5Y6L57ypIDHihpLnrKwgMiDmrrUiLz4KICAgIDxjb25uZWN0IGZyb209InBpcGUyLmgyX291dCIgdG89ImNvbXBfbWlkMi5IMl9pbiIgZGVzY3JpcHRpb249IuesrCAyIOauteKGkuWOi+e8qSAyIi8+CiAgICA8Y29ubmVjdCBmcm9tPSJjb21wX21pZDIuSDJfb3V0IiB0bz0icGlwZTMuSDJfaW4iIGRlc2NyaXB0aW9uPSLljovnvKkgMuKGkuesrCAzIOautSIvPgogICAgPGNvbm5lY3QgZnJvbT0icGlwZTMuSDJfb3V0IiB0bz0ibWl4ZXIuaDJfaW4iIGRlc2NyaXB0aW9uPSLnrKwgMyDmrrXihpLmjrrmt7ciLz4KICAgIDxjb25uZWN0IGZyb209Im1peGVyLm1peF9vdXQiIHRvPSJwc2EuaDJfbWl4X2luIiBkZXNjcmlwdGlvbj0i5o665re34oaS57uI56uvIFBTQSIvPgogICAgPGNvbm5lY3QgZnJvbT0icHNhLmgyX3B1cmVfb3V0IiB0bz0iZXhwZC5oMl9pbiIgZGVzY3JpcHRpb249Iue6r+WMluKGkuWHj+WOi+WPkeeUtSIvPgogIAogICAgICA8Y29ubmVjdCBmcm9tPSJwcm9kX0gyX2luX2JkLmluIiB0bz0icHJvZC5IMl9pbiIvPgogICAgICA8Y29ubmVjdCBmcm9tPSJwcm9kX2Nvb2xhbnRfaW5fYmQuaW4iIHRvPSJwcm9kLmNvb2xhbnRfaW4iLz4KICAgICAgPGNvbm5lY3QgZnJvbT0icHJvZF9jb29sYW50X291dF9iZC5pbiIgdG89InByb2QuY29vbGFudF9vdXQiLz4KICAgICAgPGNvbm5lY3QgZnJvbT0iY29tcF9taWQxX2Nvb2xhbnRfaW5fYmQuaW4iIHRvPSJjb21wX21pZDEuY29vbGFudF9pbiIvPgogICAgICA8Y29ubmVjdCBmcm9tPSJjb21wX21pZDFfY29vbGFudF9vdXRfYmQuaW4iIHRvPSJjb21wX21pZDEuY29vbGFudF9vdXQiLz4KICAgICAgPGNvbm5lY3QgZnJvbT0iY29tcF9taWQyX2Nvb2xhbnRfaW5fYmQuaW4iIHRvPSJjb21wX21pZDIuY29vbGFudF9pbiIvPgogICAgICA8Y29ubmVjdCBmcm9tPSJjb21wX21pZDJfY29vbGFudF9vdXRfYmQuaW4iIHRvPSJjb21wX21pZDIuY29vbGFudF9vdXQiLz4KICAgICAgPGNvbm5lY3QgZnJvbT0ibWl4ZXJfY2g0X2luX2JkLmluIiB0bz0ibWl4ZXIuY2g0X2luIi8+CiAgICAgIDxjb25uZWN0IGZyb209InBzYV90YWlsZ2FzX291dF9iZC5pbiIgdG89InBzYS50YWlsZ2FzX291dCIvPgogICAgICA8Y29ubmVjdCBmcm9tPSJleHBkX2gyX291dF9iZC5pbiIgdG89ImV4cGQuaDJfb3V0Ii8+CiAgICAgIDxjb25uZWN0IGZyb209InByb2RfZHJpdmVfYmQuaW4iIHRvPSJwcm9kLmRyaXZlIi8+CiAgICAgIDxjb25uZWN0IGZyb209ImNvbXBfbWlkMV9kcml2ZV9iZC5pbiIgdG89ImNvbXBfbWlkMS5kcml2ZSIvPgogICAgICA8Y29ubmVjdCBmcm9tPSJjb21wX21pZDJfZHJpdmVfYmQuaW4iIHRvPSJjb21wX21pZDIuZHJpdmUiLz4KICAgICAgPGNvbm5lY3QgZnJvbT0icHNhX3Bvd2VyX2luX2JkLmluIiB0bz0icHNhLnBvd2VyX2luIi8+CiAgICAgIDxjb25uZWN0IGZyb209ImV4cGRfcG93ZXJfb3V0X2JkLmluIiB0bz0iZXhwZC5wb3dlcl9vdXQiLz4KICAgICAgPGNvbm5lY3QgZnJvbT0ibWl4ZXJfaGVhdF9vdXRfYmQuaW4iIHRvPSJtaXhlci5oZWF0X291dCIvPgogICAgICA8Y29ubmVjdCBmcm9tPSJleHBkX2Nvb2xpbmdfYmQuaW4iIHRvPSJleHBkLmNvb2xpbmciLz4=</metadata>
+  </system>
+  </systems>
+<computeTasks name="H2_PipelineNetwork_Tasks">
+    <task name="T1_Sim" description="仿真——500 km 管道稳态流：入口 80 bar，3 段压降 + 2 压缩站加压">
+      <tspan from="0" to="86400"/>
+      <output>
+        <var name="P_at_pipe1_out"/>
+        <var name="P_at_pipe2_out"/>
+        <var name="P_at_pipe3_out"/>
+        <var name="W_total_compressor"/>
+      </output>
+      <solver saveat="600.0" name="Tsit5"/>
+    </task>
+    <task name="T2_Est" description="估计 Darcy 摩阻系数 f——从压降实测反推">
+      <estimate name="roughness" initial="0.05"/>
+      <estimate name="f_Darcy" initial="0.018"/>
+      <method name="NelderMead"/>
+    </task>
+    <task name="T3_SA" description="敏感性分析——总压缩功对管径/流量/入口压的敏感度">
+      <perturb name="D_inner" range="[0.5, 1.5]" distribution="UNIFORM"/>
+        <perturb name="m_dot_H2" range="[5, 50]" distribution="UNIFORM"/>
+        <perturb name="P_in" range="[60, 100]" distribution="UNIFORM"/>
+      <method name="Sobol" samples="100"/>
+    </task>
+    <task name="T4_Opt" description="优化——最优管径 D（年总成本 = 投资 + 压缩能耗）">
+      <objective name="annual_total_cost" direction="min" expr="CAPEX_pipe + W_compressor * 8760 * elec_price"/>
+      <decision name="D_inner" lower="0.5" upper="1.5"/>
+        <decision name="N_compressor" lower="1.0" upper="5.0"/>
+      <constraints>
+        <constraint name="P_min_delivery" expr="P_out &gt;= 30.0"/>
+        <constraint name="dP_max" expr="dP_total &lt;= 30.0"/>
+      </constraints>
+    </task>
+    <task name="T5_Ctrl" description="MPC 控制——出口压力恒定（调节压缩机入口阀）" kind="control">
+      <output><var name="pipe1.P_out"/></output>
+    </task>
+    <task name="T6_DD" description="数据驱动代理——24 h 负荷曲线 → 压缩功率">
+      <dataset/>
+      <surrogate model="GP">
+        <hyperParams>
+          <param name="kernel" default="Matern52"/>
+          <param name="noise" default="0.05"/>
+        </hyperParams>
+      </surrogate>
+    </task>
+    <task name="T7_Val" description="验证——IEA Hydrogen Pipeline 实测压降 vs Colebrook-White 预测">
+      <testData/>
+      <metrics>
+        <metric name="R²"/>
+        <metric name="RMSE"/>
+        <metric name="MAE"/>
+        <metric name="MaxErr"/>
+      </metrics>
+    </task>
+  </computeTasks>
+
+  </esml>

@@ -1,0 +1,199 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Double-pipe heat exchanger —— 热域双管换热器（HE-1）。
+
+     1-D ∂/∂z 分布稳态模型：mass / energy / momentum + 薄壁 U。
+     端口 4×MaterialStream {inletHot, outletHot, inletCold, outletCold}。
+     模式 mode ∈ {0, 1} = {co-current, counter-current}。
+     网格：N=4 intervals → 5 cells（cell 索引 1..5）。
+
+     ── 解锁前置（库侧 / 引擎侧）───────────────────────────────────────
+   · 引擎侧 G6 dist_slice 三纯函数落地 ⇒ distribution="Axial" + per-cell 方程
+     T[1]/T[2]/.../T[N+1] 全部接受（HIR Var.dist + flat/instances.rs 自动物化）。
+   · 端口集合本库版本**简化** —— 仅 4 端口（hot in/out + cold in/out），不依赖 SetPort bus。
+
+     ── 物理期望 ───────────────────────────────────────────────────────
+   · Th[1] = T_in_h；Th[5] < T_in_h（hot 侧降温）
+   · Tc[1] = T_in_c；Tc[5] > T_in_c（cold 侧升温）
+   · Q_total = m_h·cp_h·(Th[1]-Th[5]) > 0（热→冷正向）
+   · 剖面单调（无振荡）
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1"
+      name="DoublePipeHeatExchanger" version="0.1"
+      coordinate="cn.ai4energy.esml.thermal:double-pipe-heat-exchanger:0.1">
+
+<units name="shell-tube-units">
+    <unitsBase>
+      <unit name="s"  base="s"      scale="1" offset="0" description="second"/>
+      <unit name="kg" base="kg"      scale="1" offset="0" description="kilogram"/>
+      <unit name="K"  base="K"  scale="1" offset="0" description="kelvin"/>
+      <unit name="m"  base="m"      scale="1" offset="0" description="metre"/>
+    </unitsBase>
+  </units>
+<variableTypes name="shell-tube-types">
+    <type name="real"          unit="1"     default="0.0"/>
+    <type name="TEMP"          unit="K"     default="300.0"/>
+    <type name="PRESSURE"      unit="Pa"    default="1.0e5"/>
+    <type name="MASSFLOW"      unit="kg/s"  default="0.0"/>
+    <type name="MASSENTH"      unit="J/kg"  default="0.0"/>
+    <type name="MASSFRA"       unit="1"     default="0.0"/>
+    <type name="POWER"         unit="W"     default="0.0"/>
+    <type name="HeatTransferCoeff"  unit="W/m2/K"  default="0.0"/>
+    <type name="Density"       unit="kg/m3"  default="1000.0"/>
+    <type name="SpecificHeat"  unit="J/kg/K"  default="4180.0"/>
+    <type name="DynamicViscosity" unit="Pa.s"  default="1.0e-3"/>
+    <type name="Velocity"      unit="m/s"     default="1.0"/>
+    <type name="Length"        unit="m"       default="1.0"/>
+    <type name="Area"          unit="m2"      default="0.0"/>
+    <type name="Diameter"      unit="m"       default="0.05"/>
+    <type name="FrictionFactor" unit="1"      default="0.005"/>
+    <type name="Reynolds"     unit="1"        default="1.0e4"/>
+    <type name="PressureDrop" unit="Pa"       default="0.0"/>
+    <type name="Dimensionless" unit="1"       default="0.0"/>
+  </variableTypes>
+<portTypes name="shell-tube-ports">
+    <!-- MaterialStream —— 物料流股（与 fluid/material-basics 同形）；本库薄壁简化下
+         端口变量只需 F/h/P 3 项，w 组分数组本库版**可选**。 -->
+    <portType name="MaterialStream" connectorFamily="material-stream">
+      <variables>
+        <portVariable name="F" type="MASSFLOW" portRole="flow" initial="1.0"/>
+        <portVariable name="h" type="MASSENTH" portRole="stream"/>
+        <portVariable name="P" type="PRESSURE" portRole="potential"/>
+      </variables>
+    </portType>
+  </portTypes>
+<domains>
+    <!-- 单 1-D 分布域：Aaxial 沿管轴 z ∈ [0, L]。
+         本库硬线 N=4 intervals → 5 cells（cell 索引 1..5）。
+         用户若改 N 须同步改 modelType 内的 per-cell 方程行数（或改用 MOL 模板
+         `@{i}` 形式，参 crates/esml-engine/tests/e2e.rs:3196）。 -->
+    <domain name="Axial" lowerBound="0" upperBound="1">
+      <discretization method="CFDM" order="2" intervals="4"/>
+    </domain>
+  </domains>
+<modelTypes name="shell-tube-models">
+
+<modelType name="HeatExchangerDoublePipe">
+      <description>Double-pipe heat exchanger —— 1-D 分布稳态 PDE 主体（HE-1）。
+        端口 4×MaterialStream {inletHot, outletHot, inletCold, outletCold}；mode ∈ {0,1} co/counter。
+        内部 Th/Tc/Ph/Pc 沿 Axial 分布（5 cells），能量 + 动量逐 cell 守恒。</description>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/double-pipe-heat-exchanger.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="inletHot"   side="left"  offset="0.5"/>
+        <port name="outletHot"  side="right" offset="0.5"/>
+        <port name="inletCold"  side="top"   offset="0.5"/>
+        <port name="outletCold" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="mHot"    type="MASSFLOW" default="0.5"/>     <!-- 热侧流量 kg/s -->
+        <parameter name="mCold"   type="MASSFLOW" default="0.5"/>     <!-- 冷侧流量 kg/s -->
+        <parameter name="cpHot"   type="SpecificHeat" default="4180.0"/> <!-- 热侧比热 J/kg/K -->
+        <parameter name="cpCold"  type="SpecificHeat" default="4180.0"/> <!-- 冷侧比热 J/kg/K -->
+        <parameter name="U"       type="HeatTransferCoeff" default="500.0"/> <!-- 总传热系数 W/m²K -->
+        <parameter name="dEq"     type="Diameter"  default="0.05"/>   <!-- 当量直径 m（内管外径 ≈ 外管内径薄壁） -->
+        <parameter name="L"       type="Length"    default="1.0"/>    <!-- 总长 m -->
+        <parameter name="dz"      type="Length"    default="0.25"/>   <!-- = L / N（N=4 intervals） -->
+        <parameter name="rhoHot"  type="Density"   default="1000.0"/> <!-- 热侧密度 kg/m³ -->
+        <parameter name="rhoCold" type="Density"   default="1000.0"/> <!-- 冷侧密度 kg/m³ -->
+        <parameter name="fFHot"   type="FrictionFactor" default="0.005"/> <!-- 热侧 Fanning f -->
+        <parameter name="fFCold"  type="FrictionFactor" default="0.005"/> <!-- 冷侧 Fanning f -->
+        <parameter name="mode"    type="Dimensionless" default="0.0"/> <!-- 0=co, 1=counter -->
+      </parameters>
+      <ports>
+        <port name="inletHot"   portType="MaterialStream"/>
+        <port name="outletHot"  portType="MaterialStream"/>
+        <port name="inletCold"  portType="MaterialStream"/>
+        <port name="outletCold" portType="MaterialStream"/>
+      </ports>
+      <variables>
+        <variable name="Th" type="TEMP" distribution="Axial" role="algebraic" initial="380.0"/>
+        <variable name="Tc" type="TEMP" distribution="Axial" role="algebraic" initial="320.0"/>
+        <variable name="Ph" type="PRESSURE" distribution="Axial" role="algebraic" initial="2.0e5"/>
+        <variable name="Pc" type="PRESSURE" distribution="Axial" role="algebraic" initial="2.0e5"/>
+        <variable name="QTotal" type="POWER" role="algebraic" initial="0.0"/>
+        <variable name="dPHot"  type="PressureDrop" role="algebraic" initial="0.0"/>
+        <variable name="dPCold" type="PressureDrop" role="algebraic" initial="0.0"/>
+      </variables>
+      <equations>
+        <!-- ────── 端口边值 = 内部 cells（boundary cells）──────
+             hot inlet: co/counter 都是 k=1（hot 始终 +z）
+             cold inlet: co = k=1, counter = k=5
+             hot outlet: k=5；cold outlet: co=k=5, counter=k=1 -->
+
+        <!-- 端口 T 物化（与 hot T cells 咬合）-->
+        <equation>Th[1] = inletHot.h / cpHot + inletHot.F * 0.0</equation>
+        <equation>Th[5] = outletHot.h / cpHot + outletHot.F * 0.0</equation>
+        <!-- (端口 h 单位 J/kg ⇒ T = h/cp + T_ref；T_ref = 0 ⇒ T = h/cp。Demo 配 hInlet = cp*T_in) -->
+
+        <!-- 端口 P 物化 -->
+        <equation>Ph[1] = inletHot.P</equation>
+        <equation>Ph[5] = outletHot.P</equation>
+
+        <!-- 端口 F 质量连续性（Outlet.F = Inlet.F；稳态稳态 F 沿程恒定；与现 HeatExchanger 同型）-->
+        <equation>outletHot.F = inletHot.F</equation>
+        <equation>outletCold.F = inletCold.F</equation>
+
+        <!-- 端口 cold T/P：mode 切换 = 端口等式 cell 索引切换 -->
+        <!-- mode=0 (co): Tc[1] = inletCold, Tc[5] = outletCold
+             mode=1 (counter): Tc[5] = inletCold, Tc[1] = outletCold
+             one-hot 平方积（OBSERVATIONS §3 纪律）：避免求解器对 (1-mode)/mode 做符号除法。
+             s0 = (mode-1)^2 (mode=0⇒1, mode=1⇒0)；s1 = mode^2 (mode=0⇒0, mode=1⇒1)。-->
+        <equation>(mode - 1)^2 * (Tc[1] * cpCold - inletCold.h) + mode^2 * (Tc[5] * cpCold - inletCold.h) = 0.0</equation>
+        <equation>(mode - 1)^2 * (Tc[5] * cpCold - outletCold.h) + mode^2 * (Tc[1] * cpCold - outletCold.h) = 0.0</equation>
+        <equation>(mode - 1)^2 * (Pc[1] - inletCold.P) + mode^2 * (Pc[5] - inletCold.P) = 0.0</equation>
+        <equation>(mode - 1)^2 * (Pc[5] - outletCold.P) + mode^2 * (Pc[1] - outletCold.P) = 0.0</equation>
+
+        <!-- ────── Hot energy per cell (k=2..5)：上风格一阶上风格 ──────
+             F·cp·(Th[k] - Th[k-1]) + U·π·d·dz·(Th[k] - Tc[k]) = 0
+             含义：流出 cell k 的能量 = 进入 cell k-1 的能量 - cell 内传热 q·dz
+             （Th 下降 ⇒ F·cp·ΔT > 0 ⇒ 加 q·dz 应正 ⇒ 方程 + q·dz = 0 ✓）-->
+        <equation>mHot * cpHot * (Th[2] - Th[1]) + 3.14159265 * U * dEq * dz * (Th[2] - Tc[2]) = 0.0</equation>
+        <equation>mHot * cpHot * (Th[3] - Th[2]) + 3.14159265 * U * dEq * dz * (Th[3] - Tc[3]) = 0.0</equation>
+        <equation>mHot * cpHot * (Th[4] - Th[3]) + 3.14159265 * U * dEq * dz * (Th[4] - Tc[4]) = 0.0</equation>
+        <equation>mHot * cpHot * (Th[5] - Th[4]) + 3.14159265 * U * dEq * dz * (Th[5] - Tc[5]) = 0.0</equation>
+
+        <!-- ────── Cold energy per cell (k=2..5)：mode 切换符号 ──────
+             co (mode=0): F·cp·(Tc[k] - Tc[k-1]) - U·π·d·dz·(Th[k] - Tc[k]) = 0
+                          （Tc 上升 ⇒ F·cp·ΔT > 0 ⇒ 减 q·dz = 0）
+             counter (mode=1): F·cp·(Tc[k-1] - Tc[k]) - U·π·d·dz·(Th[k] - Tc[k]) = 0
+                          （Tc 沿 -z 方向升 ⇒ Tc[k-1] > Tc[k] ⇒ F·cp·(Tc[k-1]-Tc[k]) > 0）
+             合并：(1-2·mode)·F·cp·(Tc[k] - Tc[k-1]) - U·π·d·dz·(Th[k] - Tc[k]) = 0
+             mode=0 ⇒ +1 (co)；mode=1 ⇒ -1 (counter) ✓ -->
+        <equation>(1 - 2 * mode) * mCold * cpCold * (Tc[2] - Tc[1]) - 3.14159265 * U * dEq * dz * (Th[2] - Tc[2]) = 0.0</equation>
+        <equation>(1 - 2 * mode) * mCold * cpCold * (Tc[3] - Tc[2]) - 3.14159265 * U * dEq * dz * (Th[3] - Tc[3]) = 0.0</equation>
+        <equation>(1 - 2 * mode) * mCold * cpCold * (Tc[4] - Tc[3]) - 3.14159265 * U * dEq * dz * (Th[4] - Tc[4]) = 0.0</equation>
+        <equation>(1 - 2 * mode) * mCold * cpCold * (Tc[5] - Tc[4]) - 3.14159265 * U * dEq * dz * (Th[5] - Tc[5]) = 0.0</equation>
+
+        <!-- ────── Hot pressure per cell (k=2..5)：Fanning 压降 ──────
+             dP_step = 2·f_F·(dz/d)·0.5·ρ·u^2  (Fanning ⇒ Darcy = 4·Fanning)
+             u = m / (ρ·A) = 4m / (ρ·π·d^2)
+             ⇒ dP_step = f_F·(dz/d)·ρ·(4m/(ρ·π·d^2))^2 = f_F·dz·ρ·16·m^2 / (π²·d^5·ρ²)
+                        = 16·f_F·dz·m^2 / (π²·d^5·ρ) -->
+        <equation>Ph[2] - Ph[1] + 16.0 * fFHot * dz * mHot^2 / (9.8696044 * dEq^5 * rhoHot) = 0.0</equation>
+        <equation>Ph[3] - Ph[2] + 16.0 * fFHot * dz * mHot^2 / (9.8696044 * dEq^5 * rhoHot) = 0.0</equation>
+        <equation>Ph[4] - Ph[3] + 16.0 * fFHot * dz * mHot^2 / (9.8696044 * dEq^5 * rhoHot) = 0.0</equation>
+        <equation>Ph[5] - Ph[4] + 16.0 * fFHot * dz * mHot^2 / (9.8696044 * dEq^5 * rhoHot) = 0.0</equation>
+
+        <!-- ────── Cold pressure per cell (k=2..5)：counter 流方向翻转 ──────
+             dP_c 永远定义为 P_in - P_out 沿流向 ⇒ counter 时：
+             dP_c_step = (1-2·mode)·dP_step（流方向系数） -->
+        <equation>Pc[2] - Pc[1] + 16.0 * fFCold * dz * mCold^2 / (9.8696044 * dEq^5 * rhoCold) = 0.0</equation>
+        <equation>Pc[3] - Pc[2] + 16.0 * fFCold * dz * mCold^2 / (9.8696044 * dEq^5 * rhoCold) = 0.0</equation>
+        <equation>Pc[4] - Pc[3] + 16.0 * fFCold * dz * mCold^2 / (9.8696044 * dEq^5 * rhoCold) = 0.0</equation>
+        <equation>Pc[5] - Pc[4] + 16.0 * fFCold * dz * mCold^2 / (9.8696044 * dEq^5 * rhoCold) = 0.0</equation>
+
+        <!-- ────── 集总量 ──────
+             Q_total = m_h·cp_h·(Th[1] - Th[5]) (热侧放出，恒正因 Th[1]>Th[5] 单调降)
+             dP_h = Ph[1] - Ph[5] (沿流向 +z 压降)
+             dP_c = (1-2·mode)·(Pc[1] - Pc[5]) (counter 时翻转) -->
+        <equation>QTotal - mHot * cpHot * (Th[1] - Th[5]) = 0.0</equation>
+        <equation>dPHot - (Ph[1] - Ph[5]) = 0.0</equation>
+        <equation>dPCold - (1 - 2 * mode) * (Pc[1] - Pc[5]) = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

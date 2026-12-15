@@ -1,0 +1,1102 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Normalized hydraulic water-network component library (port-based).
+     Original: library/water-network/water_network_components.xml used flat
+     H_up/H_down variables and no topology; this version exposes a Hydraulic
+     connector (H potential, Q flow) so `<connection>` enforces head equality and
+     flow conservation (GGA incidence). -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="WaterNetwork" version="0.1">
+  <variableTypes name="hydraulic-types">
+    <type name="real" unit="1" default="0.0"/>
+    <type name="Area" unit="m2" default="0.0"/>
+      <type name="UnitLength" unit="m" default="0.0"/>
+    <type name="UnitVolFlow" unit="m^3/s" default="0.0"/>
+    <type name="UnitKinematicViscosity" unit="m^2/s" default="0.0"/>
+    <type name="UnitQuadraticHeadCoeff" unit="s^2/m^5" default="0.0"/>
+    <type name="UnitLinearHeadCoeff" unit="s/m^2" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+  <type name="UnitManningRoughness" unit="s/m^(1/3)" default="0.0"/>
+</variableTypes>
+  <portTypes name="hydraulic-ports">
+    <portType name="Hydraulic" connectorFamily="hydraulic">
+      <variables>
+        <portVariable name="H" portRole="potential" type="real"/>
+        <portVariable name="Q" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+    <!-- SpeedInput：泵转速指令（无量纲，u=1 为额定转速）。
+         因果方向取自 portVariable 的 `role="input"`，不是端口级属性 ——
+         写反会在 flatten 期响亮失败（实测：`signal connection … violates
+         causality`，rc=1）。`default="1.0"` 只是**求解起点**，不钉值：
+         端口不接会让系统欠定（见 PumpSpeed 注释末段）。 -->
+    <portType name="SpeedInput" connectorFamily="signal">
+      <variables><portVariable name="v" causality="input" type="real" default="1.0"/></variables>
+    </portType>
+    <!-- LevelOutput：水箱水位输出（无量纲信号，单位随 `h` 走）。
+         与 SpeedInput 一样靠 portVariable 的 `role` 定因果方向：output → input
+         之外的接法在 flatten 期响亮失败（实测 `violates causality`）。 -->
+    <portType name="LevelOutput" connectorFamily="signal">
+      <variables><portVariable name="v" causality="output" type="real"/></variables>
+    </portType>
+    <!-- OpeningInput：阀门开度指令（无量纲分数，u=1 为全开）。
+         与 SpeedInput 同构：因果方向取自 portVariable 的 `role="input"`，
+         写反（output→output / input 接到 input 源）同样在 flatten 期报
+         `violates causality`。`default="1.0"` 只是求解起点，不钉值 ——
+         不接时系统欠定，与 SpeedIn 完全一样（见 TCVOpening 注释）。 -->
+    <portType name="OpeningInput" connectorFamily="signal">
+      <variables><portVariable name="v" causality="input" type="real" default="1.0"/></variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="water-network">
+    <!-- Fixed-head source/sink. -->
+    <modelType name="Reservoir">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/reservoir.icon.svg" w="60" h="100"/>
+        <placement x="0" y="0" w="60" h="100" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="total_head" type="UnitLength" default="100.0"/></parameters>
+      <equations><equation>p.H = total_head</equation></equations>
+    </modelType>
+
+    <!-- Junction: demand-driven outflow (Q positive into the node). -->
+    <modelType name="Junction">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/junction.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="base_demand" type="UnitVolFlow" default="0.0"/></parameters>
+      <equations><equation>p.Q = base_demand</equation></equations>
+    </modelType>
+
+    <!-- PDAJunction: pressure-driven demand (EPANET `Demand Model PDA`).
+         `Q = base·clamp(((P − Pmin)/(Preq − Pmin))^n, 0, 1)`, `P = H − elevation`.
+         The `max(…, 1e-12)` keeps the power (and its `ln`-based derivative)
+         finite at zero pressure. -->
+    <modelType name="PDAJunction">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/junction.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="base_demand" type="UnitVolFlow" default="0.0"/>
+        <parameter name="elevation" type="UnitLength" default="0.0"/>
+        <parameter name="Pmin" type="UnitLength" default="0.0"/>
+        <parameter name="Preq" type="UnitLength" default="10.0"/>
+        <parameter name="n_exp" type="Dimensionless" default="0.5"/>
+      </parameters>
+      <equations>
+        <equation>p.Q = base_demand * clamp((max(p.H - elevation - Pmin, 1e-12) / (Preq - Pmin))^n_exp, 0.0, 1.0)</equation>
+      </equations>
+    </modelType>
+
+    <!-- Pipe: Hazen-Williams friction headloss, positive flow a -> b.
+
+         `|Q|^0.852·sign(Q)` is written as `Q·(Q² + ε²)^0.426` so its
+         derivative at Q = 0 is `0.852·ε^0.852` instead of 0. A flat start
+         (every unknown 0) otherwise assembles a Jacobian whose flow columns
+         are all zero, which is singular on any looped network — that is what
+         kept ctown/micropolis at `SolveError::Singular`. The same guards are
+         on Pump, PumpPower and TCV below.
+
+         ε² = 1e-18, not larger: the regularized term keeps perturbing the
+         law near Q = 0, and a too-coarse ε stalls the Newton iteration on
+         large networks (net6: 78 iterations at 1e-14, 12 at 1e-18) because
+         the flat region is wide enough to keep the step small for many
+         rounds. 1e-18 is still above the dense pivot floor (~1e-13 on
+         ordinary pipe sizes vs. `DENSE_SINGULAR_TOL = 1e-14`). -->
+    <modelType name="Pipe">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="C_hw" type="Dimensionless" default="100.0"/>
+      </parameters>
+      <equations>
+        <equation>a.H - b.H = 10.67 * length * a.Q * (a.Q * a.Q + 1e-18)^0.426 / (C_hw^1.852 * diameter^4.87)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PipeDarcyWeisbach: D-W friction headloss, positive flow a -> b.
+         EPANET's `[OPTIONS] Headloss D-W` pipe. This is `Pipe` with a
+         different constitutive law, **not** a variant of it — see the naming
+         note on `PipeChezyManning` below for why one law is one modelType.
+
+         Law — Darcy-Weisbach with the friction factor evaluated by the
+         **Swamee-Jain (1976) explicit approximation** of Colebrook-White:
+             Re  = clamp(v·D/ν, 4000, 1e12) = clamp(4·|Q| / (π·D·ν), …)
+             f   = 0.25 / log10(ε/(3.7·D) + 5.74/Re^0.9)^2     [dimensionless]
+             hf  = f·(L/D)·v²/(2g),   A = π·D²/4
+                = 8·f·L·Q² / (g·π²·D⁵)
+
+         ★ Why Swamee-Jain and not Colebrook-White — three reasons, in the
+           order they decided it:
+
+           1. **EPANET parity.** EPANET's own D-W branch *is* Swamee-Jain:
+              `frictionFactor` (hydcoeffs.c) computes exactly
+              `f = 1/[-2·log10(ε/(3.7D) + 5.74/Re^0.9)]²` above Re = 4000 and
+              switches to Hagen-Poiseuille below Re = 2000. Implementing the
+              implicit Colebrook instead would make this component *differ*
+              from the reference it exists to reproduce. Measured against
+              EPANET 2.2 on single-pipe probes over D = 100…600 mm,
+              e = 0.002…1.5 mm, Q = 5…2000 LPS, L = 500…3000 m, this law lands
+              **+0.0807 % above** EPANET's headloss — and that whole residual is
+              gravity, not the friction law. EPANET converts the whole
+              network into **feet and cubic feet per second** (`Ucf`, see
+              `input1.c setunits`) and so carries `g` as the rounded
+              `32.2 ft/s²` (`resistcoeff`: `link->R = L/2.0/32.2/d/…`), which
+              is 9.81456 m/s². This component works in SI and uses standard
+              gravity, so `hf ∝ 1/g` predicts exactly
+              `9.81456/9.80665 = +0.080660 %`. Rebuilding EPANET's own D-W
+              formula from the source (`resistcoeff` + `DWpipecoeff` +
+              `frictionFactor`) reproduces its reported headloss to 2e-5, and
+              the *friction factors* of the two implementations agree to the
+              last printed digit — so the gap is one constant, not a model
+              difference. Copying `32.2` would be matching a rounding, not a
+              law.
+
+           2. **It is explicit**, so `f` is a closed-form function of `Q`.
+              Colebrook is implicit in `f`; on the engine that means either an
+              extra algebraic unknown plus a local loop, or a hand-rolled
+              Newton with its own convergence criterion and iteration cap —
+              neither of which the expression language can express today (no
+              user-level iteration; see the `PumpCurve` note on `array=`).
+              An explicit law keeps the component a single Newton solve.
+
+           3. **It cannot go non-finite at zero flow.** Colebrook's residual
+              `1/√f + 4·log10(ε/(3.7D) + 2.51/(Re√f))` diverges as Re → 0,
+              which is precisely the Q = 0 corner this library already has to
+              regularise (see `Pipe` above): a law that goes non-finite at
+              zero flow would undo that work. Swamee-Jain is bounded, but
+              only *after* the Reynolds clamp below — without it it has a
+              pole, not an infinity.
+
+         ★ The Reynolds clamp is not cosmetic, it is load-bearing. Swamee-Jain
+           has a **pole where its `log10` argument crosses 1**: `f` blows up at
+           Re ≈ 5.74^(1/0.9) ≈ 7 (measured at ε/D = 8.67e-4: f = 5.30 at
+           Re = 4, 14.8 at Re = 5, 72.6 at Re = 6, 2.3e7 at Re = 6.97, then
+           86.5 at Re = 8 and 0.0219 at Re = 1e5; the pole itself sits at
+           Re = 6.9719). No water network ever *operates* there — but a Newton
+           iterate passes through it on the way down from the flat start, and
+           the resulting ∞ residual destroys the solve. Measured on
+           MarchiRural (476 pipes): unclamped, the solve crawls — steps of
+           ~6e-5 with |F| falling only 1.70e2 → 1.41e2 after 72 iterations,
+           still far from a solution after 100 s; clamped, it converges to
+           sane heads in 27.6 s.
+
+           The floor is `4000` because that is where EPANET itself starts
+           using this formula (`hydcoeffs.c`: `if (w >= A1)` with
+           `A1 = 1000*PI` ⇒ Re ≥ 4000). Below it EPANET branches to
+           Hagen-Poiseuille and a Dunlop transition fit; this component does
+           not, and **holds f at its turbulent-entry value** instead of
+           following f down to the pole. So:
+
+             ★ Known scope limit, stated rather than hidden: this component is
+               the **turbulent** law, and it says so at the boundary rather
+               than pretending. Under Re = 4000 the true loss is laminar
+               (`hf = 128·ν·L·Q/(π·D⁴)`, linear in Q) while this component
+               gives a quadratic loss with the turbulent coefficient frozen
+               at Re = 4000. Both vanish at Q = 0, so continuity holds and
+               flat starts stay well-posed; they differ in *slope* near zero
+               flow. Water networks reach Re < 4000 only at flows around
+               1e-4 m³/s, where the absolute headloss is millimetres either
+               way. This is a stated limit of the shipped law, not a
+               silent one.
+
+           The upper clamp at `1e12` is belt-and-braces: past that the
+           correlation is fully rough and `f` has already stopped moving
+           (5.74/Re^0.9 is ~1e-10 against ε/(3.7D)), so it keeps the argument
+           of `log10` away from 0 from above as well as below.
+
+         Error bound vs Colebrook-White, over ε/D = 1e-4.5 … 1e-0.5 and
+         Re = 4e3 … 1e8 (measured on a 21×21 log grid, 441 points; `f` and
+         `hf` share it because hf ∝ f):
+             Re ≥ 4e3   max 3.35 %,  mean 0.48 %
+             Re ≥ 1e4   max 2.05 %
+             Re ≥ 1e5   max 0.83 %
+         (The textbook "±1.3 %" is quoted over a narrower domain than the
+         sweep above; these are the numbers this component actually ships
+         with. Any pipe carrying more than a trickle clears Re ≥ 1e4, so in
+         practice the error is under 2 % and falls below 1 % at high flow.)
+
+         Units (SI, matching the rest of this file): `length` m,
+         `diameter` m, `roughness` = absolute roughness ε in **metres**,
+         `viscosity` = kinematic viscosity ν in **m²/s**. The viscosity
+         default is EPANET's own default kinematic viscosity (`types.h`
+         `#define VISCOS 1.1E-5` ft²/s = 1.0219334e-6 m²/s), so a `.inp`
+         that does not override `[OPTIONS] Viscosity` needs no `<set>` at
+         all. EPANET's `[PIPES]` roughness column for D-W is in **mm (SI) /
+         millifeet (US)** and is converted to feet internally
+         (`input1.c`: `link->Kc /= (1000.0 * pr->Ucf[ELEV])`), so the
+         converter hands this component the same physical ε. The default
+         `roughness = 0.0005` m is a typical absolute roughness, in the same
+         spirit as `Pipe`'s `C_hw = 100` (EPANET's own H-W default is 130):
+         the `.inp` format always carries the column, so a converted model
+         never falls back on it. Both parameters are typed `real` — the same
+         convention `Friction_Haaland`/`Friction_Colebrook` use for Re and
+         ε/D in `examples/pipeline-transport/`: dimensionless or
+         parameter-only quantities keep `unit="1"` rather than declaring a
+         type this library's `variableTypes` does not carry.
+
+         ★ One caveat about comparing against EPANET at all: EPANET's own
+           hydraulic head tolerance is `HTOL 0.0005` ft = 0.1524 mm
+           (`input1.c`), so its reported headloss is only that accurate in
+           absolute terms. Comparisons are therefore meaningful for headlosses
+           well above a millimetre; below that, EPANET's own tolerance
+           dominates the difference and this component is not what is being
+           measured.
+
+         ★ Zero-flow regularization is `Pipe`/`Pump`'s *literally*, not a
+           re-typed copy, and the two places `|Q|` shows up need *different*
+           sub-expressions — the distinction is easy to get wrong, so it is
+           spelled out:
+             · in `hf`, which is ∝ Q·|Q| and must stay signed: the sub-
+               expression is `a.Q*(a.Q*a.Q + 1e-18)^0.5`, exactly `Pipe`'s;
+             · in `Re`, which is ∝ |Q| and must NOT be signed: the
+               sub-expression is `(a.Q*a.Q + 1e-18)^0.5` on its own. Using
+               the signed form here would silently make Re ∝ Q² and put f a
+               factor of Q out at low flow.
+           Both carry ε² = 1e-18, the same value and for the same reason as
+           `Pipe` (`Q*sqrt(Q²+ε²)` keeps the flow column of the Jacobian
+           nonzero at the flat start; `abs()` does not). Re itself stays
+           strictly positive and finite, and the clamp above then keeps it
+           off the pole, so `log10`'s argument is positive and bounded at
+           every flow including exactly zero.
+
+         Icon: `pipe.icon.svg` on purpose — it *is* a pipe, and a
+         near-identical icon for the D-W variant would be UI noise, not
+         information (same call as `PumpSpeed` reusing `pump.icon.svg`). -->
+    <modelType name="PipeDarcyWeisbach">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="roughness" type="UnitLength" default="0.0005"/>
+        <parameter name="viscosity" type="UnitKinematicViscosity" default="1.0219334e-6"/>
+      </parameters>
+      <variables>
+        <!-- The Darcy friction factor. Explicit in Q, so this equation is
+             linear in f (∂/∂f = 1) and costs Newton nothing; declaring it
+             rather than inlining it keeps the headloss equation readable and
+             makes f visible in a full solution dump instead of buried in one
+             400-character expression. -->
+        <variable name="f" type="real" initial="0.02"/>
+      </variables>
+      <equations>
+        <equation>f = 0.25 / log10(roughness / (3.7 * diameter) + 5.74 / clamp(4.0 * (a.Q * a.Q + 1e-18)^0.5 / (3.14159265358979 * diameter * viscosity), 4000.0, 1.0e12)^0.9)^2</equation>
+        <equation>a.H - b.H = 8.0 * f * length * a.Q * (a.Q * a.Q + 1e-18)^0.5 / (9.80665 * 3.14159265358979^2 * diameter^5)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PipeChezyManning: C-M friction headloss, positive flow a -> b.
+         EPANET's `[OPTIONS] Headloss C-M` pipe.
+
+         Law — Manning's equation, in the form EPANET documents and its
+         `resistcoeff` implements, `hf = R·Q²` with
+             R  = 16·n²·L / (π²·D⁴·(D/4)^(4/3))
+             hf = n²·L·Q² / (A²·R_h^(4/3)),  A = π·D²/4,  R_h = A/P = D/4
+         `R_h` is the **hydraulic radius**, which for a full circular pipe
+         is exactly D/4 (A = πD²/4 over P = πD). Note the `n²`, not `n`:
+         Manning's is `V = (1/n)·R_h^(2/3)·S^(1/2)`, and solving it for the
+         headloss squares the coefficient. Manning's n is in **s/m^(1/3)**,
+         dimensionless as far as the file's `real` type is concerned.
+
+         Units are SI and match the rest of this file: `length` m,
+         `diameter` m, `n_manning` = Manning n in s/m^(1/3). Parameter named
+         `n_manning` rather than bare `n` because `PDAJunction` above already
+         spends `n` on the demand exponent, and a wall of `n`s with different
+         meanings is exactly the kind of thing that gets mis-set.
+
+         ★ Accuracy against EPANET: on single-pipe probes over
+           D = 100…600 mm, n = 0.010…0.015, Q = 5…2000 LPS, L = 500…3000 m,
+           this exact Manning law lands **+0.574 % (D = 600 mm) … +0.634 %
+           (D = 100 mm) above** EPANET 2.2's own headloss. The gap is fully
+           attributed, and none of it is a modelling difference — EPANET is
+           the one rounding. Rebuilding EPANET's own C-M formula from the
+           source (`resistcoeff`: `SQR(4.0*e/(1.49*PI*SQR(d))) *
+           pow((d/4.0), -1.333) * L`) reproduces its reported headloss to
+           9e-6, so the two steps below account for the whole gap:
+
+             · EPANET works internally in feet (see the D-W note above) and
+               carries the s/m^(1/3) ↔ s/ft^(1/3) conversion as the hardcoded
+               `1.49` in `resistcoeff`. The exact factor is
+               `1/0.3048^(1/3) = 1.4859186`, so EPANET's denominator is
+               0.275 % too large and its headloss is
+               `(1.49/1.4859186)² = 0.5501 %` low — the bulk of the gap.
+             · the remainder is `pow(d/4, -1.333)` standing in for the exact
+               `-4/3 = -1.33333`: **+0.0236 % at D = 600 mm, +0.0468 % at
+               D = 300 mm, +0.0834 % at D = 100 mm** (it shrinks as D grows
+               because it is logarithmic in D).
+
+           This component implements Manning's equation exactly rather than
+           reproducing EPANET's rounding of a unit factor; copying `1.49`
+           would be fixture-matching, not a law. The one thing this *does*
+           rely on is that the `[PIPES]` roughness column means the same
+           physical roughness in an SI file and a US-customary one — verified
+           by running the identical physical pipe through EPANET as `LPS` and
+           as `GPM` with the same `n` in both, which agree to 1e-9. So
+           `n_manning` is passed straight through, unconverted. (EPANET's own
+           C-M default is 0.01; the `0.013` here is a typical value, in the
+           same spirit as `Pipe`'s `C_hw = 100`.)
+
+         ★ Zero-flow regularization is `Pipe`/`Pump`'s *literally*: `Q²` is
+           carried as the sub-expression `a.Q*(a.Q*a.Q + 1e-18)^0.5`, the
+           same ε² = 1e-18 for the same reason (flat start ⇒ zero flow
+           columns ⇒ `SolveError::Singular` on any looped network).
+
+         ★ Naming: `Pipe` + the law, following `Pump`/`PumpPower`/`PumpCurve`
+           and `Tank`/`TankDyn`. One law per modelType, not one `Pipe` with a
+           `law` selector: the three laws need *different* parameters
+           (`C_hw` vs `roughness`+`viscosity` vs `n_manning`), and a selector
+           would have to invent a default that silently reinterprets every
+           existing H-W model — while still letting a model declare, say, a
+           `C_hw` it never uses. Separate modelTypes make the invalid
+           combinations unrepresentable, which is the same call the library
+           already made for the three pump-curve interpretations.
+
+         Icon: `pipe.icon.svg` again, same reasoning as `PipeDarcyWeisbach`. -->
+    <modelType name="PipeChezyManning">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="n_manning" type="UnitManningRoughness" default="0.013"/>
+      </parameters>
+      <equations>
+        <equation>a.H - b.H = n_manning^2 * length * a.Q * (a.Q * a.Q + 1e-18)^0.5 * 16 / (3.14159265358979^2 * diameter^4 * (diameter / 4.0)^(4.0 / 3.0))</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- Pump: quadratic head gain, positive flow a -> b. -->
+    <modelType name="Pump">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="H0" type="UnitLength" default="50.0"/>
+        <parameter name="k" type="UnitQuadraticHeadCoeff" default="0.05"/>
+      </parameters>
+      <equations>
+        <equation>a.H + (H0 - k * a.Q * (a.Q * a.Q + 1e-18)^0.5) - b.H = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PumpSpeed: Pump with a speed command on a signal port (SIL actuator).
+
+         Law — **pump affinity laws** for a homologous pump at speed ratio u:
+         `H(Q) = H0 − k·Q²`, so `H_u(Q) = u²·H(Q/u) = u²·H0 − k·Q²`.
+         The shutoff head scales by u²; the quadratic resistance does **not**.
+         Scaling the whole curve by u² (`u²·(H0 − kQ²)`) is *not* the affinity
+         law — it would move the BEP along with the head — so it is not used.
+
+         Two invariants this buys, both machine-checked in
+         examples/sil-control/actuator-path.esml:
+           * u = 1 ⇒ **identically** `Pump` (same H0, same k, same ε²) — the
+             expression is the Pump one term-for-term, not a re-derivation;
+           * u = 0 ⇒ the shutoff head drops out and the law degenerates to
+             `a.H − b.H = k·Q·|Q|` — the pump's own quadratic loss, with **no
+             head gain and no zero-flow constraint**. Q is whatever the network
+             makes it (backflow included), so this is a *near-lossless open
+             edge*, not EPANET `[STATUS] CLOSED`. ClosedLink is the component
+             that forces Q = 0; choosing u = 0 does not change the topology.
+             Measured on net1-closed: u = 0 gives `a.Q = −1.15e-1` ⇒
+             head difference ≈ 6.6e-4 m, i.e. it does conduct backwards.
+             Use u = 0 as a bypass; use ClosedLink for a genuinely shut link.
+
+         `u` is not clamped to [0, 1]: the law is even in u (u²), so a negative
+         command is physically the same as |u|. Range enforcement is the
+         controller's job, not this component's.
+
+         ★ Zero-flow regularization is the Pump one *literally*
+           (`a.Q*(a.Q*a.Q + 1e-18)^0.5`), same ε² = 1e-18, not a re-typed copy
+           of `abs()^n`. Reusing the sub-expression — rather than matching the
+           pattern by eye — is what keeps the two from drifting apart.
+
+         Naming: `Pump` + qualifier, following `PumpPower` / `PumpCurve`.
+         (`SampleAndHoldSpeed` in the control library is 过程建模体系's turbine
+         governor — J/c/d machine dynamics — not a pump-speed helper, so it
+         sets no precedent here.) The port is `SpeedIn` rather than `Inlet`
+         because `a`/`b` are already the hydraulic ends.
+
+         ★ 「参数默认值让组件单独存在时可解」指的是 **H0/k 取 Pump 的同一组默认
+           值**（50.0 / 0.05），因此 PumpSpeed 在默认参数下与 Pump 同解。
+           **不是**靠端口的 `default` 兜底 —— 实测 `portVariable default=` 只是
+           求解起点，不钉值（与 `initial` 同，spec 附录 F1）：SpeedIn 不接时
+           系统 **under-specified**（9 未知数 / 8 方程），`esml solve` 报
+           `pantelides: structurally singular: unmatched unknowns ["Snk.p.Q"]`。
+           自由量沿约束传到下游节点，不是停在端口上。
+           ⇒ 转速指令**必须**接控制律；把 u=1 当兜底值会得到一个欠定系统，
+             而不是一个安静的满速泵。 -->
+    <modelType name="PumpSpeed">
+      <ports>
+        <port name="a" portType="Hydraulic"/>
+        <port name="b" portType="Hydraulic"/>
+        <port name="SpeedIn" portType="SpeedInput"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. Reuses
+           pump.icon.svg on purpose: it is a pump, and inventing a near-identical
+           icon for the speed variant would be UI noise, not information. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+        <port name="SpeedIn" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="H0" type="UnitLength" default="50.0"/>
+        <parameter name="k" type="UnitQuadraticHeadCoeff" default="0.05"/>
+      </parameters>
+      <equations>
+        <equation>a.H + (SpeedIn.v^2 * H0 - k * a.Q * (a.Q * a.Q + 1e-18)^0.5) - b.H = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PumpPower: EPANET's **2- or 3-point** HEAD curve, which EPANET fits to
+         the power law `H = A − B·Q^C` (exact through the points), *not* as a
+         polyline. The converter computes A, B, C. The 1-point design curve is a
+         different expansion and uses `Pump` (the parabola); curves with 4+ points
+         use the polyline `PumpCurve`. Using the polyline for a 3-point curve is a
+         real modelling error — it was NJ1's remaining ~17 m. -->
+    <modelType name="PumpPower">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump-power.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="A" type="Area" default="0.0"/>
+        <parameter name="B" type="real" default="0.0"/>
+        <parameter name="C" type="Dimensionless" default="2.0"/>
+      </parameters>
+      <equations>
+        <equation>a.H + (A - B * a.Q * (a.Q * a.Q + 1e-18)^((C - 1.0) / 2.0)) - b.H = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PumpCurve: EPANET's **multi-point** head curve, as piecewise-linear
+         interpolation over `(Q_i, H_i)` pairs (capacity 16). Outside the curve's
+         range EPANET holds the nearest endpoint, so both ends are clamped; the
+         converter pads the tail with the last real point, making `H_16` the upper
+         clamp. A single-point curve uses `Pump` — EPANET turns it into the
+         parabola through `(0, 4/3·H1)`, `(Q1, H1)`, `(2·Q1, 0)`, exactly our
+         quadratic law.
+
+         The 16 pairs are **scalar** parameters on purpose: a numeric-dimension
+         array parameter (`array="16" default="{…}"`) is not materialised by the
+         engine today (`Q_pts[2]` and even a direct `Q_pts_2` read 0), although
+         the reference implements it (its conformance suite covers `array="3"`).
+         Once closed, this becomes `sum({ … for i in 1:15 })`, which the reducer
+         expansion already supports. -->
+    <modelType name="PumpCurve">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump-curve.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="Q_1" type="UnitVolFlow" default="0.0"/><parameter name="H_1" type="UnitLength" default="0.0"/><parameter name="Q_2" type="UnitVolFlow" default="0.0"/><parameter name="H_2" type="UnitLength" default="0.0"/><parameter name="Q_3" type="UnitVolFlow" default="0.0"/><parameter name="H_3" type="UnitLength" default="0.0"/><parameter name="Q_4" type="UnitVolFlow" default="0.0"/><parameter name="H_4" type="UnitLength" default="0.0"/><parameter name="Q_5" type="UnitVolFlow" default="0.0"/><parameter name="H_5" type="UnitLength" default="0.0"/><parameter name="Q_6" type="UnitVolFlow" default="0.0"/><parameter name="H_6" type="UnitLength" default="0.0"/><parameter name="Q_7" type="UnitVolFlow" default="0.0"/><parameter name="H_7" type="UnitLength" default="0.0"/><parameter name="Q_8" type="UnitVolFlow" default="0.0"/><parameter name="H_8" type="UnitLength" default="0.0"/><parameter name="Q_9" type="UnitVolFlow" default="0.0"/><parameter name="H_9" type="UnitLength" default="0.0"/><parameter name="Q_10" type="UnitVolFlow" default="0.0"/><parameter name="H_10" type="UnitLength" default="0.0"/><parameter name="Q_11" type="UnitVolFlow" default="0.0"/><parameter name="H_11" type="UnitLength" default="0.0"/><parameter name="Q_12" type="UnitVolFlow" default="0.0"/><parameter name="H_12" type="UnitLength" default="0.0"/><parameter name="Q_13" type="UnitVolFlow" default="0.0"/><parameter name="H_13" type="UnitLength" default="0.0"/><parameter name="Q_14" type="UnitVolFlow" default="0.0"/><parameter name="H_14" type="UnitLength" default="0.0"/><parameter name="Q_15" type="UnitVolFlow" default="0.0"/><parameter name="H_15" type="UnitLength" default="0.0"/><parameter name="Q_16" type="UnitVolFlow" default="0.0"/><parameter name="H_16" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H + ifelse(a.Q &lt; Q_1, H_1, 0.0) + ifelse(a.Q &gt;= Q_16, H_16, 0.0) + (ifelse(Q_2 &gt; Q_1 + 1e-12, ifelse(a.Q &gt;= Q_1, ifelse(a.Q &lt; Q_2, H_1 + (H_2 - H_1) * (a.Q - Q_1) / (Q_2 - Q_1), 0.0), 0.0), 0.0)) + (ifelse(Q_3 &gt; Q_2 + 1e-12, ifelse(a.Q &gt;= Q_2, ifelse(a.Q &lt; Q_3, H_2 + (H_3 - H_2) * (a.Q - Q_2) / (Q_3 - Q_2), 0.0), 0.0), 0.0)) + (ifelse(Q_4 &gt; Q_3 + 1e-12, ifelse(a.Q &gt;= Q_3, ifelse(a.Q &lt; Q_4, H_3 + (H_4 - H_3) * (a.Q - Q_3) / (Q_4 - Q_3), 0.0), 0.0), 0.0)) + (ifelse(Q_5 &gt; Q_4 + 1e-12, ifelse(a.Q &gt;= Q_4, ifelse(a.Q &lt; Q_5, H_4 + (H_5 - H_4) * (a.Q - Q_4) / (Q_5 - Q_4), 0.0), 0.0), 0.0)) + (ifelse(Q_6 &gt; Q_5 + 1e-12, ifelse(a.Q &gt;= Q_5, ifelse(a.Q &lt; Q_6, H_5 + (H_6 - H_5) * (a.Q - Q_5) / (Q_6 - Q_5), 0.0), 0.0), 0.0)) + (ifelse(Q_7 &gt; Q_6 + 1e-12, ifelse(a.Q &gt;= Q_6, ifelse(a.Q &lt; Q_7, H_6 + (H_7 - H_6) * (a.Q - Q_6) / (Q_7 - Q_6), 0.0), 0.0), 0.0)) + (ifelse(Q_8 &gt; Q_7 + 1e-12, ifelse(a.Q &gt;= Q_7, ifelse(a.Q &lt; Q_8, H_7 + (H_8 - H_7) * (a.Q - Q_7) / (Q_8 - Q_7), 0.0), 0.0), 0.0)) + (ifelse(Q_9 &gt; Q_8 + 1e-12, ifelse(a.Q &gt;= Q_8, ifelse(a.Q &lt; Q_9, H_8 + (H_9 - H_8) * (a.Q - Q_8) / (Q_9 - Q_8), 0.0), 0.0), 0.0)) + (ifelse(Q_10 &gt; Q_9 + 1e-12, ifelse(a.Q &gt;= Q_9, ifelse(a.Q &lt; Q_10, H_9 + (H_10 - H_9) * (a.Q - Q_9) / (Q_10 - Q_9), 0.0), 0.0), 0.0)) + (ifelse(Q_11 &gt; Q_10 + 1e-12, ifelse(a.Q &gt;= Q_10, ifelse(a.Q &lt; Q_11, H_10 + (H_11 - H_10) * (a.Q - Q_10) / (Q_11 - Q_10), 0.0), 0.0), 0.0)) + (ifelse(Q_12 &gt; Q_11 + 1e-12, ifelse(a.Q &gt;= Q_11, ifelse(a.Q &lt; Q_12, H_11 + (H_12 - H_11) * (a.Q - Q_11) / (Q_12 - Q_11), 0.0), 0.0), 0.0)) + (ifelse(Q_13 &gt; Q_12 + 1e-12, ifelse(a.Q &gt;= Q_12, ifelse(a.Q &lt; Q_13, H_12 + (H_13 - H_12) * (a.Q - Q_12) / (Q_13 - Q_12), 0.0), 0.0), 0.0)) + (ifelse(Q_14 &gt; Q_13 + 1e-12, ifelse(a.Q &gt;= Q_13, ifelse(a.Q &lt; Q_14, H_13 + (H_14 - H_13) * (a.Q - Q_13) / (Q_14 - Q_13), 0.0), 0.0), 0.0)) + (ifelse(Q_15 &gt; Q_14 + 1e-12, ifelse(a.Q &gt;= Q_14, ifelse(a.Q &lt; Q_15, H_14 + (H_15 - H_14) * (a.Q - Q_14) / (Q_15 - Q_14), 0.0), 0.0), 0.0)) + (ifelse(Q_16 &gt; Q_15 + 1e-12, ifelse(a.Q &gt;= Q_15, ifelse(a.Q &lt; Q_16, H_15 + (H_16 - H_15) * (a.Q - Q_15) / (Q_16 - Q_15), 0.0), 0.0), 0.0)) = b.H</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- ClosedLink: a link EPANET holds **closed** (`[STATUS]` / a control at
+         the current time). No flow either way, and — unlike a pipe — it does
+         **not** couple the two heads: the nodes keep their own heads and any
+         other path between them. Omitting the link instead would disconnect its
+         end nodes, which is wrong for a dead-end fed only through it. -->
+    <modelType name="ClosedLink">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/closed-link.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <equations>
+        <equation>a.Q = 0.0</equation>
+        <equation>b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PRV (pressure reducing): holds the downstream head at
+         `H_set = elevation(b) + setting` while the upstream head is above it;
+         otherwise fully open (`b.H = a.H`). EPANET valve semantics. -->
+    <modelType name="PRV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/prv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="H_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>b.H = ifelse(a.H &gt; H_set, H_set, a.H)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PRVCheck: unidirectional EPANET PRV via semi-smooth NCP complementarity.
+
+         Models all 4 physical PRV states continuously on `(a.Q, a.H, b.H)` with
+         no discontinuous branch switching inside the Jacobian:
+           1. Regulating (`a.H > H_set`, `a.Q > 0`): `b.H = H_set`
+           2. Open (`a.H <= H_set`, `a.Q >= 0`): `b.H = a.H`
+           3. Reverse pressure (`b.H > a.H`): `a.Q = 0` (check shuts)
+           4. Downstream over-pressure (`b.H > H_set` from a parallel source,
+              e.g. EPANET `2PRVs`): `a.Q = 0` (lower-setting valve closes instead
+              of acting as a bidirectional pressure clamp)
+
+           min(1000.0 * a.Q, b.H - min(a.H, H_set)) = 0
+           a.Q + b.Q = 0 -->
+    <modelType name="PRVCheck">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/prv.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="H_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <!-- Row-balanced isotropic smooth Fischer-Burmeister NCP for the 4-regime PRV+CV law:
+             x = 40000*a.Q >= 0, y = b.H - min_eps(a.H, H_set) >= 0, eps^2 = 1e-12,
+             outer factor 0.1 balances merit ||F||_2 across PDA demand kinks while keeping <1e-7 m head accuracy. -->
+        <equation>0.1 * ((40000.0 * a.Q) + (b.H - 0.5 * (a.H + H_set - ((a.H - H_set) * (a.H - H_set) + 1e-12)^0.5)) - ((40000.0 * a.Q)^2 + (b.H - 0.5 * (a.H + H_set - ((a.H - H_set) * (a.H - H_set) + 1e-12)^0.5))^2 + 1e-12)^0.5) = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PSV (pressure sustaining): holds the upstream head at
+         `H_set = elevation(a) + setting` while the downstream head is below
+         it; otherwise fully open (`a.H = b.H`). -->
+    <modelType name="PSV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/psv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="H_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H = ifelse(b.H &lt; H_set, H_set, b.H)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- CV (check valve): allows flow only in the positive direction (a → b).
+         Branch on the HEAD DIFFERENCE (the driving force, set by boundary
+         conditions independently of Q):
+           · b.H > a.H  → reverse pressure gradient → closed: pin Q = 0
+           · b.H ≤ a.H  → forward/zero gradient    → open:   zero head loss
+         Branching on Q itself is wrong: at the blocked solution Q=0 the
+         Q<0 condition is false, so the solver would evaluate the open branch
+         and fail when the network has b.H > a.H. -->
+    <modelType name="CV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <annotation>
+        <icon src="../../assets/icons/water/check-valve.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <equations>
+        <!-- closed (Q=0) when back-pressure b.H > a.H; lossless open otherwise -->
+        <equation>ifelse(b.H &gt; a.H, a.Q, a.H - b.H) = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PipeCV: Hazen-Williams pipe with integrated check valve (`STATUS CV` in
+         EPANET) via isotropic smooth Fischer-Burmeister NCP.
+         Passes forward flow with standard H-W friction headloss when
+         `b.H <= a.H`, and blocks reverse flow (`a.Q = 0`) cleanly without
+         discontinuous `ifelse` branch-jumping under multi-CV loops. -->
+    <modelType name="PipeCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="C_hw" type="Dimensionless" default="100.0"/>
+      </parameters>
+      <equations>
+        <equation>(200000.0 * a.Q) + ((b.H - a.H) + 10.67 * length * a.Q * (a.Q * a.Q + 1e-18)^0.426 / (C_hw^1.852 * diameter^4.87)) - ((200000.0 * a.Q)^2 + ((b.H - a.H) + 10.67 * length * a.Q * (a.Q * a.Q + 1e-18)^0.426 / (C_hw^1.852 * diameter^4.87))^2 + 1e-12)^0.5 = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PipeDarcyWeisbachCV: Darcy-Weisbach pipe with integrated check valve
+         (`Headloss D-W` + `STATUS CV` in EPANET, e.g. DMAs / EXN / MICROPOLIS).
+         Uses smooth Fischer-Burmeister NCP with Swamee-Jain friction `f`. -->
+    <modelType name="PipeDarcyWeisbachCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="roughness" type="UnitLength" default="0.0005"/>
+        <parameter name="viscosity" type="UnitKinematicViscosity" default="1.0219334e-6"/>
+      </parameters>
+      <variables>
+        <variable name="f" type="real" initial="0.02"/>
+      </variables>
+      <equations>
+        <equation>f = 0.25 / log10(roughness / (3.7 * diameter) + 5.74 / clamp(4.0 * (a.Q * a.Q + 1e-18)^0.5 / (3.14159265358979 * diameter * viscosity), 4000.0, 1.0e12)^0.9)^2</equation>
+        <equation>(200000.0 * a.Q) + ((b.H - a.H) + 8.0 * f * length * a.Q * (a.Q * a.Q + 1e-18)^0.5 / (9.80665 * 3.14159265358979^2 * diameter^5)) - ((200000.0 * a.Q)^2 + ((b.H - a.H) + 8.0 * f * length * a.Q * (a.Q * a.Q + 1e-18)^0.5 / (9.80665 * 3.14159265358979^2 * diameter^5))^2 + 1e-12)^0.5 = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PipeChezyManningCV: Chezy-Manning pipe with integrated check valve
+         (`Headloss C-M` + `STATUS CV` in EPANET). -->
+    <modelType name="PipeChezyManningCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="n_manning" type="UnitManningRoughness" default="0.013"/>
+      </parameters>
+      <equations>
+        <equation>(200000.0 * a.Q) + ((b.H - a.H) + n_manning^2 * length * a.Q * (a.Q * a.Q + 1e-18)^0.5 * 16 / (3.14159265358979^2 * diameter^4 * (diameter / 4.0)^(4.0 / 3.0))) - ((200000.0 * a.Q)^2 + ((b.H - a.H) + n_manning^2 * length * a.Q * (a.Q * a.Q + 1e-18)^0.5 * 16 / (3.14159265358979^2 * diameter^4 * (diameter / 4.0)^(4.0 / 3.0)))^2 + 1e-12)^0.5 = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PipeLeg: 2-port composite pipe section (`p1 -> mid -> p2`) exposing
+         external `Hydraulic` ports `a` and `b` so networks conserve flow and
+         compose deeply without recursion/underdetermination. -->
+    <modelType name="PipeLeg">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <members>
+        <instance name="p1" type="Pipe"/>
+        <instance name="mid" type="Junction"/>
+        <instance name="p2" type="Pipe"/>
+      </members>
+      <connections>
+        <connection from="a" to="p1.a"/>
+        <connection from="p1.b" to="mid.p"/>
+        <connection from="mid.p" to="p2.a"/>
+        <connection from="p2.b" to="b"/>
+      </connections>
+    </modelType>
+
+    <!-- FCV (flow control): limits the through-flow to `Q_set`. Complementarity
+         form `ΔH = R·max(Q − Q_set, 0)`: open (lossless) while the natural flow
+         is below `Q_set`, and a steep loss that pins `Q ≈ Q_set` above it
+         (matches EPANET's active/open logic). -->
+    <modelType name="FCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/fcv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Q_set" type="UnitVolFlow" default="0.0"/>
+        <parameter name="R" type="UnitLinearHeadCoeff" default="1000000.0"/>
+      </parameters>
+      <equations>
+        <equation>a.H - b.H = R * max(a.Q - Q_set, 0.0)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- TCV (throttle control): quadratic loss `h = k·Q|Q|`; `k` folds the
+         setting (loss coefficient) and the pipe area. -->
+    <modelType name="TCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/tcv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="k" type="UnitQuadraticHeadCoeff" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H - b.H = k * a.Q * (a.Q * a.Q + 1e-18)^0.5</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- TCVOpening: TCV whose loss coefficient is driven by an opening command
+         on a signal port (SIL actuator — the valve counterpart of `PumpSpeed`).
+
+         Law — the valve's **effective loss coefficient** is
+
+             k_eff(u) = k · (1 + u_min) / (u + u_min),        u = Opening.v
+
+         so that `ΔH = k_eff(u) · Q·|Q|`. Reading it as a discharge coefficient,
+         `Cv(u) = Cv_full · (u + u_min)/(1 + u_min)` — the valve's conductance
+         grows **linearly in opening** between a floor and full open. `k` keeps
+         its `TCV` meaning: the **fully-open** loss coefficient.
+
+         Three invariants, all machine-checked in
+         examples/sil-control/valve-path.esml:
+
+           * u ≡ 1 ⇒ k_eff ≡ 1 ⇒ **identically** `TCV` (same k, same ε², the
+             expression is the TCV one with a factor that is exactly 1, not a
+             re-derivation). Measured: `FullOpen` and `TcvReference` agree to
+             every printed digit of `V.a.Q` and `tank.h`.
+           * k_eff is strictly decreasing in u ⇒ opening up monotonically
+             increases flow. With fixed heads this gives a closed form the
+             acceptance script checks pointwise:
+             `Q(u) = √(ΔH/k) · √((u + u_min)/(1 + u_min))`.
+           * u = 0 is a **finite, well-posed** operating point, not a blow-up.
+
+         ★ Why not the textbook `ΔH = k·Q|Q|/u²`
+           That law is the one EPANET uses for a partially open valve, and it
+           is *not* representable here — measured, not assumed:
+
+           (1) At u = 0 the flow no longer depends on u at all (Q ≡ 0), so the
+               Jacobian column for `Opening.v` vanishes ⇒ **structurally
+               singular**. `simulate` on a model that *steps* the opening to
+               0.0 fails (`singular Jacobian` / `not square`, reproduced in
+               docs/sil-control.md §4). Constant u = 0 happens to survive
+               `esml solve` (Q ≈ 2e-8) but not `simulate`.
+           (2) Even for u > 0 it collides with the engine's **t = 0
+               semi-initialised vector** (docs/sil-control.md §1 (1)): the
+               signal reads 0 on the starting row, so `1/(u² + 1e-18)` peaks at
+               1e18 and the very first residual overflows — measured
+               |f| = 1.25e14 with a singular Jacobian, before any time stepping.
+
+           `u_min` is what fixes both without special-casing: it bounds the
+           loss amplification at the worst guess (u = 0) to `(1 + u_min)/u_min`
+           — 101× at the default 1e-2, i.e. harmless — and it is a **physical**
+           number, not a solver knob: the smallest opening the model resolves,
+           equivalently the valve's leakage-equivalent stroke floor. Set it to
+           1e-4 and the valve gets 100× flow authority; that is a modelling
+           choice, made on the physics, and it is *not* a stability knob —
+           measured success at `u_min` = 1e-2 / 1e-4 / 1e-6 with failures in
+           between (3e-3 … 1e-3, 1e-5), which is why nothing here is tuned
+           against the solver.
+
+         ★ Zero-flow regularization is the Pump/TCV one *literally*
+           (`a.Q*(a.Q*a.Q + 1e-18)^0.5`, same ε² = 1e-18). Same reason as
+           PumpSpeed: without it the derivative vanishes at Q = 0 and *any*
+           first Newton from Q = 0 hits a singular Jacobian.
+
+         Naming: `TCV` + `Opening`, following `Pump`/`PumpSpeed` and
+         `Tank`/`TankDyn`. The port is `Opening` rather than `Inlet` because
+         `a`/`b` are already the hydraulic ends.
+
+         ★ "参数默认值让组件单独存在时可解" again means **k / u_min default to
+           the same pair TCV-family members use** (0.0 / 0.01), so a default
+           `TCVOpening` sits at the same operating point as a default `TCV`.
+           It is **not** carried by the port `default=` — that only seeds the
+           solve, and an unconnected `Opening` leaves the system under-specified
+           exactly as an unconnected `SpeedIn` does (see PumpSpeed). -->
+    <modelType name="TCVOpening">
+      <ports>
+        <port name="a" portType="Hydraulic"/>
+        <port name="b" portType="Hydraulic"/>
+        <port name="Opening" portType="OpeningInput"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. Reuses
+           tcv.icon.svg on purpose: it is a throttle valve, and a near-identical
+           icon for the modulating variant would be UI noise, not information. -->
+      <annotation>
+        <icon src="../../assets/icons/water/tcv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+        <port name="Opening" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="k" type="UnitQuadraticHeadCoeff" default="0.0"/>
+        <parameter name="u_min" type="Dimensionless" default="0.01"/>
+      </parameters>
+      <equations>
+        <equation>a.H - b.H = k * a.Q * (a.Q * a.Q + 1e-18)^0.5 * (1.0 + u_min) / (Opening.v + u_min)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PBV (pressure breaker): fixed head drop. -->
+    <modelType name="PBV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pbv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="P_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H - b.H = P_set</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- OpenValve: a valve explicitly set Open in `[STATUS]` behaves as a
+         **low-resistance** link, regardless of its regulation type — which is
+         what the reference actually models.
+
+         Law — `ΔH = R_open · Q`, linear, sign following `a.Q` (positive = a→b,
+         the same convention as `Pipe` above).
+
+         Why *linear*, and not a minor-loss `K·Q·|Q|` like `TCV` two sections
+         down: because that is the reference's own model for a fully open
+         valve. `valvecoeff` (hydcoeffs.c:1252 ff.) with `Km == 0` sets
+         `P = 1/CSMALL` and `Y = flow` (hydcoeffs.c:1296-1301), i.e. the
+         linear head-loss relation `h = CSMALL · Q`; with `Km > 0` it uses
+         `hgrad = 2·Km·|Q|` but **linearises it at the current flow and floors
+         the gradient at `RQtol/2`** (hydcoeffs.c:1280-1292). Both branches are
+         therefore "constant small gradient", never a quadratic law — and that
+         is load-bearing: a quadratic law has zero derivative at `Q = 0`, so
+         two of them in parallel (or one of them sitting at a zero-flow start
+         point) is rank-deficient all over again.
+
+         Why `R_open` is not exactly zero — that is the whole point of the
+         parameter, and it is the reference's number rather than a tuned one:
+
+           * **EPANET's floor.** `CSMALL = 1e-6 s/ft²` (hydcoeffs.c:34) is
+             calibrated as "small enough that an open valve is lossless in
+             practice, large enough that the matrix is not singular", and the
+             same floor is what `resistcoeff` gives every non-pump link
+             (`default: link->R = CSMALL`, hydcoeffs.c:153-155; `pcvlosscoeff`
+             likewise floors `kvr = MAX(kvr, CSMALL)`, hydcoeffs.c:232).
+             Converted to this library's SI units (`h` in m, `Q` in m³/s ⇒
+             `R = h/Q` in s/m²) the coefficient `1e-6 s/ft²` becomes
+             `1.0764e-5 s/m²` — the default below.
+           * **Without it, a parallel pair is a cycle, not a duplicate.**
+             Two open valves between the same node pair both reduce to
+             `H_a − H_b = 0`. The head-equality graph of the connection
+             equations then contains a **cycle**, and after the causal
+             elimination one residual row collapses to the identically zero
+             `H − H = 0` while the second valve's `Q` gets no determining
+             equation at all — one structurally zero row *and* one
+             structurally zero column. The system stays *consistent* (the
+             heads are fine) but the flow split between the two valves is
+             free, so the Jacobian drops a rank and the solve stops with
+             `singular Jacobian`. Note what this is **not**: the two rows are
+             not bit-identical, and no expression-level de-duplication can see
+             it — the structural pass reports a perfect matching, because the
+             defect only exists after the equalities are eliminated.
+             `crates/esml-engine/examples/dup_rows.rs` reproduces the whole
+             chain (L0/L1/L2 duplicate counts are 0; the L3 structurally-zero
+             row/column counts are 1 each). MICROPOLIS `vV78` / `vV1028`, both
+             between `VN1408` and `VN1409`, is the corpus instance.
+
+         What `R_open = 1.0764e-5` buys and costs: the induced head drop is
+         `R_open · Q`, i.e. `1.1e-8 m` at a 1 LPS valve flow — far below any
+         head that matters physically — while `∂ΔH/∂Q = R_open` stays a
+         strictly positive pivot, which is the entire job. Raise it when the
+         valve's real open-position resistance is known; that is exactly what
+         the parameter is for, and the lossless limit is still reachable
+         (`R_open = 0`) for a model that has no parallel open valve. -->
+    <modelType name="OpenValve">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/open-valve.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="R_open" type="UnitLinearHeadCoeff" default="1.0764e-5"/></parameters>
+      <equations>
+        <equation>a.H - b.H = R_open * a.Q</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- Tank: EPANET `[TANKS]` (steady-state import view).
+         Steady-state (import parser) holds head at `total_head = elevation + init_level`
+         (the value EPANET reports at t=0). Dynamic state (volume / level) and the
+         V(H) curve are deferred to a later round; this modelType is the *steady*
+         view that lets `esml-new solve` terminate the imported .inp today.
+         See docs/design/import-design.md §2.1 / §5.14. -->
+    <modelType name="Tank">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/tank.icon.svg" w="60" h="100"/>
+        <placement x="0" y="0" w="60" h="100" rot="0"/>
+        <port name="p" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="total_head" type="UnitLength" default="100.0"/></parameters>
+      <equations><equation>p.H = total_head</equation></equations>
+    </modelType>
+
+    <!-- TankDyn：带**动态水位**的水箱（Tank 的动态版）。
+         Tank 是 EPANET `[TANKS]` 的**稳态导入视图**（水头钉在 total_head），
+         它自己的注释写着「动态状态（体积/水位）与 V(H) 曲线留给以后」——
+         本 modelType 就是那笔「以后」的第一期：**只做动态水位，暂不做 V(H) 曲线**。
+
+         方程（h = 水位，m；elevation = 箱底标高，m；area = 水平截面积，m²）：
+             Der(h) = p.Q / area        质量守恒：进出流量差积分成水位
+             p.H  = elevation + h     箱内水头 = 箱底标高 + 水位
+         端口 `p.Q` 的符号约定是**流入该构件为正**（全库统一：Pipe/Pump 的
+         `a.Q + b.Q = 0` 里 a.Q>0 即沿 a→b 流动）。故 `p.Q > 0` ⇒ 水位上升。
+         实测（examples/sil-control/net1-closed.esml，area=50 m²）：泵 u=1 时
+         p.Q=+7.03e-3（t=15300 s），水位自 50.0 升向上带 52.5 m；泵 u=0 时
+         p.Q=-5.53e-3（t=900 s），水位自 50.0 降向下带 47.5 m
+         —— 符号与水位同向，与手算一致。
+
+         ★ 水箱节点的水头由**状态** h 决定（`p.H = elevation + h`），
+           所以这个节点不再是自由水头节点：给定 h，整个管网的水头/流量分布随之
+           确定，水箱流量是剩下的那个自由量。EPANET 的水箱节点正是这个语义。
+           由此：远端节点接上水箱后，**泵的转速指令会改变水箱的平衡水位**
+           （实测 72 h 参照：u=1 平衡水位 h = 54.344443 m，u=0 h = 47.562688 m，
+           相差 6.7818 m；该差值 ≡ 末端调压权，与 S3 探针独立测得的 6.78 m 一致），
+           这正是「水位可以被泵调」这件事存在的物理基础。
+
+         ★ `Level` 端口把水位作为**信号**输出，供控制律读取。闭环必须经它：
+           控制律读到的是**状态** h（不是代数件的猜测值），因此
+           「控制律 → 执行器 → 管网 → 测量 → 控制律」这个环**穿过积分器**，
+           不是代数环。S4 用的就是这条通路（见 examples/sil-control/net1-closed.esml）。
+
+         已知简化（明写，不装作没有）：
+           * **等截面**：`area` 恒定 ⇒ 箱体是直壁的。EPANET 真实水箱的
+             V(H) 段表（非线性截面积）仍未建模。
+           * 自由出流/溢流/进出水泵的最小流量曲线都没有：箱子可以被抽干到
+             任意负水位（求解器不拦），也不会自动溢流。真实模型需要再加。
+           * `elevation` 与 `area` 是参数（可被 `<set>` 覆盖），`h` 是状态
+             （初值由 `<set path="h" …>` 给，`<set>` 对状态同样有效 —— 实测）。
+
+         命名：与库内 `Tank` 配对，用限定词 `Dyn`（dynamic），
+         与 `Pump`/`PumpSpeed`、`Pump`/`PumpPower` 的既有配对风格一致。 -->
+    <modelType name="TankDyn">
+      <ports>
+        <port name="p" portType="Hydraulic"/>
+        <port name="Level" portType="LevelOutput"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/tank.icon.svg" w="60" h="100"/>
+        <placement x="0" y="0" w="60" h="100" rot="0"/>
+        <port name="p" side="bottom" offset="0.5"/>
+        <port name="Level" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="elevation" type="UnitLength" default="0.0"/>
+        <parameter name="area" type="Area" default="100.0"/>
+      </parameters>
+      <variables>
+        <variable name="h" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(h) = p.Q / area</equation>
+        <equation>p.H = elevation + h</equation>
+        <equation>Level.v = h</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained demo so this library file is independently
+       verifiable. Consumers via <use> take only the type definitions; this
+       <system> is never instantiated by them. Reservoir (100 m) → Pipe → Junction
+       (0.05 m³/s): downstream head = 100 − 10.67·100·0.05^1.852 / (120^1.852·0.3^4.87).
+       Plus a Tank steady-state (100 m) tied into the junction via a Pipe — checks
+       Tank modelType parses / solves. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="res" type="Reservoir"/>
+        <instance name="tank" type="Tank"/>
+        <instance name="pipe" type="Pipe"/>
+        <instance name="pipe2" type="Pipe"/>
+        <instance name="dem" type="Junction"/>
+      </instances>
+      <connections>
+        <connection from="res.p" to="pipe.a"/>
+        <connection from="pipe.b" to="dem.p"/>
+        <connection from="tank.p" to="pipe2.a"/>
+        <connection from="pipe2.b" to="dem.p"/>
+      </connections>
+      <sets>
+        <scope instance="res"><set path="total_head" value="100.0"/></scope>
+        <scope instance="tank"><set path="total_head" value="100.0"/></scope>
+        <scope instance="pipe"><set path="length" value="100.0"/><set path="diameter" value="0.3"/><set path="C_hw" value="120.0"/></scope>
+        <scope instance="pipe2"><set path="length" value="100.0"/><set path="diameter" value="0.3"/><set path="C_hw" value="120.0"/></scope>
+        <scope instance="dem"><set path="base_demand" value="0.05"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

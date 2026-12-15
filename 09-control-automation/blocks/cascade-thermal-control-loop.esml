@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI Cascade Master-Slave Process Control Loop (Outer Temperature + Inner Flow PI). -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="CascadeThermalControlLoop" version="0.1" coordinate="cn.ai4energy.esml.control:cascade-thermal-control-loop:0.1">
+  <metadata>
+    <description>纯 SI 串级主-副回路过程控制标准模型（外环温度主控 + 内环流量副控 + 二次扰动抑制）。</description>
+  </metadata>
+
+  <variableTypes name="cascade-types">
+    <type name="UnitTemperature" unit="K" default="340.0"/>
+    <type name="UnitMassFlow" unit="kg/s" default="2.0"/>
+    <type name="UnitTime" unit="s" default="20.0"/>
+    <type name="UnitOuterGain" unit="kg/(s*K)" default="0.15"/>
+    <type name="UnitInnerGain" unit="s/kg" default="0.5"/>
+    <type name="UnitThermalGain" unit="K*s/kg" default="20.0"/>
+    <type name="Dimensionless" unit="1" default="0.5"/>
+  </variableTypes>
+
+  <modelTypes name="cascade-models">
+    <modelType name="CascadeThermalController" discipline="control">
+      <annotation>
+        <icon src="symbol:thermal/body" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>串级主-副 PI 过程控制闭环：外环温度主控制器输出内环流量设定值，内环副控制器快速抑制上游流量扰动。</description>
+      <parameters>
+        <parameter name="tSet" type="UnitTemperature" default="345.0"/>
+        <parameter name="tBase" type="UnitTemperature" default="300.0"/>
+        <parameter name="kpOuter" type="UnitOuterGain" default="0.15"/>
+        <parameter name="tiOuter" type="UnitTime" default="60.0"/>
+        <parameter name="kpInner" type="UnitInnerGain" default="0.40"/>
+        <parameter name="tiInner" type="UnitTime" default="8.0"/>
+        <parameter name="kValve" type="UnitMassFlow" default="5.0"/>
+        <parameter name="tauValve" type="UnitTime" default="5.0"/>
+        <parameter name="kProc" type="UnitThermalGain" default="20.0"/>
+        <parameter name="tauProc" type="UnitTime" default="90.0"/>
+        <parameter name="mDist" type="UnitMassFlow" default="0.25"/>
+      </parameters>
+      <variables>
+        <variable name="tOut" type="UnitTemperature" role="state" initial="345.0"/>
+        <variable name="mFlow" type="UnitMassFlow" role="state" initial="2.25"/>
+        <variable name="iOuter" type="UnitMassFlow" role="state" initial="2.25"/>
+        <variable name="iInner" type="Dimensionless" role="state" initial="0.40"/>
+        <variable name="eOuter" type="UnitTemperature" initial="0.0"/>
+        <variable name="mSet" type="UnitMassFlow" initial="2.25"/>
+        <variable name="eInner" type="UnitMassFlow" initial="0.0"/>
+        <variable name="uValve" type="Dimensionless" initial="0.40"/>
+      </variables>
+      <equations>
+        <equation>eOuter = tSet - tOut</equation>
+        <equation>mSet = kpOuter * eOuter + iOuter</equation>
+        <equation>Der(iOuter) = (kpOuter / tiOuter) * eOuter</equation>
+        <equation>eInner = mSet - mFlow</equation>
+        <equation>uValve = kpInner * eInner + iInner</equation>
+        <equation>Der(iInner) = (kpInner / tiInner) * eInner</equation>
+        <equation>tauValve * Der(mFlow) + mFlow = kValve * uValve + mDist</equation>
+        <equation>tauProc * Der(tOut) + (tOut - tBase) = kProc * mFlow</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="cascade-demo">
+    <system name="Demo" type="control" description="串级温度-流量主副 PI 控制闭环（含 0.25 kg/s 二次扰动）稳态验证系统">
+      <instances>
+        <instance name="cas" type="CascadeThermalController"/>
+      </instances>
+      <schedule><sequence><continueFor time="300.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

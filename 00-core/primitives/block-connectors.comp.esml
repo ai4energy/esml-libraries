@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BlockConnectors" version="0.1">
+  <variableTypes name="conn-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/>  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes name="block-connectors">
+    <portType name="RealInput" connectorFamily="signal">
+      <variables><portVariable name="u" causality="input" type="real"/></variables>
+    </portType>
+    <portType name="RealOutput" connectorFamily="signal">
+      <variables><portVariable name="y" causality="output" type="real"/></variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="block-components">
+<modelType name="Const">
+      <ports><port name="out" portType="RealOutput"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/const.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="K" type="Dimensionless" default="1.0"/></parameters>
+      <equations><equation>out.y = K</equation></equations>
+    </modelType>
+    <modelType name="Gain">
+      <annotation>
+        <icon src="symbol:block-diagrams/gain" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="in" side="left" offset="0.5"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <ports><port name="in" portType="RealInput"/><port name="out" portType="RealOutput"/></ports>
+      <parameters><parameter name="K" type="Dimensionless" default="1.0"/></parameters>
+      <equations><equation>out.y = K * in.u</equation></equations>
+    </modelType>
+  </modelTypes>
+  <!-- ADR-0014: self-contained Demo (Const→Gain: y = K_gain*K_const = 3*2 = 6) -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="src" type="Const"/>
+        <instance name="amp" type="Gain"/>
+      </instances>
+      <connections>
+        <connection from="src.out" to="amp.in"/>
+      </connections>
+      <sets>
+        <scope instance="src"><set path="K" value="2.0"/></scope>
+        <scope instance="amp"><set path="K" value="3.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

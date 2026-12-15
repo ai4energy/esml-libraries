@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML 2D SCADA Precision Symbol (power/wind-turbine.icon.svg) -->
+  <defs>
+    <linearGradient id="power-wind-turbine-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-body-h" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="45%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-crimson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f87171"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="power-wind-turbine-solar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+<!-- Preserved AC output lead (100,48) -->
+  <line x1="57" y1="48" x2="100" y2="48" stroke="#0f766e" stroke-width="2.2"/>
+  <circle cx="97.5" cy="48" r="2.2" fill="#14b8a6" stroke="#1e293b" stroke-width="0.8"/>
+  <!-- Foundation & tapered tower -->
+  <rect x="35" y="53" width="30" height="4.5" rx="1.5" fill="url(#power-wind-turbine-panel)" stroke="#334155" stroke-width="1.2"/>
+  <path d="M 46.5 25 H 53.5 L 56.5 53 H 43.5 Z" fill="url(#power-wind-turbine-body-h)" stroke="#334155" stroke-width="1.4"/>
+  <!-- Nacelle -->
+  <rect x="41" y="19.5" width="21" height="7" rx="3" fill="url(#power-wind-turbine-panel)" stroke="#334155" stroke-width="1.3"/>
+  <!-- Aerodynamic 3-blade rotor centered at (48, 23) -->
+  <g transform="translate(48, 23)">
+    <path d="M -2.0 0 C -1.8 -8 -1.0 -17 0 -19.5 C 1.2 -17 2.0 -8 2.0 0 Z" fill="url(#power-wind-turbine-body)" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M -2.0 0 C -1.8 -8 -1.0 -17 0 -19.5 C 1.2 -17 2.0 -8 2.0 0 Z" fill="url(#power-wind-turbine-body)" stroke="#334155" stroke-width="1.2" stroke-linejoin="round" transform="rotate(120)"/>
+    <path d="M -2.0 0 C -1.8 -8 -1.0 -17 0 -19.5 C 1.2 -17 2.0 -8 2.0 0 Z" fill="url(#power-wind-turbine-body)" stroke="#334155" stroke-width="1.2" stroke-linejoin="round" transform="rotate(240)"/>
+    <circle cx="0" cy="0" r="3.6" fill="url(#power-wind-turbine-blue)" stroke="#1e293b" stroke-width="1.1"/>
+  </g>
+  <circle cx="58" cy="23" r="1.8" fill="#10b981" stroke="#ffffff" stroke-width="0.6"/>
+</svg>

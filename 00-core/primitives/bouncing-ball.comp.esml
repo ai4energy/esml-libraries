@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BouncingBall" version="0.1">
+  <variableTypes name="unit-types">
+    <type name="Dimensionless" unit="1" default="0.0"/>
+  </variableTypes>
+  <modelTypes>
+    <modelType name="BouncingBall">
+      <annotation>
+        <icon src="symbol:rotational/spring" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>经典弹球：自由落体 + 触地回弹。reinit(v, -rest*v) 按回弹系数翻转速度；h 在触地瞬时重置到 1e-5 以避免一步内上穿+下穿净符号不变被根检漏掉。参数名 rest 而非 e —— e 在 ESML 表达式中是保留数学常数。</description>
+      <parameters>
+        <parameter name="rest" type="Dimensionless" default="0.8"/>
+      </parameters>
+      <variables>
+        <variable name="h" type="real" role="state" initial="1.0"/>
+        <variable name="v" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(h) = v</equation>
+        <equation>Der(v) = -9.81</equation>
+      </equations>
+      <events>
+        <when condition="h &lt; 0.0">
+          <reinit path="h" value="1e-5"/>
+          <reinit path="v" value="-rest * v"/>
+        </when>
+      </events>
+    </modelType>
+  </modelTypes>
+  <systems name="bouncing-ball-demo">
+    <system name="Demo" type="mechanical" description="经典弹球混合离散事件自检系统（ADR-0014）">
+      <instances>
+        <instance name="ball" type="BouncingBall"/>
+      </instances>
+      <schedule><sequence><continueFor time="2.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Electrical/PowerFlow (bus variants + branch)
+  Stub model-types for IEEE 9-bus system (esml-v1-0100-IEEE9.xml).
+  Authored by distribution-network agent (lb-20, 2026-09-12).
+
+  Real AC Newton-Raphson power flow requires:
+    - complex numbers (complex(R, X), conj(), abs(), atan2())
+    - matrix / indexed summation over connected branches
+  Both are beyond the current Rust engine capabilities (G1 / G2 / G3 in
+  test_results/engine-gaps-rust-lb-20.md).
+
+  These stubs capture the canonical bus topology (slack / PV / PQ) and a
+  scalar simplified branch equation. The system compiles with these
+  definitions; structural well-posedness falls back to the scalar form
+  (bus.i is a single algebraic var = net branch current at the bus pin,
+  constrained by the user-supplied P0 / Q0).
+
+  A future "real" power-flow version is gated on the engine gaining
+  complex-number support.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BusVariants" version="1.0.0">  
+  
+<variableTypes>
+    <typesGeneric>
+        
+        <type name="Real" unit="1" default="0.0"/><type name="angle" unit="rad" default="0.0"/>
+        <type name="conductance" unit="S" default="0.0"/>
+        <type name="power" unit="W" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Pin" connectorFamily="electrical"><variables><portVariable name="v" portRole="potential" type="Real"/><portVariable name="i" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+    <modelType name="SlackBus">
+      <annotation>
+        <icon src="symbol:power/slack-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="bus" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="bus" portType="Pin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="V0" type="voltage" default="1.04" description="电压幅值（标幺值，slack 固定）"/>
+        <parameter name="theta0" type="angle" default="0.0" description="电压相角（参考母线 = 0 rad）"/>
+      </parameters>
+      <variables>
+        <variable name="V" type="voltage" role="algebraic" initial="V0" description="母线电压幅值 [p.u.]"/>
+        <variable name="theta" type="angle" role="algebraic" initial="theta0" description="母线电压相角 [rad]"/>
+      </variables>
+      <equations>
+        <equation>bus.v = V</equation>
+        <equation>V = V0</equation>
+        <equation>theta = theta0</equation>
+      </equations>
+    </modelType>
+    <modelType name="PVBus">
+      <annotation>
+        <icon src="symbol:power/pv-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="bus" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="bus" portType="Pin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="V0" type="voltage" default="1.0" description="电压幅值（标幺值，PV 固定）"/>
+        <parameter name="P0" type="power" default="0.0" description="有功注入（标幺值，正 = 发电）"/>
+      </parameters>
+      <variables>
+        <variable name="V" type="voltage" role="algebraic" initial="V0" description="母线电压幅值 [p.u.]"/>
+        <variable name="theta" type="angle" role="algebraic" initial="0.0" description="母线电压相角 [rad]"/>
+      </variables>
+      <equations>
+        <equation>bus.v = V</equation>
+        <equation>V = V0</equation>
+        <equation>bus.i = P0</equation>
+      </equations>
+    </modelType>
+    <modelType name="PQBus">
+      <annotation>
+        <icon src="symbol:power/pq-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="bus" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="bus" portType="Pin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="P0" type="power" default="0.0" description="有功注入（标幺值，负荷取负）"/>
+        <parameter name="Q0" type="power" default="0.0" description="无功注入（标幺值，负荷取负）"/>
+      </parameters>
+      <variables>
+        <variable name="V" type="voltage" role="algebraic" initial="1.0" description="母线电压幅值 [p.u.]"/>
+        <variable name="theta" type="angle" role="algebraic" initial="0.0" description="母线电压相角 [rad]"/>
+      </variables>
+      <equations>
+        <equation>bus.v = V</equation>
+        <equation>theta = 0.0</equation>
+        <equation>bus.i = P0 + Q0</equation>
+      </equations>
+    </modelType>
+    <modelType name="Branch">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="a" side="left" offset="0.50"/>
+        <port name="b" side="right" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="a" portType="Pin" size="1"/>
+        <port name="b" portType="Pin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="g" type="conductance" default="0.0" description="串联电导 g [p.u.]"/>
+        <parameter name="b" type="conductance" default="1.0" description="串联电纳 b [p.u.]（-1/X，正 = 电容）"/>
+        <parameter name="b_sh" type="conductance" default="0.0" description="对地电纳半（Pi 模型并联；简化 = 0）"/>
+      </parameters>
+      <variables></variables>
+      <equations>
+        <equation>a.v - b.v = a.i / b</equation>
+        <equation>b.i + a.i = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

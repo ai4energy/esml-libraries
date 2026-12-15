@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI High-Speed Flywheel Energy Storage System (FESS): inertia, usable energy, hoop stress, standby loss. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="FlywheelKineticStorage" version="0.1" coordinate="cn.ai4energy.esml.energy.storage:flywheel-kinetic-storage:0.1">
+  <metadata>
+    <description>纯 SI 高速飞轮储能系统（FESS）：空心圆柱转子转动惯量、可用动能、边缘环向应力安全系数与磁悬浮待机损耗模型。</description>
+  </metadata>
+
+  <variableTypes name="fess-types">
+    <type name="UnitLength" unit="m" default="0.45"/>
+    <type name="UnitMass" unit="kg" default="1200.0"/>
+    <type name="UnitDensity" unit="kg/m^3" default="1600.0"/>
+    <type name="UnitInertia" unit="kg*m^2" default="150.0"/>
+    <type name="UnitAngVel" unit="rad/s" default="1500.0"/>
+    <type name="UnitEnergy" unit="J" default="1.5e8"/>
+    <type name="UnitStress" unit="Pa" default="5.0e8"/>
+    <type name="UnitPower" unit="W" default="2.0e6"/>
+    <type name="UnitTime" unit="s" default="60.0"/>
+    <type name="Dimensionless" unit="1" default="0.93"/>
+  </variableTypes>
+
+  <modelTypes name="fess-models">
+    <modelType name="FlywheelStorageUnit" discipline="energy">
+      <annotation>
+        <icon src="symbol:rotational/inertia" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>碳纤维高速飞轮储能单元稳态设计校核模型：求解转子惯量、有效储能容量、离心环向应力及额定放电持续时间。</description>
+      <parameters>
+        <parameter name="rOuter" type="UnitLength" default="0.45"/>
+        <parameter name="rInner" type="UnitLength" default="0.25"/>
+        <parameter name="rotorLen" type="UnitLength" default="1.20"/>
+        <parameter name="rhoRotor" type="UnitDensity" default="1650.0"/>
+        <parameter name="omegaMax" type="UnitAngVel" default="1600.0"/>
+        <parameter name="omegaMin" type="UnitAngVel" default="800.0"/>
+        <parameter name="sigmaAllow" type="UnitStress" default="1.2e9"/>
+        <parameter name="pRated" type="UnitPower" default="1.0e6"/>
+        <parameter name="etaInv" type="Dimensionless" default="0.95"/>
+        <parameter name="pStandbyLoss" type="UnitPower" default="2.5e3"/>
+      </parameters>
+      <variables>
+        <variable name="mRotor" type="UnitMass" initial="870.0"/>
+        <variable name="jRotor" type="UnitInertia" initial="115.0"/>
+        <variable name="eMax" type="UnitEnergy" initial="1.47e8"/>
+        <variable name="eUsable" type="UnitEnergy" initial="1.10e8"/>
+        <variable name="sigmaHoop" type="UnitStress" initial="8.5e8"/>
+        <variable name="safetyFactor" type="Dimensionless" initial="1.4"/>
+        <variable name="tDischargeS" type="UnitTime" initial="105.0"/>
+        <variable name="pGridOut" type="UnitPower" initial="9.47e5"/>
+      </variables>
+      <equations>
+        <equation>mRotor = rhoRotor * 3.141592653589793 * (rOuter * rOuter - rInner * rInner) * rotorLen</equation>
+        <equation>jRotor = 0.5 * mRotor * (rOuter * rOuter + rInner * rInner)</equation>
+        <equation>eMax = 0.5 * jRotor * omegaMax * omegaMax</equation>
+        <equation>eUsable = 0.5 * jRotor * (omegaMax * omegaMax - omegaMin * omegaMin)</equation>
+        <equation>sigmaHoop = rhoRotor * (rOuter * omegaMax) * (rOuter * omegaMax)</equation>
+        <equation>safetyFactor = sigmaAllow / sigmaHoop</equation>
+        <equation>pGridOut = pRated * etaInv - pStandbyLoss</equation>
+        <equation>tDischargeS = eUsable / pRated</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="fess-demo">
+    <system name="Demo" type="energy" description="1 MW 碳纤维高速飞轮储能单元（1600 rad/s）惯量、环向应力与放电时长验证系统">
+      <instances>
+        <instance name="fess" type="FlywheelStorageUnit"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

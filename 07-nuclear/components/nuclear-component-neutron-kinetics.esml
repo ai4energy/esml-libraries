@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="NeutronKinetics" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+    <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="Real" unit="1" default="0.0"/>
+      <type name="ThermalPower.Units.SI.Power" unit="W" default="0.0"/>
+      <type name="ThermalPower.Units.SI.Time" unit="s" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes name="ai4energy-ports">
+    <portType name="InputReal" connectorFamily="generic"/>
+    <portType name="OutputReal" connectorFamily="generic"/>
+  </portTypes>
+  <modelTypes name="NeutronKinetics-types">
+    <modelType name="NeutronKinetics" discipline="energy.generic">
+      <annotation>
+        <icon src="symbol:nuclear/reactor-core" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Reactivity" side="left" offset="0.17"/>
+        <port name="Pneutrons" side="left" offset="0.50"/>
+        <port name="PowerOutFuel" side="left" offset="0.83"/>
+        <port name="TotalPower" side="right" offset="0.17"/>
+        <port name="DecayHeat" side="right" offset="0.50"/>
+        <port name="PowerInFuel" side="right" offset="0.83"/>
+      </annotation>
+
+      <ports>
+      <port name="Reactivity" portType="InputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.InputReal"/>
+      <port name="DecayHeat" portType="InputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.InputReal"/>
+      <port name="Pneutrons" portType="OutputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.OutputReal"/>
+      <port name="TotalPower" portType="OutputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.OutputReal"/>
+      <port name="PowerInFuel" portType="OutputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.OutputReal"/>
+      <port name="PowerOutFuel" portType="OutputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.OutputReal"/>
+      </ports>
+      <parameters>
+      <parameter name="Tlife" type="ThermalPower.Units.SI.Time" default="20e-6" description="Average lifetime of the prompt neutrons in the core (s)"/>
+      <parameter name="Kfuel" type="Dimensionless" default="1" description="Ratio between the power produced in the fuel and the total power"/>
+      <parameter name="Ptot0" type="ThermalPower.Units.SI.Power" default="524e6" description="Initial power of the core"/>
+      </parameters>
+      <variables>
+      <variable name="SumBeta" type="Real" default="sum(Beta)" description=""/>
+      <variable name="Ptot" type="ThermalPower.Units.SI.Power" default="" description="Total power of the reactor (W)"/>
+      <variable name="Pfuel" type="ThermalPower.Units.SI.Power" default="" description="Power produced in the fuel (W)"/>
+      <variable name="Ph2o" type="ThermalPower.Units.SI.Power" default="" description="Power directly received by the moderator (W)"/>
+      <variable name="Reac" type="Real" default="" description="Total reactivity (pcm)"/>
+      <variable name="Pres" type="ThermalPower.Units.SI.Power" default="" description="Residual power (W)"/>
+      </variables>
+      <equations>
+      <equation>Ptot = Ptot0</equation>
+      <equation>Pres =DecayHeat.signal</equation>
+      <equation>Pneut =Pneutrons.signal</equation>
+      <equation>Ptot =TotalPower.signal</equation>
+      <equation>Pfuel =PowerInFuel.signal</equation>
+      <equation>Ph2o =PowerOutFuel.signal</equation>
+      <equation>Pfuel - Kfuel*Ptot = 0</equation>
+      </equations>
+
+    </modelType>
+  </modelTypes>
+</esml>

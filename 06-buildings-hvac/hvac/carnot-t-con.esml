@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="Carnot_TCon">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        <type name="PressureDifference" unit="Pa" default="0.0"/>
+        <type name="Temperature" unit="K" default="0.0"/><type name="Medium1_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Medium1_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Medium2_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Medium2_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Sources_RealExpression" unit="1" default="0.0"/>
+        <type name="Standard_Fluid_Types_Dynamics" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_HeatFlowRate" unit="W" default="0.0"/>
+        <type name="Standard_Units_SI_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Standard_Units_SI_Pressure" unit="Pa" default="0.0"/>
+        <type name="Standard_Units_SI_Temperature" unit="K" default="0.0"/>
+        <type name="Standard_Units_SI_TemperatureDifference" unit="K" default="0.0"/>
+        <type name="Standard_Units_SI_Time" unit="s" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Real" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Real"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Standard_Units_SI_Temperature"><variables><portVariable name="T" portRole="flow" type="Temperature"/></variables></portType>
+  <portType name="Standard_Blocks_Interfaces_RealInput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Interfaces_RealOutput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Add"><variables><portVariable name="sum" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Gain"><variables><portVariable name="gain" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_a"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_b"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Units_SI_PressureDifference"><variables><portVariable name="p" portRole="flow" type="PressureDifference"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="Carnot_TCon" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:thermal/heat-pump-skid" w="100" h="60" equipmentClass="exchanger"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="port_a1" side="left" offset="0.08"/>
+      <port name="port_a2" side="left" offset="0.17"/>
+      <port name="dp1" side="left" offset="0.28"/>
+      <port name="QCon_flow" side="left" offset="0.39"/>
+      <port name="QEva_flow" side="left" offset="0.50"/>
+      <port name="etaPL" side="left" offset="0.61"/>
+      <port name="COPCar" side="left" offset="0.72"/>
+      <port name="TEvaAct" side="left" offset="0.83"/>
+      <port name="yEva" side="left" offset="0.92"/>
+      <port name="port_b1" side="right" offset="0.08"/>
+      <port name="port_b2" side="right" offset="0.17"/>
+      <port name="dp2" side="right" offset="0.28"/>
+      <port name="P" side="right" offset="0.39"/>
+      <port name="yPL" side="right" offset="0.50"/>
+      <port name="COP" side="right" offset="0.61"/>
+      <port name="TConAct" side="right" offset="0.72"/>
+      <port name="TSet" side="right" offset="0.83"/>
+      <port name="QEva_flow_internal" side="right" offset="0.92"/>
+    </annotation>
+  <ports>
+    <port name="port_a1" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b1" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="port_a2" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b2" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="dp1" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="dp2" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="QCon_flow" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="P" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="QEva_flow" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="yPL" portType="Real" size="1" description="Real"/>
+    <port name="etaPL" portType="Real" size="1" description="Real"/>
+    <port name="COP" portType="Real" size="1" description="Real"/>
+    <port name="COPCar" portType="Real" size="1" description="Real"/>
+    <port name="TConAct" portType="Standard_Units_SI_Temperature" size="1" description="Standard.Units.SI.Temperature"/>
+    <port name="TEvaAct" portType="Standard_Units_SI_Temperature" size="1" description="Standard.Units.SI.Temperature"/>
+    <port name="TSet" portType="Standard_Blocks_Interfaces_RealInput" size="1" description="Standard.Blocks.Interfaces.RealInput"/>
+    <port name="yEva" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="QEva_flow_internal" portType="Standard_Blocks_Math_Add" size="1" description="Standard.Blocks.Math.Add"/>
+  </ports>
+  <parameters>
+    <parameter name="allowFlowReversal1" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal for medium 1"/>
+    <parameter name="allowFlowReversal2" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal for medium 2"/>
+    <parameter name="m1_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m2_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m1_flow_small" type="Medium1_MassFlowRate" default="1E-4*abs(m1_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="m2_flow_small" type="Medium2_MassFlowRate" default="1E-4*abs(m2_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="show_T" type="Boolean" default="false" description="= true, if actual temperature at port is computed"/>
+    <parameter name="QEva_flow_nominal" type="Standard_Units_SI_HeatFlowRate" default="" description="Nominal cooling heat flow rate (QEva_flow_nominal &lt; 0)"/>
+    <parameter name="QCon_flow_nominal" type="Standard_Units_SI_HeatFlowRate" default="" description="Nominal heating flow rate"/>
+    <parameter name="dTEva_nominal" type="Standard_Units_SI_TemperatureDifference" default="-10" description="Temperature difference evaporator outlet-inlet"/>
+    <parameter name="dTCon_nominal" type="Standard_Units_SI_TemperatureDifference" default="10" description="Temperature difference condenser outlet-inlet"/>
+    <parameter name="use_eta_Carnot_nominal" type="Boolean" default="true" description="Set to true to use Carnot effectiveness etaCarnot_nominal rather than COP_nominal"/>
+    <parameter name="etaCarnot_nominal" type="Dimensionless" default="0.3" description="Carnot effectiveness (=COP/COP_Carnot) used during simulation if use_eta_Carnot_nominal = true"/>
+    <parameter name="COP_nominal" type="Dimensionless" default="etaCarnot_nominal*TUseAct_nominal/
+    (TCon_nominal+TAppCon_nominal - (TEva_nominal-TAppEva_nominal))" description="Coefficient of performance at TEva_nominal and TCon_nominal, used during simulation if use_eta_Carnot_nominal = false"/>
+    <parameter name="TCon_nominal" type="Standard_Units_SI_Temperature" default="303.15" description="Condenser temperature used to compute COP_nominal if use_eta_Carnot_nominal=false"/>
+    <parameter name="TEva_nominal" type="Standard_Units_SI_Temperature" default="278.15" description="Evaporator temperature used to compute COP_nominal if use_eta_Carnot_nominal=false"/>
+    <parameter name="dp1_nominal" type="Standard_Units_SI_Pressure" default="" description="Pressure difference over condenser"/>
+    <parameter name="dp2_nominal" type="Standard_Units_SI_Pressure" default="" description="Pressure difference over evaporator"/>
+    <parameter name="TAppCon_nominal" type="Standard_Units_SI_TemperatureDifference" default="" description="Temperature difference between refrigerant and working fluid outlet in condenser"/>
+    <parameter name="TAppEva_nominal" type="Standard_Units_SI_TemperatureDifference" default="" description="Temperature difference between refrigerant and working fluid outlet in evaporator"/>
+    <parameter name="from_dp1" type="Boolean" default="false" description="= true, use m_flow = f(dp) else dp = f(m_flow)"/>
+    <parameter name="n1" type="Dimensionless" default="2" description="Flow exponent, n1=1 for laminar, n1=2 for turbulent"/>
+    <parameter name="from_dp2" type="Boolean" default="false" description="= true, use m_flow = f(dp) else dp = f(m_flow)"/>
+    <parameter name="n2" type="Dimensionless" default="2" description="Flow exponent, n2=1 for laminar, n2=2 for turbulent"/>
+    <parameter name="linearizeFlowResistance1" type="Boolean" default="false" description="= true, use linear relation between m_flow and dp for any flow rate"/>
+    <parameter name="linearizeFlowResistance2" type="Boolean" default="false" description="= true, use linear relation between m_flow and dp for any flow rate"/>
+    <parameter name="deltaM1" type="Dimensionless" default="0.1" description="Fraction of nominal flow rate where flow transitions to laminar"/>
+    <parameter name="deltaM2" type="Dimensionless" default="0.1" description="Fraction of nominal flow rate where flow transitions to laminar"/>
+    <parameter name="tau1" type="Standard_Units_SI_Time" default="60" description="Time constant at nominal flow rate (used if energyDynamics1 &lt;&gt; Standard.Fluid.Types.Dynamics.SteadyState)"/>
+    <parameter name="tau2" type="Standard_Units_SI_Time" default="60" description="Time constant at nominal flow rate (used if energyDynamics2 &lt;&gt; Standard.Fluid.Types.Dynamics.SteadyState)"/>
+    <parameter name="T1_start" type="Standard_Units_SI_Temperature" default="Medium1.T_default" description="Initial or guess value of set point"/>
+    <parameter name="T2_start" type="Standard_Units_SI_Temperature" default="Medium2.T_default" description="Initial or guess value of set point"/>
+    <parameter name="energyDynamics" type="Standard_Fluid_Types_Dynamics" default="Standard.Fluid.Types.Dynamics.SteadyState" description="Type of energy balance: dynamic (3 initialization options) or steady state"/>
+    <parameter name="etaCarnot_nominal_internal" type="Dimensionless" default="" description="Carnot effectiveness (=COP/COP_Carnot) used to compute COP"/>
+    <parameter name="QCon_flow_max" type="Standard_Units_SI_HeatFlowRate" default="1e60" description="Maximum heat flow rate for heating (positive)"/>
+  </parameters>
+  <variables>
+    <variable name="m1_flow" type="Medium1_MassFlowRate" default="port_a1.m_flow" description="Mass flow rate from port_a1 to port_b1 (m1_flow &gt; 0 is design flow direction)"/>
+    <variable name="m2_flow" type="Medium2_MassFlowRate" default="port_a2.m_flow" description="Mass flow rate from port_a2 to port_b2 (m2_flow &gt; 0 is design flow direction)"/>
+    <variable name="sta_a1" type="Medium1_ThermodynamicState" default="" description="Medium properties in port_a1"/>
+    <variable name="sta_b1" type="Medium1_ThermodynamicState" default="" description="Medium properties in port_b1"/>
+    <variable name="sta_a2" type="Medium2_ThermodynamicState" default="" description="Medium properties in port_a2"/>
+    <variable name="sta_b2" type="Medium2_ThermodynamicState" default="" description="Medium properties in port_b2"/>
+    <variable name="state_a1_inflow" type="Medium1_ThermodynamicState" default="Medium1.setState_phX(port_a1.p, inStream(port_a1.h_outflow), inStream(port_a1.Xi_outflow))" description="state for medium inflowing through port_a1"/>
+    <variable name="state_b1_inflow" type="Medium1_ThermodynamicState" default="Medium1.setState_phX(port_b1.p, inStream(port_b1.h_outflow), inStream(port_b1.Xi_outflow))" description="state for medium inflowing through port_b1"/>
+    <variable name="state_a2_inflow" type="Medium2_ThermodynamicState" default="Medium2.setState_phX(port_a2.p, inStream(port_a2.h_outflow), inStream(port_a2.Xi_outflow))" description="state for medium inflowing through port_a2"/>
+    <variable name="state_b2_inflow" type="Medium2_ThermodynamicState" default="Medium2.setState_phX(port_b2.p, inStream(port_b2.h_outflow), inStream(port_b2.Xi_outflow))" description="state for medium inflowing through port_b2"/>
+    <variable name="_X1" type="Real" default="" description="Efficiency due to part load (etaPL(yPL=1)=1)"/>
+    <variable name="TUseAct" type="Standard_Units_SI_Temperature" default="" description="Temperature of useful heat (evaporator for chiller, condenser for heat pump), taking into account pinch temperature between fluid and refrigerant"/>
+    <variable name="staA1" type="Medium1_ThermodynamicState" default="Medium1.setState_phX(
+    port_a1.p,
+    inStream(port_a1.h_outflow),
+    inStream(port_a1.Xi_outflow))" description="Medium properties in port_a1"/>
+    <variable name="staB1" type="Medium1_ThermodynamicState" default="Medium1.setState_phX(
+    port_b1.p,
+    port_b1.h_outflow,
+    port_b1.Xi_outflow)" description="Medium properties in port_b1"/>
+    <variable name="staA2" type="Medium2_ThermodynamicState" default="Medium2.setState_phX(
+    port_a2.p,
+    inStream(port_a2.h_outflow),
+    inStream(port_a2.Xi_outflow))" description="Medium properties in port_a2"/>
+    <variable name="staB2" type="Medium2_ThermodynamicState" default="Medium2.setState_phX(
+    port_b2.p,
+    port_b2.h_outflow,
+    port_b2.Xi_outflow)" description="Medium properties in port_b2"/>
+    <variable name="PEle" type="Standard_Blocks_Sources_RealExpression" default="" description="Electrical power consumption"/>
+  </variables>
+  <equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

@@ -1,0 +1,427 @@
+<?xml version="1.0"?>
+<!-- Water-network pipe-network component library (port-based).
+     Provenance: hydraulic-domain pipe-network element set, with one new
+     boundary element (ElevateTank) authored here. Full source attribution
+     and licence are kept in docs/design/library-intake-ledger.md (this
+     work-line's section); this file is the canonical consumer-facing
+     publication under the water-domain coordinate.
+
+     Steady-state import view (matches the importer's t=0 reading):
+     Tanks hold their head at `total_head`; ElevateTank holds `elevation + init_level`.
+     Both are steady boundary elements. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PipeNetwork" version="1.0.0">
+  <metadata>
+    <!-- T-DOCREF: 库内随库走的文档引用（owner 令 2026-10-01）。死字段。 -->
+    <doc ref="water.pipe-network" title="水网管段元件集"
+         summary="15 个 modelType + ElevateTank；压差式（head + flow）。"/>
+  </metadata>
+  <variableTypes name="hydraulic-types">
+    <type name="real" unit="1" default="0.0"/>
+    <type name="Area" unit="m2" default="0.0"/>
+      <type name="UnitLength" unit="m" default="0.0"/>
+    <type name="UnitVolFlow" unit="m^3/s" default="0.0"/>
+    <type name="UnitQuadraticHeadCoeff" unit="s^2/m^5" default="0.0"/>
+    <type name="UnitLinearHeadCoeff" unit="s/m^2" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+</variableTypes>
+  <portTypes name="hydraulic-ports">
+    <portType name="Hydraulic" connectorFamily="hydraulic">
+      <variables>
+        <portVariable name="H" portRole="potential" type="real"/>
+        <portVariable name="Q" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="pipe-network">
+    <!-- Fixed-head source/sink (boundary). -->
+    <modelType name="Reservoir">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields
+           (verified by solve_annot_corpus_invariance.rs on real corpus). -->
+      <annotation>
+        <icon src="../../assets/icons/water/reservoir.icon.svg" w="60" h="100"/>
+        <placement x="0" y="0" w="60" h="100" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="total_head" type="UnitLength" default="100.0"/></parameters>
+      <equations><equation>p.H = total_head</equation></equations>
+    </modelType>
+
+    <!-- Junction: demand-driven outflow (Q positive into the node). -->
+    <modelType name="Junction">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields
+           (verified by solve_annot_corpus_invariance.rs on real corpus). -->
+      <annotation>
+        <icon src="../../assets/icons/water/junction.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="base_demand" type="UnitVolFlow" default="0.0"/></parameters>
+      <equations><equation>p.Q = base_demand</equation></equations>
+    </modelType>
+
+    <!-- Pressure-driven demand (PDA form):
+         `Q = base * clamp(((P - Pmin) / (Preq - Pmin))^n, 0, 1)`, `P = H - elevation`.
+         The `max(..., 1e-12)` keeps the power (and its `ln`-based derivative)
+         finite at zero pressure. -->
+    <modelType name="PDAJunction">
+      <annotation>
+        <icon src="symbol:water/junction" w="60" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="50" h="50" rot="0"/>
+        <port name="p" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <parameters>
+        <parameter name="base_demand" type="UnitVolFlow" default="0.0"/>
+        <parameter name="elevation" type="UnitLength" default="0.0"/>
+        <parameter name="Pmin" type="UnitLength" default="0.0"/>
+        <parameter name="Preq" type="UnitLength" default="10.0"/>
+        <parameter name="n_exp" type="Dimensionless" default="0.5"/>
+      </parameters>
+      <equations>
+        <equation>p.Q = base_demand * clamp((max(p.H - elevation - Pmin, 1e-12) / (Preq - Pmin))^n_exp, 0.0, 1.0)</equation>
+      </equations>
+    </modelType>
+
+    <!-- Pipe: Hazen-Williams friction headloss, positive flow a -> b. -->
+    <modelType name="Pipe">
+      <doc ref="water.pipe" title="管段（Hazen-Williams）"
+           summary="二端 a/b；Hazen-Williams 摩阻 + 流量守恒 a.Q+b.Q=0。"/>
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; the solver never reads these
+           fields (verified by crates/esml-cli/tests/solve_annot_invariance.rs).
+           Icon file lives at library/assets/icons/water/pipe.icon.svg
+           (lowercase-kebab naming convention). -->
+      <annotation>
+        <icon src="../../assets/icons/water/pipe.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="length" type="UnitLength" default="100.0"/>
+        <parameter name="diameter" type="UnitLength" default="0.3"/>
+        <parameter name="C_hw" type="Dimensionless" default="100.0"/>
+      </parameters>
+      <equations>
+        <equation>a.H - b.H = 10.67 * length * abs(a.Q)^1.852 / (C_hw^1.852 * diameter^4.87) * sign(a.Q)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- Pump: quadratic head gain, positive flow a -> b. -->
+    <modelType name="Pump">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields
+           (verified by solve_annot_corpus_invariance.rs on real corpus). -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump.icon.svg" w="60" h="60"/>
+        <placement x="0" y="0" w="60" h="60" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="H0" type="UnitLength" default="50.0"/>
+        <parameter name="k" type="UnitQuadraticHeadCoeff" default="0.05"/>
+      </parameters>
+      <equations>
+        <equation>a.H + (H0 - k * a.Q * abs(a.Q)) - b.H = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PumpPower: 2- or 3-point head curve fitted to power law
+         `H = A - B*Q^C` (exact through the points), not a polyline.
+         The 1-point design curve uses `Pump` (the parabola); curves with 4+ points
+         use the polyline `PumpCurve`. Using the polyline for a 3-point curve is a
+         real modelling error. -->
+    <modelType name="PumpPower">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump-power.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="A" type="Area" default="0.0"/>
+        <parameter name="B" type="real" default="0.0"/>
+        <parameter name="C" type="Dimensionless" default="2.0"/>
+      </parameters>
+      <equations>
+        <equation>a.H + (A - B * abs(a.Q)^C) - b.H = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PumpCurve: multi-point head curve as piecewise-linear interpolation
+         over `(Q_i, H_i)` pairs (capacity 16). Outside the curve's range the
+         nearest endpoint is held, so both ends are clamped; the converter pads
+         the tail with the last real point, making `H_16` the upper clamp.
+         A single-point curve uses `Pump` (its parabola through (0, 4/3*H1),
+         (Q1, H1), (2*Q1, 0)).
+
+         The 16 pairs are scalar parameters on purpose: a numeric-dimension
+         array parameter (`array="16" default="{...}"`) is not materialised by
+         the engine today (`Q_pts[2]` and even a direct `Q_pts_2` read 0),
+         although the reference implements it (its conformance suite covers
+         `array="3"`). Once closed, this becomes
+         `sum({ ... for i in 1:15 })`, which the reducer expansion already
+         supports. -->
+    <modelType name="PumpCurve">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pump-curve.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="Q_1" type="UnitVolFlow" default="0.0"/><parameter name="H_1" type="UnitLength" default="0.0"/><parameter name="Q_2" type="UnitVolFlow" default="0.0"/><parameter name="H_2" type="UnitLength" default="0.0"/><parameter name="Q_3" type="UnitVolFlow" default="0.0"/><parameter name="H_3" type="UnitLength" default="0.0"/><parameter name="Q_4" type="UnitVolFlow" default="0.0"/><parameter name="H_4" type="UnitLength" default="0.0"/><parameter name="Q_5" type="UnitVolFlow" default="0.0"/><parameter name="H_5" type="UnitLength" default="0.0"/><parameter name="Q_6" type="UnitVolFlow" default="0.0"/><parameter name="H_6" type="UnitLength" default="0.0"/><parameter name="Q_7" type="UnitVolFlow" default="0.0"/><parameter name="H_7" type="UnitLength" default="0.0"/><parameter name="Q_8" type="UnitVolFlow" default="0.0"/><parameter name="H_8" type="UnitLength" default="0.0"/><parameter name="Q_9" type="UnitVolFlow" default="0.0"/><parameter name="H_9" type="UnitLength" default="0.0"/><parameter name="Q_10" type="UnitVolFlow" default="0.0"/><parameter name="H_10" type="UnitLength" default="0.0"/><parameter name="Q_11" type="UnitVolFlow" default="0.0"/><parameter name="H_11" type="UnitLength" default="0.0"/><parameter name="Q_12" type="UnitVolFlow" default="0.0"/><parameter name="H_12" type="UnitLength" default="0.0"/><parameter name="Q_13" type="UnitVolFlow" default="0.0"/><parameter name="H_13" type="UnitLength" default="0.0"/><parameter name="Q_14" type="UnitVolFlow" default="0.0"/><parameter name="H_14" type="UnitLength" default="0.0"/><parameter name="Q_15" type="UnitVolFlow" default="0.0"/><parameter name="H_15" type="UnitLength" default="0.0"/><parameter name="Q_16" type="UnitVolFlow" default="0.0"/><parameter name="H_16" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H + ifelse(a.Q &lt; Q_1, H_1, 0.0) + ifelse(a.Q &gt;= Q_16, H_16, 0.0) + (ifelse(Q_2 &gt; Q_1 + 1e-12, ifelse(a.Q &gt;= Q_1, ifelse(a.Q &lt; Q_2, H_1 + (H_2 - H_1) * (a.Q - Q_1) / (Q_2 - Q_1), 0.0), 0.0), 0.0)) + (ifelse(Q_3 &gt; Q_2 + 1e-12, ifelse(a.Q &gt;= Q_2, ifelse(a.Q &lt; Q_3, H_2 + (H_3 - H_2) * (a.Q - Q_2) / (Q_3 - Q_2), 0.0), 0.0), 0.0)) + (ifelse(Q_4 &gt; Q_3 + 1e-12, ifelse(a.Q &gt;= Q_3, ifelse(a.Q &lt; Q_4, H_3 + (H_4 - H_3) * (a.Q - Q_3) / (Q_4 - Q_3), 0.0), 0.0), 0.0)) + (ifelse(Q_5 &gt; Q_4 + 1e-12, ifelse(a.Q &gt;= Q_4, ifelse(a.Q &lt; Q_5, H_4 + (H_5 - H_4) * (a.Q - Q_4) / (Q_5 - Q_4), 0.0), 0.0), 0.0)) + (ifelse(Q_6 &gt; Q_5 + 1e-12, ifelse(a.Q &gt;= Q_5, ifelse(a.Q &lt; Q_6, H_5 + (H_6 - H_5) * (a.Q - Q_5) / (Q_6 - Q_5), 0.0), 0.0), 0.0)) + (ifelse(Q_7 &gt; Q_6 + 1e-12, ifelse(a.Q &gt;= Q_6, ifelse(a.Q &lt; Q_7, H_6 + (H_7 - H_6) * (a.Q - Q_6) / (Q_7 - Q_6), 0.0), 0.0), 0.0)) + (ifelse(Q_8 &gt; Q_7 + 1e-12, ifelse(a.Q &gt;= Q_7, ifelse(a.Q &lt; Q_8, H_7 + (H_8 - H_7) * (a.Q - Q_7) / (Q_8 - Q_7), 0.0), 0.0), 0.0)) + (ifelse(Q_9 &gt; Q_8 + 1e-12, ifelse(a.Q &gt;= Q_8, ifelse(a.Q &lt; Q_9, H_8 + (H_9 - H_8) * (a.Q - Q_8) / (Q_9 - Q_8), 0.0), 0.0), 0.0)) + (ifelse(Q_10 &gt; Q_9 + 1e-12, ifelse(a.Q &gt;= Q_9, ifelse(a.Q &lt; Q_10, H_9 + (H_10 - H_9) * (a.Q - Q_9) / (Q_10 - Q_9), 0.0), 0.0), 0.0)) + (ifelse(Q_11 &gt; Q_10 + 1e-12, ifelse(a.Q &gt;= Q_10, ifelse(a.Q &lt; Q_11, H_10 + (H_11 - H_10) * (a.Q - Q_10) / (Q_11 - Q_10), 0.0), 0.0), 0.0)) + (ifelse(Q_12 &gt; Q_11 + 1e-12, ifelse(a.Q &gt;= Q_11, ifelse(a.Q &lt; Q_12, H_11 + (H_12 - H_11) * (a.Q - Q_11) / (Q_12 - Q_11), 0.0), 0.0), 0.0)) + (ifelse(Q_13 &gt; Q_12 + 1e-12, ifelse(a.Q &gt;= Q_12, ifelse(a.Q &lt; Q_13, H_12 + (H_13 - H_12) * (a.Q - Q_12) / (Q_13 - Q_12), 0.0), 0.0), 0.0)) + (ifelse(Q_14 &gt; Q_13 + 1e-12, ifelse(a.Q &gt;= Q_13, ifelse(a.Q &lt; Q_14, H_13 + (H_14 - H_13) * (a.Q - Q_13) / (Q_14 - Q_13), 0.0), 0.0), 0.0)) + (ifelse(Q_15 &gt; Q_14 + 1e-12, ifelse(a.Q &gt;= Q_14, ifelse(a.Q &lt; Q_15, H_14 + (H_15 - H_14) * (a.Q - Q_14) / (Q_15 - Q_14), 0.0), 0.0), 0.0)) + (ifelse(Q_16 &gt; Q_15 + 1e-12, ifelse(a.Q &gt;= Q_15, ifelse(a.Q &lt; Q_16, H_15 + (H_16 - H_15) * (a.Q - Q_15) / (Q_16 - Q_15), 0.0), 0.0), 0.0)) - b.H = 0.0</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- ClosedLink: a link held closed (e.g. status flag, time-triggered control).
+         No flow either way, and - unlike a pipe - it does NOT couple the two
+         heads: the nodes keep their own heads and any other path between them.
+         Omitting the link instead would disconnect its end nodes, which is wrong
+         for a dead-end fed only through it. -->
+    <modelType name="ClosedLink">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/closed-link.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <equations>
+        <equation>a.Q = 0.0</equation>
+        <equation>b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PRV (pressure reducing): holds the downstream head at
+         `H_set = elevation(b) + setting` while the upstream head is above it;
+         otherwise fully open (`b.H = a.H`). Valve complementary form. -->
+<modelType name="PRV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/prv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="H_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>b.H = ifelse(a.H &gt; H_set, H_set, a.H)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PSV (pressure sustaining): holds the upstream head at
+         `H_set = elevation(a) + setting` while the downstream head is below
+         it; otherwise fully open (`a.H = b.H`). -->
+<modelType name="PSV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/psv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="H_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H = ifelse(b.H &lt; H_set, H_set, b.H)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- FCV (flow control): limits the through-flow to `Q_set`. Complementarity
+         form `dH = R * max(Q - Q_set, 0)`: open (lossless) while the natural
+         flow is below `Q_set`, and a steep loss that pins `Q ~ Q_set` above
+         it (matches the active/open logic). -->
+    <modelType name="FCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/fcv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Q_set" type="UnitVolFlow" default="0.0"/>
+        <parameter name="R" type="UnitLinearHeadCoeff" default="1000000.0"/>
+      </parameters>
+      <equations>
+        <equation>a.H - b.H = R * max(a.Q - Q_set, 0.0)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- TCV (throttle control): quadratic loss `h = k * Q * |Q|`; `k` folds
+         the setting (loss coefficient) and the pipe area. -->
+<modelType name="TCV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/tcv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="k" type="UnitQuadraticHeadCoeff" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H - b.H = k * a.Q * abs(a.Q)</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PBV (pressure breaker): fixed head drop. -->
+<modelType name="PBV">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/pbv.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="P_set" type="UnitLength" default="0.0"/></parameters>
+      <equations>
+        <equation>a.H - b.H = P_set</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- OpenValve: a valve explicitly set Open behaves as a **low-resistance**
+         link, regardless of its regulation type — same law and same rationale
+         as `hydraulic/water_network` §OpenValve, which is the EPANET-facing
+         copy of this component.
+
+         `ΔH = R_open · Q`（线性；符号随 `a.Q`，正值 = a→b，与 `Pipe` 同约定）。
+         EPANET 对全开阀用的就是"常数小梯度"：`valvecoeff`（hydcoeffs.c）在
+         `Km == 0` 时取 `P = 1/CSMALL`、`Y = flow`，即 `h = CSMALL · Q`；
+         `Km > 0` 时用 `2·Km·|Q|`，但**在当前流量处线性化**并把梯度下限压到
+         `RQtol/2`。两个分支都是线性的 —— 这点是要害：二次律在 `Q = 0` 处导数
+         为零，并联一对（或从零流量起点出发）照样秩亏。
+
+         `R_open` 之所以不取 0：EPANET 的下限 `CSMALL = 1e-6 s/ft²` 正是
+         "物理上等于无损、数值上不奇异"的那把尺子，换到本库 SI 单位
+         （`h` m、`Q` m³/s ⇒ `R` s/m²）即 `1.0764e-5`。取 0 时并联两只全开阀
+         的水头相等图里会出现**环**，因果消元后留下一条恒零残差行 + 一列没有
+         任何方程确定的自由量 —— 系统一致但少一秩，`solve` 停在
+         `singular Jacobian`。证据与复现见
+         `library/domains/hydraulic/water-network.comp.esml` §OpenValve。
+         头损 `R_open·Q` 在 1 LPS 时只有 `1.1e-8 m`，可忽略不计。 -->
+    <modelType name="OpenValve">
+      <ports><port name="a" portType="Hydraulic"/><port name="b" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/open-valve.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="R_open" type="UnitLinearHeadCoeff" default="1.0764e-5"/></parameters>
+      <equations>
+        <equation>a.H - b.H = R_open * a.Q</equation>
+        <equation>a.Q + b.Q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- Tank: steady-state boundary (the importer's t=0 reading).
+         Holds head at the parameter `total_head`. Dynamic state (volume / level)
+         and the V(H) curve are deferred to a later round; this modelType is
+         the *steady* view that lets `esml-new solve` terminate the imported
+         network today.
+         See docs/design/import-design.md section 2.1 / 5.14. -->
+    <modelType name="Tank">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields
+           (verified by solve_annot_corpus_invariance.rs on real corpus). -->
+      <annotation>
+        <icon src="../../assets/icons/water/tank.icon.svg" w="60" h="100"/>
+        <placement x="0" y="0" w="60" h="100" rot="0"/>
+        <port name="p" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="total_head" type="UnitLength" default="100.0"/></parameters>
+      <equations><equation>p.H = total_head</equation></equations>
+    </modelType>
+
+    <!-- ElevateTank: elevated-tank (water-tower) boundary. Same steady
+         semantics as Tank (fixed head) but exposes the constituent
+         `elevation` + `init_level` so the steady head is parametric in the
+         tower geometry rather than a single opaque `total_head`. The
+         formula `total_head = elevation + init_level` is the convention used
+         by the network importer for tanks; readers should treat the three
+         parameters as one logical triple.
+
+         Authored fresh in this file (no source example); see library-intake
+         ledger for the source discussion. -->
+    <modelType name="ElevateTank">
+      <ports><port name="p" portType="Hydraulic"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/water/elevate-tank.icon.svg" w="60" h="100"/>
+        <placement x="0" y="0" w="60" h="100" rot="0"/>
+        <port name="p" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="elevation" type="UnitLength" default="100.0"/>
+        <parameter name="init_level" type="UnitLength" default="0.0"/>
+        <parameter name="total_head" type="UnitLength" default="100.0"/>
+      </parameters>
+      <equations>
+        <equation>total_head = elevation + init_level</equation>
+        <equation>p.H = total_head</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained demo so this library file is independently
+       verifiable. Consumers via <use> take only the type definitions; this
+       <system> is never instantiated by them. Reservoir (100 m) -> Pipe ->
+       Junction (0.05 m3/s): downstream head = 100 - 10.67*100*0.05^1.852 /
+       (120^1.852 * 0.3^4.87). Plus a Tank and an ElevateTank steady-state
+       each tied into the junction via a Pipe - checks both Tank modelTypes
+       parse / solve. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="res" type="Reservoir"/>
+        <instance name="tank" type="Tank"/>
+        <instance name="etank" type="ElevateTank"/>
+        <instance name="pipe" type="Pipe"/>
+        <instance name="pipe2" type="Pipe"/>
+        <instance name="pipe3" type="Pipe"/>
+        <instance name="dem" type="Junction"/>
+      </instances>
+      <connections>
+        <connection from="res.p" to="pipe.a"/>
+        <connection from="pipe.b" to="dem.p"/>
+        <connection from="tank.p" to="pipe2.a"/>
+        <connection from="pipe2.b" to="dem.p"/>
+        <connection from="etank.p" to="pipe3.a"/>
+        <connection from="pipe3.b" to="dem.p"/>
+      </connections>
+      <sets>
+        <scope instance="res"><set path="total_head" value="100.0"/></scope>
+        <scope instance="tank"><set path="total_head" value="100.0"/></scope>
+        <scope instance="etank"><set path="elevation" value="120.0"/><set path="init_level" value="5.0"/></scope>
+        <scope instance="pipe"><set path="length" value="100.0"/><set path="diameter" value="0.3"/><set path="C_hw" value="120.0"/></scope>
+        <scope instance="pipe2"><set path="length" value="100.0"/><set path="diameter" value="0.3"/><set path="C_hw" value="120.0"/></scope>
+        <scope instance="pipe3"><set path="length" value="100.0"/><set path="diameter" value="0.3"/><set path="C_hw" value="120.0"/></scope>
+        <scope instance="dem"><set path="base_demand" value="0.05"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

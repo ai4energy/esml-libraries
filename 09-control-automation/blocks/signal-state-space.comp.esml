@@ -1,0 +1,112 @@
+<?xml version="1.0"?>
+<!-- Signal-domain element set: linear state-space (StateSpace).
+     Provenance: the canonical LTI element (Der(x)=A*x+B*u, y=C*x+D*u).
+     Source attribution and licence are kept in the per-work-line
+     intake ledger (this line's section); this file does not repeat
+     them.
+
+     The shared idiom is "scalar inlet + vector state + matrix-as-
+     scalar-parameters (A/B/C/D flattened to 9 scalars) + scalar
+     outlet". The hard-coded 2-state / 1-input / 1-output topology
+     is the canonical demo shape; consumers parameterise at <use>
+     time by changing A/B/C/D values. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SignalStateSpace"
+      coordinate="cn.ai4energy.esml.control:signal-state-space:0.1" version="1.0.0">
+  <variableTypes name="signal-state-space-types">
+    <type name="SignalAmp" unit="1" default="0.0"/>
+    <type name="StateAmp"  unit="1" default="0.0"/>
+    <type name="IntCount"  unit="1" default="1"/>
+  </variableTypes>
+  <portTypes name="signal-state-space-ports">
+    <portType name="SignalPort" connectorFamily="signal">
+      <variables>
+        <portVariable name="V" type="SignalAmp" initial="0.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="signal-state-space">
+    <modelType name="StateSpace">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Inlet" side="left" offset="0.50"/>
+        <port name="Outlet" side="right" offset="0.50"/>
+      </annotation>
+      <description>Linear state-space element. 2-state / 1-input /
+        1-output hard-coded. Matrices are 9 scalar parameters
+        (A_ij + B_i + C_j + D_0); state is array="2".</description>
+      <parameters>
+        <parameter name="A11" type="SignalAmp" default="-1.0"/>
+        <parameter name="A12" type="SignalAmp" default="0.0"/>
+        <parameter name="A21" type="SignalAmp" default="0.0"/>
+        <parameter name="A22" type="SignalAmp" default="-2.0"/>
+        <parameter name="B1"  type="SignalAmp" default="1.0"/>
+        <parameter name="B2"  type="SignalAmp" default="1.0"/>
+        <parameter name="C1"  type="SignalAmp" default="1.0"/>
+        <parameter name="C2"  type="SignalAmp" default="1.0"/>
+        <parameter name="D0"  type="SignalAmp" default="0.0"/>
+        <parameter name="stateDim"  type="IntCount" default="2"/>
+        <parameter name="inputDim"  type="IntCount" default="1"/>
+        <parameter name="outputDim" type="IntCount" default="1"/>
+      </parameters>
+      <ports>
+        <port name="Inlet"   portType="SignalPort"/>
+        <port name="Outlet"  portType="SignalPort"/>
+      </ports>
+      <variables>
+        <variable name="x" type="StateAmp" array="2" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x[1]) = A11 * x[1] + A12 * x[2] + B1 * Inlet.V</equation>
+        <equation>Der(x[2]) = A21 * x[1] + A22 * x[2] + B2 * Inlet.V</equation>
+        <equation>Outlet.V = C1 * x[1] + C2 * x[2] + D0 * Inlet.V</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SourceSignal">
+      <annotation>
+        <icon src="symbol:connectors/source-signal" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <description>Scalar signal source.</description>
+      <parameters>
+        <parameter name="Vset" type="SignalAmp" default="1.0"/>
+      </parameters>
+      <ports>
+        <port name="Outlet" portType="SignalPort"/>
+      </ports>
+      <equations>
+        <equation>Outlet.V = Vset</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SinkSignal">
+      <annotation>
+        <icon src="symbol:connectors/sink-signal" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>Scalar signal sink (terminal dissipation).</description>
+      <ports>
+        <port name="Inlet" portType="SignalPort"/>
+      </ports>
+      <equations/>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="Src"   type="SourceSignal"/>
+        <instance name="SS"    type="StateSpace"/>
+        <instance name="Snk"   type="SinkSignal"/>
+      </instances>
+      <connections>
+        <connection from="Src.Outlet" to="SS.Inlet"/>
+        <connection from="SS.Outlet"  to="Snk.Inlet"/>
+      </connections>
+      <sets/>
+    </system>
+  </systems>
+</esml>

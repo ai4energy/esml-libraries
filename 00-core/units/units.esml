@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="units" version="1.0.0">
+<units schema="esml/v1" name="ai4energy-units" version="1.0.0">
+
+    <unit name="kg" base="kg" scale="1"/>
+    <unit name="m" base="m" scale="1"/>
+    <unit name="s" base="s" scale="1"/>
+    <unit name="K" base="K" scale="1"/>
+    <unit name="mol" base="mol" scale="1"/>
+    <unit name="A" base="A" scale="1"/>
+    <unit name="cd" base="cd" scale="1"/>
+    <unit name="rad" base="rad" scale="1"/>
+    <unit name="sr" base="sr" scale="1"/>
+
+    <unit name="Hz" scale="1" base="1/s" description="频率"/>
+    <unit name="N" scale="1" base="kg*m/s2" description="力"/>
+    <unit name="Pa" base="kg/m/s2" scale="1"/>
+    <unit name="J" base="kg*m2/s2" scale="1"/>
+    <unit name="W" base="kg*m2/s3" scale="1"/>
+    <unit name="C" scale="1" base="A*s" description="电荷"/>
+    <unit name="V" scale="1" base="J/C" description="电压"/>
+    <unit name="F" scale="1" base="C/V" description="电容"/>
+    <unit name="Ohm" scale="1" base="V/A" description="电阻"/>
+    <unit name="S" scale="1" base="A/V" description="电导"/>
+    <unit name="Wb" scale="1" base="V*s" description="磁通"/>
+    <unit name="T" scale="1" base="Wb/m2" description="磁感应强度"/>
+    <unit name="H" scale="1" base="Wb/A" description="电感"/>
+    <unit name="var" scale="1" base="W" description="无功功率"/>
+    <unit name="VA" scale="1" base="W" description="视在功率"/>
+    <unit name="MJ" scale="1e6" base="J"/>
+
+    <unit name="kgCO2e" scale="1.0" base="kg" description="二氧化碳当量 [kg]"/>
+    <unit name="gCO2e" scale="0.001" base="kg" description="二氧化碳当量 [g]"/>
+    <unit name="gCO2e_per_MJ" scale="1e-9" base="kg/J" description="每 MJ 二氧化碳当量强度"/>
+</units>
+</esml>

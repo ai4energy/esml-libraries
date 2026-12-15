@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<!-- Signal-domain element set: linear transfer function.
+     Provenance: the canonical G(s) = (b0 + b1*s) / (a0 + a1*s + a2*s^2)
+     element. Source attribution and licence are kept in the
+     per-work-line intake ledger (this line's section); this file
+     does not repeat them.
+
+     The shared idiom is "polynomial coefficients as scalar
+     parameters + controllable-canonical-form state-space unfolding
+     (a2 = 1 normalised). 2-state / 1-input / 1-output hard-coded
+     for the demo. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SignalTransferFunction"
+      coordinate="cn.ai4energy.esml.control:signal-transfer-function:0.1" version="1.0.0">
+  <variableTypes name="signal-transfer-function-types">
+    <type name="SignalAmp" unit="1" default="0.0"/>
+    <type name="StateAmp"  unit="1" default="0.0"/>
+    <type name="IntCount"  unit="1" default="1"/>
+  </variableTypes>
+  <portTypes name="signal-transfer-function-ports">
+    <portType name="SignalPort" connectorFamily="signal">
+      <variables>
+        <portVariable name="V" type="SignalAmp" initial="0.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="signal-transfer-function">
+    <modelType name="TransferFunction">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Inlet" side="left" offset="0.50"/>
+        <port name="Outlet" side="right" offset="0.50"/>
+      </annotation>
+      <description>Linear G(s) = (b0 + b1*s) / (a0 + a1*s + a2*s^2)
+        transfer function. 2-state / 1-input / 1-output hard-coded;
+        a2 is normalised to 1.</description>
+      <parameters>
+        <parameter name="a0" type="SignalAmp" default="2.0"/>
+        <parameter name="a1" type="SignalAmp" default="3.0"/>
+        <parameter name="a2" type="SignalAmp" default="1.0"/>
+        <parameter name="b0" type="SignalAmp" default="1.0"/>
+        <parameter name="b1" type="SignalAmp" default="0.0"/>
+        <parameter name="b2" type="SignalAmp" default="0.0"/>
+        <parameter name="numOrder" type="IntCount" default="1"/>
+        <parameter name="denOrder" type="IntCount" default="2"/>
+      </parameters>
+      <ports>
+        <port name="Inlet"   portType="SignalPort"/>
+        <port name="Outlet"  portType="SignalPort"/>
+      </ports>
+      <variables>
+        <variable name="x" type="StateAmp" array="2" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x[1]) = -a1 / a2 * x[1] - a0 / a2 * x[2] + Inlet.V / a2</equation>
+        <equation>Der(x[2]) = x[1]</equation>
+        <equation>Outlet.V = b1 * x[1] + b0 * x[2] + b2 * Inlet.V</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SourceSignal">
+      <annotation>
+        <icon src="symbol:connectors/source-signal" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <description>Scalar signal source.</description>
+      <parameters>
+        <parameter name="Vset" type="SignalAmp" default="1.0"/>
+      </parameters>
+      <ports>
+        <port name="Outlet" portType="SignalPort"/>
+      </ports>
+      <equations>
+        <equation>Outlet.V = Vset</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SinkSignal">
+      <annotation>
+        <icon src="symbol:connectors/sink-signal" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>Scalar signal sink (terminal dissipation).</description>
+      <ports>
+        <port name="Inlet" portType="SignalPort"/>
+      </ports>
+      <equations/>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="Src"   type="SourceSignal"/>
+        <instance name="TF"    type="TransferFunction"/>
+        <instance name="Snk"   type="SinkSignal"/>
+      </instances>
+      <connections>
+        <connection from="Src.Outlet" to="TF.Inlet"/>
+        <connection from="TF.Outlet"  to="Snk.Inlet"/>
+      </connections>
+      <sets/>
+    </system>
+  </systems>
+</esml>

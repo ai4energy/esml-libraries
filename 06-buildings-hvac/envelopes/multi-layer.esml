@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1"  name="MultiLayer">
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+      <type name="Standard_Units_SI_Area" unit="m2" default="0.0"/>
+        <type name="Standard_Units_SI_HeatFlowRate" unit="W" default="0.0"/>
+        <type name="Standard_Units_SI_Temperature" unit="K" default="0.0"/>
+        <type name="Standard_Units_SI_TemperatureDifference" unit="K" default="0.0"/>
+        <type name="Standard_Units_SI_ThermalResistance" unit="K/W" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+    </typesGeneric>
+  </variableTypes>
+
+  <portTypes xmlns="https://www.ai4energy.cn/esml/v1" name="heat-ports">
+    <portType name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a" connectorFamily="thermal" description="StandardPhysical HeatPort_a — heat outflow port">
+      <variables>
+        <portVariable name="T" portRole="potential" type="Standard_Units_SI_Temperature"/>
+        <portVariable name="Q_flow" portRole="flow" type="Standard_Units_SI_HeatFlowRate"/>
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_b" connectorFamily="thermal" description="StandardPhysical HeatPort_b — heat inflow port">
+      <variables>
+        <portVariable name="T" portRole="potential" type="Standard_Units_SI_Temperature"/>
+        <portVariable name="Q_flow" portRole="flow" type="Standard_Units_SI_HeatFlowRate"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes><modelType xmlns="https://www.ai4energy.cn/esml/v1" name="MultiLayer" discipline="building.hvac">
+      <annotation>
+        <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="port_a" side="left" offset="0.50"/>
+        <port name="port_b" side="right" offset="0.50"/>
+      </annotation>
+  <ports>
+        <port name="port_a" portType="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a" size="1" description="Heat port at surface a"/>
+    <port name="port_b" portType="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_b" size="1" description="Heat port at surface b"/>
+   </ports>
+  <parameters>
+    <parameter name="A" type="Standard_Units_SI_Area" default="" description="Heat transfer area"/>
+    <parameter name="R" type="Standard_Units_SI_ThermalResistance" default="" description="Thermal resistance of construction"/>
+    <parameter name="steadyStateInitial" type="Boolean" default="false" description="=true initializes dT(0)/dt=0, false initializes T(0) at fixed temperature using T_a_start and T_b_start"/>
+    <parameter name="T_a_start" type="Standard_Units_SI_Temperature" default="293.15" description="Initial temperature at port_a, used if steadyStateInitial = false"/>
+    <parameter name="T_b_start" type="Standard_Units_SI_Temperature" default="293.15" description="Initial temperature at port_b, used if steadyStateInitial = false"/>
+    <parameter name="stateAtSurface_a" type="Boolean" default="true" description="=true, a state will be at the surface a"/>
+    <parameter name="stateAtSurface_b" type="Boolean" default="true" description="=true, a state will be at the surface b"/>
+  </parameters>
+  <variables>
+    <variable name="dT" type="Standard_Units_SI_TemperatureDifference" default="" description="port_a.T - port_b.T"/>
+    <variable name="steadyStateInitial" type="Boolean" default="steadyStateInitial)" description="Material layer"/>
+  </variables>
+  <equations>
+    <equation>dT = port_a.T - port_b.T</equation>
+  </equations>
+</modelType>
+</modelTypes>
+
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+</esml>

@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="AmbientRampCooling" version="0.1" coordinate="cn.ai4energy.esml.base:ambient-ramp-cooling:0.1">
+  <variableTypes name="unit-types">
+    <type name="UnitHeatTransferCoeff" unit="W/(m^2*K)" default="0.0"/>
+    <type name="UnitArea" unit="m^2" default="0.0"/>
+    <type name="UnitMass" unit="kg" default="0.0"/>
+    <type name="UnitSpecificHeat" unit="J/(kg*K)" default="0.0"/>
+    <type name="UnitTemperature" unit="K" default="0.0"/>
+  </variableTypes>
+  <modelTypes>
+    <modelType name="AmbientRampCooling">
+      <annotation>
+        <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>环境温度随时间斜坡下降的 Newton 冷却：T_inf = Tinf0 - max(0, 20*(t-0.5))。值连续，无事件触发；显式初值 T0 = Tinf0 落地稳态。</description>
+      <parameters>
+        <parameter name="h"     type="UnitHeatTransferCoeff" default="0.7"/>
+        <parameter name="A"     type="UnitArea" default="1.0"/>
+        <parameter name="m"     type="UnitMass" default="0.1"/>
+        <parameter name="cp"    type="UnitSpecificHeat" default="1.2"/>
+        <parameter name="Tinf0" type="UnitTemperature" default="298.15"/>
+      </parameters>
+      <variables>
+        <variable name="T" type="UnitTemperature" role="state" initial="298.15"/>
+      </variables>
+      <equations>
+        <equation>Der(T) = h * A * ((Tinf0 - ifelse(t &lt; 0.5, 0.0, 20.0 * (t - 0.5))) - T) / (m * cp)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="cooling" type="AmbientRampCooling"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

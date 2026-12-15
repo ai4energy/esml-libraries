@@ -1,0 +1,25 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "07-nuclear",
+  "display_name": "Nuclear Point-Kinetics Teaching Models (核反应堆点堆动力学教学库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 5,
+    "subpackages": [
+      "components",
+      "systems"
+    ]
+  },
+  "assets": [
+    "07-nuclear/components/nuclear-component-decay-heat.esml",
+    "07-nuclear/components/nuclear-component-neutron-kinetics.esml",
+    "07-nuclear/components/nuclear-component-reactivity-feedbacks.esml",
+    "07-nuclear/systems/pwr-kinetics-thermal-tasks.esml",
+    "07-nuclear/systems/pwr-kinetics.comp.esml"
+  ]
+}

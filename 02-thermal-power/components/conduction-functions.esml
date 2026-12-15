@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!--
+  导热用修正 Bessel 函数 K0/K1（小自变量支）
+  ==========================================
+
+  坐标：cn.ai4energy.esml.thermal:conduction-functions:0.1
+  用途：`examples/thermodynamic-cycles/08-conduction/` 的屋顶埋管解析解
+
+  公式来源：Abramowitz & Stegun, Handbook of Mathematical Functions,
+  9.8.5–9.8.8 的多项式逼近（Numerical Recipes `bessk0`/`bessk1` 同系数），
+  用 I0/I1 的小自变量多项式（9.8.1/9.8.3）组合。
+
+  适用域：0 < x ≤ 2。08 的 m·r 范围是 [0.1118, 1.0062]，全在支内。
+  与 Julia SpecialFunctions.besselk 对拍（08 的 oracle.jl）：
+      K0/K1 相对差 ≤ 6.3e-8（x∈[0.05,2] 扫描）。
+  超出 x>2 需要另一支渐近多项式；本文件**不静默外推**——调用 x≤0 会得到
+  ln(0)/除零的 NaN，由求解器的 all_finite 响亮拒绝。若后续例子需要
+  x>2，另加 `bessel_k0_large` / `bessel_k1_large` 并在用到处显式选支。
+
+  为什么不用 ifelse 写全 [0,∞)：本文件在 ESML 里以宏内联；带 ifelse 的
+  函数体会在求导时引入 `__mncp_arg_*` 辅助变量，单位覆盖不完整。08 的
+  参数域只需要小自变量支，故保持无分支、单位可完全覆盖。这是**适用域
+  换来的简洁**，不是精度妥协。
+
+  自检：examples/thermodynamic-cycles/08-conduction/run.sh（check/check-units/solve/verify）。
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1"
+      name="ConductionFunctions" version="0.1"
+      coordinate="cn.ai4energy.esml.thermal:conduction-functions:0.1">
+  <functions>
+    <!-- I0(x), 0 ≤ x < 3.75：A&S 9.8.1。08 的 x≤2，只用小支。 -->
+    <function name="bessel_i0_small">
+      <inputs><input name="x"/></inputs>
+      <body>1.0 + (x/3.75)^2*(3.5156229 + (x/3.75)^2*(3.0899424 + (x/3.75)^2*(1.2067492 + (x/3.75)^2*(0.2659732 + (x/3.75)^2*(0.0360768 + (x/3.75)^2*0.0045813)))))</body>
+    </function>
+
+    <!-- I1(x), 0 ≤ x < 3.75：A&S 9.8.3。 -->
+    <function name="bessel_i1_small">
+      <inputs><input name="x"/></inputs>
+      <body>x*(0.5 + (x/3.75)^2*(0.87890594 + (x/3.75)^2*(0.51498869 + (x/3.75)^2*(0.15084934 + (x/3.75)^2*(0.02658733 + (x/3.75)^2*(0.00301532 + (x/3.75)^2*0.00032411))))))</body>
+    </function>
+
+    <!-- K0(x), 0 < x ≤ 2：A&S 9.8.5。 -->
+    <function name="bessel_k0_small">
+      <inputs><input name="x"/></inputs>
+      <body>(-ln(x/2.0))*bessel_i0_small(x) + (-0.57721566 + (x*x/4.0)*(0.42278420 + (x*x/4.0)*(0.23069756 + (x*x/4.0)*(0.03488590 + (x*x/4.0)*(0.00262698 + (x*x/4.0)*(0.00010750 + (x*x/4.0)*0.00000740))))))</body>
+    </function>
+
+    <!-- K1(x), 0 < x ≤ 2：A&S 9.8.7。 -->
+    <function name="bessel_k1_small">
+      <inputs><input name="x"/></inputs>
+      <body>ln(x/2.0)*bessel_i1_small(x) + (1.0/x)*(1.0 + (x*x/4.0)*(0.15443144 + (x*x/4.0)*(-0.67278579 + (x*x/4.0)*(-0.18156897 + (x*x/4.0)*(-0.01919402 + (x*x/4.0)*(-0.00110404 + (x*x/4.0)*(-0.00004686)))))))</body>
+    </function>
+  </functions>
+</esml>

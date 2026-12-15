@@ -1,0 +1,163 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- foundations Components/LotkaVolterra → ESML OO 库（Interaction/SinkOrSource 抽象 + extends，ADR-76）。
+     Species 连接器（population potential, rate flow）；ADR-75 点号。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsLotkaVolterra" version="0.1">
+  <variableTypes name="lv-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/>  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes name="lv-ports">
+    <portType name="Species" connectorFamily="population">
+      <variables>
+        <portVariable name="population" portRole="potential" type="real"/>
+        <portVariable name="rate" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="lotka-volterra">
+    <modelType name="RegionalPopulation">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="species" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="species" portType="Species"/></ports>
+      <parameters><parameter name="initial_population" type="Dimensionless" default="10.0"/></parameters>
+      <variables><variable name="population" type="real" role="state"/></variables>
+      <equations>
+        <equation>population = species.population</equation>
+        <equation>Der(population) = species.rate</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SinkOrSource">
+      <annotation>
+        <icon src="symbol:fluid/source-material" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="species" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="species" portType="Species"/></ports>
+      <variables>
+        <variable name="growth" type="real"/>
+        <variable name="decline" type="real"/>
+      </variables>
+      <equations>
+        <equation>decline = -growth</equation>
+        <equation>species.rate = decline</equation>
+      </equations>
+    </modelType>
+    <modelType name="Reproduction">
+      <annotation>
+        <icon src="symbol:water/pipe" w="100" h="60" equipmentClass="pipe"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="species" side="left" offset="0.50"/>
+      </annotation>
+      <extendsFrom>SinkOrSource</extendsFrom>
+      <parameters><parameter name="alpha" type="Dimensionless" default="0.1"/></parameters>
+      <equations><equation>growth = alpha * species.population</equation></equations>
+    </modelType>
+    <modelType name="Starvation">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="species" side="left" offset="0.50"/>
+      </annotation>
+      <extendsFrom>SinkOrSource</extendsFrom>
+      <parameters><parameter name="gamma" type="Dimensionless" default="0.4"/></parameters>
+      <equations><equation>decline = gamma * species.population</equation></equations>
+    </modelType>
+
+    <modelType name="Interaction">
+      <ports><port name="a" portType="Species"/><port name="b" portType="Species"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/components/interaction.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <variables>
+        <variable name="a_growth" type="real"/><variable name="a_decline" type="real"/>
+        <variable name="b_growth" type="real"/><variable name="b_decline" type="real"/>
+      </variables>
+      <equations>
+        <equation>a_decline = -a_growth</equation>
+        <equation>a.rate = a_decline</equation>
+        <equation>b_decline = -b_growth</equation>
+        <equation>b.rate = b_decline</equation>
+      </equations>
+    </modelType>
+    <modelType name="Predation">
+      <extendsFrom>Interaction</extendsFrom>
+      <parameters>
+        <parameter name="beta"  type="Dimensionless" default="0.02"/>
+        <parameter name="delta" type="Dimensionless" default="0.02"/>
+      </parameters>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/components/predation.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <equations>
+        <equation>b_growth = delta * a.population * b.population</equation>
+        <equation>a_decline = beta * a.population * b.population</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="Migration">
+      <ports>
+        <port name="rabbit_a" portType="Species"/>
+        <port name="rabbit_b" portType="Species"/>
+        <port name="fox_a"    portType="Species"/>
+        <port name="fox_b"    portType="Species"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/components/migration.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="rabbit_a" side="left"  offset="0.25"/>
+        <port name="rabbit_b" side="right" offset="0.25"/>
+        <port name="fox_a"    side="bottom" offset="0.25"/>
+        <port name="fox_b"    side="bottom" offset="0.75"/>
+      </annotation>
+      <parameters>
+        <parameter name="rabbit_migration" type="Dimensionless" default="0.001"/>
+        <parameter name="fox_migration"    type="Dimensionless" default="0.005"/>
+      </parameters>
+      <equations>
+        <equation>rabbit_a.rate = (rabbit_a.population - rabbit_b.population) * rabbit_migration</equation>
+        <equation>rabbit_a.rate + rabbit_b.rate = 0.0</equation>
+        <equation>fox_a.rate = (fox_a.population - fox_b.population) * fox_migration</equation>
+        <equation>fox_a.rate + fox_b.rate = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo.
+       RegionalPopulation(initial=10) + Reproduction(alpha=0.1).
+       At steady state (Der(population)=0): rate = 0, growth = alpha*pop = 0.1*pop.
+       SinkOrSource eq: rate = decline = −growth = −0.1*pop.
+       So 0 = −0.1*pop → pop = 0 (steady state).
+       Solve gives pop=0, growth=0, rate=0 (algebraic SS). 6 u / 6 eq, well-posed.
+       Note: dynamic verify needs simulate (Der() operator); tracked in lib-gaps. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="pop" type="RegionalPopulation"/>
+        <instance name="rep" type="Reproduction"/>
+      </instances>
+      <connections>
+        <connection from="pop.species" to="rep.species"/>
+      </connections>
+      <sets>
+        <scope instance="pop"><set path="initial_population" value="10.0"/></scope>
+        <scope instance="rep"><set path="alpha" value="0.1"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

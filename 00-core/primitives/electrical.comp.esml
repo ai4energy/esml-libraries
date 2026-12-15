@@ -1,0 +1,222 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- foundations Components/Electrical/DryApproach → ESML OO 电气库。
+     TwoPin 拍平：每组件显式声明 v=p.v-n.v、i=p.i（C/L 的 v/i 为状态），p.i+n.i=0。
+     端口统一 Pin（v potential, i flow）；ADR-75 点号作者语法。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsElectrical" version="0.1">
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="el-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/></typesGeneric>
+    <type name="Length" unit="m" default="0.0"/>
+    <type name="Velocity" unit="m/s" default="0.0"/>
+    <type name="Volume" unit="m3" default="0.0"/>
+    <type name="Inductance" unit="H" default="0.0"/>
+    <type name="Voltage" unit="V" default="0.0"/>
+      <type name="UnitResistance" unit="Ohm" default="0.0"/>
+    <type name="UnitCapacitance" unit="F" default="0.0"/>
+    <type name="UnitTime" unit="s" default="0.0"/>
+    <type name="UnitFrequency" unit="Hz" default="0.0"/>
+    <type name="UnitConductance" unit="S" default="0.0"/>
+</variableTypes>
+  <portTypes name="el-ports">
+    <!-- foundations 用 PositivePin/NegativePin 两种连接器；ESML connect 需同型 → 统一为 Pin（结构相同 v/i）。 -->
+    <portType name="Pin" connectorFamily="electrical">
+      <variables>
+        <portVariable name="v" portRole="potential" type="real"/>
+        <portVariable name="i" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="electrical">
+    <!-- DRY 基类（ESML 基础建模教程 `Components/Electrical/DryApproach`）：
+         书里的 `partial model TwoPin`。ESML 用 abstract + extendsFrom 表达继承。 -->
+    <modelType name="TwoPin">
+      <ports><port name="p" portType="Pin"/><port name="n" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/two-pin.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <variables><variable name="v" type="Velocity"/><variable name="i" type="real"/></variables>
+      <equations>
+        <equation>v = p.v - n.v</equation>
+        <equation>i = p.i</equation>
+        <equation>p.i + n.i = 0.0</equation>
+      </equations>
+    </modelType>
+    <!-- 书上 `extends TwoPin` + Ohm 定律一行 -->
+    <modelType name="Resistor">
+      <extendsFrom>TwoPin</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/resistor.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="R" type="UnitResistance" default="100.0"/></parameters>
+      <equations><equation>v = i * R</equation></equations>
+    </modelType>
+    <modelType name="Capacitor">
+      <ports><port name="p" portType="Pin"/><port name="n" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/capacitor.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="C" type="UnitCapacitance" default="1e-3"/></parameters>
+      <variables>
+        <variable name="v" type="Velocity" role="state"/>
+        <variable name="i" type="real"/>
+      </variables>
+      <equations>
+        <equation>v = p.v - n.v</equation>
+        <equation>i = p.i</equation>
+        <equation>C * Der(v) = i</equation>
+        <equation>p.i + n.i = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="Inductor">
+      <ports><port name="p" portType="Pin"/><port name="n" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/inductor.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="L" type="Inductance" default="1.0"/></parameters>
+      <variables>
+        <variable name="i" type="real" role="state"/>
+        <variable name="v" type="Velocity"/>
+      </variables>
+      <equations>
+        <equation>i = p.i</equation>
+        <equation>v = p.v - n.v</equation>
+        <equation>L * Der(i) = v</equation>
+        <equation>p.i + n.i = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="Ground">
+      <ports><port name="ground" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/ground.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="ground" side="top" offset="0.5"/>
+      </annotation>
+      <equations><equation>ground.v = 0.0</equation></equations>
+    </modelType>
+    <modelType name="StepVoltage">
+      <ports><port name="p" portType="Pin"/><port name="n" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/step-voltage.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="V0" type="Voltage" default="0.0"/>
+        <parameter name="Vf" type="Voltage" default="1.0"/>
+        <parameter name="stepTime" type="UnitTime" default="0.5"/>
+      </parameters>
+      <variables><variable name="v" type="Velocity"/></variables>
+      <discrete><variable name="on" default="0" values="0,1"/></discrete>
+      <equations>
+        <equation>v = p.v - n.v</equation>
+        <equation>v = V0 + (Vf - V0) * on</equation>
+        <equation>p.i + n.i = 0.0</equation>
+      </equations>
+      <events><when condition="t &gt;= stepTime"><assign path="on" value="1"/></when></events>
+    </modelType>
+
+    <modelType name="SineVoltage">
+      <ports><port name="p" portType="Pin"/><port name="n" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/sine-voltage.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="V"      type="Voltage" default="120.0"/>
+        <parameter name="freqHz" type="UnitFrequency" default="60.0"/>
+      </parameters>
+      <variables><variable name="v" type="Velocity"/></variables>
+      <equations>
+        <equation>v = p.v - n.v</equation>
+        <equation>v = V * sin(2.0 * 3.141592653589793 * freqHz * t)</equation>
+        <equation>p.i + n.i = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- 理想二极管（混合 DAE）：离散 off 切换本构，when 换向。
+         off=1 阻断 i=Goff·v；off=0 导通 v=Vknee+Ron·i。 -->
+    <modelType name="IdealDiode">
+      <ports><port name="p" portType="Pin"/><port name="n" portType="Pin"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/electrical/ideal-diode.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="left"  offset="0.5"/>
+        <port name="n" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Vknee" type="Voltage" default="0.0"/>
+        <parameter name="Ron"   type="UnitResistance" default="1e-3"/>
+        <parameter name="Goff"  type="UnitConductance" default="1e-5"/>
+      </parameters>
+      <variables><variable name="v" type="Velocity"/><variable name="i" type="real"/></variables>
+      <discrete><variable name="off" default="1" values="0,1"/></discrete>
+      <equations>
+        <equation>v = p.v - n.v</equation>
+        <equation>i = p.i</equation>
+        <equation>i = (1.0 - off) * (v - Vknee) / Ron + off * Goff * v</equation>
+        <equation>p.i + n.i = 0.0</equation>
+      </equations>
+      <events>
+        <when condition="v > Vknee"><assign path="off" value="0"/></when>
+        <when condition="i &lt; 0.0"><assign path="off" value="1"/></when>
+      </events>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo.
+       SineVoltage(V=120, freqHz=60) → Resistor(R=100) → Ground at t=0:
+       v(t=0) = V*sin(0) = 0; i = v/R = 0. The Demo verifies the topology
+       parses and the algebraic solve runs (well-posed 14 u / 14 eq). To
+       observe V=120 at a peak, simulate or use Vf via StepVoltage event
+       (event-based variants documented in lib-gaps.md). -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="vsrc" type="SineVoltage"/>
+        <instance name="r1"   type="Resistor"/>
+        <instance name="gnd"  type="Ground"/>
+      </instances>
+      <connections>
+        <connection from="vsrc.p" to="r1.p"/>
+        <connection from="r1.n"   to="gnd.ground"/>
+      </connections>
+      <sets>
+        <scope instance="vsrc">
+          <set path="V" value="120.0"/>
+          <set path="freqHz" value="60.0"/>
+        </scope>
+        <scope instance="r1"><set path="R" value="100.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

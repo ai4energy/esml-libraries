@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML 2D SCADA Precision Symbol (thermal/boiler.icon.svg) -->
+  <defs>
+    <linearGradient id="thermal-boiler-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-body-h" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="45%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-crimson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f87171"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="thermal-boiler-solar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+<!-- Preserved bottom port (50,60) -->
+  <rect x="46.8" y="51" width="6.4" height="6.2" fill="url(#thermal-boiler-panel)" stroke="#334155" stroke-width="1.1"/>
+  <rect x="44" y="56.8" width="12" height="3.2" rx="0.8" fill="#94a3b8" stroke="#1e293b" stroke-width="0.9"/>
+  <!-- Flue chimney -->
+  <rect x="64" y="5" width="11" height="14" rx="1.2" fill="url(#thermal-boiler-panel)" stroke="#334155" stroke-width="1.3"/>
+  <rect x="62" y="4" width="15" height="3.5" rx="0.8" fill="#475569"/>
+  <!-- Steam drum body -->
+  <rect x="20" y="13" width="58" height="37" rx="6" fill="url(#thermal-boiler-body)" stroke="#334155" stroke-width="1.6"/>
+  <!-- Combustion chamber window & flame -->
+  <rect x="27" y="21" width="27" height="21" rx="3" fill="url(#thermal-boiler-screen)" stroke="#334155" stroke-width="1.2"/>
+  <path d="M 40.5 24 C 44.5 29 46.5 33 44.5 37 C 42.5 39.5 38.5 39.5 36.5 37 C 34.5 33 36.5 29 40.5 24 Z" fill="#f97316"/>
+  <path d="M 40.5 29 C 42 32 43 34 42 36 C 41 37.5 40 37.5 39 36 C 38 34 39 32 40.5 29 Z" fill="#fef08a"/>
+  <!-- Sight glass water level & LED -->
+  <rect x="60" y="21" width="8" height="21" rx="2" fill="url(#thermal-boiler-panel)" stroke="#334155" stroke-width="1.1"/>
+  <rect x="62" y="29" width="4" height="11" fill="url(#thermal-boiler-blue)"/>
+  <circle cx="71.5" cy="19" r="2.1" fill="#10b981" stroke="#ffffff" stroke-width="0.6"/>
+  <rect x="18" y="48.5" width="62" height="4.5" rx="1.2" fill="url(#thermal-boiler-dark)"/>
+</svg>

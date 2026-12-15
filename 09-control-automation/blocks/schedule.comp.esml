@@ -1,0 +1,168 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!--
+  Schedule — 周期步序控制（4 步表 + 周期计数 + 步内分段常数控制信号）
+
+  极小 pass 公式（功能核心）：
+    * 步表固定展开 4 步（dur1..dur4 时长、val1..val4 每步控制值；
+      dur_k = 0 ⇒ 跳过该步）；
+    * Tcycle = Σ dur、tc = mod(t, Tcycle)、cycle = floor(t/Tcycle)+1、
+      step = 当前步号（1..4）；
+    * Outlet.v = 当前步值（分段常数）、CycleCounterOut.v = cycle
+      （周期计数 ⇒ 触发源/汇单元积累量复位）。
+
+  缺口（登记不修）：
+    * Unit_connection / Unit_connection_signal（受控单元变量选择）⇒
+      ESML 无类型化变量总线；应用侧按惯例走流程层方程钉变量
+      （`Src.Outlet.F = Sched.Outlet.v` 式）；
+    * Timing 的外部条件终止步（Timing_external_trigger 信号 >0 终止）=
+      运行时重排步序列（ESML schedule 静态）⇒ 缺口；
+    * CSS（Cyclic Steady-State）检测、SIB（Self Interacting Bed）⇒
+      引擎能力边界，缺口。
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1"
+      name="Schedule" version="0.1"
+      coordinate="cn.ai4energy.esml.control:schedule:0.1">
+  <metadata>
+    <description>Schedule — 周期步序控制信号（分段常数 4 步 + 周期计数器，最小 pass）。</description>
+  </metadata>
+
+  <!-- 本文件全部变量为无量纲标量信号（real）⇒ 不声明 <units> -->
+
+  <variableTypes name="schedule-types">
+    <type name="real" unit="1" default="0.0"/>
+      <type name="UnitTime" unit="s" default="0.0"/>
+</variableTypes>
+
+  <portTypes name="schedule-ports">
+    <!-- 信号端口：标量 + role（input/output），connect 按位置配对、只许 output→input。 -->
+    <portType name="SignalInput"  connectorFamily="signal">
+      <variables><portVariable name="v" causality="input"  type="real"/></variables>
+    </portType>
+    <portType name="SignalOutput" connectorFamily="signal">
+      <variables><portVariable name="v" causality="output" type="real"/></variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="schedule-models">
+
+    <!-- Schedule：周期步序控制（固定 4 步表 + 周期计数） -->
+    <modelType name="Schedule">
+      <description>周期步序控制信号（分段常数 4 步 + 周期计数器，最小 pass）。</description>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/control/schedule.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="Outlet"          side="right" offset="0.5"/>
+        <port name="CycleCounterOut" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="dur1" type="UnitTime" default="2.0"/>
+        <parameter name="dur2" type="UnitTime" default="1.0"/>
+        <parameter name="dur3" type="UnitTime" default="3.0"/>
+        <parameter name="dur4" type="UnitTime" default="4.0"/>
+        <parameter name="val1" type="real" default="0.2"/>
+        <parameter name="val2" type="real" default="0.1"/>
+        <parameter name="val3" type="real" default="0.8"/>
+        <parameter name="val4" type="real" default="0.5"/>
+      </parameters>
+      <ports>
+        <port name="Outlet"          portType="SignalOutput"/>
+        <port name="CycleCounterOut" portType="SignalOutput"/>
+      </ports>
+      <variables>
+        <variable name="Tcycle" type="real" initial="10.0"/>
+        <variable name="tc"     type="real" initial="0.0"/>
+        <variable name="cycle"  type="real" initial="1.0"/>
+        <variable name="step"   type="real" initial="1.0"/>
+      </variables>
+      <equations>
+        <equation>Tcycle = dur1 + dur2 + dur3 + dur4</equation>
+        <equation>tc = mod(t, Tcycle)</equation>
+        <equation>cycle = floor(t / Tcycle) + 1</equation>
+        <equation>step = 1 + ifelse(tc &lt; dur1, 0.0, 1.0) + ifelse(tc &lt; dur1 + dur2, 0.0, 1.0) + ifelse(tc &lt; dur1 + dur2 + dur3, 0.0, 1.0)</equation>
+        <equation>Outlet.v = ifelse(tc &lt; dur1, val1, ifelse(tc &lt; dur1 + dur2, val2, ifelse(tc &lt; dur1 + dur2 + dur3, val3, val4)))</equation>
+        <equation>CycleCounterOut.v = cycle</equation>
+      </equations>
+    </modelType>
+
+    <!-- SignalRecorder：标量信号积分记录器（时间路径验证用） -->
+    <modelType name="SignalRecorder">
+      <description>Demo-only：标量信号 ∫V dt 记录（时间路径验证用）。</description>
+      <ports>
+        <port name="Inlet" portType="SignalInput"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/control/signal-recorder.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <variables>
+        <variable name="x" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x) = Inlet.v</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <!-- Demo：4 步周期（Tcycle=10 s），跑 2.5 个周期
+         步表：[0,2): val1=0.2 · [2,3): val2=0.1 · [3,6): val3=0.8 · [6,10): val4=0.5。
+         手算：每周期面积 = 0.2·2 + 0.1·1 + 0.8·3 + 0.5·4 = 4.9
+               Rec.x（∫V dt）：x(2)=0.4  x(3)=0.5  x(6)=2.9  x(10)=4.9 -->
+    <system name="DemoSchedule">
+      <instances>
+        <instance name="Sch"  type="Schedule"/>
+        <instance name="Rec"  type="SignalRecorder"/>
+        <instance name="RecC" type="SignalRecorder"/>
+      </instances>
+      <connections>
+        <connection from="Sch.Outlet"          to="Rec.Inlet"/>
+        <connection from="Sch.CycleCounterOut" to="RecC.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="Sch">
+          <set path="dur1" value="2.0"/>
+          <set path="dur2" value="1.0"/>
+          <set path="dur3" value="3.0"/>
+          <set path="dur4" value="4.0"/>
+          <set path="val1" value="0.2"/>
+          <set path="val2" value="0.1"/>
+          <set path="val3" value="0.8"/>
+          <set path="val4" value="0.5"/>
+        </scope>
+      </sets>
+      <schedule><sequence><continueFor time="25"/></sequence></schedule>
+    </system>
+
+    <!-- Demo：3 活动步 + 1 零时长步（验证跳过 + 边界归属） -->
+    <system name="DemoScheduleShort">
+      <instances>
+        <instance name="Sch"  type="Schedule"/>
+        <instance name="Rec"  type="SignalRecorder"/>
+        <instance name="RecC" type="SignalRecorder"/>
+      </instances>
+      <connections>
+        <connection from="Sch.Outlet"          to="Rec.Inlet"/>
+        <connection from="Sch.CycleCounterOut" to="RecC.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="Sch">
+          <set path="dur1" value="2.0"/>
+          <set path="dur2" value="1.0"/>
+          <set path="dur3" value="3.0"/>
+          <set path="dur4" value="0.0"/>
+          <set path="val1" value="0.2"/>
+          <set path="val2" value="0.1"/>
+          <set path="val3" value="0.8"/>
+          <set path="val4" value="0.5"/>
+        </scope>
+      </sets>
+      <schedule><sequence><continueFor time="9"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

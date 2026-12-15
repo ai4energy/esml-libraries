@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="LatentThermalStorage">
+  
+  
+<use library="cn.ai4energy.esml.foundation:port-types:0.1"/>  <variableTypes>
+    <typesGeneric>
+        
+        
+        
+        
+        
+        
+        <type name="liquid_fraction" unit="1" default="0.0"/><type name="latent_heat" unit="J/kg" default="0.0"/><type name="Tmass" unit="kg" default="0.0"/><type name="UA" unit="W/K" default="0.0"/>
+        <type name="efficiency" unit="1" default="0.0"/>
+        <type name="heatflow" unit="W" default="0.0"/>
+        <type name="specific_heat" unit="J/(kg*K)" default="0.0"/><type name="Real" unit="1" default="0.0"/><type name="energy" unit="J" default="0.0"/>
+        <type name="soc" unit="1" default="0.0"/><type name="temperature" unit="K" default="298.15"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="HeatPort" connectorFamily="thermal"><variables><portVariable name="T" portRole="potential" type="Real"/><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType name="LatentThermalStorage" source="Storage/Thermal">
+    <annotation>
+      <icon src="symbol:water/tank" w="60" h="100" equipmentClass="vessel"/>
+      <placement x="0" y="0" w="50" h="84" rot="0"/>
+      <port name="heat" side="left" offset="0.50"/>
+    </annotation><ports>
+    <port name="heat" portType="HeatPort" size="1"/>
+  </ports>
+<parameters>
+    <parameter name="M" type="Tmass" default="2000" description="PCM 质量 [kg]（默认 2 吨石蜡/水合盐）"/>
+    <parameter name="cp_s" type="specific_heat" default="2000" description="固相比热 [J/(kg·K)]（石蜡 ≈ 2000）"/>
+    <parameter name="cp_l" type="specific_heat" default="2400" description="液相比热 [J/(kg·K)]（液相略高）"/>
+    <parameter name="h_fus" type="latent_heat" default="250000" description="相变潜热 [J/kg]（石蜡 ≈ 200-250 kJ/kg，水合盐 250-300）"/>
+    <parameter name="T_melt" type="temperature" default="328.15" description="相变温度 [K]（55°C 石蜡，常见供暖/卫生热水）"/>
+    <parameter name="dT_melt" type="temperature" default="2.0" description="相变温区半宽 [K]（apparent heat capacity 法平滑区间）"/>
+    <parameter name="UA_loss" type="UA" default="1.5" description="热损系数 [W/K]（PCM 罐保温好于显热罐）"/>
+    <parameter name="T_amb" type="temperature" default="293.15" description="环境温度 [K]"/>
+    <parameter name="T_min" type="temperature" default="T_melt - 10" description="最低温度 [K]"/>
+    <parameter name="T_max" type="temperature" default="T_melt + 10" description="最高温度 [K]"/>
+    <parameter name="eta_ch" type="efficiency" default="0.95" description="充热效率"/>
+    <parameter name="eta_disch" type="efficiency" default="0.95" description="放热效率"/>
+    <parameter name="T0" type="temperature" default="318.15" description="初始温度 [K]"/>
+  </parameters>
+<variables>
+    <variable name="T" type="temperature" role="state" initial="T0" description="PCM 平均温度 [K]"/>
+    <variable name="xi_liq" type="liquid_fraction" role="algebraic" initial="clamp((T0-(T_melt-dT_melt))/(2*dT_melt), 0, 1)" description="液相分率 ξ [0..1]"/>
+    <variable name="cp_eff" type="specific_heat" role="algebraic" initial="cp_s" description="等效比热 [J/(kg·K)]（相变区含 h_fus 项）"/>
+    <variable name="SOC" type="soc" role="algebraic" initial="(T0-T_min)/(T_max-T_min)" description="SOC [0..1]"/>
+    <variable name="E_stored" type="energy" role="algebraic" initial="" description="储能量 [J]（含显热+潜热部分）"/>
+    <variable name="E_nom" type="energy" role="algebraic" initial="" description="标称容量 [J]（M·cp_s·(T_max-T_min) + M·h_fus）"/>
+    <variable name="Q_in" type="heatflow" role="algebraic" initial="0" description="充热热流 [W]"/>
+    <variable name="Q_out" type="heatflow" role="algebraic" initial="0" description="放热热流 [W]"/>
+    <variable name="Q_loss" type="heatflow" role="algebraic" initial="UA_loss*(T0-T_amb)" description="热损 [W]"/>
+  </variables>
+<equations>
+    <!--
+      等效比热（apparent heat capacity）：
+        在 |T - T_melt| <= dT_melt 内：cp_eff = 0.5*(cp_s + cp_l) + h_fus/(2*dT_melt)
+        否则：cp_eff = 0.5*(cp_s + cp_l)
+      用 max/min 表达（无需 when）：
+        gauss(T) = max(0, 1 - |T - T_melt|/dT_melt)        三角脉冲——1 在中心，0 在 ±dT_melt 外
+        cp_eff = 0.5*(cp_s + cp_l) + gauss(T) * h_fus/(2*dT_melt)
+    -->
+    <equation>cp_eff = 0.5 * (cp_s + cp_l) + max(0, 1 - abs(T - T_melt) / dT_melt) * h_fus / (2 * dT_melt)</equation>
+
+    <equation>xi_liq = clamp((T - (T_melt - dT_melt)) / (2 * dT_melt), 0, 1)</equation>
+
+    <equation>SOC = (T - T_min) / (T_max - T_min)</equation>
+
+    <equation>Der(T) = (eta_ch * Q_in - Q_out / eta_disch - Q_loss) / (M * cp_eff)</equation>
+
+    <equation>Q_loss = UA_loss * (T - T_amb)</equation>
+
+    <equation>E_stored = M * (0.5 * (cp_s + cp_l) * (T - T_min) + xi_liq * h_fus)</equation>
+
+    <equation>E_nom = M * (0.5 * (cp_s + cp_l) * (T_max - T_min) + h_fus)</equation>
+
+    <!-- 端口绑定（HeatPort: T 温度势, Q_flow 净热流功率；正 = 流入 PCM 罐） -->
+    <equation>heat.Q_flow = eta_ch * Q_in - Q_out / eta_disch</equation>
+    <equation>heat.T = T</equation>
+
+    <equation>0 &lt;= SOC</equation>
+    <equation>SOC &lt;= 1</equation>
+    <equation>0 &lt;= xi_liq</equation>
+    <equation>xi_liq &lt;= 1</equation>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

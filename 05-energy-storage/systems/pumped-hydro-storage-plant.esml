@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI Pumped Hydro Energy Storage (PHES, 300 MW class) with penstock friction & round-trip efficiency. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PumpedHydroStoragePlant" version="0.1" coordinate="cn.ai4energy.esml.energy.storage:pumped-hydro-storage-plant:0.1">
+  <metadata>
+    <description>纯 SI 抽水蓄能电站（PHES，300 MW 级）：压力钢管达西沿程水头损失、发电净水头、抽水扬程与综合往返效率模型。</description>
+  </metadata>
+
+  <variableTypes name="phes-types">
+    <type name="UnitLength" unit="m" default="400.0"/>
+    <type name="UnitArea" unit="m^2" default="12.5"/>
+    <type name="UnitVelocity" unit="m/s" default="6.5"/>
+    <type name="UnitVolFlow" unit="m^3/s" default="80.0"/>
+    <type name="UnitDensity" unit="kg/m^3" default="998.0"/>
+    <type name="UnitAccel" unit="m/s^2" default="9.80665"/>
+    <type name="UnitPower" unit="W" default="3.0e8"/>
+    <type name="Dimensionless" unit="1" default="0.88"/>
+  </variableTypes>
+
+  <modelTypes name="phes-models">
+    <modelType name="PumpedHydroStation" discipline="energy">
+      <annotation>
+        <icon src="symbol:thermal/body" w="100" h="60" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>抽水蓄能机组稳态水力-机电耦合模型：统一计算发电/抽水双工况水头损失、功率与全周期往返效率。</description>
+      <parameters>
+        <parameter name="hGross" type="UnitLength" default="420.0"/>
+        <parameter name="lenPenstock" type="UnitLength" default="950.0"/>
+        <parameter name="diamPenstock" type="UnitLength" default="4.2"/>
+        <parameter name="fDarcy" type="Dimensionless" default="0.015"/>
+        <parameter name="qFlow" type="UnitVolFlow" default="85.0"/>
+        <parameter name="rhoWater" type="UnitDensity" default="998.0"/>
+        <parameter name="gAccel" type="UnitAccel" default="9.80665"/>
+        <parameter name="etaTurb" type="Dimensionless" default="0.91"/>
+        <parameter name="etaPump" type="Dimensionless" default="0.89"/>
+        <parameter name="etaGenMot" type="Dimensionless" default="0.98"/>
+      </parameters>
+      <variables>
+        <variable name="areaPen" type="UnitArea" initial="13.85"/>
+        <variable name="vPen" type="UnitVelocity" initial="6.14"/>
+        <variable name="hLoss" type="UnitLength" initial="6.5"/>
+        <variable name="hNetGen" type="UnitLength" initial="413.5"/>
+        <variable name="hNetPump" type="UnitLength" initial="426.5"/>
+        <variable name="pGenElec" type="UnitPower" initial="3.05e8"/>
+        <variable name="pPumpElec" type="UnitPower" initial="4.05e8"/>
+        <variable name="etaRoundTrip" type="Dimensionless" initial="0.75"/>
+      </variables>
+      <equations>
+        <equation>areaPen = 0.7853981633974483 * diamPenstock * diamPenstock</equation>
+        <equation>vPen = qFlow / areaPen</equation>
+        <equation>hLoss = fDarcy * (lenPenstock / diamPenstock) * (vPen * vPen) / (2.0 * gAccel)</equation>
+        <equation>hNetGen = hGross - hLoss</equation>
+        <equation>hNetPump = hGross + hLoss</equation>
+        <equation>pGenElec = rhoWater * gAccel * qFlow * hNetGen * etaTurb * etaGenMot</equation>
+        <equation>pPumpElec = rhoWater * gAccel * qFlow * hNetPump / (etaPump * etaGenMot)</equation>
+        <equation>etaRoundTrip = pGenElec / pPumpElec</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="phes-demo">
+    <system name="Demo" type="energy" description="420 m 水头 300 MW 级抽水蓄能电站发电/抽水往返效率验证系统">
+      <instances>
+        <instance name="phes" type="PumpedHydroStation"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

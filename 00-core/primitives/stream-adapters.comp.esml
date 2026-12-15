@@ -1,0 +1,181 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!--
+  Process-to-material port converter — 库间端口转换器（最简 pass）
+
+  功能：把"过程端口束"（ProcessMaterial）的 4 量 {F, w, h, P} 转到
+  "物料端口束"（MaterialStream）的同名 4 量：
+    * F 透传（总质量流守恒）
+    * P 透传（无压降）
+    * w 透传（换端口束不改组成）
+    * h = h_in + Σ w_i · dhRef_i
+       其中 dhRef_i 是端口束间焓基准差（J/kg，参数化）；
+       真实组分-温度相关的换算需要物性包（登记为缺口）。
+
+  本实现是**自包含**最小 pass（自带端口定义）；方程集与边界：
+    未知 12（双端各 6 量）；方程 6 ⇒ 欠定 6（被动转换器，
+    入口须由上游段驱动）。Demo 链：源 6 式 + 本构件 6 式 +
+    汇 0 + 2×6 connection = 24/24。
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1"
+      name="ProcessToMaterialPort" version="0.1"
+      coordinate="cn.ai4energy.esml.connectors:stream-adapters:0.1">
+  <metadata>
+    <description>Process-to-material port converter — F/w/P 透传 + 焓基准换算（组分焓基准差参数化）。</description>
+  </metadata>
+
+  <units name="connectivity-units">
+    <unitsBase>
+      <unit name="s"  base="s"     scale="1" offset="0" description="second"/>
+      <unit name="kg" base="kg"     scale="1" offset="0" description="kilogram"/>
+      <unit name="K"  base="K" scale="1" offset="0" description="kelvin"/>
+    </unitsBase>
+  </units>
+
+  <variableTypes name="connectivity-types">
+    <type name="real" unit="1"     default="0.0"/>
+    <type name="MASSFLOW" unit="kg/s"  default="0.0"/>
+    <type name="MASSFRA"  unit="1"     default="0.0"/>
+    <type name="MASSENTH" unit="kJ/kg" default="0.0"/>
+    <type name="PRESSURE" unit="bar"   default="1.0"/>
+    <type name="TEMP"     unit="K"     default="298.15"/>
+      <type name="UnitSpecificEnergy" unit="J/kg" default="0.0"/>
+</variableTypes>
+
+  <portTypes name="connectivity-ports">
+    <!-- 过程端口束：与 material 端口束同形（4 量 F/w/h/P），
+         但焓基准不同；本构件就是这两种端口束的转换器。 -->
+    <portType name="ProcessMaterial" connectorFamily="process-material">
+      <variables>
+        <portVariable name="F" type="MASSFLOW" portRole="flow" initial="1.0"/>
+        <portVariable name="w" type="MASSFRA" portRole="stream"  array="3" initial="{0.7, 0.2, 0.1}"/>
+        <portVariable name="h" type="MASSENTH" portRole="stream" initial="100.0"/>
+        <portVariable name="P" type="PRESSURE" portRole="potential" initial="1.0"/>
+      </variables>
+    </portType>
+    <!-- 物料端口束：换库目标端口 -->
+    <portType name="MaterialStream" connectorFamily="material-stream">
+      <variables>
+        <portVariable name="F" type="MASSFLOW" portRole="flow" initial="1.0"/>
+        <portVariable name="w" type="MASSFRA" portRole="stream"  array="NComp" initial="{1.0, 0.0, 0.0}"/>
+        <portVariable name="h" type="MASSENTH" portRole="stream" initial="100.0"/>
+        <portVariable name="P" type="PRESSURE" portRole="potential" initial="1.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="connectivity-converter">
+    <!-- 边界件：过程端口物料源（恒定 F/h/P/w 的 ProcessMaterial 流；Demo 驱动用） -->
+    <modelType name="ProcessMaterialSource">
+      <description>过程端口物料源 —— 恒定 F / h / P / w 的 ProcessMaterial 流。</description>
+      <parameters>
+        <parameter name="NComp" type="integer" default="3"/>
+        <parameter name="fSet"  type="MASSFLOW" default="1.0"/>
+        <parameter name="hSet"  type="MASSENTH" default="100.0"/>
+        <parameter name="pSet"  type="PRESSURE" default="1.0"/>
+        <parameter name="w1set" type="MASSFRA"  default="0.7"/>
+        <parameter name="w2set" type="MASSFRA"  default="0.2"/>
+        <parameter name="w3set" type="MASSFRA"  default="0.1"/>
+      </parameters>
+      <ports><port name="Outlet" portType="ProcessMaterial"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectivity/process-material-source.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <equations>
+        <equation>Outlet.F = fSet</equation>
+        <equation>Outlet.h = hSet</equation>
+        <equation>Outlet.P = pSet</equation>
+        <equation>Outlet.w[1] = w1set</equation>
+        <equation>Outlet.w[2] = w2set</equation>
+        <equation>Outlet.w[3] = w3set</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="MaterialSink">
+      <annotation>
+        <icon src="symbol:electrochem/material-sink" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>物料端口汇 —— 接纳一条 MaterialStream 流，不引入约束。</description>
+      <parameters>
+        <parameter name="NComp" type="integer" default="3"/>
+      </parameters>
+      <ports><port name="Inlet" portType="MaterialStream"/></ports>
+      <equations>
+      </equations>
+    </modelType>
+
+    <!-- 转换器：ProcessMaterial → MaterialStream
+         F/w/P 透传 + 焓基准换算参数化（dhRef[i] = 组分 i 的焓基准差
+         material−process，J/kg；真实换算需物性包 ⇒ 缺口）。 -->
+    <modelType name="ProcessToMaterialConverter">
+      <description>过程端口 → 物料端口的转换器 —— F/w/P 透传 + 焓基准换算参数化。</description>
+      <parameters>
+        <parameter name="NComp" type="integer" default="3"/>
+        <!-- 焓基准差 material−process（组分 i；裸 real，J/kg）：
+             真实换算需物性包（组成/温度相关）⇒ 参数化（缺口登记）。 -->
+        <parameter name="dhRef1" type="UnitSpecificEnergy" default="0.0"/>
+        <parameter name="dhRef2" type="UnitSpecificEnergy" default="0.0"/>
+        <parameter name="dhRef3" type="UnitSpecificEnergy" default="0.0"/>
+      </parameters>
+      <ports>
+        <port name="Inlet"  portType="ProcessMaterial"/>
+        <port name="Outlet" portType="MaterialStream"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectivity/process-to-material-converter.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="Inlet"  side="left"  offset="0.5"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <equations>
+        <equation>Outlet.F = Inlet.F</equation>
+        <equation>Outlet.P = Inlet.P</equation>
+        <equation>Outlet.w[1] = Inlet.w[1]</equation>
+        <equation>Outlet.w[2] = Inlet.w[2]</equation>
+        <equation>Outlet.w[3] = Inlet.w[3]</equation>
+        <equation>Outlet.h = Inlet.h + (dhRef1*Inlet.w[1] + dhRef2*Inlet.w[2] + dhRef3*Inlet.w[3])</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="DemoProcessToMaterial">
+      <instances>
+        <instance name="Src"  type="ProcessMaterialSource"/>
+        <instance name="Conv" type="ProcessToMaterialConverter"/>
+        <instance name="Snk"  type="MaterialSink"/>
+      </instances>
+      <connections>
+        <connection from="Src.Outlet" to="Conv.Inlet"/>
+        <connection from="Conv.Outlet" to="Snk.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="Src">
+          <set path="NComp" value="3"/>
+          <set path="fSet"  value="50.0"/>
+          <set path="hSet"  value="164.0"/>
+          <set path="pSet"  value="8.0"/>
+          <set path="w1set" value="0.7"/>
+          <set path="w2set" value="0.2"/>
+          <set path="w3set" value="0.1"/>
+        </scope>
+        <scope instance="Conv">
+          <set path="NComp" value="3"/>
+          <set path="dhRef1" value="-10000.0"/>
+          <set path="dhRef2" value="-20000.0"/>
+          <set path="dhRef3" value="-30000.0"/>
+        </scope>
+        <scope instance="Snk"><set path="NComp" value="3"/></scope>
+      </sets>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

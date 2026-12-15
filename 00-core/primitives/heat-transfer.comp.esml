@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- foundations Components/HeatTransfer → ESML OO 组件库（自带 HeatPort 端口类型；ADR-75 点号）。
+     组件：ThermalCapacitance / Convection / ConvectionToAmbient / AmbientCondition。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsHeatTransfer" version="0.1">
+  <variableTypes name="ht-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/></typesGeneric>
+    <type name="Area" unit="m2" default="0.0"/>
+      <type name="UnitHeatCapacity" unit="J/K" default="0.0"/>
+    <type name="UnitTemperature" unit="K" default="0.0"/>
+    <type name="UnitHeatTransferCoeff" unit="W/(m^2*K)" default="0.0"/>
+</variableTypes>
+  <portTypes name="ht-ports">
+    <portType name="HeatPort" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="real"/>
+        <portVariable name="Q_flow" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="heat-transfer">
+    <modelType name="ThermalCapacitance">
+      <annotation>
+        <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="node" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="node" portType="HeatPort"/></ports>
+      <parameters>
+        <parameter name="C"  type="UnitHeatCapacity" default="1.0"/>
+        <parameter name="T0" type="UnitTemperature" default="300.0"/>
+      </parameters>
+      <variables>
+        <variable name="node.T" type="real" role="state"/>
+      </variables>
+      <equations>
+        <equation>C * Der(node.T) = node.Q_flow</equation>
+      </equations>
+    </modelType>
+    <modelType name="Convection">
+      <annotation>
+        <icon src="symbol:thermal/convection" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="port_a" side="left" offset="0.5"/>
+        <port name="port_b" side="right" offset="0.5"/>
+      </annotation>
+      <ports><port name="port_a" portType="HeatPort"/><port name="port_b" portType="HeatPort"/></ports>
+      <parameters>
+        <parameter name="h" type="UnitHeatTransferCoeff" default="1.0"/>
+        <parameter name="A" type="Area" default="1.0"/>
+      </parameters>
+      <equations>
+        <equation>port_a.Q_flow + port_b.Q_flow = 0.0</equation>
+        <equation>port_a.Q_flow = h * A * (port_a.T - port_b.T)</equation>
+      </equations>
+    </modelType>
+    <modelType name="ConvectionToAmbient">
+      <ports><port name="port_a" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/heat-transfer/convection-to-ambient.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="port_a" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="h"     type="UnitHeatTransferCoeff" default="1.0"/>
+        <parameter name="A"     type="Area" default="1.0"/>
+        <parameter name="T_amb" type="UnitTemperature" default="300.0"/>
+      </parameters>
+      <equations>
+        <equation>port_a.Q_flow = h * A * (port_a.T - T_amb)</equation>
+      </equations>
+    </modelType>
+    <modelType name="AmbientCondition">
+      <ports><port name="node" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/heat-transfer/ambient-condition.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="node" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="T_amb" type="UnitTemperature" default="300.0"/></parameters>
+      <equations>
+        <equation>node.T = T_amb</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo.
+       ThermalCapacitance(C=1) + Convection(h*A=10) + AmbientCondition(T_amb=300).
+       At steady state (Der(T)=0): Q=0 → convective balance forces T_node=T_amb=300 K.
+       6 unknowns / 6 equations, well-posed. Same algebraic structure as
+       heat_rod/HeatCapacitor; included to cover both library files. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="cap" type="ThermalCapacitance"/>
+        <instance name="conv" type="Convection"/>
+        <instance name="amb" type="AmbientCondition"/>
+      </instances>
+      <connections>
+        <connection from="cap.node" to="conv.port_a"/>
+        <connection from="conv.port_b" to="amb.node"/>
+      </connections>
+      <sets>
+        <scope instance="cap"><set path="C" value="1.0"/><set path="T0" value="350.0"/></scope>
+        <scope instance="conv"><set path="h" value="10.0"/><set path="A" value="1.0"/></scope>
+        <scope instance="amb"><set path="T_amb" value="300.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

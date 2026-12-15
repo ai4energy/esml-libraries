@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!--
+  Synchronous machine element library — RMS (phasor-frame) swing models.
+  Phase 1: `SynchronousMachineClassical` (2nd order, E' behind x_d').
+  Phase 1c: `SynchronousMachineTransient` (4th order, d-q axes with
+  CoupledGrid EMFs, standard d-axis-field convention; Efd/Pm are parameters —
+  see that modelType's notes).
+  Phase 1d: `SynchronousMachineTransientSignal` (same 4th-order dynamics;
+  Efd/Pm come from mandatory SignalPorts `exc`/`gov`, omega/Vm read out on
+  `om`/`vt` — the true closed-loop port for ExciterDC1A / TGOV1; unconnected
+  exc/gov fails loudly by structural DOF; see that modelType's notes on why
+  the engine has no connectivity predicate, hence two modelTypes).
+
+  modelType `SynchronousMachineClassical` (1 port `net`, PowerPort):
+    Port `net` is the machine terminal bus. Sign: P > 0 = power INTO the
+    machine (canonical PowerPort), so `net.P = -Pe` with Pe the machine
+    electrical output.
+
+    states:
+      d — internal EMF angle E' (rad, DEVIATION angle δ: synchronous /
+          phasor frame, i.e. relative to a reference rotating at w0 with
+          the slack). SAME frame as the port voltage `net.Va` (all bus
+          phasor angles in an ESML power system are in this frame; the
+          slack pins its phasor angle to Va0 = 0).
+      w — relative speed (pu; 1.0 = synchronous)
+    algebraic:
+      Pe — terminal active power out of the machine (pu)
+      Qe — terminal reactive power out of the machine (pu)
+
+    Pe  = E_p·Vm / x_d' · sin(d - Va)
+    Qe  = E_p·Vm / x_d' · cos(d - Va) - Vm² / x_d'
+    Der(d) = w0 · (w - 1)
+    Der(w) = (Pm - Pe - D·(w - 1)) / (2·H)
+
+  Convention notes:
+    * d and Va are in the same (phasor / synchronous) frame, so
+      sin(d - Va) is the physical torque angle. In steady state w = 1 and
+      d is constant — the machine does NOT rotate in this frame.
+      (The absolute stationary-frame angle is d + w0·t; writing Der(d) =
+      w0·w there would mix frames with the fixed phasor Va and make Pe
+      oscillate at w0 — verified empirically and rejected.)
+    * The existing examples/power/ieee9-dynamic oracle uses d_i = δ_i +
+      w0·t with a floating gauge on the bus angles (gauge tracked by
+      warm-start); the physical comparison quantity is the RELATIVE angle
+      (d_i - d_j), which both conventions share. See docs/design/
+      rms-library.md.
+    * Initialization (case level): `<initial>` gives d0, w0 = 1 and the
+      terminal Vm/Va from the pre-fault power flow. d0 = θ_bus +
+      asin(Pm·x_d' / (E_p·V_bus)) at the operating point. The engine's
+      initial-value Newton snaps Pe/Qe and the remaining algebraics.
+    * Sbase is carried for per-unit bookkeeping (the equations are already
+      per-unit); SynchronousMachine4 / ExciterDC1A / TGOV1 are Phase 1b.
+
+  Depends on the imported `PowerPort` from cn.ai4energy.esml.power:powerflow:0.1.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SynchronousMachine">
+  <use library="cn.ai4energy.esml.power:powerflow:0.1"/>
+
+  <!-- Signal 端口（文件内局部 portType，照 utilities.signal / ExciterDC1A / TGOV1 习惯；
+       仅 SynchronousMachineTransientSignal 使用） -->
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="pu" base="1" scale="1"/>
+      <unit name="MVA" base="W" scale="1e6"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="sm-signal-types">
+    <type name="SignalAmp" unit="1" default="0.0"/>
+      <type name="UnitTime" unit="s" default="0.0"/>
+    <type name="UnitPerUnit" unit="pu" default="0.0"/>
+    <type name="UnitAngularVelocity" unit="rad/s" default="0.0"/>
+    <type name="UnitApparentPowerMVA" unit="MVA" default="0.0"/>
+</variableTypes>
+  <portTypes name="sm-signal-ports">
+    <portType name="SignalPort" connectorFamily="signal">
+      <variables>
+        <portVariable name="V" type="SignalAmp" initial="0.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes>
+    <modelType name="SynchronousMachineClassical" discipline="electrical">
+      <annotation>
+        <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="net" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="net" portType="PowerPort"/></ports>
+      <parameters>
+        <parameter name="H"     type="UnitTime" default="4.0"/>
+        <parameter name="D"     type="UnitPerUnit" default="0.0"/>
+        <parameter name="xd_p"  type="UnitPerUnit" default="0.2"/>
+        <parameter name="E_p"   type="UnitPerUnit" default="1.1"/>
+        <parameter name="Pm"    type="UnitPerUnit" default="0.6"/>
+        <parameter name="w0"    type="UnitAngularVelocity" default="376.99111843077515"/>
+        <parameter name="Sbase" type="UnitApparentPowerMVA" default="100.0"/>
+      </parameters>
+      <variables>
+        <variable name="d"  role="state"     type="real" initial="0.15"/>
+        <variable name="w"  role="state"     type="real" initial="1.0"/>
+        <variable name="Pe" role="algebraic" type="real" initial="0.6"/>
+        <variable name="Qe" role="algebraic" type="real" initial="0.35"/>
+      </variables>
+      <equations>
+        <equation>Pe = E_p * net.Vm / xd_p * sin(d - net.Va)</equation>
+        <equation>Qe = E_p * net.Vm / xd_p * cos(d - net.Va) - net.Vm * net.Vm / xd_p</equation>
+        <equation>net.P = -Pe</equation>
+        <equation>net.Q = -Qe</equation>
+        <equation>Der(d) = w0 * (w - 1.0)</equation>
+        <equation>Der(w) = (Pm - Pe - D * (w - 1.0)) / (2.0 * H)</equation>
+      </equations>
+    </modelType>
+
+<modelType name="SynchronousMachineTransient" discipline="electrical">
+  <annotation>
+    <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+    <placement x="0" y="0" w="84" h="50" rot="0"/>
+    <port name="net" side="left" offset="0.50"/>
+  </annotation>
+      <!--
+        4th-order RMS model: 2-axis d-q with CoupledGrid EMFs
+        (standard d-axis-field convention: the FIELD WINDING is on the
+        d-axis).
+
+        States / EMFs:
+          delta — internal EMF angle (rad, DEVIATION angle, same
+                  synchronous/phasor frame as net.Va; see the Classical
+                  notes on frame handling)
+          omega — relative speed (pu; 1.0 = synchronous)
+          E_q_CoupledGrid — q-axis CoupledGrid EMF, field-coupled and driven
+                          by Efd (pu)
+          E_d_CoupledGrid — d-axis CoupledGrid EMF (subtransient) (pu)
+        Algebraic:
+          Vd, Vq — terminal voltage in the rotor frame (pu)
+          Id, Iq — terminal currents OUT of the machine, rotor frame (pu)
+          Pe, Qe — terminal power out of the machine (pu)
+
+        Equations:
+          Vd = Vm*cos(delta - Va)          Vq = -Vm*sin(delta - Va)
+          Id = (E_q_CoupledGrid - Vq)/xd_CoupledGrid
+          Iq = (Vd - E_d_CoupledGrid)/xq_CoupledGrid
+          Pe = Vd*Id + Vq*Iq               Qe = Vq*Id - Vd*Iq
+          Der(delta) = w0*(omega - 1)
+          Der(omega) = (Pm - Pe - D*(omega - 1))/(2*H)
+          Der(E_q_CoupledGrid) = (Efd - E_q_CoupledGrid
+                                - (xd - xd_CoupledGrid)*Id) / Td_CoupledGrid
+          Der(E_d_CoupledGrid) = ((xq - xq_CoupledGrid)*Iq
+                                - E_d_CoupledGrid) / Tq_CoupledGrid
+
+        Steady state: E_q_CoupledGrid = Efd - (xd - xd_CoupledGrid)*Id,
+        E_d_CoupledGrid = (xq - xq_CoupledGrid)*Iq; the round-rotor limit
+        (xd = xq = xd' = xq') reduces to E_q_CoupledGrid = Efd,
+        E_d_CoupledGrid = 0 — a Thevenin source Efd behind xd_CoupledGrid,
+        i.e. the SynchronousMachineClassical machine with E_p = Efd (the
+        round-rotor power-angle formula is the cosine form in the d-axis
+        angle `delta`; the 90-deg convention offset vs the Classical
+        sine power angle is expected, not a bug).
+
+        This phase takes Efd and Pm as PARAMETERS (no exciter/governor);
+        the port-driven closed-loop variant is
+        `SynchronousMachineTransientSignal` (same file).
+      -->
+      <ports><port name="net" portType="PowerPort"/></ports>
+      <parameters>
+        <parameter name="H"            type="UnitTime" default="4.0"/>
+        <parameter name="D"            type="UnitPerUnit" default="0.0"/>
+        <parameter name="xd"           type="UnitPerUnit" default="1.8"/>
+        <parameter name="xq"           type="UnitPerUnit" default="1.6"/>
+        <parameter name="xd_transient" type="UnitPerUnit" default="0.3"/>
+        <parameter name="xq_transient" type="UnitPerUnit" default="0.35"/>
+        <parameter name="Td_transient" type="UnitTime" default="6.0"/>
+        <parameter name="Tq_transient" type="UnitTime" default="0.05"/>
+        <parameter name="Efd"          type="UnitPerUnit" default="1.15"/>
+        <parameter name="Pm"           type="UnitPerUnit" default="0.6"/>
+        <parameter name="w0"           type="UnitAngularVelocity" default="376.99111843077515"/>
+        <parameter name="Sbase"        type="UnitApparentPowerMVA" default="100.0"/>
+      </parameters>
+      <variables>
+        <variable name="delta"  role="state"     type="real" initial="-0.3284"/>
+        <variable name="omega"  role="state"     type="real" initial="1.0"/>
+        <variable name="E_q_transient" role="state"     type="real" initial="0.488"/>
+        <variable name="E_d_transient" role="state"     type="real" initial="0.706"/>
+        <variable name="Vd"     role="algebraic" type="real" initial="0.904"/>
+        <variable name="Vq"     role="algebraic" type="real" initial="0.356"/>
+        <variable name="Id"     role="algebraic" type="real" initial="0.441"/>
+        <variable name="Iq"     role="algebraic" type="real" initial="0.565"/>
+        <variable name="Pe"     role="algebraic" type="real" initial="0.6"/>
+        <variable name="Qe"     role="algebraic" type="real" initial="-0.354"/>
+      </variables>
+      <equations>
+        <equation>Vd = net.Vm * cos(delta - net.Va)</equation>
+        <equation>Vq = -net.Vm * sin(delta - net.Va)</equation>
+        <equation>Id = (E_q_transient - Vq) / xd_transient</equation>
+        <equation>Iq = (Vd - E_d_transient) / xq_transient</equation>
+        <equation>Pe = Vd * Id + Vq * Iq</equation>
+        <equation>Qe = Vq * Id - Vd * Iq</equation>
+        <equation>net.P = -Pe</equation>
+        <equation>net.Q = -Qe</equation>
+        <equation>Der(delta) = w0 * (omega - 1.0)</equation>
+        <equation>Der(omega) = (Pm - Pe - D * (omega - 1.0)) / (2.0 * H)</equation>
+        <equation>Der(E_q_transient) = (Efd - E_q_transient - (xd - xd_transient) * Id) / Td_transient</equation>
+        <equation>Der(E_d_transient) = ((xq - xq_transient) * Iq - E_d_transient) / Tq_transient</equation>
+      </equations>
+    </modelType>
+
+<modelType name="SynchronousMachineTransientSignal" discipline="electrical">
+  <annotation>
+    <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+    <placement x="0" y="0" w="84" h="50" rot="0"/>
+    <port name="net" side="left" offset="0.17"/>
+    <port name="gov" side="left" offset="0.50"/>
+    <port name="vt" side="left" offset="0.83"/>
+    <port name="exc" side="right" offset="0.25"/>
+    <port name="om" side="right" offset="0.75"/>
+  </annotation>
+      <!--
+        4th-order RMS model — PORT-DRIVEN variant (true closed loop with
+        ExciterDC1A / TGOV1). IDENTICAL dynamics to SynchronousMachineTransient
+        (same states, same algebraics, same equations), except:
+          Efd comes from SignalPort `exc` (In, pu), e.g. ExciterDC1A.efd
+          Pm  comes from SignalPort `gov` (In, pu), e.g. TGOV1.pm
+          omega is read out on SignalPort `om` (Out, pu; 1.0 = synchronous),
+            e.g. -> TGOV1.omega
+          terminal voltage magnitude Vm is read out on SignalPort `vt`
+            (Out, pu), e.g. -> ExciterDC1A.vt
+        The parameters Efd/Pm are retained for documentation / compatibility
+        reference but are NOT referenced by any equation of this variant:
+        the ports are MANDATORY. Leaving exc/gov unconnected makes the system
+        under-determined and the simulation FAILS LOUDLY (structural DOF
+        error) — a "parameter injection without wiring" case can never run
+        silently with this variant. Cases that do not use controllers keep
+        the parameter-driven SynchronousMachineTransient (parameter defaults
+        preserved; e.g. smib-4th).
+        Engine note (why two modelTypes instead of one): the equation
+        language has NO connectivity predicate (verified by probe: an
+        unconnected referenced input port is a free unknown -> under-
+        determined; a model pinning its own input port while connected is
+        over-determined). Hence "use the port when connected, else the
+        parameter" is not expressible inside a single modelType; the
+        parameter-driven variant is the compatibility path.
+      -->
+      <ports>
+        <port name="net" portType="PowerPort"/>
+        <port name="exc" portType="SignalPort"/>
+        <port name="gov" portType="SignalPort"/>
+        <port name="om"  portType="SignalPort"/>
+        <port name="vt"  portType="SignalPort"/>
+      </ports>
+      <parameters>
+        <parameter name="H"            type="UnitTime" default="4.0"/>
+        <parameter name="D"            type="UnitPerUnit" default="0.0"/>
+        <parameter name="xd"           type="UnitPerUnit" default="1.8"/>
+        <parameter name="xq"           type="UnitPerUnit" default="1.6"/>
+        <parameter name="xd_transient" type="UnitPerUnit" default="0.3"/>
+        <parameter name="xq_transient" type="UnitPerUnit" default="0.35"/>
+        <parameter name="Td_transient" type="UnitTime" default="6.0"/>
+        <parameter name="Tq_transient" type="UnitTime" default="0.05"/>
+        <parameter name="Efd"          type="UnitPerUnit" default="1.15" description="documentation / compatibility reference only — NOT used by this variant (Efd comes from the exc port)"/>
+        <parameter name="Pm"           type="UnitPerUnit" default="0.6"  description="documentation / compatibility reference only — NOT used by this variant (Pm comes from the gov port)"/>
+        <parameter name="w0"           type="UnitAngularVelocity" default="376.99111843077515"/>
+        <parameter name="Sbase"        type="UnitApparentPowerMVA" default="100.0"/>
+      </parameters>
+      <variables>
+        <variable name="delta"  role="state"     type="real" initial="-0.3284"/>
+        <variable name="omega"  role="state"     type="real" initial="1.0"/>
+        <variable name="E_q_transient" role="state"     type="real" initial="0.488"/>
+        <variable name="E_d_transient" role="state"     type="real" initial="0.706"/>
+        <variable name="Vd"     role="algebraic" type="real" initial="0.904"/>
+        <variable name="Vq"     role="algebraic" type="real" initial="0.356"/>
+        <variable name="Id"     role="algebraic" type="real" initial="0.441"/>
+        <variable name="Iq"     role="algebraic" type="real" initial="0.565"/>
+        <variable name="Pe"     role="algebraic" type="real" initial="0.6"/>
+        <variable name="Qe"     role="algebraic" type="real" initial="-0.354"/>
+      </variables>
+      <equations>
+        <equation>Vd = net.Vm * cos(delta - net.Va)</equation>
+        <equation>Vq = -net.Vm * sin(delta - net.Va)</equation>
+        <equation>Id = (E_q_transient - Vq) / xd_transient</equation>
+        <equation>Iq = (Vd - E_d_transient) / xq_transient</equation>
+        <equation>Pe = Vd * Id + Vq * Iq</equation>
+        <equation>Qe = Vq * Id - Vd * Iq</equation>
+        <equation>net.P = -Pe</equation>
+        <equation>net.Q = -Qe</equation>
+        <equation>om.V = omega</equation>
+        <equation>vt.V = net.Vm</equation>
+        <equation>Der(delta) = w0 * (omega - 1.0)</equation>
+        <equation>Der(omega) = (gov.V - Pe - D * (omega - 1.0)) / (2.0 * H)</equation>
+        <equation>Der(E_q_transient) = (exc.V - E_q_transient - (xd - xd_transient) * Id) / Td_transient</equation>
+        <equation>Der(E_d_transient) = ((xq - xq_transient) * Iq - E_d_transient) / Tq_transient</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

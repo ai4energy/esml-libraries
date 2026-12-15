@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESML v1 - Electrical/PowerFlow — Pin electrical interface (port-type)
+     Single electrical node: v voltage (potential, equal across a connect),
+     i current (flow, KCL: sum=0 at the node). Reference by components as
+     <port name="pin" portType="Pin"/>. Regression: previously missing,
+     leaving bus/line/generator ports with undefined Pin (24 esmlc notes)
+     and dangling pin[i].v in emitted Julia (IEEE9 UndefVarError). -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Pin">
+  <variableTypes>
+    <typesGeneric>
+        <type name="voltage" unit="V" default="0.0"/>
+        <type name="current" unit="A" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+<portTypes xmlns="https://www.ai4energy.cn/esml/v1">
+  <portType name="Pin" description="电气节点 — 电压势 / 电流流 (KVL/KCL)">
+    <variables>
+<portVariable name="v" type="voltage" portRole="potential"/>
+<portVariable name="i" type="current" portRole="flow"/>
+</variables>
+</portType>
+</portTypes>
+</esml>

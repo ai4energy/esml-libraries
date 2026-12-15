@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Electrical/PowerFlow (Transformer: 双绕组变压器，Γ 型等效)
+  Canonical form (post engine #329198e7c): split 2-port array into pin1, pin2.
+
+  Equations (single-port dot notation):
+    I_1 = (pin1.v - pin2.v * a) * Y_k + (G_m + 1im * B_m) * pin1.v
+    I_2 = -a * (pin1.v - pin2.v * a) * Y_k
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Transformer" version="1.0.0">
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        <type name="conductance" unit="S" default="0.0"/>
+        <type name="current" unit="A" default="0.0"/>
+        <type name="power" unit="W" default="0.0"/>
+        <type name="resistance" unit="Ohm" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/><type name="Real" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="ElecPin" connectorFamily="electrical">
+      <variables>
+        <portVariable name="v" portRole="potential" type="voltage"/>
+        <portVariable name="i" portRole="flow" type="current"/>
+      </variables>
+    </portType>
+  </portTypes>
+  
+  <modelTypes>
+    <modelType name="Transformer">
+      <annotation>
+        <icon src="symbol:power/emt-transformer" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="pin1" side="left" offset="0.50"/>
+        <port name="pin2" side="right" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="pin1" portType="ElecPin" size="1"/>
+        <port name="pin2" portType="ElecPin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="S_nom" type="power" default="100e6" description="额定视在功率 [VA]"/>
+        <parameter name="V1_nom" type="voltage" default="110000" description="一次侧额定电压 [V]"/>
+        <parameter name="V2_nom" type="voltage" default="10000" description="二次侧额定电压 [V]"/>
+        <parameter name="a" type="Dimensionless" default="V1_nom/V2_nom" description="变比 a = V1_nom / V2_nom"/>
+        <parameter name="R_k" type="resistance" default="0.01" description="短路电阻 [p.u.]（铜耗）"/>
+        <parameter name="X_k" type="resistance" default="0.1" description="短路电抗 [p.u.]（漏抗）"/>
+        <parameter name="G_m" type="conductance" default="0.0" description="励磁电导 [p.u.]（铁耗）"/>
+        <parameter name="B_m" type="conductance" default="0.0" description="励磁电纳 [p.u.]（励磁电流）"/>
+      </parameters>
+      <variables>
+        <variable name="Z_k" type="complex" role="algebraic" description="短路阻抗 [p.u.]"/>
+        <variable name="Y_k" type="complex" role="algebraic" description="短路导纳 [p.u.]"/>
+        <variable name="I_1" type="complex" role="algebraic" description="一次侧电流（alias）[A]"/>
+        <variable name="I_2" type="complex" role="algebraic" description="二次侧电流（alias）[A]"/>
+        <variable name="S_1" type="complex" role="algebraic" description="一次侧复功率 [VA]"/>
+        <variable name="S_2" type="complex" role="algebraic" description="二次侧复功率 [VA]"/>
+      </variables>
+      <equations>
+        <equation>Z_k = complex(R_k, X_k)</equation>
+        <equation>Y_k = 1 / Z_k</equation>
+        <equation>I_1 = (pin1.v - pin2.v * a) * Y_k + (G_m + 1im * B_m) * pin1.v</equation>
+        <equation>I_2 = -a * (pin1.v - pin2.v * a) * Y_k</equation>
+        <equation>S_1 = pin1.v * conj(I_1)</equation>
+        <equation>S_2 = pin2.v * conj(I_2)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

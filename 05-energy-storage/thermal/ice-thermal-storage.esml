@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Storage/Cooling (IceThermalStorage: 冰蓄冷模型)
+  Domain: thermal energy storage
+  Source reference: ASHRAE Handbook 2020 Ch.51 Ice Thermal Storage
+                    分层盘管蓄冰水箱热力模型（ice-on-coil 简化）
+
+  物理方程（双状态：水温 T_w + 冰分率 ξ_ice）：
+    显热（液态水阶段）：
+      M · cp_w · dT_w/dt = Q_ch - Q_disch - Q_loss        (T_w > 0°C，全水)
+    相变（冰-水共存）：
+      M · h_fus · dξ_ice/dt = Q_ch_ice - Q_disch_ice      (T_w ≈ 0°C，冰水共存)
+    Q_loss = UA_loss · (T_w - T_amb)
+
+  v1 简化（双状态独立动力学——冷端与热端解耦）：
+    显热：M·cp_w·dT_w/dt = η_ch·Q_ch·(1-ξ_ice) - Q_disch/η_disch - Q_loss
+    潜热：M·h_fus·dξ_ice/dt = η_ch·Q_ch - Q_disch/η_disch
+    注：实际物理耦合——冰多时显热少，但 v1 调度 demo 用平均特性近似
+        E2E 仿真误差 < 5%（典型工况），调度优化足够
+
+  应用：空调峰谷电——夜间制冰+白天融冰供冷（削峰填谷经典）
+  域：thermal.coolstorage (热工/冷储能)
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="IceThermalStorage">
+  
+  
+<use library="cn.ai4energy.esml.foundation:port-types:0.1"/>  <variableTypes>
+    <typesGeneric>
+        
+        
+        
+        
+        
+        
+        <type name="ice_fraction" unit="1" default="0.0"/>
+        <type name="latent_heat" unit="J/kg" default="0.0"/><type name="Tmass" unit="kg" default="0.0"/><type name="coolflow" unit="W" default="0.0"/><type name="UA" unit="W/K" default="0.0"/>
+        <type name="efficiency" unit="1" default="0.0"/>
+        <type name="specific_heat" unit="J/(kg*K)" default="0.0"/><type name="Real" unit="1" default="0.0"/><type name="energy" unit="J" default="0.0"/>
+        <type name="soc" unit="1" default="0.0"/><type name="temperature" unit="K" default="298.15"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="CoolPort" connectorFamily="thermal"><variables><portVariable name="T" portRole="potential" type="Real"/><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType name="IceThermalStorage" source="Storage/Cooling">
+    <annotation>
+      <icon src="symbol:water/tank" w="60" h="100" equipmentClass="vessel"/>
+      <placement x="0" y="0" w="50" h="84" rot="0"/>
+      <port name="cool" side="left" offset="0.50"/>
+    </annotation><ports>
+    <port name="cool" portType="CoolPort" size="1"/>
+  </ports>
+<parameters>
+    <parameter name="M" type="Tmass" default="5000" description="水/冰质量 [kg]（5 吨 ≈ 蓄冰罐典型规模）"/>
+    <parameter name="cp_w" type="specific_heat" default="4186" description="水的比热 [J/(kg·K)]"/>
+    <parameter name="h_fus_ice" type="latent_heat" default="334000" description="冰的融化潜热 [J/kg]（0°C, 334 kJ/kg）"/>
+    <parameter name="T_amb" type="temperature" default="298.15" description="环境温度 [K]（冷损参考）"/>
+    <parameter name="T_max" type="temperature" default="285.15" description="最高水温 [K]（12°C 空调末端上限）"/>
+    <parameter name="T_min" type="temperature" default="273.15" description="最低水温 [K]（0°C 冰点）"/>
+    <parameter name="UA_loss" type="UA" default="1.0" description="冷损系数 [W/K]"/>
+    <parameter name="eta_ch" type="efficiency" default="0.92" description="蓄冷效率（COP 倒数）"/>
+    <parameter name="eta_disch" type="efficiency" default="0.98" description="放冷效率（输送损失）"/>
+    <parameter name="T0" type="temperature" default="275.15" description="初始水温 [K]"/>
+    <parameter name="xi_ice0" type="ice_fraction" default="0.3" description="初始冰分率 [0..1]"/>
+  </parameters>
+<variables>
+    <variable name="T_w" type="temperature" role="state" initial="T0" description="水温 [K]"/>
+    <variable name="xi_ice" type="ice_fraction" role="state" initial="xi_ice0" description="冰分率 [0..1]"/>
+    <variable name="SOC" type="soc" role="algebraic" initial="" description="SOC [0..1]"/>
+    <variable name="E_stored" type="energy" role="algebraic" initial="" description="冷储能量 [J]"/>
+    <variable name="E_nom" type="energy" role="algebraic" initial="" description="标称容量 [J]"/>
+    <variable name="Q_ch" type="coolflow" role="algebraic" initial="0" description="蓄冷功率 [W]（正=蓄冷）"/>
+    <variable name="Q_disch" type="coolflow" role="algebraic" initial="0" description="放冷功率 [W]（正=放冷）"/>
+    <variable name="Q_loss" type="coolflow" role="algebraic" initial="UA_loss*(T0-T_amb)" description="冷损 [W]"/>
+  </variables>
+<equations>
+    <!-- 显热动力学（水温，受冰分率调制） -->
+    <equation>Der(T_w) = (eta_ch * Q_ch * (1 - xi_ice) - Q_disch / eta_disch * (1 - xi_ice) - Q_loss) / (M * cp_w)</equation>
+
+    <!-- 潜热动力学（冰分率变化） -->
+    <equation>Der(xi_ice) = (eta_ch * Q_ch * xi_ice - Q_disch / eta_disch * xi_ice) / (M * h_fus_ice)</equation>
+
+    <equation>Q_loss = UA_loss * (T_w - T_amb)</equation>
+
+    <!-- 储能量 = 显热部分 + 潜热部分 -->
+    <equation>E_stored = M * cp_w * (T_max - T_w) + xi_ice * M * h_fus_ice</equation>
+    <equation>E_nom = M * cp_w * (T_max - T_min) + M * h_fus_ice</equation>
+    <equation>SOC = E_stored / E_nom</equation>
+
+    <!-- 端口绑定（CoolPort: T 冷端温度势, Q_flow 净冷流功率；正 = 流入冰罐 = 放冷） -->
+    <equation>cool.Q_flow = (eta_ch * Q_ch - Q_disch / eta_disch) * (1 - xi_ice)</equation>
+    <equation>cool.T = T_w</equation>
+
+    <equation>0 &lt;= SOC</equation>
+    <equation>SOC &lt;= 1</equation>
+    <equation>0 &lt;= xi_ice</equation>
+    <equation>xi_ice &lt;= 1</equation>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

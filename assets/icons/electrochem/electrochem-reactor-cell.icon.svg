@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (electrochem/electrochem-reactor-cell.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="electrochem-electrochem-reactor-cell-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="electrochem-electrochem-reactor-cell-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="electrochem-electrochem-reactor-cell-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="electrochem-electrochem-reactor-cell-motor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.28" stop-color="#0f766e"/>
+      <stop offset="0.82" stop-color="#115e59"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="electrochem-electrochem-reactor-cell-liq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#0284c7" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#0369a1" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="electrochem-electrochem-reactor-cell-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.35" stop-color="#ea580c"/>
+      <stop offset="0.85" stop-color="#9a3412"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="electrochem-electrochem-reactor-cell-flame" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.48" stop-color="#f97316"/>
+      <stop offset="0.88" stop-color="#dc2626"/>
+      <stop offset="1" stop-color="#7f1d1d" stop-opacity="0.9"/>
+    </radialGradient>
+    <linearGradient id="electrochem-electrochem-reactor-cell-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="0.5" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="11.6" width="8.0" height="6.8" fill="url(#electrochem-electrochem-reactor-cell-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="0.6" y="9.2" width="2.8" height="11.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="2.0" cy="11.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="2.0" cy="18.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="2.5" y="41.6" width="8.0" height="6.8" fill="url(#electrochem-electrochem-reactor-cell-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="0.6" y="39.2" width="2.8" height="11.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="2.0" cy="41.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="2.0" cy="48.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="89.5" y="11.6" width="8.0" height="6.8" fill="url(#electrochem-electrochem-reactor-cell-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="96.6" y="9.2" width="2.8" height="11.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="98.0" cy="11.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="98.0" cy="18.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="89.5" y="41.6" width="8.0" height="6.8" fill="url(#electrochem-electrochem-reactor-cell-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="96.6" y="39.2" width="2.8" height="11.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="98.0" cy="41.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="98.0" cy="48.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="21.8" y="2.4" width="6.4" height="8.0" fill="url(#electrochem-electrochem-reactor-cell-cyl-v)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="19.4" y="0.6" width="11.2" height="2.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <rect x="71.8" y="2.4" width="6.4" height="8.0" fill="url(#electrochem-electrochem-reactor-cell-cyl-v)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="69.4" y="0.6" width="11.2" height="2.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <rect x="21.8" y="49.6" width="6.4" height="8.0" fill="url(#electrochem-electrochem-reactor-cell-cyl-v)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="19.4" y="56.8" width="11.2" height="2.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <rect x="71.8" y="49.6" width="6.4" height="8.0" fill="url(#electrochem-electrochem-reactor-cell-cyl-v)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="69.4" y="56.8" width="11.2" height="2.6" rx="0.7" fill="url(#electrochem-electrochem-reactor-cell-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <rect x="20" y="10" width="60" height="40" rx="3" fill="url(#electrochem-electrochem-reactor-cell-cyl-h)" stroke="#334155" stroke-width="1.3"/>
+  <rect x="20" y="10" width="7" height="40" rx="1.5" fill="url(#electrochem-electrochem-reactor-cell-cast)"/>
+  <rect x="73" y="10" width="7" height="40" rx="1.5" fill="url(#electrochem-electrochem-reactor-cell-cast)"/>
+  <path d="M 33 12 V 48 M 39 12 V 48 M 45 12 V 48 M 51 12 V 48 M 57 12 V 48 M 63 12 V 48 M 68 12 V 48" stroke="#0f766e" stroke-width="1.8"/>
+  <line x1="18" y1="15" x2="82" y2="15" stroke="#475569" stroke-width="1.2"/>
+  <line x1="18" y1="45" x2="82" y2="45" stroke="#475569" stroke-width="1.2"/>
+  <rect x="30" y="5" width="7" height="5" fill="url(#electrochem-electrochem-reactor-cell-copper)" stroke="#7c2d12" stroke-width="0.8"/>
+  <rect x="63" y="5" width="7" height="5" fill="#0284c7" stroke="#0f172a" stroke-width="0.8"/>
+</svg>

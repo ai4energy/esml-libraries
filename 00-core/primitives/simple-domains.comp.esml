@@ -1,0 +1,215 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- foundations Connectors/SimpleDomains → ESML 端口类型库 + 各域可跑组件。
+     connector Electrical(v,i)/Thermal(T,q)/Translational(x,f)/Rotational(phi,tau)
+     = <portType> 带 role=potential/flow（引擎 connect：势相等 + 流守恒）。
+     ADR-75：端口变量用点号作者语法 `port.pvar`，引擎自动物化 —— 作者层不出现 `__`。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SimpleDomains" version="0.1">
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="conn-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/>  <type name="UnitResistance" unit="Ohm" default="0.0"/>
+  <type name="UnitThermalResistance" unit="K/W" default="0.0"/>
+  <type name="UnitSurfaceTension" unit="N/m" default="0.0"/>
+  <type name="UnitRotStiffness" unit="N*m/rad" default="0.0"/>
+</typesGeneric>
+    <type name="Temperature" unit="K" default="0.0"/>
+      <type name="UnitVoltage" unit="V" default="0.0"/>
+    <type name="UnitForce" unit="N" default="0.0"/>
+</variableTypes>
+  <portTypes name="simple-domains">
+    <portType name="Electrical" connectorFamily="electrical">
+      <variables>
+        <portVariable name="v" portRole="potential" type="real"/>
+        <portVariable name="i" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+    <portType name="Thermal" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="real"/>
+        <portVariable name="q" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+    <portType name="Translational" connectorFamily="translational">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real"/>
+        <portVariable name="f" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+    <portType name="Rotational" connectorFamily="rotational">
+      <variables>
+        <portVariable name="phi" portRole="potential" type="real"/>
+        <portVariable name="tau" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="simple-components">
+    <!-- Electrical -->
+<modelType name="Src">
+      <ports><port name="p" portType="Electrical"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/src.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="Vs" type="UnitVoltage" default="10.0"/></parameters>
+      <equations><equation>p.v = Vs</equation></equations>
+    </modelType>
+    <modelType name="Resistor">
+      <annotation>
+        <icon src="symbol:electrical/resistor" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <ports><port name="a" portType="Electrical"/><port name="b" portType="Electrical"/></ports>
+      <parameters><parameter name="R" type="UnitResistance" default="100.0"/></parameters>
+      <equations>
+        <equation>a.v - b.v = R * a.i</equation>
+        <equation>a.i + b.i = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="Gnd">
+      <ports><port name="p" portType="Electrical"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/gnd.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="top" offset="0.5"/>
+      </annotation>
+      <equations><equation>p.v = 0.0</equation></equations>
+    </modelType>
+
+    <!-- Thermal -->
+<modelType name="FixedT">
+      <ports><port name="p" portType="Thermal"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/fixed-t.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="Tset" type="Temperature" default="300.0"/></parameters>
+      <equations><equation>p.T = Tset</equation></equations>
+    </modelType>
+    <modelType name="Conductor">
+      <annotation>
+        <icon src="symbol:thermal/conductor" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <ports><port name="a" portType="Thermal"/><port name="b" portType="Thermal"/></ports>
+      <parameters><parameter name="R" type="UnitThermalResistance" default="0.1"/></parameters>
+      <equations>
+        <equation>a.T - b.T = R * a.q</equation>
+        <equation>a.q + b.q = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- Translational（静力弹簧） -->
+<modelType name="Force">
+      <ports><port name="p" portType="Translational"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/force.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="F" type="UnitForce" default="0.0"/></parameters>
+      <equations><equation>p.f = F</equation></equations>
+    </modelType>
+<modelType name="Spring">
+      <ports><port name="a" portType="Translational"/><port name="b" portType="Translational"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/spring.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="k" type="UnitSurfaceTension" default="1.0"/></parameters>
+      <equations>
+        <equation>a.f = k * (a.x - b.x)</equation>
+        <equation>a.f + b.f = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="FixedX">
+      <ports><port name="p" portType="Translational"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/fixed-x.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <equations><equation>p.x = 0.0</equation></equations>
+    </modelType>
+
+    <!-- Rotational（静力扭簧） -->
+<modelType name="Torque">
+      <ports><port name="p" portType="Rotational"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/torque.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="T" type="Temperature" default="0.0"/></parameters>
+      <equations><equation>p.tau = T</equation></equations>
+    </modelType>
+<modelType name="TorsionalSpring">
+      <ports><port name="a" portType="Rotational"/><port name="b" portType="Rotational"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/torsional-spring.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="k" type="UnitRotStiffness" default="1.0"/></parameters>
+      <equations>
+        <equation>a.tau = k * (a.phi - b.phi)</equation>
+        <equation>a.tau + b.tau = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="FixedPhi">
+      <ports><port name="p" portType="Rotational"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/connectors/fixed-phi.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="p" side="right" offset="0.5"/>
+      </annotation>
+      <equations><equation>p.phi = 0.0</equation></equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo (electrical sub-domain).
+       Src(Vs=10) → Resistor(R=100) → Gnd → 4 modelTypes, 6 u / 6 eq.
+       Expected: a.i = 0.1 A (V=10 V / R=100 Ω), b.i = -0.1 A (conservation at node).
+       Note: simple_domains has 4 sub-domains (Electrical/Thermal/Translational/Rotational);
+       the Demo picks Electrical as the canonical sub-case to keep well-posed at small size. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="vsrc" type="Src"/>
+        <instance name="r1" type="Resistor"/>
+        <instance name="gnd" type="Gnd"/>
+      </instances>
+      <connections>
+        <connection from="vsrc.p" to="r1.a"/>
+        <connection from="r1.b" to="gnd.p"/>
+      </connections>
+      <sets>
+        <scope instance="vsrc"><set path="Vs" value="10.0"/></scope>
+        <scope instance="r1"><set path="R" value="100.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

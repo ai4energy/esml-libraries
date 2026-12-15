@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="TwoElements">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        
+        <type name="Volume" unit="m3" default="0.0"/><type name="HeatFlowRate" unit="W" default="0.0"/>
+        <type name="Real1" unit="1" default="0.0"/>
+        <type name="Temperature" unit="K" default="0.0"/><type name="Medium_AbsolutePressure" unit="Pa" default="0.0"/>
+        <type name="Medium_Temperature" unit="K" default="0.0"/>
+        <type name="Standard_Fluid_Types_Dynamics" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Area" unit="m2" default="0.0"/>
+        <type name="Standard_Units_SI_CoefficientOfHeatTransfer" unit="W/(m2*K)" default="0.0"/>
+        <type name="Standard_Units_SI_ThermalResistance" unit="K/W" default="0.0"/>
+        <type name="Standard_Units_SI_TransmissionCoefficient" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Volume" unit="m3" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Integer" unit="1" default="0"/>
+      <type name="Real" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="BaseClasses_InteriorWall"><variables><portVariable name="T" portRole="flow" type="Temperature"/></variables></portType>
+  <portType name="BaseClasses_ExteriorWall"><variables><portVariable name="T" portRole="flow" type="Temperature"/></variables></portType>
+    <portType name="Fluid_MixingVolumes_MixingVolume"><variables><portVariable name="V" portRole="flow" type="Volume"/></variables></portType>
+    <portType name="Fluid_MixingVolumes_MixingVolumeMoistAir"><variables><portVariable name="V" portRole="flow" type="Volume"/></variables></portType>
+  <portType name="BaseClasses_ThermSplitter"><variables><portVariable name="out1" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Standard_Blocks_Interfaces_RealInput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Interfaces_RealOutput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Gain"><variables><portVariable name="gain" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Sum"><variables><portVariable name="sum" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Sources_Constant"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_Convection"><variables><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_ThermalConductor"><variables><portVariable name="Q_flow" portRole="flow" type="HeatFlowRate"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_ThermalResistor"><variables><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Sources_PrescribedHeatFlow"><variables><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="TwoElements" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:thermal/chiller-hvac" w="100" h="60" equipmentClass="exchanger"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="QLat_flow" side="left" offset="0.08"/>
+      <port name="TRad" side="left" offset="0.14"/>
+      <port name="volMoiAir" side="left" offset="0.23"/>
+      <port name="convHeatSol" side="left" offset="0.32"/>
+      <port name="thermSplitterSolRad" side="left" offset="0.41"/>
+      <port name="convExtWall" side="left" offset="0.50"/>
+      <port name="hConWin_const" side="left" offset="0.59"/>
+      <port name="sumSolRad" side="left" offset="0.68"/>
+      <port name="intWallRC" side="left" offset="0.77"/>
+      <port name="hConIntWall" side="left" offset="0.86"/>
+      <port name="resIntWallWin" side="left" offset="0.92"/>
+      <port name="TAir" side="right" offset="0.08"/>
+      <port name="volAir" side="right" offset="0.15"/>
+      <port name="resWin" side="right" offset="0.25"/>
+      <port name="thermSplitterIntGains" side="right" offset="0.35"/>
+      <port name="extWallRC" side="right" offset="0.45"/>
+      <port name="hConExtWall_const" side="right" offset="0.55"/>
+      <port name="resExtWallWin" side="right" offset="0.65"/>
+      <port name="mWat_flow" side="right" offset="0.75"/>
+      <port name="convIntWall" side="right" offset="0.85"/>
+      <port name="resExtWallIntWall" side="right" offset="0.92"/>
+    </annotation>
+  <ports>
+    <port name="QLat_flow" portType="Standard_Blocks_Interfaces_RealInput" size="1" description="Standard.Blocks.Interfaces.RealInput"/>
+    <port name="TAir" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="TRad" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="volAir" portType="Fluid_MixingVolumes_MixingVolume" size="1" description="Fluid.MixingVolumes.MixingVolume"/>
+    <port name="volMoiAir" portType="Fluid_MixingVolumes_MixingVolumeMoistAir" size="1" description="Fluid.MixingVolumes.MixingVolumeMoistAir"/>
+    <port name="resWin" portType="Standard_Thermal_HeatTransfer_Components_ThermalResistor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalResistor"/>
+    <port name="convHeatSol" portType="Standard_Thermal_HeatTransfer_Sources_PrescribedHeatFlow" size="1" description="Standard.Thermal.HeatTransfer.Sources.PrescribedHeatFlow"/>
+    <port name="thermSplitterIntGains" portType="BaseClasses_ThermSplitter" size="1" description="BaseClasses.ThermSplitter"/>
+    <port name="thermSplitterSolRad" portType="BaseClasses_ThermSplitter" size="1" description="BaseClasses.ThermSplitter"/>
+    <port name="extWallRC" portType="BaseClasses_ExteriorWall" size="1" description="BaseClasses.ExteriorWall"/>
+    <port name="convExtWall" portType="Standard_Thermal_HeatTransfer_Components_Convection" size="1" description="Standard.Thermal.HeatTransfer.Components.Convection"/>
+    <port name="hConExtWall_const" portType="Standard_Blocks_Sources_Constant" size="1" description="Standard.Blocks.Sources.Constant"/>
+    <port name="hConWin_const" portType="Standard_Blocks_Sources_Constant" size="1" description="Standard.Blocks.Sources.Constant"/>
+    <port name="resExtWallWin" portType="Standard_Thermal_HeatTransfer_Components_ThermalConductor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalConductor"/>
+    <port name="sumSolRad" portType="Standard_Blocks_Math_Sum" size="1" description="Standard.Blocks.Math.Sum"/>
+    <port name="mWat_flow" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="intWallRC" portType="BaseClasses_InteriorWall" size="1" description="BaseClasses.InteriorWall"/>
+    <port name="convIntWall" portType="Standard_Thermal_HeatTransfer_Components_Convection" size="1" description="Standard.Thermal.HeatTransfer.Components.Convection"/>
+    <port name="hConIntWall" portType="Standard_Blocks_Sources_Constant" size="1" description="Standard.Blocks.Sources.Constant"/>
+    <port name="resExtWallIntWall" portType="Standard_Thermal_HeatTransfer_Components_ThermalConductor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalConductor"/>
+    <port name="resIntWallWin" portType="Standard_Thermal_HeatTransfer_Components_ThermalConductor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalConductor"/>
+  </ports>
+  <parameters>
+    <parameter name="energyDynamics" type="Standard_Fluid_Types_Dynamics" default="Standard.Fluid.Types.Dynamics.DynamicFreeInitial" description="Type of energy balance: dynamic (3 initialization options) or steady state"/>
+    <parameter name="massDynamics" type="Standard_Fluid_Types_Dynamics" default="energyDynamics" description="Type of mass balance: dynamic (3 initialization options) or steady state, must be steady state if energyDynamics is steady state"/>
+    <parameter name="p_start" type="Medium_AbsolutePressure" default="Medium.p_default" description="Start value of pressure"/>
+    <parameter name="T_start" type="Medium_Temperature" default="Medium.T_default" description="Start value of temperature"/>
+    <parameter name="quantity" type="Dimensionless" default="Medium.substanceNames) = Medium.X_default" description="Start value of mass fractions m_i/m"/>
+    <parameter name="mSenFac" type="Dimensionless" default="1" description="Factor for scaling the sensible thermal mass of the volume"/>
+    <parameter name="VAir" type="Standard_Units_SI_Volume" default="" description="Air volume of the zone"/>
+    <parameter name="hRad" type="Standard_Units_SI_CoefficientOfHeatTransfer" default="" description="Coefficient of heat transfer for linearized radiation exchange between walls"/>
+    <parameter name="nOrientations" type="Integer" default="" description="Number of orientations"/>
+    <parameter name="nPorts" type="Integer" default="0" description="Number of fluid ports"/>
+    <parameter name="hConWin" type="Standard_Units_SI_CoefficientOfHeatTransfer" default="" description="Convective coefficient of heat transfer of windows (indoor)"/>
+    <parameter name="RWin" type="Standard_Units_SI_ThermalResistance" default="" description="Resistor for windows"/>
+    <parameter name="gWin" type="Standard_Units_SI_TransmissionCoefficient" default="" description="Total energy transmittance of windows"/>
+    <parameter name="ratioWinConRad" type="Dimensionless" default="" description="Ratio for windows between indoor convective and radiative heat emission"/>
+    <parameter name="indoorPortWin" type="Boolean" default="false" description="Additional heat port at indoor surface of windows"/>
+    <parameter name="hConExt" type="Standard_Units_SI_CoefficientOfHeatTransfer" default="" description="Convective coefficient of heat transfer of exterior walls (indoor)"/>
+    <parameter name="nExt" type="Integer" default="" description="Number of RC-elements of exterior walls"/>
+    <parameter name="min" type="Standard_Units_SI_ThermalResistance" default="1e-60" description="Vector of resistances of exterior walls, from inside to outside"/>
+    <parameter name="RExtRem" type="Standard_Units_SI_ThermalResistance" default="" description="Resistance of remaining resistor RExtRem between capacity n and outside"/>
+    <parameter name="indoorPortExtWalls" type="Boolean" default="false" description="Additional heat port at indoor surface of exterior walls"/>
+    <parameter name="use_moisture_balance" type="Boolean" default="false" description="If true, input connector QLat_flow is enabled and room air computes moisture balance"/>
+    <parameter name="use_C_flow" type="Boolean" default="false" description="Set to true to enable input connector for trace substance"/>
+    <parameter name="ATot" type="Standard_Units_SI_Area" default="sum(AArray)" description="Sum of wall surface areas"/>
+    <parameter name="ATotExt" type="Standard_Units_SI_Area" default="sum(AExt)" description="Sum of exterior wall surface areas"/>
+    <parameter name="ATotWin" type="Standard_Units_SI_Area" default="sum(AWin)" description="Sum of window surface areas"/>
+    <parameter name="dimension" type="Integer" default="" description="Number of non-zero wall surface areas"/>
+    <parameter name="AInt" type="Standard_Units_SI_Area" default="" description="Area of interior walls"/>
+    <parameter name="hConInt" type="Standard_Units_SI_CoefficientOfHeatTransfer" default="" description="Convective coefficient of heat transfer of interior walls (indoor)"/>
+    <parameter name="nInt" type="Integer" default="" description="Number of RC-elements of interior walls"/>
+    <parameter name="indoorPortIntWalls" type="Boolean" default="false" description="Additional heat port at indoor surface of interior walls"/>
+  </parameters>
+  <variables>
+  </variables>
+  <equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

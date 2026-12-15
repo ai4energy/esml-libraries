@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "09-control-automation"
+display_name = "Control & Automation Blocks (工业控制功能块与教学闭环库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.control"]
+cross_references = ["00-core"]

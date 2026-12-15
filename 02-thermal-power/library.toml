@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "02-thermal-power"
+display_name = "Thermal Power & Cycles (热力系统与经典循环标准库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.thermal.power", "cn.ai4energy.esml.thermal"]
+cross_references = ["00-core", "03-fluid-network"]

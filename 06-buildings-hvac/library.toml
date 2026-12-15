@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "06-buildings-hvac"
+display_name = "Buildings & HVAC Standard Components (建筑 5R1C 与暖通热泵标准库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.buildings.hvac"]
+cross_references = ["00-core", "03-fluid-network"]

@@ -1,0 +1,32 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "10-multi-energy",
+  "display_name": "Multi-Energy & Microgrid Teaching Models (风光微网与多能互补教学库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 12,
+    "subpackages": [
+      "park",
+      "renewable"
+    ]
+  },
+  "assets": [
+    "10-multi-energy/park/energy-microgrid.esml",
+    "10-multi-energy/park/energysystem.esml",
+    "10-multi-energy/park/heat-flow-division.esml",
+    "10-multi-energy/park/hub-dispatch.esml",
+    "10-multi-energy/park/multi-energy-hub.comp.esml",
+    "10-multi-energy/park/simple-dhn-dispatcher.esml",
+    "10-multi-energy/park/systems-energy.comp.esml",
+    "10-multi-energy/renewable/pv-single-diode-kc200gt.esml",
+    "10-multi-energy/renewable/pvplantsystem.esml",
+    "10-multi-energy/renewable/renewable-open.comp.esml",
+    "10-multi-energy/renewable/renewable.esml",
+    "10-multi-energy/renewable/wind-turbine-pitch-cp.esml"
+  ]
+}

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="LimPID">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        <type name="Tor" unit="1" default="0.0"/><type name="BuildingHVAC_Types_Reset" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Interfaces_RealInput" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Types_Init" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Types_SimpleController" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Time" unit="s" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Real" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Limiter"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Utilities_Math_IntegratorWithReset"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Standard_Blocks_Continuous_Derivative"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Add"><variables><portVariable name="sum" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Add3"><variables><portVariable name="sum" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Math_Gain"><variables><portVariable name="gain" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Sources_Constant"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Sources_RealExpression"><variables><portVariable name="real" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="LimPID" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="addP" side="left" offset="0.08"/>
+      <port name="P" side="left" offset="0.21"/>
+      <port name="D" side="left" offset="0.36"/>
+      <port name="Dzero" side="left" offset="0.50"/>
+      <port name="addI" side="left" offset="0.64"/>
+      <port name="gainPID" side="left" offset="0.79"/>
+      <port name="limiter" side="left" offset="0.92"/>
+      <port name="addD" side="right" offset="0.08"/>
+      <port name="I" side="right" offset="0.21"/>
+      <port name="addPID" side="right" offset="0.36"/>
+      <port name="Izero" side="right" offset="0.50"/>
+      <port name="addSat" side="right" offset="0.64"/>
+      <port name="gainTrack" side="right" offset="0.79"/>
+      <port name="intRes" side="right" offset="0.92"/>
+    </annotation>
+  <ports>
+    <port name="addP" portType="Standard_Blocks_Math_Add" size="1" description="Standard.Blocks.Math.Add"/>
+    <port name="addD" portType="Standard_Blocks_Math_Add" size="1" description="Standard.Blocks.Math.Add"/>
+    <port name="P" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="I" portType="Utilities_Math_IntegratorWithReset" size="1" description="Utilities.Math.IntegratorWithReset"/>
+    <port name="D" portType="Standard_Blocks_Continuous_Derivative" size="1" description="Standard.Blocks.Continuous.Derivative"/>
+    <port name="addPID" portType="Standard_Blocks_Math_Add3" size="1" description="Standard.Blocks.Math.Add3"/>
+    <port name="Dzero" portType="Standard_Blocks_Sources_Constant" size="1" description="Standard.Blocks.Sources.Constant"/>
+    <port name="Izero" portType="Standard_Blocks_Sources_Constant" size="1" description="Standard.Blocks.Sources.Constant"/>
+    <port name="addI" portType="Standard_Blocks_Math_Add3" size="1" description="Standard.Blocks.Math.Add3"/>
+    <port name="addSat" portType="Standard_Blocks_Math_Add" size="1" description="Standard.Blocks.Math.Add"/>
+    <port name="gainPID" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="gainTrack" portType="Standard_Blocks_Math_Gain" size="1" description="Standard.Blocks.Math.Gain"/>
+    <port name="limiter" portType="Limiter" size="1" description="Limiter"/>
+    <port name="intRes" portType="Standard_Blocks_Sources_RealExpression" size="1" description="Standard.Blocks.Sources.RealExpression"/>
+  </ports>
+  <parameters>
+    <parameter name="controllerType" type="Standard_Blocks_Types_SimpleController" default="Standard.Blocks.Types.SimpleController.PI" description="Type of controller"/>
+    <parameter name="k" type="Dimensionless" default="1" description="Gain of controller"/>
+    <parameter name="Ti" type="Standard_Units_SI_Time" default="0.5" description="Time constant of Integrator block"/>
+    <parameter name="Td" type="Standard_Units_SI_Time" default="0.1" description="Time constant of Derivative block"/>
+    <parameter name="yMax" type="Real" default="1" description="Upper limit of output"/>
+    <parameter name="yMin" type="Real" default="0" description="Lower limit of output"/>
+    <parameter name="wp" type="Dimensionless" default="1" description="Set-point weight for Proportional block (0..1)"/>
+    <parameter name="wd" type="Dimensionless" default="0" description="Set-point weight for Derivative block (0..1)"/>
+    <parameter name="Ni" type="Dimensionless" default="0.9" description="Ni*Ti is time constant of anti-windup compensation"/>
+    <parameter name="Nd" type="Dimensionless" default="10" description="The higher Nd, the more ideal the derivative block"/>
+    <parameter name="initType" type="Standard_Blocks_Types_Init" default="Standard.Blocks.Types.Init.InitialState" description="Type of initialization (1: no init, 2: steady state, 3: initial state, 4: initial output)"/>
+    <parameter name="xi_start" type="Real" default="0" description="Initial or guess value value for integrator output (= integrator state)"/>
+    <parameter name="xd_start" type="Real" default="0" description="Initial or guess value for state of derivative block"/>
+    <parameter name="y_start" type="Dimensionless" default="0" description="Initial value of output"/>
+    <parameter name="strict" type="Boolean" default="true" description="= true, if strict limits with noEvent(..)"/>
+    <parameter name="reverseActing" type="Boolean" default="true" description="Set to true for reverse acting, or false for direct acting control action"/>
+    <parameter name="reset" type="BuildingHVAC_Types_Reset" default="BuildingHVAC.Types.Reset.Disabled" description="Type of controller output reset"/>
+    <parameter name="y_reset" type="Dimensionless" default="xi_start" description="Value to which the controller output is reset if the boolean trigger has a rising edge, used if reset == BuildingHVAC.Types.Reset.Parameter"/>
+    <parameter name="with_I" type="Boolean" default="controllerType==Standard.Blocks.Types.SimpleController.PI or
+                             controllerType==Standard.Blocks.Types.SimpleController.PID" description="Boolean flag to enable integral action"/>
+    <parameter name="with_D" type="Boolean" default="controllerType==Standard.Blocks.Types.SimpleController.PD or
+                             controllerType==Standard.Blocks.Types.SimpleController.PID" description="Boolean flag to enable derivative action"/>
+    <parameter name="uMax" type="Real" default="" description="Upper limits of input signals"/>
+    <parameter name="uMin" type="Real" default="-uMax" description="Lower limits of input signals"/>
+    <parameter name="limitsAtInit" type="Boolean" default="true" description="Has no longer an effect and is only kept for backwards compatibility (the implementation uses now the homotopy operator)"/>
+  </parameters>
+  <variables>
+    <variable name="initType" type="Tor" default="" description="Integral term"/>
+    <variable name="y_reset_internal" type="Standard_Blocks_Interfaces_RealInput" default="" description="Internal connector for controller output reset"/>
+    <variable name="y" type="Real" default="" description=""/>
+  </variables>
+  <equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

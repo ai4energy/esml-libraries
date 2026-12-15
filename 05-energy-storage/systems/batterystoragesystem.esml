@@ -1,0 +1,149 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="sys_batteryStorageSystem" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+    <units name="local-units">
+      <unitsDerived>
+        <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+      </unitsDerived>
+    </units>
+    <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="BMS" unit="1" default="0.0"/>
+      <type name="BatteryCell" unit="1" default="0.0"/>
+      <type name="BatteryPack" unit="1" default="0.0"/>
+      <type name="PCS" unit="1" default="0.0"/>
+      <type name="control" unit="1" default="0.0"/>
+      <type name="datadriven" unit="1" default="0.0"/>
+      <type name="estimate" unit="1" default="0.0"/>
+      <type name="optimize" unit="1" default="0.0"/>
+      <type name="sensitivity" unit="1" default="0.0"/>
+      <type name="simulate" unit="1" default="0.0"/>
+      <type name="validate" unit="1" default="0.0"/>
+          <type name="UnitVoltage" unit="V" default="0.0"/>
+      <type name="UnitResistance" unit="Ohm" default="0.0"/>
+      <type name="UnitCurrent" unit="A" default="0.0"/>
+      <type name="UnitTemperature" unit="K" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <modelTypes>
+    <modelType name="BatteryCell">
+      <annotation>
+        <icon src="symbol:power/battery-pack" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="V_oc" type="UnitVoltage" default="3.7"/>
+        <parameter name="R_int" type="UnitResistance" default="0.05"/>
+        <parameter name="i" type="UnitCurrent" default="10.0"/>
+        <parameter name="eta" type="Dimensionless" default="0.85"/>
+      </parameters>
+      <variables>
+        <variable name="V_term" initial="3.7"/>
+        <variable name="P_out" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>V_term = V_oc - i * R_int</equation>
+        <equation>P_out = V_term * i</equation>
+      </equations>
+    </modelType>
+    <modelType name="BatteryPack">
+      <annotation>
+        <icon src="symbol:power/battery-pack" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="N_cells" type="Dimensionless" default="100.0"/>
+        <parameter name="V_pack" type="UnitVoltage" default="400.0"/>
+        <parameter name="R_pack" type="UnitResistance" default="0.5"/>
+        <parameter name="I_pack" type="UnitCurrent" default="100.0"/>
+      </parameters>
+      <variables>
+        <variable name="V_term_pack" initial="400.0"/>
+        <variable name="Q_pack" initial="100.0"/>
+        <variable name="E_pack" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>V_term_pack = V_pack - I_pack * R_pack</equation>
+        <equation>Der(Q_pack) = -I_pack / 3600.0</equation>
+        <equation>E_pack = V_term_pack * Q_pack</equation>
+      </equations>
+    </modelType>
+    <modelType name="BMS">
+      <annotation>
+        <icon src="symbol:power/battery-pack" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="SOC_now" type="Dimensionless" default="0.5"/>
+        <parameter name="T_now" type="UnitTemperature" default="298.15"/>
+        <parameter name="SOC_max" type="Dimensionless" default="0.95"/>
+        <parameter name="SOC_min" type="Dimensionless" default="0.10"/>
+        <parameter name="T_max" type="UnitTemperature" default="333.15"/>
+        <parameter name="I_allow" type="UnitCurrent" default="200.0"/>
+      </parameters>
+      <variables>
+        <variable name="fault_flag" initial="0.0"/>
+        <variable name="P_chg_allowed" initial="0.0"/>
+        <variable name="P_disch_allowed" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>fault_flag = max(SOC_now - SOC_max, SOC_min - SOC_now, T_now - T_max)</equation>
+        <equation>P_chg_allowed = (1.0 - fault_flag / max(fault_flag, 1.0)) * I_allow * 400.0 / 1000.0</equation>
+        <equation>P_disch_allowed = P_chg_allowed</equation>
+      </equations>
+    </modelType>
+    <modelType name="PCS">
+      <annotation>
+        <icon src="symbol:power/vsc-converter" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="P_DC" default="1000.0"/>
+        <parameter name="eta_pcs" type="Dimensionless" default="0.97"/>
+      </parameters>
+      <variables>
+        <variable name="P_AC" initial="0.0"/>
+        <variable name="P_loss" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>P_loss = P_DC * (1.0 - eta_pcs)</equation>
+        <equation>P_AC = P_DC * eta_pcs</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+  <systems>
+    <system name="BatteryStorageSystem">
+      <instances>
+        <instance name="c1_1" type="BatteryCell"/>
+        <instance name="c2_2" type="BatteryPack"/>
+        <instance name="c3_3" type="BMS"/>
+        <instance name="c4_4" type="PCS"/>
+      </instances>
+      <schedule>
+        <sequence>
+          <continueFor/>
+        </sequence>
+      </schedule>
+    </system>
+  </systems>
+  <!-- 七类计算统一调度（Sim / Est / SA / Opt / Ctrl / DD / Val）-->
+  <computeTasks>
+    <task name="batt_sim" kind="simulate">
+      <tspan from="0" to="600"/>
+    </task>
+    <task name="batt_est" kind="estimation">
+      <output><var name="c1_1.V_term"/></output>
+    </task>
+    <task name="batt_sa" kind="sensitivity"/>
+    <task name="batt_opt" kind="optimize"/>
+    <task name="batt_ctrl" kind="control">
+      <output><var name="c2_2.V_term_pack"/></output>
+    </task>
+    <task name="batt_dd" kind="surrogate"/>
+    <task name="batt_val" kind="validation">
+      <output><var name="c4_4.P_AC"/></output>
+    </task>
+  </computeTasks>
+</esml>

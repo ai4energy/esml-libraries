@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Nonlinear Thermal Heat Transfer foundation library (pure SI):
+     ConvectiveExchange (Newton's law of cooling) + BodyRadiation (Stefan-Boltzmann T^4) + ThermalBody. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsThermalRadConv" version="0.1" coordinate="cn.ai4energy.esml.components:thermal-radiation-convection:0.1">
+  <metadata>
+    <description>纯 SI 非线性传热基础组件库：对流换热（牛顿冷却定律）、灰体辐射换热（Stefan-Boltzmann T^4 定律）与集总热容体。</description>
+  </metadata>
+
+  <variableTypes name="radconv-types">
+    <type name="UnitTemperature" unit="K" default="300.0"/>
+    <type name="UnitHeatFlow" unit="W" default="0.0"/>
+    <type name="UnitArea" unit="m^2" default="1.0"/>
+    <type name="UnitHTC" unit="W/(m^2*K)" default="15.0"/>
+    <type name="UnitStefanBoltzmann" unit="W/(m^2*K^4)" default="5.670374419e-8"/>
+    <type name="UnitHeatCapacity" unit="J/K" default="5000.0"/>
+    <type name="Dimensionless" unit="1" default="0.85"/>
+  </variableTypes>
+
+  <portTypes name="radconv-ports">
+    <portType name="HeatPort" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="UnitTemperature"/>
+        <portVariable name="Q_flow" portRole="flow" type="UnitHeatFlow"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="radconv">
+    <modelType name="ConvectiveExchange" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/convection" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="port_a" side="left" offset="0.5"/>
+        <port name="port_b" side="right" offset="0.5"/>
+      </annotation>
+      <description>牛顿对流换热元件：Q_flow = h * A * (port_a.T - port_b.T)。</description>
+      <parameters>
+        <parameter name="h" type="UnitHTC" default="20.0"/>
+        <parameter name="A" type="UnitArea" default="1.0"/>
+      </parameters>
+      <ports>
+        <port name="port_a" portType="HeatPort"/>
+        <port name="port_b" portType="HeatPort"/>
+      </ports>
+      <variables>
+        <variable name="Q_flow" type="UnitHeatFlow" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Q_flow = h * A * (port_a.T - port_b.T)</equation>
+        <equation>port_a.Q_flow = Q_flow</equation>
+        <equation>port_b.Q_flow = -Q_flow</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="BodyRadiation" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/radiation" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="port_a" side="left" offset="0.5"/>
+        <port name="port_b" side="right" offset="0.5"/>
+      </annotation>
+      <description>灰体表面辐射换热（Stefan-Boltzmann 定律）：Q_flow = sigma * eps * F_view * A * (port_a.T^4 - port_b.T^4)。</description>
+      <parameters>
+        <parameter name="sigma" type="UnitStefanBoltzmann" default="5.670374419e-8"/>
+        <parameter name="eps" type="Dimensionless" default="0.85"/>
+        <parameter name="F_view" type="Dimensionless" default="1.0"/>
+        <parameter name="A" type="UnitArea" default="1.0"/>
+      </parameters>
+      <ports>
+        <port name="port_a" portType="HeatPort"/>
+        <port name="port_b" portType="HeatPort"/>
+      </ports>
+      <variables>
+        <variable name="Q_flow" type="UnitHeatFlow" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Q_flow = sigma * eps * F_view * A * (port_a.T ^ 4.0 - port_b.T ^ 4.0)</equation>
+        <equation>port_a.Q_flow = Q_flow</equation>
+        <equation>port_b.Q_flow = -Q_flow</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="ThermalBody" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/body" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="port" side="right" offset="0.5"/>
+      </annotation>
+      <description>集总热容体：C * Der(T) = port.Q_flow。</description>
+      <parameters>
+        <parameter name="C" type="UnitHeatCapacity" default="5000.0"/>
+      </parameters>
+      <ports>
+        <port name="port" portType="HeatPort"/>
+      </ports>
+      <variables>
+        <variable name="T" type="UnitTemperature" role="state" initial="400.0"/>
+      </variables>
+      <equations>
+        <equation>port.T = T</equation>
+        <equation>C * Der(T) = port.Q_flow</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="FixedAmbientTemp" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/fixed-temperature" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="port" side="left" offset="0.5"/>
+      </annotation>
+      <description>恒温环境热汇边界：port.T = T_amb。</description>
+      <parameters>
+        <parameter name="T_amb" type="UnitTemperature" default="300.0"/>
+      </parameters>
+      <ports>
+        <port name="port" portType="HeatPort"/>
+      </ports>
+      <equations>
+        <equation>port.T = T_amb</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="FixedHeatSource" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/fixed-heat-flow" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="port" side="right" offset="0.5"/>
+      </annotation>
+      <description>恒定热流源：port.Q_flow = -Q_in（向外部热端口注入热量 Q_in）。</description>
+      <parameters>
+        <parameter name="Q_in" type="UnitHeatFlow" default="5000.0"/>
+      </parameters>
+      <ports>
+        <port name="port" portType="HeatPort"/>
+      </ports>
+      <equations>
+        <equation>port.Q_flow = -Q_in</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="radconv-demo">
+    <system name="Demo" type="thermal" description="对流+Stefan-Boltzmann辐射并联稳态热平衡验证系统">
+      <instances>
+        <instance name="heater" type="FixedHeatSource"/>
+        <instance name="body" type="ThermalBody"/>
+        <instance name="conv" type="ConvectiveExchange"/>
+        <instance name="rad" type="BodyRadiation"/>
+        <instance name="amb" type="FixedAmbientTemp"/>
+      </instances>
+      <connections>
+        <connection from="heater.port" to="body.port"/>
+        <connection from="body.port" to="conv.port_a"/>
+        <connection from="body.port" to="rad.port_a"/>
+        <connection from="conv.port_b" to="amb.port"/>
+        <connection from="rad.port_b" to="amb.port"/>
+      </connections>
+      <schedule><sequence><continueFor time="600.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

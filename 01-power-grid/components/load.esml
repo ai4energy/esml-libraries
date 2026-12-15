@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Electrical/PowerFlow (Load: PQ 恒功率负荷)
+  Canonical form (post engine #329198e7c): single port pin1.
+
+  Equations (single-port dot notation):
+    I = conj(S / pin1.v)
+    P_meas = real(pin1.v * conj(I))
+    Q_meas = imag(pin1.v * conj(I))
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Load" version="1.0.0">
+    <variableTypes>
+    <typesGeneric>
+        <type name="current" unit="A" default="0.0"/>
+        <type name="power" unit="W" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="ElecPin" connectorFamily="electrical">
+      <variables>
+        <portVariable name="v" portRole="potential" type="voltage"/>
+        <portVariable name="i" portRole="flow" type="current"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes>
+    <modelType name="Load">
+      <annotation>
+        <icon src="symbol:power/pq-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="pin1" side="left" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="pin1" portType="ElecPin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="P" type="power" default="0.0" description="有功功率 [W]（正 = 发电，负荷取负）"/>
+        <parameter name="Q" type="power" default="0.0" description="无功功率 [var]（正 = 感性，容性取负）"/>
+        <parameter name="V_base" type="voltage" default="110000" description="基准电压（用于标幺化）"/>
+      </parameters>
+      <variables>
+        <variable name="S" type="complex" role="algebraic" description="复功率 S = P + jQ [VA]"/>
+        <variable name="I" type="complex" role="algebraic" description="流入负荷的电流 [A]"/>
+        <variable name="P_meas" type="real" role="algebraic" description="实测有功 [W]（来自 v · conj(i)）"/>
+        <variable name="Q_meas" type="real" role="algebraic" description="实测无功 [var]"/>
+      </variables>
+      <equations>
+        <equation>S = complex(P, Q)</equation>
+        <equation>I = conj(S / pin1.v)</equation>
+        <equation>P_meas = real(pin1.v * conj(I))</equation>
+        <equation>Q_meas = imag(pin1.v * conj(I))</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

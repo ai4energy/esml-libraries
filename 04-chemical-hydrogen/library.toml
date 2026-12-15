@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "04-chemical-hydrogen"
+display_name = "Chemical Reactors & Hydrogen Basics (基础化工反应器与电解制氢库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.chemical.hydrogen"]
+cross_references = ["00-core", "03-fluid-network"]

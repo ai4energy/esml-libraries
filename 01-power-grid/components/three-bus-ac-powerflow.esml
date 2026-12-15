@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI 3-Bus AC Nonlinear Power Flow (Slack + PV + PQ) with exact polar branch equations. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ThreeBusAcPowerflow" version="0.1" coordinate="cn.ai4energy.esml.power.grid:three-bus-ac-powerflow:0.1">
+  <metadata>
+    <description>纯 SI 三节点交流非线性潮流标准模型（平衡节点 + PV 发电机节点 + PQ 负荷节点，极坐标精确支路功率方程）。</description>
+  </metadata>
+
+  <variableTypes name="pf3-types">
+    <type name="UnitPower" unit="W" default="1.0e8"/>
+    <type name="UnitVoltage" unit="V" default="2.2e5"/>
+    <type name="UnitAngle" unit="rad" default="0.0"/>
+    <type name="UnitConductance" unit="S" default="0.002"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="pf3-models">
+    <modelType name="ThreeBusACPowerFlow" discipline="electrical">
+      <annotation>
+        <icon src="symbol:electrical/sine-voltage" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>三节点 220 kV 环形输电网交流潮流模型：以标幺归一化电压与极坐标支路方程精确求解节点电压、相角与全网网损。</description>
+      <parameters>
+        <parameter name="sBase" type="UnitPower" default="1.0e8"/>
+        <parameter name="v1" type="Dimensionless" default="1.05"/>
+        <parameter name="v2" type="Dimensionless" default="1.02"/>
+        <parameter name="pGen2" type="Dimensionless" default="0.80"/>
+        <parameter name="pLoad3" type="Dimensionless" default="1.40"/>
+        <parameter name="qLoad3" type="Dimensionless" default="0.50"/>
+        <parameter name="g12" type="Dimensionless" default="2.0"/>
+        <parameter name="b12" type="Dimensionless" default="-10.0"/>
+        <parameter name="g13" type="Dimensionless" default="1.5"/>
+        <parameter name="b13" type="Dimensionless" default="-8.0"/>
+        <parameter name="g23" type="Dimensionless" default="1.8"/>
+        <parameter name="b23" type="Dimensionless" default="-9.0"/>
+      </parameters>
+      <variables>
+        <variable name="theta2" type="UnitAngle" initial="-0.02"/>
+        <variable name="theta3" type="UnitAngle" initial="-0.10"/>
+        <variable name="v3" type="Dimensionless" initial="0.98"/>
+        <variable name="p12" type="Dimensionless" initial="0.20"/>
+        <variable name="p21" type="Dimensionless" initial="-0.19"/>
+        <variable name="p13" type="Dimensionless" initial="0.70"/>
+        <variable name="p31" type="Dimensionless" initial="-0.68"/>
+        <variable name="p23" type="Dimensionless" initial="0.95"/>
+        <variable name="p32" type="Dimensionless" initial="-0.92"/>
+        <variable name="q31" type="Dimensionless" initial="-0.25"/>
+        <variable name="q32" type="Dimensionless" initial="-0.25"/>
+        <variable name="pSlackW" type="UnitPower" initial="6.5e7"/>
+        <variable name="pLossW" type="UnitPower" initial="3.0e6"/>
+      </variables>
+      <equations>
+        <equation>p12 = v1 * v1 * g12 - v1 * v2 * (g12 * cos(-theta2) + b12 * sin(-theta2))</equation>
+        <equation>p21 = v2 * v2 * g12 - v2 * v1 * (g12 * cos(theta2) + b12 * sin(theta2))</equation>
+        <equation>p13 = v1 * v1 * g13 - v1 * v3 * (g13 * cos(-theta3) + b13 * sin(-theta3))</equation>
+        <equation>p31 = v3 * v3 * g13 - v3 * v1 * (g13 * cos(theta3) + b13 * sin(theta3))</equation>
+        <equation>p23 = v2 * v2 * g23 - v2 * v3 * (g23 * cos(theta2 - theta3) + b23 * sin(theta2 - theta3))</equation>
+        <equation>p32 = v3 * v3 * g23 - v3 * v2 * (g23 * cos(theta3 - theta2) + b23 * sin(theta3 - theta2))</equation>
+        <equation>q31 = -v3 * v3 * b13 - v3 * v1 * (g13 * sin(theta3) - b13 * cos(theta3))</equation>
+        <equation>q32 = -v3 * v3 * b23 - v3 * v2 * (g23 * sin(theta3 - theta2) - b23 * cos(theta3 - theta2))</equation>
+        <equation>p21 + p23 = pGen2</equation>
+        <equation>p31 + p32 = -pLoad3</equation>
+        <equation>q31 + q32 = -qLoad3</equation>
+        <equation>pSlackW = (p12 + p13) * sBase</equation>
+        <equation>pLossW = (p12 + p21 + p13 + p31 + p23 + p32) * sBase</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="pf3-demo">
+    <system name="Demo" type="electrical" description="三节点 220 kV 交流潮流（100 MVA 基准，140 MW 负荷）验证系统">
+      <instances>
+        <instance name="grid" type="ThreeBusACPowerFlow"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

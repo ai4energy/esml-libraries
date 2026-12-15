@@ -1,0 +1,68 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 011 / Modeling and Simulation of Thermal Power Plants with ThermoSysPro (El Hefni & Bouskela, 2019)
+  Model: Reheat steam Rankine cycle HP/LP turbine gross work, feedwater pump load, boiler+reheater heat & net cycle efficiency.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="RankineReheatSteamCycle" version="1.0.0">
+  <units name="rankine-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="J/kg" base="m^2/s^2" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="rankine-types">
+    <type name="MassFlow" unit="kg/s" default="120.0"/>
+    <type name="SpecificEnthalpy" unit="J/kg" default="1.0e6"/>
+    <type name="Power" unit="W" default="1.0e8"/>
+    <type name="Dimensionless" unit="1" default="0.5"/>
+  </variableTypes>
+
+  <modelTypes name="rankine-models">
+    <modelType name="RankineReheatSteamCycle" discipline="thermal-power" description="Reheat steam Rankine cycle turbine work, feedpump load, net power &amp; plant thermal efficiency.">
+      <annotation>
+        <icon src="symbol:rotational/steam-turbine" w="100" h="60"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="mSteam" type="MassFlow" default="120.0" description="Main live steam mass flow rate (kg/s)"/>
+        <parameter name="dhHpTurb" type="SpecificEnthalpy" default="5.2e5" description="HP turbine enthalpy drop (J/kg)"/>
+        <parameter name="dhLpTurb" type="SpecificEnthalpy" default="9.4e5" description="IP/LP turbine enthalpy drop (J/kg)"/>
+        <parameter name="dhBoiler" type="SpecificEnthalpy" default="2.45e6" description="Primary boiler enthalpy rise (J/kg)"/>
+        <parameter name="dhReheat" type="SpecificEnthalpy" default="4.6e5" description="Reheater enthalpy rise (J/kg)"/>
+        <parameter name="wPumpSpec" type="SpecificEnthalpy" default="2.2e4" description="Feedwater pump specific enthalpy rise (J/kg)"/>
+        <parameter name="wRef" type="Power" default="1.0e8" description="Plant power normalization scale (W)"/>
+      </parameters>
+      <variables>
+        <variable name="wTurbGross" type="Power" role="algebraic" initial="1.752e8" description="Gross turbine shaft power (W)"/>
+        <variable name="wPump" type="Power" role="algebraic" initial="2.64e6" description="Feedwater pump parasitic load (W)"/>
+        <variable name="pNetCycle" type="Power" role="algebraic" initial="1.7256e8" description="Net Rankine cycle power output (W)"/>
+        <variable name="qHeatIn" type="Power" role="algebraic" initial="3.492e8" description="Total boiler plus reheater heat input (W)"/>
+        <variable name="etaNetCycle" type="Dimensionless" role="algebraic" initial="0.494158" description="Net cycle first-law thermal efficiency"/>
+        <variable name="heatRateInvEta" type="Dimensionless" role="algebraic" initial="2.023644" description="Dimensionless reciprocal efficiency (heat per net work)"/>
+      </variables>
+      <equations>
+        <equation>(wTurbGross - mSteam * (dhHpTurb + dhLpTurb)) / wRef = 0.0</equation>
+        <equation>(wPump - mSteam * wPumpSpec) / 1.0e6 = 0.0</equation>
+        <equation>(pNetCycle - (wTurbGross - wPump)) / wRef = 0.0</equation>
+        <equation>(qHeatIn - mSteam * (dhBoiler + dhReheat)) / wRef = 0.0</equation>
+        <equation>etaNetCycle = pNetCycle / qHeatIn</equation>
+        <equation>heatRateInvEta = 1.0 / etaNetCycle</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="ReheatSteamPowerBlock">
+      <instances>
+        <instance name="cycle" type="RankineReheatSteamCycle"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

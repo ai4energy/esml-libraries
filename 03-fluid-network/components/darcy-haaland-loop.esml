@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI Darcy-Weisbach Parallel Pipe Loop with Haaland Explicit Colebrook-White Friction Factor. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="DarcyHaalandLoop" version="0.1" coordinate="cn.ai4energy.esml.fluid.network:darcy-haaland-loop:0.1">
+  <metadata>
+    <description>纯 SI 达西-魏斯巴赫并联双支路管网模型（Haaland 显式 Colebrook-White 摩阻系数关联式）。</description>
+  </metadata>
+
+  <variableTypes name="dw-haaland-types">
+    <type name="UnitPressure" unit="Pa" default="1.0e5"/>
+    <type name="UnitLength" unit="m" default="100.0"/>
+    <type name="UnitArea" unit="m^2" default="0.0314"/>
+    <type name="UnitVelocity" unit="m/s" default="1.5"/>
+    <type name="UnitVolFlow" unit="m^3/s" default="0.05"/>
+    <type name="UnitDensity" unit="kg/m^3" default="998.0"/>
+    <type name="UnitViscosity" unit="Pa*s" default="1.002e-3"/>
+    <type name="Dimensionless" unit="1" default="0.02"/>
+  </variableTypes>
+
+  <modelTypes name="dw-haaland-models">
+    <modelType name="DarcyHaalandParallelLoop" discipline="fluid">
+      <annotation>
+        <icon src="symbol:thermal/conductor" w="100" h="60" equipmentClass="pipe"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>并联双管支路水力分配模型：联立 Haaland 显式摩阻公式、雷诺数与达西-魏斯巴赫压降守恒方程。</description>
+      <parameters>
+        <parameter name="qTotal" type="UnitVolFlow" default="0.08"/>
+        <parameter name="rho" type="UnitDensity" default="998.0"/>
+        <parameter name="mu" type="UnitViscosity" default="1.002e-3"/>
+        <parameter name="len1" type="UnitLength" default="400.0"/>
+        <parameter name="diam1" type="UnitLength" default="0.20"/>
+        <parameter name="eps1" type="UnitLength" default="4.5e-5"/>
+        <parameter name="len2" type="UnitLength" default="600.0"/>
+        <parameter name="diam2" type="UnitLength" default="0.15"/>
+        <parameter name="eps2" type="UnitLength" default="4.5e-5"/>
+      </parameters>
+      <variables>
+        <variable name="area1" type="UnitArea" initial="0.0314"/>
+        <variable name="area2" type="UnitArea" initial="0.0177"/>
+        <variable name="q1" type="UnitVolFlow" initial="0.055"/>
+        <variable name="q2" type="UnitVolFlow" initial="0.025"/>
+        <variable name="v1" type="UnitVelocity" initial="1.75"/>
+        <variable name="v2" type="UnitVelocity" initial="1.41"/>
+        <variable name="re1" type="Dimensionless" initial="3.5e5"/>
+        <variable name="re2" type="Dimensionless" initial="2.1e5"/>
+        <variable name="invSqrtF1" type="Dimensionless" initial="7.5"/>
+        <variable name="invSqrtF2" type="Dimensionless" initial="7.2"/>
+        <variable name="f1" type="Dimensionless" initial="0.018"/>
+        <variable name="f2" type="Dimensionless" initial="0.019"/>
+        <variable name="dpLoop" type="UnitPressure" initial="5.0e4"/>
+      </variables>
+      <equations>
+        <equation>area1 = 0.7853981633974483 * diam1 * diam1</equation>
+        <equation>area2 = 0.7853981633974483 * diam2 * diam2</equation>
+        <equation>q1 + q2 = qTotal</equation>
+        <equation>v1 = q1 / area1</equation>
+        <equation>v2 = q2 / area2</equation>
+        <equation>re1 = rho * v1 * diam1 / mu</equation>
+        <equation>re2 = rho * v2 * diam2 / mu</equation>
+        <equation>invSqrtF1 = -1.8 * ln((eps1 / (3.7 * diam1)) ^ 1.11 + 6.9 / re1) / 2.302585092994046</equation>
+        <equation>invSqrtF2 = -1.8 * ln((eps2 / (3.7 * diam2)) ^ 1.11 + 6.9 / re2) / 2.302585092994046</equation>
+        <equation>f1 = 1.0 / (invSqrtF1 * invSqrtF1)</equation>
+        <equation>f2 = 1.0 / (invSqrtF2 * invSqrtF2)</equation>
+        <equation>dpLoop = f1 * (len1 / diam1) * 0.5 * rho * v1 * v1</equation>
+        <equation>dpLoop = f2 * (len2 / diam2) * 0.5 * rho * v2 * v2</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="dw-haaland-demo">
+    <system name="Demo" type="fluid" description="Haaland 显式摩阻并联双支路管网稳态水力分配验证系统">
+      <instances>
+        <instance name="loop" type="DarcyHaalandParallelLoop"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

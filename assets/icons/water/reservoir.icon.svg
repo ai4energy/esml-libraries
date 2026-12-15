@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (water/reservoir.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 100" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="water-reservoir-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="water-reservoir-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="water-reservoir-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="water-reservoir-motor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.28" stop-color="#0f766e"/>
+      <stop offset="0.82" stop-color="#115e59"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="water-reservoir-liq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#0284c7" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#0369a1" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="water-reservoir-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.35" stop-color="#ea580c"/>
+      <stop offset="0.85" stop-color="#9a3412"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="water-reservoir-flame" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.48" stop-color="#f97316"/>
+      <stop offset="0.88" stop-color="#dc2626"/>
+      <stop offset="1" stop-color="#7f1d1d" stop-opacity="0.9"/>
+    </radialGradient>
+    <linearGradient id="water-reservoir-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="0.5" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect x="47.5" y="46.6" width="10.0" height="6.8" fill="url(#water-reservoir-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="56.6" y="44.2" width="2.8" height="11.6" rx="0.7" fill="url(#water-reservoir-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="58.0" cy="46.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="58.0" cy="53.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="5" y="84" width="48" height="6" rx="1.2" fill="url(#water-reservoir-cast)" stroke="#1e293b" stroke-width="1.1"/>
+  <path d="M 9 20 L 13 20 L 13 80 L 45 80 L 45 20 L 49 20 L 49 84 L 9 84 Z" fill="url(#water-reservoir-cyl-v)" stroke="#334155" stroke-width="1.2"/>
+  <rect x="13.5" y="38" width="31" height="41.5" fill="url(#water-reservoir-liq)"/>
+  <path d="M 13.5 38 Q 21 35.8 29 38 T 44.5 38" fill="none" stroke="#e0f2fe" stroke-width="1.5"/>
+  <line x1="16" y1="45" x2="36" y2="45" stroke="#bae6fd" stroke-width="0.9" opacity="0.65"/>
+  <line x1="20" y1="53" x2="40" y2="53" stroke="#bae6fd" stroke-width="0.9" opacity="0.45"/>
+  <rect x="15" y="25" width="3.2" height="50" fill="#f8fafc" stroke="#475569" stroke-width="0.7"/>
+  <path d="M 15 32 H 18.2 M 15 40 H 18.2 M 15 48 H 18.2 M 15 56 H 18.2 M 15 64 H 18.2 M 15 72 H 18.2" stroke="#334155" stroke-width="0.8"/>
+  <rect x="42.5" y="45" width="2.5" height="10" fill="#1e293b" opacity="0.7"/>
+</svg>

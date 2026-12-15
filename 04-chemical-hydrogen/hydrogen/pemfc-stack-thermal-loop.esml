@@ -1,0 +1,104 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 003 / 质子交换膜燃料电池电堆热管理建模与动态温度控制策略优化研究.pdf (XJTU Ch. 2, Eqs. 2-4, 2-15..2-25) & 质子交换膜燃料电池.pptx
+  Model: Coupled PEMFC electrochemistry (Nernst + Tafel + Ohmic) & liquid-coolant radiator thermal balance.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PemfcStackThermalLoop" version="1.0.0">
+  <units name="pemfcth-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+      <unit name="A" base="A" scale="1" offset="0"/>
+      <unit name="mol" base="mol" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="V" base="kg*m^2/(s^3*A)" scale="1" offset="0"/>
+      <unit name="V/K" base="kg*m^2/(s^3*A*K)" scale="1" offset="0"/>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="W/K" base="kg*m^2/(s^3*K)" scale="1" offset="0"/>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="J/(kg*K)" base="m^2/(s^2*K)" scale="1" offset="0"/>
+      <unit name="J/(mol*K)" base="kg*m^2/(s^2*mol*K)" scale="1" offset="0"/>
+      <unit name="J/mol" base="kg*m^2/(s^2*mol)" scale="1" offset="0"/>
+      <unit name="C/mol" base="A*s/mol" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="pemfcth-types">
+    <type name="Temperature" unit="K" default="348.15"/>
+    <type name="Voltage" unit="V" default="1.2"/>
+    <type name="VoltageTempCoeff" unit="V/K" default="0.00085"/>
+    <type name="Current" unit="A" default="380.0"/>
+    <type name="Resistance" unit="Ohm" default="0.00055"/>
+    <type name="Power" unit="W" default="80000.0"/>
+    <type name="Conductance" unit="W/K" default="2600.0"/>
+    <type name="MassFlow" unit="kg/s" default="1.2"/>
+    <type name="SpecificHeat" unit="J/(kg*K)" default="4180.0"/>
+    <type name="MolarGasConst" unit="J/(mol*K)" default="8.314"/>
+    <type name="MolarEnthalpy" unit="J/mol" default="285800.0"/>
+    <type name="FaradayConst" unit="C/mol" default="96485.0"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="pemfcth-models">
+    <modelType name="PemfcElectroThermalLoop" discipline="hydrogen" description="PEMFC stack electrochemistry + deionized-water coolant + radiator fan thermal balance.">
+      <annotation>
+        <icon src="symbol:electrochem/fuel-cell-stack" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="nCells" type="Dimensionless" default="300.0" description="Number of series cells"/>
+        <parameter name="iStack" type="Current" default="380.0" description="Stack operating current (A)"/>
+        <parameter name="tAmb" type="Temperature" default="298.15" description="Ambient air temperature (K)"/>
+        <parameter name="tRef" type="Temperature" default="298.15" description="Standard Nernst reference temp (K)"/>
+        <parameter name="e0Rev" type="Voltage" default="1.229" description="Standard reversible cell potential (V)"/>
+        <parameter name="kEnt" type="VoltageTempCoeff" default="0.00085" description="Entropy voltage temp slope (V/K)"/>
+        <parameter name="rGas" type="MolarGasConst" default="8.314" description="Universal gas constant (J/(mol*K))"/>
+        <parameter name="faraday" type="FaradayConst" default="96485.0" description="Faraday constant (C/mol)"/>
+        <parameter name="pH2Atm" type="Dimensionless" default="2.5" description="Anode hydrogen partial pressure ratio (atm)"/>
+        <parameter name="pO2Atm" type="Dimensionless" default="0.52" description="Cathode oxygen partial pressure ratio (atm)"/>
+        <parameter name="vAct0" type="Voltage" default="0.20" description="Activation threshold offset (V)"/>
+        <parameter name="tafelSlope" type="Voltage" default="0.032" description="Cathode Tafel slope coefficient (V)"/>
+        <parameter name="i0Ref" type="Current" default="1.0" description="Exchange current normalization (A)"/>
+        <parameter name="rOhm" type="Resistance" default="0.00055" description="Cell internal ohmic resistance (Ohm)"/>
+        <parameter name="dhRxn" type="MolarEnthalpy" default="285800.0" description="H2+0.5O2 liquid-water HHV reaction enthalpy (J/mol)"/>
+        <parameter name="mCw" type="MassFlow" default="1.2" description="Coolant water mass flow (kg/s)"/>
+        <parameter name="cpCw" type="SpecificHeat" default="4180.0" description="Coolant specific heat (J/(kg*K))"/>
+        <parameter name="uaRad" type="Conductance" default="2600.0" description="Radiator fan overall conductance UA (W/K)"/>
+        <parameter name="uaAmb" type="Conductance" default="80.0" description="Gas + casing ambient heat loss conductance (W/K)"/>
+        <parameter name="pRef" type="Power" default="100000.0" description="Reference power scale for conditioning (W)"/>
+      </parameters>
+      <variables>
+        <variable name="tStack" type="Temperature" role="algebraic" initial="345.0" description="Steady operating stack &amp; coolant outlet temp (K)"/>
+        <variable name="tCwIn" type="Temperature" role="algebraic" initial="325.0" description="Coolant stack inlet temperature (K)"/>
+        <variable name="eNernst" type="Voltage" role="algebraic" initial="1.20" description="Reversible Nernst OCV (V)"/>
+        <variable name="vCell" type="Voltage" role="algebraic" initial="0.60" description="Loaded single-cell voltage (V)"/>
+        <variable name="pElec" type="Power" role="algebraic" initial="69000.0" description="Net DC stack electric power (W)"/>
+        <variable name="qRea" type="Power" role="algebraic" initial="169000.0" description="Total reaction chemical enthalpy rate (W)"/>
+        <variable name="qCw" type="Power" role="algebraic" initial="96000.0" description="Heat rejected via liquid coolant loop (W)"/>
+        <variable name="etaStack" type="Dimensionless" role="algebraic" initial="0.41" description="Stack HHV electrical efficiency"/>
+      </variables>
+      <equations>
+        <equation>eNernst = e0Rev - kEnt * (tStack - tRef) + (rGas * tStack / (2.0 * faraday)) * ln(pH2Atm * (pO2Atm ^ 0.5))</equation>
+        <equation>vCell = eNernst - (vAct0 + tafelSlope * ln(iStack / i0Ref)) - iStack * rOhm</equation>
+        <equation>(pElec - nCells * vCell * iStack) / pRef = 0.0</equation>
+        <equation>(qRea - nCells * (iStack / (2.0 * faraday)) * dhRxn) / pRef = 0.0</equation>
+        <equation>(qCw - mCw * cpCw * (tStack - tCwIn)) / pRef = 0.0</equation>
+        <equation>(qCw - uaRad * (0.5 * (tStack + tCwIn) - tAmb)) / pRef = 0.0</equation>
+        <equation>(qRea - pElec - qCw - uaAmb * (tStack - tAmb)) / pRef = 0.0</equation>
+        <equation>etaStack = pElec / qRea</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="LiquidCooledStack80kW">
+      <instances>
+        <instance name="pemfc" type="PemfcElectroThermalLoop"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

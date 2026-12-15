@@ -1,0 +1,73 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Retired D4-placeholder-else debt -> Canonical simple static surface condenser (water-steam).
+  Coordinate: cn.ai4energy.esml.thermal.watersteam:heat-exchanger-simple-static-condenser:0.1
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SimpleStaticCondenser" version="0.1">
+  <units name="static-condenser-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="J/kg" base="m^2/s^2" scale="1" offset="0"/>
+      <unit name="J/(kg*K)" base="m^2/(s^2*K)" scale="1" offset="0"/>
+      <unit name="W/K" base="kg*m^2/(s^3*K)" scale="1" offset="0"/>
+      <unit name="Pa" base="kg/(m*s^2)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="SimpleStaticCondenser-types">
+    <type name="MassFlow" unit="kg/s" default="10.0"/>
+    <type name="Enthalpy" unit="J/kg" default="2.5e5"/>
+    <type name="SpecificHeat" unit="J/(kg*K)" default="4186.0"/>
+    <type name="Temperature" unit="K" default="350.0"/>
+    <type name="ThermalUA" unit="W/K" default="1.0e4"/>
+    <type name="Pressure" unit="Pa" default="1.0e5"/>
+    <type name="Power" unit="W" default="1.0e5"/>
+  </variableTypes>
+
+  <modelTypes name="SimpleStaticCondenser-models">
+    <modelType name="SimpleStaticCondenser" discipline="energy.transient" description="Steady-state steam surface condenser balancing steam latent heat rejection with cooling water enthalpy rise.">
+      <annotation>
+        <icon src="symbol:thermal/condenser" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="mSteam" type="MassFlow" default="28.0" description="Condensing steam mass flow rate (kg/s)"/>
+        <parameter name="hSteamIn" type="Enthalpy" default="2.36e6" description="Inlet exhaust steam specific enthalpy (J/kg)"/>
+        <parameter name="hCondOut" type="Enthalpy" default="1.55e5" description="Subcooled condensate specific enthalpy (J/kg)"/>
+        <parameter name="mCw" type="MassFlow" default="1600.0" description="Cooling water mass flow rate (kg/s)"/>
+        <parameter name="cpCw" type="SpecificHeat" default="4182.0" description="Cooling water specific heat (J/(kg*K))"/>
+        <parameter name="tCwIn" type="Temperature" default="294.0" description="Cooling water inlet temperature (K)"/>
+        <parameter name="uaCond" type="ThermalUA" default="5.5e6" description="Condenser heat transfer conductance (W/K)"/>
+        <parameter name="pCwIn" type="Pressure" default="2.6e5" description="Cooling water inlet pressure (Pa)"/>
+        <parameter name="dpCwNom" type="Pressure" default="3.8e4" description="Tube-side cooling water pressure drop (Pa)"/>
+      </parameters>
+      <variables>
+        <variable name="qCond" type="Power" role="algebraic" initial="6.17e7" description="Rejected condensing thermal duty (W)"/>
+        <variable name="tCwOut" type="Temperature" role="algebraic" initial="303.2" description="Cooling water outlet temperature (K)"/>
+        <variable name="tSat" type="Temperature" role="algebraic" initial="310.0" description="Implied shell saturation temperature (K)"/>
+        <variable name="pCwOut" type="Pressure" role="algebraic" initial="2.22e5" description="Cooling water outlet pressure (Pa)"/>
+      </variables>
+      <equations>
+        <equation>(qCond - mSteam * (hSteamIn - hCondOut)) / 1000.0 = 0.0</equation>
+        <equation>tCwOut = tCwIn + qCond / (mCw * cpCw)</equation>
+        <equation>tSat = 0.5 * (tCwIn + tCwOut) + qCond / uaCond</equation>
+        <equation>(pCwOut - (pCwIn - dpCwNom)) / 1000.0 = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="SimpleStaticCondenserUnit">
+      <instances>
+        <instance name="condenser" type="SimpleStaticCondenser"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

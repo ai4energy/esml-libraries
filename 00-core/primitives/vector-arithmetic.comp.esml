@@ -1,0 +1,182 @@
+<?xml version="1.0"?>
+<!-- Vector / array arithmetic element set (4 modelTypes).
+     Provenance: the array-equations teaching set (state-space matrices,
+     per-segment rod conduction, multi-component reactions). Source
+     attribution and licence in docs/design/library-intake-ledger.md
+     (this work-line's section).
+
+     The shared idiom is "a vector or matrix parameter multiplies a
+     vector state via Der(x) = A*x + B*u" or per-index equations
+     Der(T[i]) = f(T[i-1], T[i], T[i+1]). The four modelTypes cover
+     the four common shapes:
+       * matrix state-space   - explicit ABCD form, no flatten
+       * per-segment rod      - explicit Der(T[i]) per index
+       * component vector     - a per-component reaction
+       * sum-of-reactions     - vector reaction rate summed from per-component rates -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="VectorArithmetic"
+      coordinate="cn.ai4energy.esml.foundations:vector-arithmetic:0.1" version="1.0.0">
+  <variableTypes name="vector-arithmetic-types">
+    <type name="real" unit="1" default="0.0"/>
+      <type name="UnitLength" unit="m" default="0.0"/>
+    <type name="UnitDensity" unit="kg/m^3" default="0.0"/>
+    <type name="UnitHeatTransferCoeff" unit="W/(m^2*K)" default="0.0"/>
+    <type name="UnitThermalCond" unit="W/(m*K)" default="0.0"/>
+    <type name="UnitTemperature" unit="K" default="0.0"/>
+    <type name="UnitArea" unit="m^2" default="0.0"/>
+    <type name="UnitVolume" unit="m^3" default="0.0"/>
+  <type name="UnitInverseTime" unit="1/s" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+  <type name="UnitSpecificHeat" unit="J/(kg*K)" default="0.0"/>
+</variableTypes>
+  <modelTypes name="vector-arithmetic">
+    <!-- 1) State-space matrix form. -->
+    <modelType name="FirstOrderStateSpace">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Matrix state-space form: Der(x) = A*x + B*u;
+        y = C*x + D*u. A/B/C/D are matrix parameters, x/u/y are
+        vector variables. u = {1} as a constant input.</description>
+      <parameters>
+        <parameter name="nx" type="Dimensionless" default="1"/>
+        <parameter name="nu" type="Dimensionless" default="1"/>
+        <parameter name="ny" type="Dimensionless" default="0"/>
+        <parameter name="A" type="UnitInverseTime" array="nx,nx" default="[-1]"/>
+        <parameter name="B" type="real" array="nx,nu" default="[1]"/>
+        <parameter name="C" type="real" array="ny,nx" default="[0]"/>
+        <parameter name="D" type="UnitLength" array="ny,nu" default="[0]"/>
+        <parameter name="x0" type="real" array="nx" default="[0]"/>
+      </parameters>
+      <variables>
+        <variable name="x" type="real" role="state" array="nx"/>
+        <variable name="u" type="real" role="algebraic" array="nu"/>
+        <variable name="y" type="real" role="algebraic" array="ny"/>
+      </variables>
+      <equations>
+        <equation>Der(x) = A*x + B*u</equation>
+        <equation>y = C*x + D*u</equation>
+        <equation>u = {1}</equation>
+      </equations>
+    </modelType>
+
+    <!-- 2) Per-segment heat conduction rod (5 segments). -->
+    <modelType name="RodConduction">
+      <annotation>
+        <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>5-segment heat-conduction rod: per-segment
+        explicit Der(T[i]) accounting for left/right neighbour and
+        ambient convection.</description>
+      <parameters>
+        <parameter name="rho"  type="UnitDensity" default="2.0"/>
+        <parameter name="C"    type="UnitSpecificHeat" default="10.0"/>
+        <parameter name="h"    type="UnitHeatTransferCoeff" default="2.0"/>
+        <parameter name="k"    type="UnitThermalCond" default="10.0"/>
+        <parameter name="Tamb" type="UnitTemperature" default="300.0"/>
+        <parameter name="Ac"   type="UnitArea" default="0.03141592653589793"/>
+        <parameter name="As"   type="UnitArea" default="0.6283185307179586"/>
+        <parameter name="Vseg" type="UnitVolume" default="0.006283185307179586"/>
+        <parameter name="dx"   type="UnitLength" default="0.2"/>
+      </parameters>
+      <variables>
+        <variable name="T" type="real" role="state" array="5"/>
+      </variables>
+      <equations>
+        <equation>Der(T[1]) = (-h * As * (T[1] - Tamb) - k * Ac * (T[1] - T[2]) / dx) / (rho * Vseg * C)</equation>
+        <equation>Der(T[2]) = (-h * As * (T[2] - Tamb) - k * Ac * (T[2] - T[1]) / dx - k * Ac * (T[2] - T[3]) / dx) / (rho * Vseg * C)</equation>
+        <equation>Der(T[3]) = (-h * As * (T[3] - Tamb) - k * Ac * (T[3] - T[2]) / dx - k * Ac * (T[3] - T[4]) / dx) / (rho * Vseg * C)</equation>
+        <equation>Der(T[4]) = (-h * As * (T[4] - Tamb) - k * Ac * (T[4] - T[3]) / dx - k * Ac * (T[4] - T[5]) / dx) / (rho * Vseg * C)</equation>
+        <equation>Der(T[5]) = (-h * As * (T[5] - Tamb) - k * Ac * (T[5] - T[4]) / dx) / (rho * Vseg * C)</equation>
+      </equations>
+    </modelType>
+
+    <!-- 3) Multi-component reaction (3 components). -->
+    <modelType name="ReactionArray">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Multi-component reaction: 3 components A, B, C
+        with per-component rate laws. Der(c[i]) = -r_i for i = 1..3;
+        initial concentrations set via per-index initial.</description>
+      <parameters>
+        <parameter name="k1" type="UnitInverseTime" default="0.1"/>
+        <parameter name="k2" type="UnitInverseTime" default="0.05"/>
+      </parameters>
+      <variables>
+        <variable name="c" type="real" role="state" array="3"/>
+      </variables>
+      <equations>
+        <equation>Der(c[1]) = -k1 * c[1] * c[2]</equation>
+        <equation>Der(c[2]) = -k1 * c[1] * c[2] - k2 * c[2] * c[3]</equation>
+        <equation>Der(c[3]) = k1 * c[1] * c[2] - k2 * c[2] * c[3]</equation>
+      </equations>
+    </modelType>
+
+    <!-- 4) Sum-of-reactions: total rate is the vector sum. -->
+    <modelType name="ReactionSum">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Sum-of-reactions: 3 components, total rate is
+        the per-component rate vector summed across components.
+        Der(c[i]) = -sum_j(k[i,j] * c[j]).</description>
+      <parameters>
+        <parameter name="K" type="UnitInverseTime" array="3,3" default="[0.1, 0.02, 0; 0.02, 0.05, 0.01; 0, 0.01, 0.03]"/>
+      </parameters>
+      <variables>
+        <variable name="c" type="real" role="state" array="3"/>
+      </variables>
+      <equations>
+        <equation>Der(c) = -K * c</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- Self-contained demo: 4 systems, one per modelType. -->
+  <systems>
+    <system name="DemoFirstOrderStateSpace">
+      <instances><instance name="g" type="FirstOrderStateSpace"/></instances>
+      <initial><scope instance="g"><equation>x = x0</equation></scope></initial>
+      <schedule><sequence><continueFor time="8"/></sequence></schedule>
+    </system>
+    <system name="DemoRodConduction">
+      <instances><instance name="g" type="RodConduction"/></instances>
+      <initial>
+        <scope instance="g">
+          <equation>T(1) = 200.0</equation>
+          <equation>T(2) = 225.0</equation>
+          <equation>T(3) = 250.0</equation>
+          <equation>T(4) = 275.0</equation>
+          <equation>T(5) = 300.0</equation>
+        </scope>
+      </initial>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+    <system name="DemoReactionArray">
+      <instances><instance name="g" type="ReactionArray"/></instances>
+      <initial>
+        <scope instance="g">
+          <equation>c(1) = 1.0</equation>
+          <equation>c(2) = 0.5</equation>
+          <equation>c(3) = 0.0</equation>
+        </scope>
+      </initial>
+      <schedule><sequence><continueFor time="20"/></sequence></schedule>
+    </system>
+    <system name="DemoReactionSum">
+      <instances><instance name="g" type="ReactionSum"/></instances>
+      <initial>
+        <scope instance="g">
+          <equation>c(1) = 1.0</equation>
+          <equation>c(2) = 0.5</equation>
+          <equation>c(3) = 0.2</equation>
+        </scope>
+      </initial>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

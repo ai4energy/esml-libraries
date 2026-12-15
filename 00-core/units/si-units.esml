@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================================
+  ESML v1 — L1 units standard library (12 native SI/CO2e units)
+  ═══════════════════════════════════════════════════════════════════════════
+
+  Scope: defines the canonical SI base/derived units and the CO2e equivalents
+  used by ESML components and systems in this repository.
+
+  Source: extracted from
+    carbon/systems/sys_gasoline_wtp_esml_native.xml
+  (per e2e3-8 §6 P3-1 / bl-19 §4.5 P-L1-UNITS-EMPTY / e2e3-14 §0 T2 L1).
+
+  Canonical structure (per esml-canonical-basic.xsd:81-82 / examples/syntax/L0-type-unit):
+    - SI base units → <unitsBase>
+    - SI derived + CO2e units → <unitsDerived>
+  Per-unit canonical attrs: base / scale / offset (per esml-canonical-basic.xsd:36-42).
+  The original StandardPhysical-style `dim=` (e.g. M, M/L/T2) is preserved inside the
+  `description=` text as `[dim=…]` since `dim` is not in the engine's KNOWN_ATTRS
+  whitelist (see crates/esml-frontvalidate/src/unknown.rs) and removing it would
+  be a silent content cut.
+
+  Scale and base: `scale=` is the multiplicative factor from `base=`; e.g.
+  MJ = 1e6 × J, kgCO2e = 1.0 × kg, gCO2e = 1e-3 × kg,
+  gCO2e_per_MJ = 1e-9 × kg/J (per-MJ emission factor).
+
+  Engine resolution: this file is registered as the canonical L1 source by
+  esmlc when the document lacks a `<units>` block (via the
+  `units=ai4e-units/units-v1.xml` CLI flag). The Julia engine falls back to
+  this file when it sees a `type=` reference like `MJ` / `kgCO2e` /
+  `gCO2e_per_MJ` in components, without requiring it to be embedded in every
+  carbon system file.
+
+  v1.0.0 — initial extraction (canonical, dimension expressions match
+  carbon native embedded unit list verbatim).
+  ============================================================================
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" version="1.0.0" name="ESML v1 units standard">
+  <units>
+    <unitsBase>
+      <!-- SI base units (canonical <unitsBase>, XSD:81) -->
+      <unit name="kg"  base="kg"  scale="1" offset="0" symbol="kg"  description="质量 — kilogram [dim=M]"/>
+      <unit name="m"   base="m"   scale="1" offset="0" symbol="m"   description="长度 — metre [dim=L]"/>
+      <unit name="s"   base="s"   scale="1" offset="0" symbol="s"   description="时间 — second [dim=T]"/>
+      <unit name="K"   base="K"   scale="1" offset="0" symbol="K"   description="温度 — kelvin [dim=Theta]"/>
+      <unit name="mol" base="mol" scale="1" offset="0" symbol="mol" description="物质的量 — mole [dim=N]"/>
+    </unitsBase>
+    <unitsDerived>
+      <!-- SI derived units (mechanical / thermal) (canonical <unitsDerived>, XSD:82) -->
+      <unit name="Pa"  base="Pa" scale="1" offset="0" symbol="Pa" description="压力 — pascal [dim=M/L/T2]"/>
+      <unit name="W"   base="W"  scale="1" offset="0" symbol="W"  description="功率 — watt [dim=M*L2/T3]"/>
+      <unit name="J"   base="J"  scale="1" offset="0" symbol="J"  description="能量 — joule [dim=M*L2/T2]"/>
+
+      <!-- Energy multiples -->
+      <unit name="MJ"  base="J"   scale="1e6" offset="0" symbol="MJ" description="能量 — megajoule"/>
+
+      <!-- CO2-equivalent (greenhouse-gas accounting) -->
+      <unit name="kgCO2e"        base="kg"   scale="1.0"  offset="0" symbol="kgCO2e"   description="碳足迹 — 千克 CO2 当量"/>
+      <unit name="gCO2e"         base="kg"   scale="1e-3" offset="0" symbol="gCO2e"    description="碳足迹 — 克 CO2 当量"/>
+      <unit name="gCO2e_per_MJ"  base="kg/J" scale="1e-9" offset="0" symbol="gCO2e/MJ" description="排放因子 — 克 CO2e 每兆焦"/>
+    </unitsDerived>
+  </units>
+</esml>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI 2-Node Thermal RC Dynamic Benchmark with Simulate & Sensitivity ComputeTasks. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ThermalRcDynamicTasks" version="0.1" coordinate="cn.ai4energy.esml.components:thermal-rc-dynamic-tasks:0.1">
+  <metadata>
+    <description>纯 SI 两节点集总热容-热阻动态基准模型（含 simulate 与 sensitivity 标准计算任务）。</description>
+  </metadata>
+
+  <variableTypes name="rc-dyn-types">
+    <type name="UnitTemperature" unit="K" default="300.0"/>
+    <type name="UnitHeatCapacity" unit="J/K" default="5000.0"/>
+    <type name="UnitThermalConductance" unit="W/K" default="25.0"/>
+    <type name="UnitPower" unit="W" default="1000.0"/>
+  </variableTypes>
+
+  <modelTypes name="rc-dyn-models">
+    <modelType name="TwoNodeThermalRC" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/body" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>两节点串联热容-热阻动态模型：核心节点受恒定加热并与外壳节点及环境换热，用于基础动力学仿真与参数灵敏度验证。</description>
+      <parameters>
+        <parameter name="c1" type="UnitHeatCapacity" default="4000.0"/>
+        <parameter name="c2" type="UnitHeatCapacity" default="8000.0"/>
+        <parameter name="g12" type="UnitThermalConductance" default="40.0"/>
+        <parameter name="g2Amb" type="UnitThermalConductance" default="20.0"/>
+        <parameter name="tAmb" type="UnitTemperature" default="298.15"/>
+        <parameter name="qIn" type="UnitPower" default="1200.0"/>
+      </parameters>
+      <variables>
+        <variable name="t1" type="UnitTemperature" role="state" initial="300.0"/>
+        <variable name="t2" type="UnitTemperature" role="state" initial="298.15"/>
+        <variable name="q12" type="UnitPower" initial="74.0"/>
+        <variable name="qAmb" type="UnitPower" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>q12 = g12 * (t1 - t2)</equation>
+        <equation>qAmb = g2Amb * (t2 - tAmb)</equation>
+        <equation>c1 * Der(t1) = qIn - q12</equation>
+        <equation>c2 * Der(t2) = q12 - qAmb</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="rc-dyn-demo">
+    <system name="Demo" type="thermal" description="两节点热容-热阻动态升温与导热系数灵敏度基础验证系统">
+      <instances>
+        <instance name="rc" type="TwoNodeThermalRC"/>
+      </instances>
+      <schedule><sequence><continueFor time="1200.0"/></sequence></schedule>
+    </system>
+  </systems>
+
+  <computeTasks name="FoundationRCTasks" target="Demo">
+    <task name="rc_step_sim" kind="simulate">
+      <tspan from="0" to="1200"/>
+      <solver steps="120"/>
+      <outputList>
+        <var name="rc.t1"/>
+        <var name="rc.t2"/>
+        <var name="rc.qAmb"/>
+      </outputList>
+    </task>
+    <task name="conductance_sensitivity" kind="sensitivity">
+      <tspan from="0" to="1200"/>
+      <solver steps="60"/>
+      <perturb name="rc.g2Amb" fraction="0.10"/>
+      <outputList>
+        <var name="rc.t1"/>
+        <var name="rc.t2"/>
+      </outputList>
+    </task>
+  </computeTasks>
+</esml>

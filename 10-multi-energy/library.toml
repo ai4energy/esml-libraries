@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "10-multi-energy"
+display_name = "Multi-Energy & Microgrid Teaching Models (风光微网与多能互补教学库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.multi.energy", "cn.ai4energy.esml.energy.systems"]
+cross_references = ["00-core", "01-power-grid", "03-fluid-network"]

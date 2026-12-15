@@ -1,0 +1,114 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="WaterPipe" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <units name="water-pipe-units">
+    <unitsBase><unit name="s" base="T" scale="1" offset="0"/>
+      <unit name="kg" base="M" scale="1" offset="0"/>
+      <unit name="m" base="L" scale="1" offset="0"/>
+    <unit name="L/s" base="m^3/s" scale="1000" offset="0"/>
+        <unit name="mm" base="m" scale="0.001" offset="0"/>
+        <unit name="m^2" base="m^2" scale="1" offset="0"/>
+        <unit name="m^3" base="m^3" scale="1" offset="0"/>
+        <unit name="mg/L" base="kg/m^3" scale="1" offset="0"/>
+        <unit name="ug/L" base="mg/m^3" scale="0.001" offset="0"/>
+      </unitsBase></units>
+  <variableTypes name="pipe-types">
+    <typesGeneric><type name="head" unit="m" default="0.0"/>
+      <type name="flow" unit="L/s" default="0.0"/>
+      <type name="length" unit="m" default="100.0"/>
+      <type name="diameter" unit="mm" default="100.0"/>
+      <type name="roughness_hw" unit="1" default="100.0"/>
+      <type name="roughness_dw_mm" unit="mm" default="0.1"/>
+      <type name="friction_factor" unit="1" default="0.02"/>
+      <type name="temperature" unit="K" default="293.15"/>
+      <type name="hydraulic_radius" unit="m" default="0.05"/>
+      <type name="reaction_rate" unit="1/s" default="0.0"/>
+      <type name="wall_reaction_rate" unit="m/s" default="0.0"/>
+      <type name="chlorine_concentration" unit="mg/L" default="0.0"/>
+      <type name="water_age" unit="s" default="0.0"/>
+      <type name="thm_concentration" unit="ug/L" default="0.0"/>
+          <type name="integer" unit="1" default="0.0"/>
+      <type name="m^2" unit="1" default="0.0"/>
+      <type name="real" unit="1" default="0.0"/>
+      <type name="time" unit="s" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric></variableTypes>
+  <portTypes name="pipe-port-types">
+    <portType name="HydraulicPort" connectorFamily="hydraulic">
+      <variables>
+        <portVariable name="Q" type="flow" portRole="flow"/>
+        <portVariable name="H" type="head" portRole="potential"/>
+      </variables>
+    </portType>
+    <portType name="WaterQualityPort" connectorFamily="water-quality">
+      <variables>
+        <portVariable portRole="stream" name="chlorine" type="chlorine_concentration"/>
+        <portVariable portRole="stream" name="age" type="water_age"/>
+        <portVariable portRole="stream" name="thm" type="thm_concentration"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="water-pipe-components">
+    <modelType name="Pipe" discipline="hydraulic" description="Hazen-Williams / Darcy-Weisbach conduit with advective-reactive transport.">
+      <annotation>
+        <icon src="symbol:water/pipe" w="100" h="60" equipmentClass="pipe"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="up" side="left" offset="0.25"/>
+        <port name="quality_up" side="left" offset="0.75"/>
+        <port name="down" side="right" offset="0.25"/>
+        <port name="quality_down" side="right" offset="0.75"/>
+      </annotation>
+      <ports>
+        <port name="up" portType="HydraulicPort" category="inlet"/>
+        <port name="down" portType="HydraulicPort" category="outlet"/>
+        <port name="quality_up" portType="WaterQualityPort" category="inlet"/>
+        <port name="quality_down" portType="WaterQualityPort" category="outlet"/>
+      </ports>
+      <parameters>
+        <parameter name="length" type="length" default="100.0" description="Pipe length in metres."/>
+        <parameter name="diameter" type="diameter" default="100.0" description="Pipe diameter in millimetres."/>
+        <parameter name="C_hw" type="roughness_hw" default="100.0" description="Hazen-Williams coefficient."/>
+        <parameter name="C" type="roughness_hw" default="100.0" description="Alias for Hazen-Williams coefficient."/>
+        <parameter name="roughness_dw_mm" type="roughness_dw_mm" default="0.1" description="Darcy-Weisbach roughness in millimetres."/>
+        <parameter name="friction_factor" type="friction_factor" default="0.02" description="Darcy-Weisbach friction factor."/>
+        <parameter name="headloss_formula" type="integer" default="1" description="1=Hazen-Williams, 2=Darcy-Weisbach."/>
+        <parameter name="temperature" type="temperature" default="293.15" description="Water temperature in kelvin."/>
+        <parameter name="hydraulic_radius" type="hydraulic_radius" default="0.05" description="Hydraulic radius for wall reaction."/>
+        <parameter name="k_bulk" type="reaction_rate" default="0.0" description="Temperature-corrected bulk reaction coefficient."/>
+        <parameter name="k_wall" type="wall_reaction_rate" default="0.0" description="Temperature-corrected wall reaction coefficient."/>
+        <parameter name="wall_order" type="Dimensionless" default="1.0" description="Wall reaction order."/>
+        <parameter name="thm_formation_rate" type="reaction_rate" default="0.0" description="THM formation coefficient."/>
+      </parameters>
+      <variables>
+        <variable name="H_up" type="head" initial="100.0" role="algebraic" description="Upstream head."/>
+        <variable name="H_down" type="head" initial="100.0" role="algebraic" description="Downstream head."/>
+        <variable name="Q" type="flow" initial="0.0" role="algebraic" description="Flow in litres per second."/>
+        <variable name="area" type="m^2" initial="0.01" role="algebraic" description="Cross-sectional area."/>
+        <variable name="residence_time" type="time" initial="100.0" role="algebraic" description="Advective residence time."/>
+        <variable name="h_hw" type="head" initial="0.0" role="algebraic" description="Hazen-Williams head loss."/>
+        <variable name="h_dw" type="head" initial="0.0" role="algebraic" description="Darcy-Weisbach head loss."/>
+        <variable name="h_L" type="head" initial="0.0" role="algebraic" description="Selected pressure loss."/>
+        <variable name="C_chlorine_in" type="chlorine_concentration" initial="0.0" role="algebraic" description="Upstream chlorine."/>
+        <variable name="C_chlorine" type="chlorine_concentration" initial="0.0" role="state" description="Pipe chlorine."/>
+        <variable name="Age_in" type="water_age" initial="0.0" role="algebraic" description="Upstream age."/>
+        <variable name="Age" type="water_age" initial="0.0" role="state" description="Pipe age."/>
+        <variable name="C_thm_in" type="thm_concentration" initial="0.0" role="state" description="Upstream THM."/>
+        <variable name="C_thm" type="thm_concentration" initial="0.0" role="state" description="THM state."/>
+        <variable name="reaction_rate" type="reaction_rate" initial="0.0" role="algebraic" description="Effective first-order reaction coefficient."/>
+      </variables>
+      <equations>
+        <equation name="cross_section">area = 3.141592653589793 * (diameter / 1000.0)^2 / 4.0</equation>
+        <equation name="hazen_williams">h_hw = 2.97e-5 * length * abs(Q)^1.852 / (C_hw^1.852 * (diameter / 1000.0)^4.87) * sign(Q)</equation>
+        <equation name="darcy_weisbach">h_dw = friction_factor * (length / (diameter / 1000.0)) * (Q / 1000.0) * abs(Q / 1000.0) / (2.0 * 9.80665)</equation>
+        <equation name="headloss_selector">h_L = ifelse(headloss_formula == 2, h_dw, h_hw)</equation>
+        <equation name="residence_time">residence_time = length * area / max(abs(Q) / 1000.0, 1.0e-9)</equation>
+        <equation name="effective_reaction">reaction_rate = k_bulk + k_wall / hydraulic_radius</equation>
+        <equation name="chlorine_transport">Der(C_chlorine) = (C_chlorine_in - C_chlorine) / residence_time - reaction_rate * C_chlorine</equation>
+        <equation name="age_transport">Der(Age) = (Age_in - Age) / residence_time + 1.0</equation>
+        <equation name="thm_transport">Der(C_thm) = (C_thm_in - C_thm) / residence_time + thm_formation_rate * C_chlorine</equation>
+        <equation name="link_equation">H_up - H_down - h_L = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<!-- Hierarchical-blocks element set (2 modelTypes + 3 systems).
+     Provenance: the subsystems teaching set (sub-system link with the
+     boundary output of one sub-system fed into the boundary input of
+     another; the Root system links them by equality, the engine solves
+     the monolith). Source attribution and licence in
+     docs/design/library-intake-ledger.md (this work-line's section).
+
+     The shared idiom is "two flat modelTypes with scalar boundary
+     variables, plus three system instances (SubA / SubB / Root) and a
+     &lt;link&gt; element that joins them across sub-systems". -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="HierarchicalBlocks"
+      coordinate="cn.ai4energy.esml.foundations:hierarchical-blocks:0.1" version="1.0.0">
+  <variableTypes name="hierarchical-blocks-types">
+    <type name="real" unit="1" default="0.0"/>
+      <type name="UnitTemperature" unit="K" default="0.0"/>
+    <type name="UnitTime" unit="s" default="0.0"/>
+</variableTypes>
+  <modelTypes name="hierarchical-blocks">
+    <!-- 1) Boundary source: y = Tset (constant output). -->
+    <modelType name="SrcOut">
+      <annotation>
+        <icon src="symbol:fluid/source-material" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Boundary source: y = Tset (a constant
+        boundary output, fed into the next sub-system's boundary
+        input by &lt;link&gt;).</description>
+      <parameters><parameter name="Tset" type="UnitTemperature" default="400.0"/></parameters>
+      <variables><variable name="y" type="real" role="algebraic"/></variables>
+      <equations><equation>y = Tset</equation></equations>
+    </modelType>
+
+    <!-- 2) Boundary receiver: state integrates (s - T) / tau. -->
+    <modelType name="BodyDyn">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Boundary receiver: Der(T) = (s - T) / tau,
+        where s is the boundary input joined to the upstream source
+        by &lt;link&gt;.</description>
+      <parameters><parameter name="tau" type="UnitTime" default="30.0"/></parameters>
+      <variables>
+        <variable name="s" type="real" role="algebraic"/>
+        <variable name="T" type="real" role="state" initial="300.0"/>
+      </variables>
+      <equations><equation>Der(T) = (s - T) / tau</equation></equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- Self-contained demo: 3 sub-systems (SubA / SubB / Root).
+       Root links A.src.y to B.bd.s by equality; the engine solves
+       the monolith. -->
+  <systems>
+    <system name="SubA">
+      <instances><instance name="src" type="SrcOut"/></instances>
+    </system>
+    <system name="SubB">
+      <instances><instance name="bd" type="BodyDyn"/></instances>
+    </system>
+    <system name="Root">
+      <instances>
+        <instance name="A" type="SubA"/>
+        <instance name="B" type="SubB"/>
+      </instances>
+      <links>
+        <crosslink from="A.src.y" to="B.bd.s"/>
+      </links>
+      <schedule>
+        <sequence><continueFor time="200"/></sequence>
+      </schedule>
+    </system>
+  </systems>
+</esml>

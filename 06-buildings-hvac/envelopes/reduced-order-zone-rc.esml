@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 001 / BauSIM2014_208-2_p1192.pdf &amp; p2241.pdf (Lauster et al., RWTH Aachen E.ON ERC, BauSIM 2014)
+  Model: Two-Element Urban Building Low-Order RC Thermal Network (ambient envelope + adiabatic internal thermal mass).
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ReducedOrderZoneRc" version="1.0.0">
+  <units name="zone-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="W/K" base="kg*m^2/(s^3*K)" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="zone-types">
+    <type name="Temperature" unit="K" default="294.15"/>
+    <type name="HeatFlow" unit="W" default="2000.0"/>
+    <type name="Conductance" unit="W/K" default="150.0"/>
+  </variableTypes>
+
+  <modelTypes name="zone-models">
+    <modelType name="TwoElementUrbanZone" discipline="hvac" description="Urban-scale steady-balance Two-Element RC thermal zone (exterior + internal wall heat exchange).">
+      <annotation>
+        <icon src="symbol:thermal/heat-capacitor" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="tAmb" type="Temperature" default="275.15" description="Ambient outdoor temperature (K)"/>
+        <parameter name="tAirSet" type="Temperature" default="295.15" description="Indoor air setpoint (K)"/>
+        <parameter name="hExtWall" type="Conductance" default="185.0" description="Outer wall + window conductance (W/K)"/>
+        <parameter name="hAirWall" type="Conductance" default="620.0" description="Convective-radiative indoor coupling (W/K)"/>
+        <parameter name="hVent" type="Conductance" default="75.0" description="Ventilation conductance (W/K)"/>
+        <parameter name="qSolar" type="HeatFlow" default="1100.0" description="Solar gain through glazing (W)"/>
+        <parameter name="qIntGain" type="HeatFlow" default="950.0" description="Occupancy/IT internal gains (W)"/>
+      </parameters>
+      <variables>
+        <variable name="tExtSurf" type="Temperature" role="algebraic" initial="291.5" description="Representative envelope surface temperature (K)"/>
+        <variable name="qHeatDemand" type="HeatFlow" role="algebraic" initial="3400.0" description="Required HVAC heating power (W)"/>
+        <variable name="qTransLoss" type="HeatFlow" role="algebraic" initial="3500.0" description="Transmission heat loss to ambient (W)"/>
+        <variable name="qVentLoss" type="HeatFlow" role="algebraic" initial="1500.0" description="Ventilation heat loss (W)"/>
+      </variables>
+      <equations>
+        <equation>hExtWall * (tExtSurf - tAmb) + hAirWall * (tExtSurf - tAirSet) = qSolar</equation>
+        <equation>qTransLoss = hExtWall * (tExtSurf - tAmb)</equation>
+        <equation>qVentLoss = hVent * (tAirSet - tAmb)</equation>
+        <equation>qHeatDemand = hAirWall * (tAirSet - tExtSurf) + qVentLoss - qIntGain</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="WinterDesignLoadCase">
+      <instances>
+        <instance name="zone" type="TwoElementUrbanZone"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

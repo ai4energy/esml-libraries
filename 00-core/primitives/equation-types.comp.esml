@@ -1,0 +1,228 @@
+<?xml version="1.0"?>
+<!-- Common equation-type set (7 modelTypes).
+     Provenance: the seven single-equation teaching examples used to
+     introduce ODE/DAE/vector forms. Source attribution and licence in
+     docs/design/library-intake-ledger.md (this work-line's section);
+     this file is the canonical consumer-facing publication under the
+     domain coordinate.
+
+     Each modelType is a self-contained single-state or coupled-state
+     ODE (one algebraic-style steady-state initial is included for
+     contrast). The Demo system instantiates all seven in parallel;
+     each instance is solved on a separate clock so the library file is
+     independently verifiable. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="EquationTypes"
+      coordinate="cn.ai4energy.esml.foundations:equation-types:0.1" version="1.0.0">
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="equation-types-types">
+    <type name="real" unit="1" default="0.0"/>
+      <type name="UnitHeatTransferCoeff" unit="W/(m^2*K)" default="0.0"/>
+    <type name="UnitArea" unit="m^2" default="0.0"/>
+    <type name="UnitMass" unit="kg" default="0.0"/>
+    <type name="UnitSpecificHeat" unit="J/(kg*K)" default="0.0"/>
+    <type name="UnitVoltage" unit="V" default="0.0"/>
+    <type name="UnitInductance" unit="H" default="0.0"/>
+    <type name="UnitResistance" unit="Ohm" default="0.0"/>
+    <type name="UnitCapacitance" unit="F" default="0.0"/>
+    <type name="UnitInertia" unit="kg*m^2" default="0.0"/>
+    <type name="UnitTemperature" unit="K" default="300.0"/>
+    <type name="UnitRotStiffness" unit="N*m/rad" default="0.0"/>
+    <type name="UnitRotDamping" unit="N*m*s/rad" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+</variableTypes>
+  <modelTypes name="equation-types">
+    <!-- 1) First-order ODE, x(0) = 0 (default start value). -->
+    <modelType name="FirstOrder">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>First-order ODE: Der(x) = 1 - x.</description>
+      <variables>
+        <variable name="x" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x) = 1 - x</equation>
+      </equations>
+    </modelType>
+
+    <!-- 2) First-order ODE with non-zero initial value (x(0) = 2). -->
+    <modelType name="FirstOrderInitial">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>First-order ODE with non-zero initial value:
+        Der(x) = 1 - x, x(0) = 2.</description>
+      <variables>
+        <variable name="x" type="real" role="state" initial="2.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x) = 1 - x</equation>
+      </equations>
+    </modelType>
+
+    <!-- 3) First-order ODE with steady-state consistency initial
+         (Der(x)(0) = 0 enforces x(0) = 1 from the equation). -->
+    <modelType name="FirstOrderSteady">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>First-order ODE with steady-state initial:
+        Der(x) = 1 - x, consistency Der(x) = 0 at t = 0.</description>
+      <variables>
+        <variable name="x" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x) = 1 - x</equation>
+      </equations>
+    </modelType>
+
+    <!-- 4) First-order ODE with parameterised coefficients
+         (Newton's law of cooling). -->
+    <modelType name="NewtonCooling">
+      <annotation>
+        <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Newton cooling: m * cp * Der(T) = h * A * (Tinf - T).
+        Initial T set via &lt;initial&gt; scope referencing parameter T0.</description>
+      <parameters>
+        <parameter name="Tinf" type="real" default="25.0"/>
+        <parameter name="T0"   type="UnitTemperature" default="90.0"/>
+        <parameter name="h"    type="UnitHeatTransferCoeff" default="10.0"/>
+        <parameter name="A"    type="UnitArea" default="0.1"/>
+        <parameter name="m"    type="UnitMass" default="1.0"/>
+        <parameter name="cp"   type="UnitSpecificHeat" default="4186.0"/>
+      </parameters>
+      <variables>
+        <variable name="T" type="real" role="state" initial="90.0"/>
+      </variables>
+      <equations>
+        <equation>Der(T) = h * A * (Tinf - T) / (m * cp)</equation>
+      </equations>
+    </modelType>
+
+    <!-- 5) Two-state second-order circuit, algebraic elements eliminated
+         into the state equations (2-state explicit ODE form). -->
+    <modelType name="RlcCircuit">
+      <annotation>
+        <icon src="symbol:electrical/resistor" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Series resistor-inductor-capacitor driven by a
+        constant source Vb. The algebraic KVL / KCL is eliminated and
+        the result is two explicit first-order ODEs in (V, i_L).</description>
+      <parameters>
+        <parameter name="Vb" type="UnitVoltage" default="24.0"/>
+        <parameter name="L"  type="UnitInductance" default="1.0"/>
+        <parameter name="R"  type="UnitResistance" default="100.0"/>
+        <parameter name="C"  type="UnitCapacitance" default="0.001"/>
+      </parameters>
+      <variables>
+        <variable name="V"   type="real" role="state" initial="0.0"/>
+        <variable name="i_L" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(V) = (Vb - V - R * i_L) / (R * C)</equation>
+        <equation>Der(i_L) = V / L</equation>
+      </equations>
+    </modelType>
+
+    <!-- 6) Two-inertia spring-damper rotational system, four-state
+         explicit ODE form. -->
+    <modelType name="SecondOrderSmd">
+      <annotation>
+        <icon src="symbol:rotational/spring" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Two-inertia spring-damper rotational system.
+        4-state explicit ODE form (phi1, omega1, phi2, omega2).</description>
+      <parameters>
+        <parameter name="J1" type="UnitInertia" default="0.4"/>
+        <parameter name="J2" type="UnitInertia" default="1.0"/>
+        <parameter name="c1" type="UnitRotStiffness" default="11.0"/>
+        <parameter name="c2" type="UnitRotStiffness" default="5.0"/>
+        <parameter name="d1" type="UnitRotDamping" default="0.2"/>
+        <parameter name="d2" type="UnitRotDamping" default="1.0"/>
+      </parameters>
+      <variables>
+        <variable name="phi1"   type="real" role="state" initial="0.0"/>
+        <variable name="omega1" type="real" role="state" initial="0.0"/>
+        <variable name="phi2"   type="real" role="state" initial="1.0"/>
+        <variable name="omega2" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(phi1) = omega1</equation>
+        <equation>Der(omega1) = (c1 * (phi2 - phi1) + d1 * (omega2 - omega1)) / J1</equation>
+        <equation>Der(phi2) = omega2</equation>
+        <equation>Der(omega2) = (c1 * (phi1 - phi2) + d1 * (omega1 - omega2) - c2 * phi2 - d2 * omega2) / J2</equation>
+      </equations>
+    </modelType>
+
+    <!-- 7) Coupled two-state ODE (predator-prey). -->
+    <modelType name="LotkaVolterra">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Lotka-Volterra predator-prey:
+        Der(x) = x * (alpha - beta * y);
+        Der(y) = y * (delta * x - gamma).</description>
+      <parameters>
+        <parameter name="alpha" type="Dimensionless" default="0.1"/>
+        <parameter name="beta"  type="Dimensionless" default="0.02"/>
+        <parameter name="gamma" type="Dimensionless" default="0.4"/>
+        <parameter name="delta" type="Dimensionless" default="0.02"/>
+      </parameters>
+      <variables>
+        <variable name="x" type="real" role="state" initial="10.0"/>
+        <variable name="y" type="real" role="state" initial="10.0"/>
+      </variables>
+      <equations>
+        <equation>Der(x) = x * (alpha - beta * y)</equation>
+        <equation>Der(y) = y * (delta * x - gamma)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- Self-contained demo: one instance per modelType, each on its
+       own clock so the file is independently solvable. -->
+  <systems>
+    <system name="DemoFirstOrder">
+      <instances><instance name="g" type="FirstOrder"/></instances>
+      <schedule><sequence><continueFor time="8"/></sequence></schedule>
+    </system>
+    <system name="DemoFirstOrderInitial">
+      <instances><instance name="g" type="FirstOrderInitial"/></instances>
+      <schedule><sequence><continueFor time="8"/></sequence></schedule>
+    </system>
+    <system name="DemoFirstOrderSteady">
+      <instances><instance name="g" type="FirstOrderSteady"/></instances>
+      <initial><scope instance="g"><equation>Der(x) = 0</equation></scope></initial>
+      <schedule><sequence><continueFor time="8"/></sequence></schedule>
+    </system>
+    <system name="DemoNewtonCooling">
+      <instances><instance name="g" type="NewtonCooling"/></instances>
+      <initial><scope instance="g"><equation>T = T0</equation></scope></initial>
+      <schedule><sequence><continueFor time="20000"/></sequence></schedule>
+    </system>
+    <system name="DemoRlcCircuit">
+      <instances><instance name="g" type="RlcCircuit"/></instances>
+      <schedule><sequence><continueFor time="0.5"/></sequence></schedule>
+    </system>
+    <system name="DemoSecondOrderSmd">
+      <instances><instance name="g" type="SecondOrderSmd"/></instances>
+      <schedule><sequence><continueFor time="30"/></sequence></schedule>
+    </system>
+    <system name="DemoLotkaVolterra">
+      <instances><instance name="g" type="LotkaVolterra"/></instances>
+      <schedule><sequence><continueFor time="200"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

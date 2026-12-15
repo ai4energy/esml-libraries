@@ -1,0 +1,211 @@
+<?xml version="1.0"?>
+<!-- Clocked-behavior element set (4 modelTypes).
+     Provenance: the discrete-behavior teaching set (event-driven
+     sample / interval / threshold triggers; discrete variables;
+     pre()-memory assignment). Source attribution and licence in
+     docs/design/library-intake-ledger.md (this work-line's section).
+
+     The shared idiom is "a continuous ODE plus one or more discrete
+     state variables updated by <events> blocks". The four modelTypes
+     cover the four common trigger shapes:
+       * sample(0, dt)         periodic sampling of a continuous value
+       * sample(0, dt) + count event counting on a tick-driven clock
+       * pre() + interval      measure a value at threshold crossings
+       * threshold             hysteresis on / off switching -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ClockedBehavior"
+      coordinate="cn.ai4energy.esml.foundations:clocked-behavior:0.1" version="1.0.0">
+  <variableTypes name="clocked-behavior-types">
+    <type name="real" unit="1" default="0.0"/>
+      <type name="UnitInertia" unit="kg*m^2" default="0.0"/>
+    <type name="UnitRotStiffness" unit="N*m/rad" default="0.0"/>
+    <type name="UnitRotDamping" unit="N*m*s/rad" default="0.0"/>
+    <type name="UnitAngle" unit="rad" default="0.0"/>
+    <type name="UnitTemperature" unit="K" default="0.0"/>
+  <type name="UnitHeatCapacity" unit="J/K" default="0.0"/>
+  <type name="UnitThermalConductance" unit="W/K" default="0.0"/>
+  <type name="UnitPower" unit="W" default="0.0"/>
+</variableTypes>
+  <modelTypes name="clocked-behavior">
+    <!-- 1) Periodic sampling: every 0.125 s, the continuous state
+         omega1 is copied into a discrete variable. -->
+    <modelType name="SampleAndHoldSpeed">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Two-inertia spring-damper rotational system plus a
+        discrete measured-omega that is updated every sample(0, 0.125).</description>
+      <parameters>
+        <parameter name="J1" type="UnitInertia" default="0.4"/>
+        <parameter name="J2" type="UnitInertia" default="1.0"/>
+        <parameter name="c1" type="UnitRotStiffness" default="11.0"/>
+        <parameter name="c2" type="UnitRotStiffness" default="5.0"/>
+        <parameter name="d1" type="UnitRotDamping" default="0.2"/>
+        <parameter name="d2" type="UnitRotDamping" default="1.0"/>
+      </parameters>
+      <variables>
+        <variable name="phi1"   type="real" role="state" initial="0.0"/>
+        <variable name="omega1" type="real" role="state" initial="0.0"/>
+        <variable name="phi2"   type="real" role="state" initial="1.0"/>
+        <variable name="omega2" type="real" role="state" initial="0.0"/>
+      </variables>
+      <discrete>
+        <variable name="omega1_measured" default="0.0"/>
+      </discrete>
+      <equations>
+        <equation>Der(phi1) = omega1</equation>
+        <equation>Der(omega1) = (c1 * (phi2 - phi1) + d1 * (omega2 - omega1)) / J1</equation>
+        <equation>Der(phi2) = omega2</equation>
+        <equation>Der(omega2) = (c1 * (phi1 - phi2) + d1 * (omega1 - omega2) - c2 * phi2 - d2 * omega2) / J2</equation>
+      </equations>
+      <events>
+        <when condition="sample(0.0, 0.125)">
+          <assign path="omega1_measured" value="omega1"/>
+        </when>
+      </events>
+    </modelType>
+
+    <!-- 2) Event counter: a tick state drives integration so the
+         engine has a continuous clock, and the discrete count is
+         bumped on every sample(0.1, 0.1). -->
+    <modelType name="Counter">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Event counter: a tick state drives integration so
+        the solver has a continuous clock; on every sample(0.1, 0.1)
+        the discrete count is incremented by one.</description>
+      <variables>
+        <variable name="tick" type="real" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(tick) = 1.0</equation>
+      </equations>
+      <discrete>
+        <variable name="count" default="0"/>
+      </discrete>
+      <events>
+        <when condition="sample(0.1, 0.1)">
+          <assign path="count" value="count + 1"/>
+        </when>
+      </events>
+    </modelType>
+
+    <!-- 3) Interval-measure: at each threshold crossing of phi1,
+         update prev / next / last_time and recompute omega1_measured.
+         Uses pre() to remember the prior value of the discrete
+         variable. -->
+    <modelType name="IntervalMeasure">
+      <annotation>
+        <icon src="symbol:water/flow-sensor" w="100" h="60" equipmentClass="instrument"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Interval-measure: at each threshold crossing of
+        phi1 (forward and backward), update prev / next / last_time
+        and recompute omega1_measured. Uses pre() to remember the
+        prior value of the discrete variable.</description>
+      <parameters>
+        <parameter name="J1" type="UnitInertia" default="0.4"/>
+        <parameter name="J2" type="UnitInertia" default="1.0"/>
+        <parameter name="c1" type="UnitRotStiffness" default="11.0"/>
+        <parameter name="c2" type="UnitRotStiffness" default="5.0"/>
+        <parameter name="d1" type="UnitRotDamping" default="0.2"/>
+        <parameter name="d2" type="UnitRotDamping" default="1.0"/>
+        <parameter name="tooth_angle" type="UnitAngle" default="0.0314159"/>
+      </parameters>
+      <variables>
+        <variable name="phi1"   type="real" role="state" initial="0.0"/>
+        <variable name="omega1" type="real" role="state" initial="0.0"/>
+        <variable name="phi2"   type="real" role="state" initial="1.0"/>
+        <variable name="omega2" type="real" role="state" initial="0.0"/>
+        <variable name="tick"   type="real" role="state" initial="0.0"/>
+      </variables>
+      <discrete>
+        <variable name="next_phi"     default="0.0314159"/>
+        <variable name="prev_phi"     default="-0.0314159"/>
+        <variable name="last_time"    default="0.0"/>
+        <variable name="omega1_measured" default="0.0"/>
+      </discrete>
+      <equations>
+        <equation>Der(phi1) = omega1</equation>
+        <equation>Der(omega1) = (c1 * (phi2 - phi1) + d1 * (omega2 - omega1)) / J1</equation>
+        <equation>Der(phi2) = omega2</equation>
+        <equation>Der(omega2) = (c1 * (phi1 - phi2) + d1 * (omega1 - omega2) - c2 * phi2 - d2 * omega2) / J2</equation>
+        <equation>Der(tick) = 1.0</equation>
+      </equations>
+      <events>
+        <when condition="phi1 &gt;= pre(next_phi)">
+          <assign path="prev_phi" value="pre(next_phi)"/>
+          <assign path="next_phi" value="pre(next_phi) + tooth_angle"/>
+          <assign path="omega1_measured" value="tooth_angle / (tick - pre(last_time))"/>
+          <assign path="last_time" value="tick"/>
+        </when>
+        <when condition="phi1 &lt;= pre(prev_phi)">
+          <assign path="next_phi" value="pre(prev_phi)"/>
+          <assign path="prev_phi" value="pre(prev_phi) - tooth_angle"/>
+          <assign path="omega1_measured" value="-tooth_angle / (tick - pre(last_time))"/>
+          <assign path="last_time" value="tick"/>
+        </when>
+      </events>
+    </modelType>
+
+    <!-- 4) Hysteresis controller: discrete on/off `heat` switches on
+         threshold conditions. No chatter in the [Tbar-1, Tbar+1]
+         band. -->
+    <modelType name="HysteresisControl">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>Hysteresis temperature controller: discrete
+        on/off `heat` toggles on threshold conditions. No chatter in
+        the [Tbar-1, Tbar+1] band.</description>
+      <parameters>
+        <parameter name="C"       type="UnitHeatCapacity" default="1.0"/>
+        <parameter name="h"       type="UnitThermalConductance" default="2.0"/>
+        <parameter name="Qcapacity" type="UnitPower" default="25.0"/>
+        <parameter name="Tamb"    type="UnitTemperature" default="285.0"/>
+        <parameter name="Tbar"    type="UnitTemperature" default="295.0"/>
+      </parameters>
+      <variables>
+        <variable name="T" type="real" role="state" initial="300.0"/>
+      </variables>
+      <discrete>
+        <variable name="heat" default="0" values="0,1"/>
+      </discrete>
+      <equations>
+        <equation>Der(T) = (heat * Qcapacity - h * (T - Tamb)) / C</equation>
+      </equations>
+      <events>
+        <when condition="T &gt; Tbar + 1">
+          <assign path="heat" value="0"/>
+        </when>
+        <when condition="T &lt; Tbar - 1">
+          <assign path="heat" value="1"/>
+        </when>
+      </events>
+    </modelType>
+  </modelTypes>
+
+  <!-- Self-contained demo: 4 systems, one per modelType, each on
+       its own clock so the file is independently solvable. -->
+  <systems>
+    <system name="DemoSampleAndHoldSpeed">
+      <instances><instance name="g" type="SampleAndHoldSpeed"/></instances>
+      <schedule><sequence><continueFor time="1"/></sequence></schedule>
+    </system>
+    <system name="DemoCounter">
+      <instances><instance name="g" type="Counter"/></instances>
+      <schedule><sequence><continueFor time="0.55"/></sequence></schedule>
+    </system>
+    <system name="DemoIntervalMeasure">
+      <instances><instance name="g" type="IntervalMeasure"/></instances>
+      <schedule><sequence><continueFor time="1"/></sequence></schedule>
+    </system>
+    <system name="DemoHysteresisControl">
+      <instances><instance name="g" type="HysteresisControl"/></instances>
+      <schedule><sequence><continueFor time="50"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

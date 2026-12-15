@@ -1,0 +1,272 @@
+{
+  "schema": "esml.library-modules/v2",
+  "library": "ESL",
+  "name": "ESML Standard Library (ESL v2.0)",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "shared_core_contract": "00-core/",
+  "upgrade_path": {
+    "commercial_library": "ESML Pro (esml-libraries v2.0)",
+    "compatibility": "100% shared 00-core units/types/ports & identical 00-core..10-multi-energy taxonomy (zero-rewrite upgrade)",
+    "commercial_only_packs": [
+      "02-thermal-power/heat-transfer (6-ring U-tube maldistribution HX & dew-point corrosion)",
+      "04-chemical-hydrogen/separations & properties (multi-component distillation, MDEA, ammonia/methanol)",
+      "05-energy-storage/electrochem (P2D-thermal aging & PEM degradation)",
+      "08-wastewater (IWA ASM1/ASM2d/ASM3 full-plant library)",
+      "01-power-grid/market (24h spot market LMP & carbon-quota coupling)",
+      "10-multi-energy/carbon-cbam (EU CBAM 2023/956 & RFNBO hourly audit)",
+      "MMProps R6 specialty thermophysical properties"
+    ]
+  },
+  "summary": {
+    "total_modules": 10,
+    "total_esml": 181,
+    "total_registry_coordinates": 109
+  },
+  "modules": [
+    {
+      "module": "00-core",
+      "display_name": "Core & Primitives (核心基础与通用原语库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml",
+        "cn.ai4energy.esml.base",
+        "cn.ai4energy.esml.foundation",
+        "cn.ai4energy.esml.foundations",
+        "cn.ai4energy.esml.stdlib",
+        "cn.ai4energy.esml.connectors",
+        "cn.ai4energy.esml.components",
+        "cn.ai4energy.esml.electrical"
+      ],
+      "cross_references": [],
+      "path": "00-core",
+      "canonical_tier": "canonical",
+      "owner_domain": "00-core",
+      "asset_count": 31,
+      "subpackages": [
+        "ports",
+        "primitives",
+        "types",
+        "units"
+      ],
+      "domain_manifest": "00-core/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "01-power-grid",
+      "display_name": "Power Grid Standard Components (电力系统基础标准库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.power.grid",
+        "cn.ai4energy.esml.power"
+      ],
+      "cross_references": [
+        "00-core",
+        "09-control-automation"
+      ],
+      "path": "01-power-grid",
+      "canonical_tier": "canonical",
+      "owner_domain": "01-power-grid",
+      "asset_count": 22,
+      "subpackages": [
+        "benchmarks",
+        "components"
+      ],
+      "domain_manifest": "01-power-grid/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "02-thermal-power",
+      "display_name": "Thermal Power & Cycles (热力系统与经典循环标准库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.thermal.power",
+        "cn.ai4energy.esml.thermal"
+      ],
+      "cross_references": [
+        "00-core",
+        "03-fluid-network"
+      ],
+      "path": "02-thermal-power",
+      "canonical_tier": "canonical",
+      "owner_domain": "02-thermal-power",
+      "asset_count": 23,
+      "subpackages": [
+        "components",
+        "cycles"
+      ],
+      "domain_manifest": "02-thermal-power/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "03-fluid-network",
+      "display_name": "Fluid & Pipe Networks (流体输配与管网水力标准库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.fluid.network",
+        "cn.ai4energy.esml.fluid",
+        "cn.ai4energy.esml.hydraulic",
+        "cn.ai4energy.esml.water"
+      ],
+      "cross_references": [
+        "00-core"
+      ],
+      "path": "03-fluid-network",
+      "canonical_tier": "canonical",
+      "owner_domain": "03-fluid-network",
+      "asset_count": 24,
+      "subpackages": [
+        "benchmarks",
+        "components",
+        "water"
+      ],
+      "domain_manifest": "03-fluid-network/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "04-chemical-hydrogen",
+      "display_name": "Chemical Reactors & Hydrogen Basics (基础化工反应器与电解制氢库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.chemical.hydrogen"
+      ],
+      "cross_references": [
+        "00-core",
+        "03-fluid-network"
+      ],
+      "path": "04-chemical-hydrogen",
+      "canonical_tier": "canonical",
+      "owner_domain": "04-chemical-hydrogen",
+      "asset_count": 10,
+      "subpackages": [
+        "hydrogen",
+        "reactors"
+      ],
+      "domain_manifest": "04-chemical-hydrogen/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "05-energy-storage",
+      "display_name": "Energy Storage Basics (电池与热力学储能基础库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.energy.storage"
+      ],
+      "cross_references": [
+        "00-core",
+        "01-power-grid"
+      ],
+      "path": "05-energy-storage",
+      "canonical_tier": "canonical",
+      "owner_domain": "05-energy-storage",
+      "asset_count": 12,
+      "subpackages": [
+        "systems",
+        "thermal"
+      ],
+      "domain_manifest": "05-energy-storage/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "06-buildings-hvac",
+      "display_name": "Buildings & HVAC Standard Components (建筑 5R1C 与暖通热泵标准库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.buildings.hvac"
+      ],
+      "cross_references": [
+        "00-core",
+        "03-fluid-network"
+      ],
+      "path": "06-buildings-hvac",
+      "canonical_tier": "canonical",
+      "owner_domain": "06-buildings-hvac",
+      "asset_count": 22,
+      "subpackages": [
+        "controls",
+        "envelopes",
+        "hvac"
+      ],
+      "domain_manifest": "06-buildings-hvac/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "07-nuclear",
+      "display_name": "Nuclear Point-Kinetics Teaching Models (核反应堆点堆动力学教学库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.nuclear"
+      ],
+      "cross_references": [
+        "00-core",
+        "02-thermal-power"
+      ],
+      "path": "07-nuclear",
+      "canonical_tier": "canonical",
+      "owner_domain": "07-nuclear",
+      "asset_count": 5,
+      "subpackages": [
+        "components",
+        "systems"
+      ],
+      "domain_manifest": "07-nuclear/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "09-control-automation",
+      "display_name": "Control & Automation Blocks (工业控制功能块与教学闭环库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.control"
+      ],
+      "cross_references": [
+        "00-core"
+      ],
+      "path": "09-control-automation",
+      "canonical_tier": "canonical",
+      "owner_domain": "09-control-automation",
+      "asset_count": 20,
+      "subpackages": [
+        "blocks",
+        "systems"
+      ],
+      "domain_manifest": "09-control-automation/DOMAIN_MANIFEST.json"
+    },
+    {
+      "module": "10-multi-energy",
+      "display_name": "Multi-Energy & Microgrid Teaching Models (风光微网与多能互补教学库)",
+      "tier": "open_standard",
+      "license": "MIT",
+      "free_with_core": true,
+      "groups": [
+        "cn.ai4energy.esml.multi.energy",
+        "cn.ai4energy.esml.energy.systems"
+      ],
+      "cross_references": [
+        "00-core",
+        "01-power-grid",
+        "03-fluid-network"
+      ],
+      "path": "10-multi-energy",
+      "canonical_tier": "canonical",
+      "owner_domain": "10-multi-energy",
+      "asset_count": 12,
+      "subpackages": [
+        "park",
+        "renewable"
+      ],
+      "domain_manifest": "10-multi-energy/DOMAIN_MANIFEST.json"
+    }
+  ]
+}

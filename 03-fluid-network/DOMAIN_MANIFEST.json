@@ -1,0 +1,45 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "03-fluid-network",
+  "display_name": "Fluid & Pipe Networks (流体输配与管网水力标准库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 24,
+    "subpackages": [
+      "benchmarks",
+      "components",
+      "water"
+    ]
+  },
+  "assets": [
+    "03-fluid-network/benchmarks/booster-prv-check.esml",
+    "03-fluid-network/benchmarks/compressed-air-three-machine.esml",
+    "03-fluid-network/benchmarks/epanet-net1.esml",
+    "03-fluid-network/benchmarks/net1-pda.esml",
+    "03-fluid-network/benchmarks/net1.esml",
+    "03-fluid-network/benchmarks/two-tank.esml",
+    "03-fluid-network/components/check-valve.comp.esml",
+    "03-fluid-network/components/comp-coupling.esml",
+    "03-fluid-network/components/comp-flow-node.esml",
+    "03-fluid-network/components/comp-junction.esml",
+    "03-fluid-network/components/comp-pipe.esml",
+    "03-fluid-network/components/comp-pump.esml",
+    "03-fluid-network/components/comp-reservoir.esml",
+    "03-fluid-network/components/comp-tank.esml",
+    "03-fluid-network/components/comp-valve.esml",
+    "03-fluid-network/components/compressed-air.comp.esml",
+    "03-fluid-network/components/coupling-port.esml",
+    "03-fluid-network/components/darcy-haaland-loop.esml",
+    "03-fluid-network/components/demand.esml",
+    "03-fluid-network/components/fluid.comp.esml",
+    "03-fluid-network/components/pipe-cv-prv-water.comp.esml",
+    "03-fluid-network/water/pipe-network.comp.esml",
+    "03-fluid-network/water/water-network-open.comp.esml",
+    "03-fluid-network/water/water-network.comp.esml"
+  ]
+}

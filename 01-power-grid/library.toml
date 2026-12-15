@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "01-power-grid"
+display_name = "Power Grid Standard Components (电力系统基础标准库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.power.grid", "cn.ai4energy.esml.power"]
+cross_references = ["00-core", "09-control-automation"]

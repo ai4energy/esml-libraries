@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESML v1 - Electrical/PowerFlow (Pin3: 三相连接器 A/B/C 三相电压电流) -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Pin3" version="1.0.0">  <variableTypes>
+    <typesGeneric>
+        <type name="current" unit="A" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+
+<modelTypes >
+
+    <modelType name="Pin3" source="Electrical/PowerFlow/Interfaces" kind="connector" discipline="electrical.powerflow" description="三相连接器 —— A/B/C 三相 + 中性点，电压为复数相量，电流为流入连接器的复数">
+      <annotation>
+        <icon src="symbol:electrical/two-pin" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation><ports>
+    </ports>
+  <parameters>
+    </parameters>
+  <variables>
+      <variable name="v_a" type="voltage" role="algebraic" default="" description="A 相电压（对中性点）[V]"/>
+      <variable name="v_b" type="voltage" role="algebraic" default="" description="B 相电压（对中性点）[V]"/>
+      <variable name="v_c" type="voltage" role="algebraic" default="" description="C 相电压（对中性点）[V]"/>
+      <variable name="i_a" type="current" role="algebraic" default="" description="A 相电流（流入连接器）[A]"/>
+      <variable name="i_b" type="current" role="algebraic" default="" description="B 相电流（流入连接器）[A]"/>
+      <variable name="i_c" type="current" role="algebraic" default="" description="C 相电流（流入连接器）[A]"/>
+    </variables>
+  <equations>
+      <equation>i_a + i_b + i_c = 0</equation>
+    </equations>
+  </modelType>
+</modelTypes>
+</esml>

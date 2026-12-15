@@ -1,0 +1,140 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- foundations Components/BlockDiagrams → ESML 信号块库。RealInput/RealOutput 信号口（role input/output）。
+     foundations Sum/Product 用数组输入口 u[nin]；此处 nin=2 → 展开为 u1/u2 两标量输入口（等价）。
+     抽象 SI/SO/SISO/MISO 经 ADR-76 extends 表达。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsBlockDiagrams" version="0.1">
+  <variableTypes name="bd-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/>  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes name="bd-ports">
+    <portType name="RealInput" connectorFamily="signal">
+      <variables><portVariable name="u" causality="input" type="real"/></variables>
+    </portType>
+    <portType name="RealOutput" connectorFamily="signal">
+      <variables><portVariable name="y" causality="output" type="real"/></variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="block-diagrams">
+    <modelType name="SO">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="out" side="right" offset="0.50"/>
+      </annotation>
+      <ports><port name="out" portType="RealOutput"/></ports>
+    </modelType>
+    <modelType name="SI">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="in" portType="RealInput"/></ports>
+    </modelType>
+    <modelType name="SISO">
+      <annotation>
+        <icon src="symbol:control/data-lookup" w="100" h="60" equipmentClass="package"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="in" side="left" offset="0.50"/>
+        <port name="out" side="right" offset="0.50"/>
+      </annotation>
+      <extendsFrom>SI</extendsFrom>
+      <extendsFrom>SO</extendsFrom>
+    </modelType>
+
+    <modelType name="Constant">
+      <extendsFrom>SO</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/block-diagrams/constant.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="k" type="Dimensionless" default="1.0"/></parameters>
+      <equations><equation>out.y = k</equation></equations>
+    </modelType>
+    <modelType name="Gain">
+      <extendsFrom>SISO</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/block-diagrams/gain.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="in"  side="left"  offset="0.5"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="k" type="Dimensionless" default="1.0"/></parameters>
+      <equations><equation>out.y = k * in.u</equation></equations>
+    </modelType>
+    <modelType name="Sum">
+      <extendsFrom>SO</extendsFrom>
+      <ports><port name="u1" portType="RealInput"/><port name="u2" portType="RealInput"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/block-diagrams/sum.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="u1"  side="left"  offset="0.25"/>
+        <port name="u2"  side="left"  offset="0.75"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <equations><equation>out.y = u1.u + u2.u</equation></equations>
+    </modelType>
+    <modelType name="Integrator">
+      <extendsFrom>SISO</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/block-diagrams/integrator.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="in"  side="left"  offset="0.5"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="y0" type="real" default="0.0"/></parameters>
+      <variables><variable name="out.y" type="real" role="state"/></variables>
+      <equations><equation>Der(out.y) = in.u</equation></equations>
+    </modelType>
+    <modelType name="Feedback">
+      <extendsFrom>SO</extendsFrom>
+      <ports><port name="u1" portType="RealInput"/><port name="u2" portType="RealInput"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/block-diagrams/feedback.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="u1"  side="left" offset="0.25"/>
+        <port name="u2"  side="left" offset="0.75"/>
+        <port name="out" side="right" offset="0.5"/>
+      </annotation>
+      <equations><equation>out.y = u1.u - u2.u</equation></equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo.
+       Constant(k=3) → Gain(k=4): y = k_const * k_gain = 12.
+       Also exercises Sum (algebraic, 2 inputs): src1(k=10) + src2(k=5) = 15.
+       9 unknowns / 9 equations, well-posed. (Integrator is dynamic so not
+       included here — verified by simulate on tclab.comp.esml.) -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="src1" type="Constant"/>
+        <instance name="src2" type="Constant"/>
+        <instance name="sum"  type="Sum"/>
+        <instance name="cst"  type="Constant"/>
+        <instance name="amp"  type="Gain"/>
+      </instances>
+      <connections>
+        <connection from="src1.out" to="sum.u1"/>
+        <connection from="src2.out" to="sum.u2"/>
+        <connection from="cst.out"  to="amp.in"/>
+      </connections>
+      <sets>
+        <scope instance="src1"><set path="k" value="10.0"/></scope>
+        <scope instance="src2"><set path="k" value="5.0"/></scope>
+        <scope instance="cst"><set path="k" value="3.0"/></scope>
+        <scope instance="amp"><set path="k" value="4.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

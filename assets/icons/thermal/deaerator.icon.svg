@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (thermal/deaerator.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="thermal-deaerator-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="thermal-deaerator-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="thermal-deaerator-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-deaerator-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.35" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="thermal-deaerator-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.5" stop-color="#0284c7"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="thermal-deaerator-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.4" stop-color="#ea580c"/>
+      <stop offset="1" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <line x1="0" y1="16" x2="38" y2="16" stroke="#0284c7" stroke-width="2.0"/>
+  <line x1="78" y1="40" x2="100" y2="40" stroke="#334155" stroke-width="2.2"/>
+  <rect x="18" y="28" width="62" height="22" rx="10" fill="url(#thermal-deaerator-cyl-h)" stroke="#334155" stroke-width="1.4"/>
+  <rect x="38" y="8" width="20" height="22" rx="5" fill="url(#thermal-deaerator-cyl-v)" stroke="#334155" stroke-width="1.3"/>
+</svg>

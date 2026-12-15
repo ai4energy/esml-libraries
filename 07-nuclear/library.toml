@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "07-nuclear"
+display_name = "Nuclear Point-Kinetics Teaching Models (核反应堆点堆动力学教学库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.nuclear"]
+cross_references = ["00-core", "02-thermal-power"]

@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SampleAndHoldSpeed" version="0.1" coordinate="cn.ai4energy.esml.control:sample-hold-speed:0.1">
+  <variableTypes name="unit-types">
+    <type name="UnitInertia" unit="kg*m^2" default="0.0"/>
+    <type name="UnitRotStiffness" unit="N*m/rad" default="0.0"/>
+    <type name="UnitRotDamping" unit="N*m*s/rad" default="0.0"/>
+  </variableTypes>
+  <modelTypes>
+    <modelType name="SampleAndHoldSpeed">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>采样保持测速：SMD 拍平（4 状态）+ 每 sample(0.0, 0.125) 把 omega1 锁存到 omega1_measured。</description>
+      <parameters>
+        <parameter name="J1" type="UnitInertia" default="0.4"/>
+        <parameter name="J2" type="UnitInertia" default="1.0"/>
+        <parameter name="c1" type="UnitRotStiffness" default="11.0"/>
+        <parameter name="c2" type="UnitRotStiffness" default="5.0"/>
+        <parameter name="d1" type="UnitRotDamping" default="0.2"/>
+        <parameter name="d2" type="UnitRotDamping" default="1.0"/>
+      </parameters>
+      <variables>
+        <variable name="phi1"   type="real" role="state" initial="0.0"/>
+        <variable name="omega1" type="real" role="state" initial="0.0"/>
+        <variable name="phi2"   type="real" role="state" initial="1.0"/>
+        <variable name="omega2" type="real" role="state" initial="0.0"/>
+      </variables>
+      <discrete>
+        <variable name="omega1_measured" default="0.0"/>
+      </discrete>
+      <equations>
+        <equation>Der(phi1)   = omega1</equation>
+        <equation>Der(omega1) = (c1 * (phi2 - phi1) + d1 * (omega2 - omega1)) / J1</equation>
+        <equation>Der(phi2)   = omega2</equation>
+        <equation>Der(omega2) = (c1 * (phi1 - phi2) + d1 * (omega1 - omega2) - c2 * phi2 - d2 * omega2) / J2</equation>
+      </equations>
+      <events>
+        <when condition="sample(0.0, 0.125)">
+          <assign path="omega1_measured" value="omega1"/>
+        </when>
+      </events>
+    </modelType>
+  </modelTypes>
+</esml>

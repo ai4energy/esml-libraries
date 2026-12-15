@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (chemical/gasifier.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="chemical-gasifier-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="chemical-gasifier-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="chemical-gasifier-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="chemical-gasifier-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.35" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="chemical-gasifier-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.5" stop-color="#0284c7"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="chemical-gasifier-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.4" stop-color="#ea580c"/>
+      <stop offset="1" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <line x1="0" y1="18" x2="33" y2="18" stroke="#334155" stroke-width="2.2"/>
+  <line x1="67" y1="24" x2="100" y2="24" stroke="#0f766e" stroke-width="2.2"/>
+  <path d="M 33 10 A 17 6 0 0 1 67 10 V 42 L 55 54 H 45 L 33 42 Z" fill="url(#chemical-gasifier-cyl-v)" stroke="#1e293b" stroke-width="1.4"/>
+  <rect x="38" y="16" width="24" height="22" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="0.9"/>
+  <path d="M 44 35 Q 48 20 50 28 Q 53 19 56 35 Z" fill="url(#chemical-gasifier-copper)"/>
+</svg>

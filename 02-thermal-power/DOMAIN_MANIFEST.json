@@ -1,0 +1,43 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "02-thermal-power",
+  "display_name": "Thermal Power & Cycles (热力系统与经典循环标准库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 23,
+    "subpackages": [
+      "components",
+      "cycles"
+    ]
+  },
+  "assets": [
+    "02-thermal-power/components/boiler.comp.esml",
+    "02-thermal-power/components/conduction-functions.esml",
+    "02-thermal-power/components/counterflow-hx-ntu-lmtd.esml",
+    "02-thermal-power/components/deaerator.comp.esml",
+    "02-thermal-power/components/double-pipe-heat-exchanger.comp.esml",
+    "02-thermal-power/components/heat-elements.comp.esml",
+    "02-thermal-power/components/heat-exchanger-simple-static-condenser.esml",
+    "02-thermal-power/components/heat-exchanger.esml",
+    "02-thermal-power/components/heatpump-lmtd-cycle.esml",
+    "02-thermal-power/components/pump-water.comp.esml",
+    "02-thermal-power/components/rankine-reheat-steam-cycle.esml",
+    "02-thermal-power/components/steam-network.comp.esml",
+    "02-thermal-power/components/thermal.comp.esml",
+    "02-thermal-power/components/turbine-gas.comp.esml",
+    "02-thermal-power/cycles/brayton.esml",
+    "02-thermal-power/cycles/gt-simple.esml",
+    "02-thermal-power/cycles/heatpumpcycle.esml",
+    "02-thermal-power/cycles/refrigerationcycle.esml",
+    "02-thermal-power/cycles/regenerative-extraction-loop.esml",
+    "02-thermal-power/cycles/regenerative-rankine.comp.esml",
+    "02-thermal-power/cycles/steam-header3-loss.esml",
+    "02-thermal-power/cycles/steam-prv.esml",
+    "02-thermal-power/cycles/two-capacities.esml"
+  ]
+}

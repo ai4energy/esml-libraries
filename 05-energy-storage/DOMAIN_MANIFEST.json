@@ -1,0 +1,32 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "05-energy-storage",
+  "display_name": "Energy Storage Basics (电池与热力学储能基础库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 12,
+    "subpackages": [
+      "systems",
+      "thermal"
+    ]
+  },
+  "assets": [
+    "05-energy-storage/systems/battery-charge.esml",
+    "05-energy-storage/systems/batterystoragesystem.esml",
+    "05-energy-storage/systems/caes-plant.esml",
+    "05-energy-storage/systems/flywheel-kinetic-storage.esml",
+    "05-energy-storage/systems/liion-shepherd-battery.esml",
+    "05-energy-storage/systems/pumped-hydro-storage-plant.esml",
+    "05-energy-storage/systems/storage-open.comp.esml",
+    "05-energy-storage/systems/storage.esml",
+    "05-energy-storage/thermal/gas-tank-storage.esml",
+    "05-energy-storage/thermal/ice-thermal-storage.esml",
+    "05-energy-storage/thermal/latent-thermal-storage.esml",
+    "05-energy-storage/thermal/sensible-thermal-storage.esml"
+  ]
+}

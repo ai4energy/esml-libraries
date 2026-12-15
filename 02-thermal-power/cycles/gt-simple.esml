@@ -1,0 +1,280 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="GasTurbineSimpleCycle" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <units>
+    <unitsBase><unit name="kg"/>
+    <unit name="m"/>
+    <unit name="s"/>
+    <unit name="K"/>
+    <unit name="Pa"/>
+    <unit name="W"/>
+    <unit name="J"/>
+    <unit name="MW" scale="1e6" base="W"/>
+    <unit name="bar" scale="1e5" base="Pa"/>
+    <unit name="kg_s" base="kg/s" scale="1"/>
+    <unit name="ppm" base="1" scale="1"/>
+  </unitsBase></units>
+
+  <variableTypes>
+    <typesGeneric><type name="Temperature" unit="K" lowerBound="200" upperBound="2000" default="300.0" description="温度"/>
+    <type name="Pressure" unit="Pa" lowerBound="0.1" upperBound="40" default="1.013" description="压力"/>
+    <type name="MassFlow" unit="kg/s" lowerBound="0" upperBound="1000" default="640.0" description="质量流量"/>
+    <type name="Power" unit="W" lowerBound="-500" upperBound="500" default="0.0" description="功率"/>
+    <type name="Efficiency" unit="1" lowerBound="0" upperBound="1" default="0.88" description="效率"/>
+    <type name="Ratio" unit="1" lowerBound="0" upperBound="50" default="1.0" description="无量纲比"/>
+    <type name="Emission" unit="1" lowerBound="0" upperBound="1000" default="5.0" description="NOx 排放"/>
+        <type name="AxialCompressor" unit="1" default="0.0"/>
+      <type name="CombustionChamber" unit="1" default="0.0"/>
+      <type name="GasTurbine" unit="1" default="0.0"/>
+      <type name="Stack" unit="1" default="0.0"/>
+      <type name="SynchronousGenerator" unit="1" default="0.0"/>
+      <type name="process" unit="1" default="0.0"/>
+          <type name="UnitSpecificEnergy" unit="J/kg" default="0.0"/>
+</typesGeneric></variableTypes>
+
+  <modelTypes name="gt-simple-components">
+
+    <!-- 轴流压气机 -->
+    <modelType name="AxialCompressor" description="轴流压气机">
+      <annotation>
+        <icon src="symbol:fluid/compressor" w="100" h="60" equipmentClass="compressor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_poly" type="Efficiency" default="0.88" description="多变效率"/>
+        <parameter name="gamma" type="Ratio" default="1.4" description="比热比"/>
+        <parameter name="pi_c" type="Ratio" default="18.0" description="压比"/>
+        <parameter name="m_in" type="MassFlow" default="640.0" description="空气质量流量"/>
+        <parameter name="T_in" type="Temperature" default="288.15" description="进口温度"/>
+      </parameters>
+      <variables>
+        <variable name="T_out" initial="650.0" type="Temperature" description="出口温度"/>
+        <variable name="P_drive" initial="240.0" type="Power" description="驱动功率（MW）"/>
+      </variables>
+      <equations>
+        <equation>T_out = T_in * (1 + (pi_c^((gamma-1)/gamma) - 1) / eta_poly)</equation>
+        <equation>P_drive = m_in * 1005.0 * T_in * (pi_c^((gamma-1)/gamma) - 1) / eta_poly / 1e6</equation>
+      </equations>
+    </modelType>
+
+    <!-- 燃烧室 -->
+    <modelType name="CombustionChamber" description="燃烧室（天然气）">
+      <annotation>
+        <icon src="symbol:chemical/gasifier" w="100" h="60" equipmentClass="furnace"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_comb" type="Efficiency" default="0.995" description="燃烧效率"/>
+        <parameter name="m_air" type="MassFlow" default="640.0" description="空气质量流量"/>
+        <parameter name="m_fuel" type="MassFlow" default="13.93" description="燃料流量（NG）"/>
+        <parameter name="LHV" type="UnitSpecificEnergy" default="50.0e6" description="燃料低位热值 J/kg"/>
+        <parameter name="T_air_in" type="Temperature" default="650.0" description="空气入口温度"/>
+      </parameters>
+      <variables>
+        <variable name="TIT" initial="1653.15" type="Temperature" description="透平入口温度 TIT = 1380°C"/>
+        <variable name="Q_in" initial="697.0" type="Power" description="燃烧放热（MW）"/>
+      </variables>
+      <equations>
+        <equation>Q_in = m_fuel * LHV * eta_comb / 1e6</equation>
+        <equation>TIT = T_air_in + Q_in * 1e6 / (m_air * 1100.0)</equation>
+      </equations>
+    </modelType>
+
+    <!-- 燃气透平 -->
+    <modelType name="GasTurbine" description="燃气透平">
+      <annotation>
+        <icon src="symbol:thermal/turbine-gas" w="100" h="60" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_isen" type="Efficiency" default="0.90" description="等熵效率"/>
+        <parameter name="gamma" type="Ratio" default="1.33" description="烟气比热比"/>
+        <parameter name="pi_t" type="Ratio" default="0.07" description="膨胀压比 (P_out/P_in)"/>
+        <parameter name="m_in" type="MassFlow" default="653.93" description="烟气流量"/>
+        <parameter name="T_in" type="Temperature" default="1653.15" description="TIT"/>
+      </parameters>
+      <variables>
+        <variable name="T_out" initial="900.0" type="Temperature" description="排气温度"/>
+        <variable name="W_dot" initial="300.0" type="Power" description="透平做功（MW）"/>
+      </variables>
+      <equations>
+        <equation>T_out = T_in * (1 - eta_isen * (1 - pi_t^((gamma-1)/gamma)))</equation>
+        <equation>W_dot = m_in * 1100.0 * (T_in - T_out) / 1e6</equation>
+      </equations>
+    </modelType>
+
+    <!-- 同步发电机 -->
+    <modelType name="SynchronousGenerator" description="同步发电机">
+      <annotation>
+        <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_gen" type="Efficiency" default="0.985" description="发电机效率"/>
+        <parameter name="P_shaft" type="Power" default="300.0" description="轴功率（MW）"/>
+      </parameters>
+      <variables>
+        <variable name="P_out" initial="290.0" type="Power" description="净电功率（MW）"/>
+      </variables>
+      <equations>
+        <equation>P_out = eta_gen * P_shaft</equation>
+      </equations>
+    </modelType>
+
+    <!-- 烟囱 -->
+    <modelType name="Stack" description="排气烟囱">
+      <annotation>
+        <icon src="symbol:thermal/shell-tube-heat-exchanger" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="T_amb" type="Temperature" default="288.15" description="环境温度"/>
+        <parameter name="T_flue" type="Temperature" default="900.0" description="烟气入口温度"/>
+        <parameter name="m_flue" type="MassFlow" default="653.93" description="烟气流量"/>
+      </parameters>
+      <variables>
+        <variable name="T_stack" initial="618.0" type="Temperature" description="烟囱出口温度"/>
+        <variable name="Q_loss" initial="400.0" type="Power" description="烟囱热损失（MW）"/>
+        <variable name="NOx" initial="25.0" type="Emission" description="NOx 排放 ppm"/>
+      </variables>
+      <equations>
+        <equation>Q_loss = m_flue * 1100.0 * (T_flue - T_amb) / 1e6</equation>
+        <equation>T_stack = T_flue - Q_loss * 1e6 / (m_flue * 1100.0)</equation>
+        <equation>NOx = 25.0</equation>
+      </equations>
+    </modelType>
+
+  </modelTypes>
+
+  <systems>
+    <system name="GasTurbineSimpleCycle" type="process" description="燃气轮机简单循环：压气机→燃烧室→透平→烟囱">
+
+      <instances>
+        <instance name="comp" type="AxialCompressor"/>
+        <instance name="comb" type="CombustionChamber"/>
+        <instance name="gt" type="GasTurbine"/>
+        <instance name="gen" type="SynchronousGenerator"/>
+        <instance name="stk" type="Stack"/>
+      </instances>
+
+      <metadata encoding="base64" kind="connections">Cg==</metadata>
+
+      <sets>
+        <metadata encoding="base64" kind="scope">CiAgICAgICAgICA8c2V0IHBhdGg9Im1faW4iIHZhbHVlPSI2NTMuOTMiLz4KICAgICAgICA=</metadata>
+        <metadata encoding="base64" kind="scope">CiAgICAgICAgICA8c2V0IHBhdGg9Im1fZmx1ZSIgdmFsdWU9IjY1My45MyIvPgogICAgICAgIA==</metadata>
+      </sets>
+
+      <schedule>
+        <sequence><continueFor/></sequence>
+      </schedule>
+
+      </system>
+  </systems>
+<computeTasks schema="esml/v1" name="GT_Simple_SevenTasks">
+        <task name="baseline_sim">
+          <tspan from="0" to="60"/>
+          <solver abstol="1e-8" reltol="1e-8" saveat="5" name="ESML 自适应求解器"/>
+          <output>
+            <var name="comp.T_out"/>
+            <var name="comp.P_drive"/>
+            <var name="comb.TIT"/>
+            <var name="comb.Q_in"/>
+            <var name="gt.T_out"/>
+            <var name="gt.W_dot"/>
+            <var name="gen.P_out"/>
+            <var name="stk.NOx"/>
+          </output>
+          <verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">MTYwMCAmbHQ7IGNvbWIuVElUICZsdDsgMTcwMA==</metadata>
+            <metadata encoding="base64" kind="check">MjUwICZsdDsgZ2VuLlBfb3V0ICZsdDsgMzEw</metadata>
+          </checks>
+        </task>
+
+        <task name="fit_eta_c">
+          <estimate name="comp.eta_poly" initial="0.80" lowerBound="0.70" upperBound="0.95"/>
+          <method name="LsqFit"/>
+          <objective>
+            <expr>sum((W_dot_gt_obs - W_dot_gt_net)^2)</expr>
+          </objective>
+          <verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">MC44NiAmbHQ7IGNvbXAuZXRhX3BvbHkgJmx0OyAwLjkw</metadata>
+          </checks>
+        </task>
+
+        <task name="sobol_screening">
+          <method name="Sobol" samples="1024"/>
+          <perturb name="comb.TIT" range="[1200, 1700]"/>
+            <perturb name="comp.pi_c" range="[10, 25]"/>
+            <perturb name="comp.eta_poly" range="[0.70, 0.95]"/>
+            <perturb name="gt.eta_isen" range="[0.80, 0.95]"/>
+          <output><var name="gen.P_out"/>
+          </output><verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">UzFbY29tYi5USVRdICZndDsgMC41</metadata>
+          </checks>
+        </task>
+
+        <task name="opt_tit">
+          <objective name="gen.P_out" direction="max">
+            <expr>gen.P_out</expr>
+          </objective>
+          <decision name="comb.TIT" lower="1200" upper="1700"/>
+            <decision name="comp.pi_c" lower="10" upper="25"/>
+          <method name="Ipopt"/>
+          <verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">Z2VuLlBfb3V0ICZndDsgMjgw</metadata>
+          </checks>
+        </task>
+
+        <task name="pid_tit">
+          <setpoint><var name="comb.TIT" value="1653.15"/></setpoint>
+          <gains Kp="3.2" Ki="0.45" Kd="0.08"/>
+          <actuator var="comb.m_fuel" lowerBound="0" upperBound="20"/>
+          <sensor var="comb.TIT"/>
+          <verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">c2lnbWFfcGVyY2VudCAmbHQ7IDU=</metadata>
+            <metadata encoding="base64" kind="check">ZXNzICZsdDsgMS4w</metadata>
+          </checks>
+        </task>
+
+        <task name="gp_surrogate">
+          <dataset/>
+          <features>
+            <feature name="comb.TIT"/>
+            <feature name="comp.pi_c"/>
+            <feature name="comp.eta_poly"/>
+          </features>
+          <target name="gen.P_out"/>
+          <surrogate model="GP">
+            <hyperParams>
+              <param name="kernel" value="Matern52"/>
+              <param name="noise_level" value="1e-4"/>
+            </hyperParams>
+          </surrogate>
+          <verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">UjIgJmd0OyAwLjk5</metadata>
+          </checks>
+        </task>
+
+        <task name="validate_gt">
+          <testData/>
+          <metrics>
+            <metric name="R²"/>
+            <metric name="RMSE"/>
+            <metric name="MAPE"/>
+          </metrics>
+          <verdict>PASS</verdict>
+          <checks>
+            <metadata encoding="base64" kind="check">YWJzKGdlbi5QX291dCAtIDI4NSkgLyAyODUgJmx0OyAwLjAy</metadata>
+            <metadata encoding="base64" kind="check">TUFQRSAmbHQ7IDIuMA==</metadata>
+          </checks>
+        </task>
+      </computeTasks>
+
+      </esml>

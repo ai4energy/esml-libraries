@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Storage/Thermal (SensibleThermalStorage: 显热储热——热水罐模型)
+  Owner: storage agent (opencode + MiniMax-M3, todo 32, 2026-08-26)
+  Source reference: StandardPhysical AixLib Fluid.Storage.Stratified (simplified,
+                    0-D lumped — no stratification, well-mixed single zone)
+
+  物理方程 (lumped, well-mixed, 1 阶 RC 储热)：
+    ρ · V · cp · dT/dt = Q_in - Q_out - Q_loss
+    Q_loss = UA_loss · (T - T_amb)
+    Q_in   = η_ch · P_ch_in                  (充热——电/热源 → 储热)
+    Q_out  = P_dis_out / η_disch              (放热——储热 → 用热/电)
+    SOC    = (T - T_min) / (T_max - T_min)    (荷热状态——0..1)
+
+  应用：削峰填谷+余热回收+太阳能跨季节储热
+  端口：HeatPort (流入/流出 热功率 W)
+  域：thermal.heatstorage (热工/储热)
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="SensibleThermalStorage">
+  
+  
+<use library="cn.ai4energy.esml.foundation:port-types:0.1"/>  <variableTypes>
+    <typesGeneric>
+        
+        
+        
+        
+        
+        <type name="Tvolume" unit="m3" default="0.0"/><type name="UA" unit="W/K" default="0.0"/>
+        <type name="efficiency" unit="1" default="0.0"/>
+        <type name="heatflow" unit="W" default="0.0"/>
+        <type name="specific_heat" unit="J/(kg*K)" default="0.0"/><type name="Real" unit="1" default="0.0"/><type name="density" unit="kg/m3" default="0.0"/>
+        <type name="energy" unit="J" default="0.0"/>
+        <type name="soc" unit="1" default="0.0"/><type name="temperature" unit="K" default="298.15"/><type name="power" unit="W" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="HeatPort" connectorFamily="thermal"><variables><portVariable name="T" portRole="potential" type="Real"/><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType name="SensibleThermalStorage" source="Storage/Thermal">
+    <annotation>
+      <icon src="symbol:water/tank" w="60" h="100" equipmentClass="vessel"/>
+      <placement x="0" y="0" w="50" h="84" rot="0"/>
+      <port name="heat" side="left" offset="0.50"/>
+    </annotation><ports>
+    <port name="heat" portType="HeatPort" size="1"/>
+  </ports>
+<parameters>
+    <parameter name="V" type="Tvolume" default="5.0" description="水罐容积 [m^3]（默认 5m^3 = 5000 L 家用热水罐）"/>
+    <parameter name="rho" type="density" default="1000" description="储热介质密度 [kg/m^3]（水=1000）"/>
+    <parameter name="cp" type="specific_heat" default="4186" description="比热容 [J/(kg·K)]（水=4186）"/>
+    <parameter name="UA_loss" type="UA" default="2.0" description="热损系数 [W/K]（罐体保温 UA，默认 2 W/K ≈ 50 mm 聚氨酯）"/>
+    <parameter name="T_amb" type="temperature" default="293.15" description="环境温度 [K]（热损参考）"/>
+    <parameter name="T_min" type="temperature" default="313.15" description="最低允许温度 [K]（40°C 卫生下限）"/>
+    <parameter name="T_max" type="temperature" default="363.15" description="最高允许温度 [K]（90°C 防过热）"/>
+    <parameter name="eta_ch" type="efficiency" default="0.95" description="充热效率 [0..1]"/>
+    <parameter name="eta_disch" type="efficiency" default="0.95" description="放热效率 [0..1]"/>
+    <parameter name="T0" type="temperature" default="333.15" description="初始温度 [K]"/>
+  </parameters>
+<variables>
+    <variable name="T" type="temperature" role="state" initial="T0" description="罐内平均温度 [K]"/>
+    <variable name="SOC" type="soc" role="algebraic" initial="(T0-T_min)/(T_max-T_min)" description="荷热状态 SOC [0..1]"/>
+    <variable name="E_stored" type="energy" role="algebraic" initial="" description="储能量 [J] = ρ·V·cp·(T-T_min)"/>
+    <variable name="E_nom" type="energy" role="algebraic" initial="rho*V*cp*(T_max-T_min)" description="标称容量 [J]"/>
+    <variable name="Q_in" type="heatflow" role="algebraic" initial="0" description="充热热流 [W]（正 = 充热）"/>
+    <variable name="Q_out" type="heatflow" role="algebraic" initial="0" description="放热热流 [W]（正 = 放热）"/>
+    <variable name="Q_loss" type="heatflow" role="algebraic" initial="UA_loss*(T0-T_amb)" description="热损 [W]（正 = 损失）"/>
+    <variable name="P_ch" type="power" role="algebraic" initial="0" description="外部输入加热功率 [W]（电/热源——用于调度）"/>
+    <variable name="P_disch" type="power" role="algebraic" initial="0" description="外部请求放热功率 [W]（用热负荷）"/>
+  </variables>
+<equations>
+    <equation>Der(T) = (eta_ch * P_ch - P_disch / eta_disch - Q_loss) / (rho * V * cp)</equation>
+    <equation>Q_loss = UA_loss * (T - T_amb)</equation>
+    <equation>Q_in = eta_ch * P_ch</equation>
+    <equation>Q_out = P_disch / eta_disch</equation>
+    <equation>SOC = (T - T_min) / (T_max - T_min)</equation>
+    <equation>E_stored = rho * V * cp * (T - T_min)</equation>
+    <equation>E_nom = rho * V * cp * (T_max - T_min)</equation>
+    <!-- 端口绑定（HeatPort: T 温度势, Q_flow 净热流功率；正 = 流入储罐） -->
+    <equation>heat.Q_flow = Q_in - Q_out</equation>
+    <equation>heat.T = T</equation>
+    <equation>0 &lt;= SOC</equation>
+    <equation>SOC &lt;= 1</equation>
+    <equation>0 &lt;= P_ch</equation>
+    <equation>0 &lt;= P_disch</equation>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

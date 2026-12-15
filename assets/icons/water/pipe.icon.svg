@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (water/pipe.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="water-pipe-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="water-pipe-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="water-pipe-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="water-pipe-motor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.28" stop-color="#0f766e"/>
+      <stop offset="0.82" stop-color="#115e59"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="water-pipe-liq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#0284c7" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#0369a1" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="water-pipe-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.35" stop-color="#ea580c"/>
+      <stop offset="0.85" stop-color="#9a3412"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="water-pipe-flame" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.48" stop-color="#f97316"/>
+      <stop offset="0.88" stop-color="#dc2626"/>
+      <stop offset="1" stop-color="#7f1d1d" stop-opacity="0.9"/>
+    </radialGradient>
+    <linearGradient id="water-pipe-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="0.5" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="26.6" width="8.0" height="6.8" fill="url(#water-pipe-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="0.6" y="24.2" width="2.8" height="11.6" rx="0.7" fill="url(#water-pipe-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="2.0" cy="26.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="2.0" cy="33.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="89.5" y="26.6" width="8.0" height="6.8" fill="url(#water-pipe-cyl-h)" stroke="#334155" stroke-width="1.0"/>
+  <rect x="96.6" y="24.2" width="2.8" height="11.6" rx="0.7" fill="url(#water-pipe-cast)" stroke="#1e293b" stroke-width="0.9"/>
+  <circle cx="98.0" cy="26.4" r="0.7" fill="#e2e8f0"/>
+  <circle cx="98.0" cy="33.6" r="0.7" fill="#e2e8f0"/>
+  <rect x="8" y="23.5" width="84" height="13" fill="url(#water-pipe-cyl-h)" stroke="#334155" stroke-width="1.2"/>
+  <line x1="9" y1="26.3" x2="91" y2="26.3" stroke="#ffffff" stroke-width="1.1" opacity="0.8"/>
+  <rect x="48.2" y="22.3" width="3.6" height="15.4" rx="0.8" fill="url(#water-pipe-cast)" stroke="#1e293b" stroke-width="0.8"/>
+  <path d="M 24 36.5 L 21 42 H 29 L 26 36.5 Z M 74 36.5 L 71 42 H 79 L 76 36.5 Z" fill="#64748b" stroke="#334155" stroke-width="0.8"/>
+  <path d="M 35 28 L 39 30 L 35 32 M 61 28 L 65 30 L 61 32" fill="none" stroke="#0369a1" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

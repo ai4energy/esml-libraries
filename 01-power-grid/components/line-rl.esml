@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESML v1 - Electrical/PowerFlow (LineRL: 串联 R + jX = R + jωL 支路，2 Pin 端口)
+  Canonical form (post engine #329198e7c): per-port naming (pin1.v / pin2.v) for single ports.
+  The 2-port array has been split into pin1 / pin2 (engine #329198e7c has not yet wired
+  port array index rewrite in equation parser; individual ports work).
+
+  Equations (single-port dot notation, ADR-66):
+    Z = complex(R, X)
+    Y = 1 / Z
+    pin1.v - pin2.v = Y * pin1.i
+    pin1.i + pin2.i = 0
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="LineRL" version="1.0.0">
+    <units name="local-units">
+      <unitsDerived>
+        <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+      </unitsDerived>
+    </units>
+    <variableTypes>
+    <typesGeneric>
+        <type name="conductance" unit="S" default="0.0"/>
+        <type name="current" unit="A" default="0.0"/>
+        <type name="resistance" unit="Ohm" default="0.0"/>
+        <type name="voltage" unit="V" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="ElecPin" connectorFamily="electrical">
+      <variables>
+        <portVariable name="v" portRole="potential" type="voltage"/>
+        <portVariable name="i" portRole="flow" type="current"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes>
+    <modelType name="LineRL">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="pin1" side="left" offset="0.50"/>
+        <port name="pin2" side="right" offset="0.50"/>
+      </annotation>
+      <ports>
+        <port name="pin1" portType="ElecPin" size="1"/>
+        <port name="pin2" portType="ElecPin" size="1"/>
+      </ports>
+      <parameters>
+        <parameter name="R" type="resistance" default="0.01" description="线路电阻 [Ω]（标幺值或有名值）"/>
+        <parameter name="X" type="resistance" default="0.1" description="线路电抗 = ωL [Ω]（标幺值或有名值）"/>
+        <parameter name="G" type="conductance" default="0.0" description="对地电导（Pi 模型，并联；简化 = 0）"/>
+        <parameter name="B" type="conductance" default="0.0" description="对地电纳 = ωC/2（Pi 模型，并联；简化 = 0）"/>
+      </parameters>
+      <variables>
+        <variable name="Z" type="complex" role="algebraic" description="线路串联复阻抗 [Ω]"/>
+        <variable name="Y" type="complex" role="algebraic" description="线路串联复导纳 [S]"/>
+      </variables>
+      <equations>
+        <equation>Z = complex(R, X)</equation>
+        <equation>Y = 1 / Z</equation>
+        <equation>pin1.v - pin2.v = Y * pin1.i</equation>
+        <equation>pin1.i + pin2.i = 0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+</esml>

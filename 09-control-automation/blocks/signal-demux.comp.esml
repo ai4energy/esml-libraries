@@ -1,0 +1,126 @@
+<?xml version="1.0"?>
+<!-- Signal-domain element set: vector demultiplexer (Demux).
+     Provenance: the canonical vector-splitter signal element, with
+     one N-element inlet split into two (2-element) outlets by fixed
+     index mapping. Source attribution and licence are kept in the
+     per-work-line intake ledger (this line's section); this file
+     does not repeat them.
+
+     The shared idiom is "vector inlet + per-element equations that
+     copy inlet[k].V to outlet[i][j].V by index". The hard-coded
+     4 -> 2x2 topology is the canonical demo shape; consumers
+     parameterise at <use> time by changing the inlet source values. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SignalDemux"
+      coordinate="cn.ai4energy.esml.control:signal-demux:0.1" version="1.0.0">
+  <variableTypes name="signal-demux-types">
+    <type name="SignalAmp" unit="1" default="0.0"/>
+    <type name="IntCount" unit="1"  default="1"/>
+  </variableTypes>
+  <portTypes name="signal-demux-ports">
+    <portType name="SignalPort" connectorFamily="signal">
+      <variables>
+        <portVariable name="V" type="SignalAmp" initial="0.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="signal-demux">
+    <!-- Demux: 4 elements -> 2 sub-vectors of (2 elements) by index. -->
+    <modelType name="Demux">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Inlet" side="left" offset="0.50"/>
+        <port name="Outlet1" side="right" offset="0.25"/>
+        <port name="Outlet2" side="right" offset="0.75"/>
+      </annotation>
+      <description>Split a 4-element vector input into two 2-element
+        sub-vector outputs by index. Indices are hard-coded to the
+        canonical demo shape (splitIndex1=1, splitIndex2=2).</description>
+      <parameters>
+        <parameter name="numSplits"    type="IntCount" default="2"/>
+        <parameter name="splitIndex1"  type="IntCount" default="1"/>
+        <parameter name="splitIndex2"  type="IntCount" default="2"/>
+      </parameters>
+      <ports>
+        <port name="Inlet"   portType="SignalPort" size="4"/>
+        <port name="Outlet1" portType="SignalPort" size="2"/>
+        <port name="Outlet2" portType="SignalPort" size="2"/>
+      </ports>
+      <equations>
+        <equation>Outlet1[1].V = Inlet[1].V</equation>
+        <equation>Outlet1[2].V = Inlet[2].V</equation>
+        <equation>Outlet2[1].V = Inlet[3].V</equation>
+        <equation>Outlet2[2].V = Inlet[4].V</equation>
+      </equations>
+    </modelType>
+
+    <!-- SourceSignal: 4-element vector signal source. -->
+    <modelType name="SourceSignal">
+      <annotation>
+        <icon src="symbol:connectors/source-signal" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <description>4-element vector signal source (one parameter
+        per element v1..v4).</description>
+      <parameters>
+        <parameter name="v1" type="SignalAmp" default="1.0"/>
+        <parameter name="v2" type="SignalAmp" default="2.0"/>
+        <parameter name="v3" type="SignalAmp" default="3.0"/>
+        <parameter name="v4" type="SignalAmp" default="4.0"/>
+      </parameters>
+      <ports>
+        <port name="Outlet" portType="SignalPort" size="4"/>
+      </ports>
+      <equations>
+        <equation>Outlet[1].V = v1</equation>
+        <equation>Outlet[2].V = v2</equation>
+        <equation>Outlet[3].V = v3</equation>
+        <equation>Outlet[4].V = v4</equation>
+      </equations>
+    </modelType>
+
+    <!-- SinkSignal: scalar signal sink (terminal dissipation). -->
+    <modelType name="SinkSignal">
+      <annotation>
+        <icon src="symbol:connectors/sink-signal" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>Scalar signal sink (no equations = terminal).</description>
+      <ports>
+        <port name="Inlet" portType="SignalPort"/>
+      </ports>
+      <equations/>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="Src"   type="SourceSignal"/>
+        <instance name="DM"    type="Demux"/>
+        <instance name="Snk11" type="SinkSignal"/>
+        <instance name="Snk12" type="SinkSignal"/>
+        <instance name="Snk21" type="SinkSignal"/>
+        <instance name="Snk22" type="SinkSignal"/>
+      </instances>
+      <connections>
+        <connection from="Src.Outlet[1]"   to="DM.Inlet[1]"/>
+        <connection from="Src.Outlet[2]"   to="DM.Inlet[2]"/>
+        <connection from="Src.Outlet[3]"   to="DM.Inlet[3]"/>
+        <connection from="Src.Outlet[4]"   to="DM.Inlet[4]"/>
+        <connection from="DM.Outlet1[1]"  to="Snk11.Inlet"/>
+        <connection from="DM.Outlet1[2]"  to="Snk12.Inlet"/>
+        <connection from="DM.Outlet2[1]"  to="Snk21.Inlet"/>
+        <connection from="DM.Outlet2[2]"  to="Snk22.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="Src"><set path="v1" value="1.0"/></scope>
+        <scope instance="Src"><set path="v2" value="2.0"/></scope>
+        <scope instance="Src"><set path="v3" value="3.0"/></scope>
+        <scope instance="Src"><set path="v4" value="4.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

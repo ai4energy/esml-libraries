@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML 2D SCADA Precision Symbol (power/battery-pack.icon.svg) -->
+  <defs>
+    <linearGradient id="power-battery-pack-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-body-h" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="45%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-crimson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f87171"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="power-battery-pack-solar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+<!-- Preserved DC positive (100,24) & negative (100,36) leads -->
+  <line x1="78" y1="24" x2="100" y2="24" stroke="#dc2626" stroke-width="2.4"/>
+  <rect x="97" y="21.5" width="3" height="5" rx="0.8" fill="#ef4444" stroke="#1e293b" stroke-width="0.8"/>
+  <line x1="78" y1="36" x2="100" y2="36" stroke="#1e293b" stroke-width="2.4"/>
+  <rect x="97" y="33.5" width="3" height="5" rx="0.8" fill="#475569" stroke="#1e293b" stroke-width="0.8"/>
+  <!-- Container plinth & outer shell -->
+  <rect x="16" y="49" width="12" height="4" rx="1" fill="#475569"/>
+  <rect x="64" y="49" width="12" height="4" rx="1" fill="#475569"/>
+  <rect x="12" y="10" width="68" height="39" rx="4" fill="url(#power-battery-pack-body)" stroke="#334155" stroke-width="1.6"/>
+  <!-- Left cooling louvers -->
+  <rect x="16" y="15" width="12" height="29" rx="1.8" fill="url(#power-battery-pack-panel)" stroke="#334155" stroke-width="1.1"/>
+  <line x1="18.5" y1="20" x2="25.5" y2="20" stroke="#334155" stroke-width="1.2"/>
+  <line x1="18.5" y1="25" x2="25.5" y2="25" stroke="#334155" stroke-width="1.2"/>
+  <line x1="18.5" y1="30" x2="25.5" y2="30" stroke="#334155" stroke-width="1.2"/>
+  <line x1="18.5" y1="35" x2="25.5" y2="35" stroke="#334155" stroke-width="1.2"/>
+  <line x1="18.5" y1="40" x2="25.5" y2="40" stroke="#334155" stroke-width="1.2"/>
+  <!-- SOC display window -->
+  <rect x="32" y="15" width="37" height="29" rx="2.5" fill="url(#power-battery-pack-screen)" stroke="#334155" stroke-width="1.2"/>
+  <rect x="35.5" y="19" width="6.2" height="21" rx="1" fill="url(#power-battery-pack-emerald)"/>
+  <rect x="43.5" y="19" width="6.2" height="21" rx="1" fill="url(#power-battery-pack-emerald)"/>
+  <rect x="51.5" y="19" width="6.2" height="21" rx="1" fill="url(#power-battery-pack-emerald)"/>
+  <rect x="59.5" y="19" width="6.2" height="21" rx="1" fill="url(#power-battery-pack-emerald)" opacity="0.65"/>
+  <text x="74" y="26.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="#dc2626" font-family="sans-serif">+</text>
+  <text x="74" y="38.5" font-size="8.0" font-weight="700" text-anchor="middle" fill="#334155" font-family="sans-serif">−</text>
+  <circle cx="74" cy="15" r="2.0" fill="#10b981" stroke="#ffffff" stroke-width="0.6"/>
+</svg>

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="BoilerPolynomial">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        
+        <type name="HeatFlowRate" unit="W" default="0.0"/>
+        <type name="MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="PressureDifference" unit="Pa" default="0.0"/><type name="BuildingHVAC_Fluid_Data_Fuels_Generic" unit="1" default="0.0"/>
+        <type name="BuildingHVAC_Fluid_Types_EfficiencyCurves" unit="1" default="0.0"/>
+        <type name="BuildingHVAC_HeatTransfer_Sources_PrescribedHeatFlow" unit="1" default="0.0"/>
+        <type name="Medium_AbsolutePressure" unit="Pa" default="0.0"/>
+        <type name="Medium_MassFraction" unit="1" default="0.0"/>
+        <type name="Medium_Temperature" unit="K" default="0.0"/>
+        <type name="Medium_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Standard_Fluid_Types_Dynamics" unit="1" default="0.0"/>
+        <type name="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a" unit="1" default="0.0"/>
+        <type name="Standard_Thermal_HeatTransfer_Sensors_TemperatureSensor" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Density" unit="kg/m3" default="0.0"/>
+        <type name="Standard_Units_SI_Efficiency" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Mass" unit="kg" default="0.0"/>
+        <type name="Standard_Units_SI_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Standard_Units_SI_Power" unit="W" default="0.0"/>
+        <type name="Standard_Units_SI_PressureDifference" unit="Pa" default="0.0"/>
+        <type name="Standard_Units_SI_SpecificEnthalpy" unit="J/kg" default="0.0"/>
+        <type name="Standard_Units_SI_Temperature" unit="K" default="0.0"/>
+        <type name="Standard_Units_SI_ThermalConductance" unit="W/K" default="0.0"/>
+        <type name="Standard_Units_SI_Time" unit="s" default="0.0"/>
+        <type name="Standard_Units_SI_Volume" unit="m3" default="0.0"/>
+        <type name="Standard_Units_SI_VolumeFlowRate" unit="m3/s" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Real" unit="1" default="0.0"/>
+      <type name="String" unit="1" default=""/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="BuildingHVAC_Fluid_FixedResistances_PressureDrop"><variables><portVariable name="dp" portRole="flow" type="PressureDifference"/></variables></portType>
+  <portType name="Standard_Blocks_Interfaces_RealInput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Interfaces_RealOutput"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Sources_RealExpression"><variables><portVariable name="real" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_a"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_b"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_HeatCapacitor"><variables><portVariable name="T" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_ThermalConductor"><variables><portVariable name="Q_flow" portRole="flow" type="HeatFlowRate"/></variables></portType>
+    <portType name="Standard_Units_SI_MassFlowRate"><variables><portVariable name="flow" portRole="flow" type="MassFlowRate"/></variables></portType>
+    <portType name="Standard_Units_SI_PressureDifference"><variables><portVariable name="p" portRole="flow" type="PressureDifference"/></variables></portType>
+  </portTypes>
+
+  <modelTypes name="BoilerPolynomial" discipline="building.hvac">
+  <modelType kind="component" discipline="building.hvac" description="This is a model of a boiler whose efficiency is described by a polynomial. See BuildingHVAC.Fluid.Boilers.UsersGuide for details. The parameter effCur determines what polynomial is used to compute the ef"/>
+  <extendsFrom>BuildingHVAC.Fluid.Interfaces.TwoPortFlowResistanceParameters ← BuildingHVAC.Fluid.Interfaces.PartialTwoPort ← BuildingHVAC.Fluid.Interfaces.PartialTwoPortInterface ← BuildingHVAC.Fluid.Interfaces.TwoPortHeatMassExchanger ← BuildingHVAC.Fluid.Boilers.BaseClasses.PartialBoiler ← BuildingHVAC.Fluid.Boilers.BoilerPolynomial</extendsFrom>
+  <parameters>
+    <parameter name="allowFlowReversal" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal"/>
+    <parameter name="m_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m_flow_small" type="Standard_Units_SI_MassFlowRate" default="1E-4*abs(
+    m_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="show_T" type="Boolean" default="false" description="= true, if actual temperature at port is computed"/>
+    <parameter name="computeFlowResistance" type="Boolean" default="true" description="=true, compute flow resistance. Set to false to assume no friction"/>
+    <parameter name="from_dp" type="Boolean" default="false" description="= true, use m_flow = f(dp) else dp = f(m_flow)"/>
+    <parameter name="n" type="Real" default="2" description="Flow exponent, n=1 for laminar, n=2 for turbulent"/>
+    <parameter name="dp_nominal" type="Standard_Units_SI_PressureDifference" default="" description="Pressure difference"/>
+    <parameter name="linearizeFlowResistance" type="Boolean" default="false" description="= true, use linear relation between m_flow and dp for any flow rate"/>
+    <parameter name="deltaM" type="Real" default="0.1" description="Fraction of nominal flow rate where flow transitions to laminar"/>
+    <parameter name="tau" type="Standard_Units_SI_Time" default="30" description="Time constant at nominal flow (if energyDynamics &lt;&gt; SteadyState)"/>
+    <parameter name="energyDynamics" type="Standard_Fluid_Types_Dynamics" default="Standard.Fluid.Types.Dynamics.DynamicFreeInitial" description="Type of energy balance: dynamic (3 initialization options) or steady state"/>
+    <parameter name="p_start" type="Medium_AbsolutePressure" default="Medium.p_default" description="Start value of pressure"/>
+    <parameter name="T_start" type="Medium_Temperature" default="Medium.T_default" description="Start value of temperature"/>
+    <parameter name="quantity" type="Medium_MassFraction" default="Medium.substanceNames) = Medium.X_default" description="Start value of mass fractions m_i/m"/>
+    <parameter name="sta_default" type="Medium_ThermodynamicState" default="Medium.setState_pTX(
+      T=Medium.T_default, p=Medium.p_default, X=Medium.X_default)" description=""/>
+    <parameter name="rho_default" type="Standard_Units_SI_Density" default="Medium.density(sta_default)" description="Density, used to compute fluid volume"/>
+    <parameter name="sta_start" type="Medium_ThermodynamicState" default="Medium.setState_pTX(
+      T=T_start, p=p_start, X=X_start)" description=""/>
+    <parameter name="h_outflow_start" type="Standard_Units_SI_SpecificEnthalpy" default="Medium.specificEnthalpy(sta_start)" description="Start value for outflowing enthalpy"/>
+    <parameter name="fue" type="BuildingHVAC_Fluid_Data_Fuels_Generic" default="" description="Fuel type"/>
+    <parameter name="Q_flow_nominal" type="Standard_Units_SI_Power" default="" description="Nominal heating power"/>
+    <parameter name="UA" type="Standard_Units_SI_ThermalConductance" default="0.05*Q_flow_nominal/30" description="Overall UA value"/>
+    <parameter name="VWat" type="Standard_Units_SI_Volume" default="1.5E-6*Q_flow_nominal" description="Water volume of boiler"/>
+    <parameter name="mDry" type="Standard_Units_SI_Mass" default="1.5E-3*Q_flow_nominal" description="Mass of boiler that will be lumped to water heat capacity"/>
+    <parameter name="eta_nominal" type="Standard_Units_SI_Efficiency" default="" description="Boiler efficiency at nominal condition"/>
+    <parameter name="effCur" type="BuildingHVAC_Fluid_Types_EfficiencyCurves" default="BuildingHVAC.Fluid.Types.EfficiencyCurves.Constant" description="Curve used to compute the efficiency"/>
+    <parameter name="T_nominal" type="Standard_Units_SI_Temperature" default="353.15" description="Temperature used to compute nominal efficiency (only used if efficiency curve depends on temperature)"/>
+  </parameters>
+  <variables>
+    <variable name="sta_a" type="Medium_ThermodynamicState" default="" description="Medium properties in port_a"/>
+    <variable name="sta_b" type="Medium_ThermodynamicState" default="" description="Medium properties in port_b"/>
+    <variable name="tau" type="String" default="" description=""/>
+    <variable name="QFue_flow" type="Standard_Units_SI_Power" default="y*Q_flow_nominal/eta_nominal" description="Heat released by fuel"/>
+    <variable name="QWat_flow" type="Standard_Units_SI_Power" default="eta*QFue_flow + UAOve.Q_flow" description="Heat transfer from gas into water"/>
+    <variable name="mFue_flow" type="Standard_Units_SI_MassFlowRate" default="QFue_flow/fue.h" description="Fuel mass flow rate"/>
+    <variable name="VFue_flow" type="Standard_Units_SI_VolumeFlowRate" default="mFue_flow/fue.d" description="Fuel volume flow rate"/>
+    <variable name="heatPort" type="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a" default="" description="Heat port, can be used to connect to ambient"/>
+    <variable name="preHeaFlo" type="BuildingHVAC_HeatTransfer_Sources_PrescribedHeatFlow" default="" description="Prescribed heat flow"/>
+    <variable name="temSen" type="Standard_Thermal_HeatTransfer_Sensors_TemperatureSensor" default="" description="Temperature of fluid"/>
+    <variable name="effCur" type="Real" default="" description=""/>
+  </variables>
+  <ports>
+    <port name="port_a" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="m_flow" portType="Standard_Units_SI_MassFlowRate" size="1" description="Standard.Units.SI.MassFlowRate"/>
+    <port name="dp" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="preDro" portType="BuildingHVAC_Fluid_FixedResistances_PressureDrop" size="1" description="BuildingHVAC.Fluid.FixedResistances.PressureDrop"/>
+    <port name="y" portType="Standard_Blocks_Interfaces_RealInput" size="1" description="Standard.Blocks.Interfaces.RealInput"/>
+    <port name="T" portType="Standard_Blocks_Interfaces_RealOutput" size="1" description="Standard.Blocks.Interfaces.RealOutput"/>
+    <port name="heaCapDry" portType="Standard_Thermal_HeatTransfer_Components_HeatCapacitor" size="1" description="Standard.Thermal.HeatTransfer.Components.HeatCapacitor"/>
+    <port name="Q_flow_in" portType="Standard_Blocks_Sources_RealExpression" size="1" description="Standard.Blocks.Sources.RealExpression"/>
+    <port name="UAOve" portType="Standard_Thermal_HeatTransfer_Components_ThermalConductor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalConductor"/>
+  </ports>
+  <equations>
+  </equations>
+</modelTypes>
+</esml>

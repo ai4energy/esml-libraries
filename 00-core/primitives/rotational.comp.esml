@@ -1,0 +1,144 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- foundations Components/Rotational → ESML OO 库（ADR-76 extends 链：TwoFlange ← Compliant ← Spring/Damper）。
+     Flange 端口（phi potential, tau flow）；Damper 用 `tau=d*der(phi_rel)`（der 代数 → #4 手写链式归约）。
+     ADR-75 点号作者语法。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsRotational" version="0.1">
+  <variableTypes name="rot-types">
+    <typesGeneric><type name="real" unit="1" default="0.0"/>  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+    <type name="Diameter" unit="m" default="0.0"/>
+    <type name="Torque" unit="N.m" default="0.0"/>
+    <type name="RotationalDamping" unit="N*m*s/rad" default="0.0"/>
+      <type name="UnitRotStiffness" unit="N*m/rad" default="0.0"/>
+    <type name="UnitInertia" unit="kg*m^2" default="0.0"/>
+</variableTypes>
+  <portTypes name="rot-ports">
+    <portType name="Flange" connectorFamily="rotational">
+      <variables>
+        <portVariable name="phi" portRole="potential" type="real"/>
+        <portVariable name="tau" portRole="flow" type="real"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="rotational">
+    <modelType name="TwoFlange">
+      <ports><port name="flange_a" portType="Flange"/><port name="flange_b" portType="Flange"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/two-flange.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="left"  offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <variables><variable name="phi_rel" type="real"/></variables>
+      <equations><equation>phi_rel = flange_a.phi - flange_b.phi</equation></equations>
+    </modelType>
+    <modelType name="Compliant">
+      <extendsFrom>TwoFlange</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/compliant.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="left"  offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <variables><variable name="tau" type="Torque"/></variables>
+      <equations>
+        <equation>tau = flange_a.tau</equation>
+        <equation>flange_a.tau + flange_b.tau = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="Spring">
+      <extendsFrom>Compliant</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/spring.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="left"  offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="c" type="UnitRotStiffness" default="1.0"/></parameters>
+      <equations><equation>tau = c * phi_rel</equation></equations>
+    </modelType>
+    <modelType name="Damper">
+      <extendsFrom>Compliant</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/damper.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="left"  offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="d" type="RotationalDamping" default="1.0"/></parameters>
+      <equations><equation>tau = d * Der(phi_rel)</equation></equations>
+    </modelType>
+    <modelType name="Inertia">
+      <extendsFrom>TwoFlange</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/inertia.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="left"  offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="J" type="UnitInertia" default="1.0"/></parameters>
+      <variables>
+        <variable name="flange_a.phi" type="real" role="state"/>
+        <variable name="w" type="real" role="state"/>
+      </variables>
+      <equations>
+        <equation>Der(flange_a.phi) = w</equation>
+        <equation>phi_rel = 0.0</equation>
+        <equation>J * Der(w) = flange_a.tau + flange_b.tau</equation>
+      </equations>
+    </modelType>
+    <modelType name="Ground">
+      <ports><port name="flange_a" portType="Flange"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/ground.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="top" offset="0.5"/>
+      </annotation>
+      <equations><equation>flange_a.phi = 0.0</equation></equations>
+    </modelType>
+<modelType name="GroundedGear">
+      <extendsFrom>TwoFlange</extendsFrom>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/rotational/grounded-gear.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="flange_a" side="left"  offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="ratio" type="Dimensionless" default="1.0"/></parameters>
+      <equations>
+        <equation>ratio * flange_a.tau + flange_b.tau = 0.0</equation>
+        <equation>flange_a.phi = ratio * flange_b.phi</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo.
+       Ground(phi=0) → Spring(c=2): phi_a=0 (ground), phi_b=?, phi_rel = phi_a − phi_b = −phi_b.
+       Spring.tau = c * phi_rel = 2 * (−phi_b). With no other flange_a.tau demand,
+       the connected node tau_a = 0, so phi_b = 0 (rotational free).
+       6 unknowns / 6 equations (incl. abstract base-class phi_rel), well-posed. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="gnd" type="Ground"/>
+        <instance name="sp"  type="Spring"/>
+      </instances>
+      <connections>
+        <connection from="gnd.flange_a" to="sp.flange_a"/>
+      </connections>
+      <sets>
+        <scope instance="sp"><set path="c" value="2.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

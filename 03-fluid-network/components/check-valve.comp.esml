@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<!--
+  CheckValve element: a one-way valve that allows flow only in the
+  a -> b direction. Source attribution and licence are kept in
+  docs/design/library-intake-ledger.md (this work-line's section);
+  this file does not repeat them.
+
+  Design extraction (from the canonical engineering spec):
+
+    Ports   a, b  (portType Hydraulic; potential H, flow Q).
+           The connector is the standard pipe-network Hydraulic port;
+           lossless-on-open behaviour is supplied by the surrounding
+           port-connection H equality rule.
+
+    Equations
+           1)  (a.Q - abs(a.Q)) / 2 = 0
+                  Forces a.Q >= 0 by zeroing the negative part of a.Q.
+                  Algebraically, `min(a.Q, 0) = (a.Q - abs(a.Q)) / 2`.
+                  Closed form: when a.Q >= 0, the expression is 0; when
+                  a.Q < 0, the expression equals a.Q, so the constraint
+                  `min(a.Q, 0) = 0` rejects any negative value.
+
+           2)  Q conservation across the valve's two ports is provided
+               by the surrounding port-connection sum-Q rule (cv.a.Q
+               at the upstream node, cv.b.Q at the downstream node).
+               Verified empirically: Net1 ground topology with this
+               element spliced into the t2 -> p110 link matches Net1's
+               24-instance solution to all printed digits (see
+               examples/water-extra/check-valve-demo.sys.esml).
+
+           3)  Head-lossless behaviour is supplied by the surrounding
+               port-connection H equality rule (cv.a.H = cv.b.H at the
+               shared Hydraulic nodes).
+
+    Parameters  None (the canonical check valve has no extra parameters;
+               no opening fraction, no cracking pressure). The
+               initial-condition vector is all zero by default.
+
+    Units    Height [m], FlowRate [m^3/s] - SI.
+
+    Events   None.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="CheckValve"
+      coordinate="cn.ai4energy.esml.water:check-valve:0.1" version="1.0.0">
+  <variableTypes name="check-valve-types">
+    <type name="Height"    unit="m"    default="0.0"/>
+    <type name="FlowRate"  unit="m3/s" default="0.0"/>
+  </variableTypes>
+  <portTypes name="check-valve-ports">
+    <portType name="Hydraulic" connectorFamily="hydraulic">
+      <variables>
+        <portVariable name="H" portRole="potential" type="Height"/>
+        <portVariable name="Q" portRole="flow"      type="FlowRate"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <use library="cn.ai4energy.esml.water:pipe-network:0.1"/>
+  <modelTypes name="check-valve">
+    <modelType name="CheckValve">
+      <annotation>
+        <icon src="symbol:water/check-valve" w="100" h="60" equipmentClass="valve"/>
+        <placement x="0" y="0" w="76" h="48" rot="0"/>
+        <port name="a" side="left" offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <description>One-way check valve. Two Hydraulic ports; flow is
+        allowed only in the a -> b direction. The non-negativity
+        constraint `min(a.Q, 0) = 0` (= `(a.Q - abs(a.Q)) / 2`) is the
+        sole internal equation; Q-conservation across the two ports
+        and H-equality across the two ports are supplied by the
+        surrounding port-connection rules of the Hydraulic
+        connector. This convention matches every other element in
+        the water-domain pipe-network library: Pipe / Pump / CheckValve
+        all expose internal loss / characteristic equations and rely
+        on the connector for the conservation / count-balance.
+      </description>
+      <ports>
+        <port name="a" portType="Hydraulic"/>
+        <port name="b" portType="Hydraulic"/>
+      </ports>
+      <equations>
+        <equation>(a.Q - abs(a.Q)) / 2.0 = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+  <systems>
+    <!-- Self-contained demo: a 5-instance linear chain to keep the
+         library file independently verifiable (no <use> dependency). -->
+    <system name="Demo">
+      <instances>
+        <instance name="res_a" type="Reservoir"/>
+        <instance name="pipe_a" type="Pipe"/>
+        <instance name="cv"    type="CheckValve"/>
+        <instance name="pipe_b" type="Pipe"/>
+        <instance name="res_b" type="Reservoir"/>
+      </instances>
+      <connections>
+        <connection from="res_a.p"  to="pipe_a.a"/>
+        <connection from="pipe_a.b" to="cv.a"/>
+        <connection from="cv.b"     to="pipe_b.a"/>
+        <connection from="pipe_b.b" to="res_b.p"/>
+      </connections>
+      <sets>
+        <scope instance="res_a"><set path="total_head" value="120.0"/></scope>
+        <scope instance="res_b"><set path="total_head" value="100.0"/></scope>
+        <scope instance="pipe_a">
+          <set path="length" value="100.0"/>
+          <set path="diameter" value="0.3"/>
+          <set path="C_hw" value="120.0"/>
+        </scope>
+        <scope instance="pipe_b">
+          <set path="length" value="100.0"/>
+          <set path="diameter" value="0.3"/>
+          <set path="C_hw" value="120.0"/>
+        </scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

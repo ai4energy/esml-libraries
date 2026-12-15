@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- 1D Translational Mechanics foundation library (pure SI):
+     FlangeT (potential s [m], flow f [N]), Mass, SpringT, DamperT, FixedSupport, ForceSource. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ComponentsTranslational" version="0.1" coordinate="cn.ai4energy.esml.components:translational:0.1">
+  <metadata>
+    <description>1D 平动机械基础组件库（纯 SI）：平动法兰端口、质量块、线性弹簧、线性阻尼、固定支座与恒力源。</description>
+  </metadata>
+
+  <variableTypes name="trans-types">
+    <type name="UnitPosition" unit="m" default="0.0"/>
+    <type name="UnitVelocity" unit="m/s" default="0.0"/>
+    <type name="UnitForce" unit="N" default="0.0"/>
+    <type name="UnitMass" unit="kg" default="1.0"/>
+    <type name="UnitStiffness" unit="N/m" default="100.0"/>
+    <type name="UnitDamping" unit="N*s/m" default="5.0"/>
+  </variableTypes>
+
+  <portTypes name="trans-ports">
+    <portType name="FlangeT" connectorFamily="translational">
+      <variables>
+        <portVariable name="s" portRole="potential" type="UnitPosition"/>
+        <portVariable name="f" portRole="flow" type="UnitForce"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="translational">
+    <modelType name="TranslationalMass" discipline="mechanical">
+      <annotation>
+        <icon src="symbol:rotational/inertia" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="flange_a" side="left" offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <description>1D 平动惯性质量块：m * Der(v) = flange_a.f + flange_b.f，Der(s) = v。</description>
+      <parameters>
+        <parameter name="m" type="UnitMass" default="2.0"/>
+      </parameters>
+      <ports>
+        <port name="flange_a" portType="FlangeT"/>
+        <port name="flange_b" portType="FlangeT"/>
+      </ports>
+      <variables>
+        <variable name="s" type="UnitPosition" role="state" initial="0.0"/>
+        <variable name="v" type="UnitVelocity" role="state" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>flange_a.s = s</equation>
+        <equation>flange_b.s = s</equation>
+        <equation>Der(s) = v</equation>
+        <equation>m * Der(v) = flange_a.f + flange_b.f</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="TranslationalSpring" discipline="mechanical">
+      <annotation>
+        <icon src="symbol:rotational/spring" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="flange_a" side="left" offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <description>1D 线性平动弹簧（胡克定律）：f = c * (s_rel - s_rel0)，flange_a.f + flange_b.f = 0。</description>
+      <parameters>
+        <parameter name="c" type="UnitStiffness" default="200.0"/>
+        <parameter name="s_rel0" type="UnitPosition" default="0.0"/>
+      </parameters>
+      <ports>
+        <port name="flange_a" portType="FlangeT"/>
+        <port name="flange_b" portType="FlangeT"/>
+      </ports>
+      <variables>
+        <variable name="s_rel" type="UnitPosition" initial="0.0"/>
+        <variable name="f" type="UnitForce" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>s_rel = flange_b.s - flange_a.s</equation>
+        <equation>f = c * (s_rel - s_rel0)</equation>
+        <equation>flange_b.f = f</equation>
+        <equation>flange_a.f = -f</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="TranslationalDamper" discipline="mechanical">
+      <annotation>
+        <icon src="symbol:rotational/damper" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="flange_a" side="left" offset="0.5"/>
+        <port name="flange_b" side="right" offset="0.5"/>
+      </annotation>
+      <description>1D 线性粘性阻尼器：f = d * Der(s_rel)，flange_a.f + flange_b.f = 0。</description>
+      <parameters>
+        <parameter name="d" type="UnitDamping" default="10.0"/>
+      </parameters>
+      <ports>
+        <port name="flange_a" portType="FlangeT"/>
+        <port name="flange_b" portType="FlangeT"/>
+      </ports>
+      <variables>
+        <variable name="s_rel" type="UnitPosition" initial="0.0"/>
+        <variable name="f" type="UnitForce" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>s_rel = flange_b.s - flange_a.s</equation>
+        <equation>f = d * Der(s_rel)</equation>
+        <equation>flange_b.f = f</equation>
+        <equation>flange_a.f = -f</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="FixedSupport" discipline="mechanical">
+      <annotation>
+        <icon src="symbol:rotational/ground" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="flange" side="right" offset="0.5"/>
+      </annotation>
+      <description>1D 固定支座边界：flange.s = s0。</description>
+      <parameters>
+        <parameter name="s0" type="UnitPosition" default="0.0"/>
+      </parameters>
+      <ports>
+        <port name="flange" portType="FlangeT"/>
+      </ports>
+      <equations>
+        <equation>flange.s = s0</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="ConstantForce" discipline="mechanical">
+      <annotation>
+        <icon src="symbol:rotational/two-flange" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="flange" side="left" offset="0.5"/>
+      </annotation>
+      <description>1D 恒定外力源：flange.f = -f_ext（向外部法兰施加正向推力 f_ext）。</description>
+      <parameters>
+        <parameter name="f_ext" type="UnitForce" default="50.0"/>
+      </parameters>
+      <ports>
+        <port name="flange" portType="FlangeT"/>
+      </ports>
+      <equations>
+        <equation>flange.f = -f_ext</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="translational-demo">
+    <system name="Demo" type="mechanical" description="弹簧-质量-阻尼静平衡验证系统（s = f_ext / c = 50 / 200 = 0.25 m）">
+      <instances>
+        <instance name="wall" type="FixedSupport"/>
+        <instance name="spr" type="TranslationalSpring"/>
+        <instance name="dmp" type="TranslationalDamper"/>
+        <instance name="mass" type="TranslationalMass"/>
+        <instance name="src" type="ConstantForce"/>
+      </instances>
+      <connections>
+        <connection from="wall.flange" to="spr.flange_a"/>
+        <connection from="wall.flange" to="dmp.flange_a"/>
+        <connection from="spr.flange_b" to="mass.flange_a"/>
+        <connection from="dmp.flange_b" to="mass.flange_a"/>
+        <connection from="mass.flange_b" to="src.flange"/>
+      </connections>
+      <schedule><sequence><continueFor time="2.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

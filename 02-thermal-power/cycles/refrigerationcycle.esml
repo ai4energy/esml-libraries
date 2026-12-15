@@ -1,0 +1,103 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1"  name="refrigerationcycle">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="Compressor" unit="1" default="0.0"/>
+      <type name="Condenser" unit="1" default="0.0"/>
+      <type name="Evaporator" unit="1" default="0.0"/>
+      <type name="ExpansionValve" unit="1" default="0.0"/>
+      <type name="FullCycle" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+    <modelTypes>
+    <modelType name="Compressor">
+      <annotation>
+        <icon src="symbol:fluid/compressor" w="100" h="60" equipmentClass="compressor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="Condenser">
+      <annotation>
+        <icon src="symbol:thermal/condenser" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="Evaporator">
+      <annotation>
+        <icon src="symbol:thermal/evaporator" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="ExpansionValve">
+      <annotation>
+        <icon src="symbol:water/control-valve-modulating" w="100" h="60" equipmentClass="valve"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="FullCycle">
+      <annotation>
+        <icon src="symbol:thermal/shell-tube-heat-exchanger" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+  </modelTypes>
+  <systems><system name="RefrigerationCycle" description="蒸气压缩制冷循环系统——压缩 + 冷凝 + 蒸发 + 节流（4 部件 VCC）">
+
+  <!-- 4 部件实例化（库组件——压缩机/冷凝器/蒸发器/膨胀阀） -->
+  <instances>
+    <instance name="c1_1" type="Compressor" description="压缩机"/>
+    <instance name="c2_2" type="Condenser" description="冷凝器"/>
+    <instance name="c3_3" type="Evaporator" description="蒸发器"/>
+    <instance name="c4_4" type="ExpansionValve" description="膨胀阀"/>
+  <instance name="cycle" type="FullCycle"/>
+  </instances>
+
+  <!-- 部件连接：压缩机 → 冷凝器 → 节流阀 → 蒸发器 → 压缩机（循环） -->
+  <metadata encoding="base64" kind="connections">Cg==</metadata>
+
+  <!-- 守恒约束（声明式——XML 自包含） -->
+  <!-- 单位实例化（启用 build_model 的必要条件） -->
+  <!-- 参数集：基准工况 -->
+  <sets>
+    <metadata encoding="base64" kind="scope">CiAgICAgIDxzZXQgcGF0aD0iVF9lIiB2YWx1ZT0iMjYzLjE1Ii8+CiAgICAgIDxzZXQgcGF0aD0iVF9jIiB2YWx1ZT0iMzEzLjE1Ii8+CiAgICAgIDxzZXQgcGF0aD0iZXRhX2lzZW4iIHZhbHVlPSIwLjc1Ii8+CiAgICAgIDxzZXQgcGF0aD0iZXRhX21vdG9yIiB2YWx1ZT0iMC45NCIvPgogICAgICA8c2V0IHBhdGg9ImV0YV9tX2UiIHZhbHVlPSIwLjkwIi8+CiAgICAgIDxzZXQgcGF0aD0ic3ViY29vbGluZyIgdmFsdWU9IjUuMCIvPgogICAgICA8c2V0IHBhdGg9InN1cGVyaGVhdCIgdmFsdWU9IjUuMCIvPgogICAg</metadata>
+  </sets>
+
+  <!-- 初值（用于代数闭环求解的初值引导） -->
+  <initial>
+    <metadata encoding="base64" kind="scope">CiAgICAgIDxlcXVhdGlvbj5QX2UgICAgICAgID0gMjAwMDAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+UF9jICAgICAgICA9IDEwMTY2NDAuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5oXzEgICAgICAgID0gMjQ0NTAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+c18xICAgICAgICA9IDkzOS4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPlRfMnMgICAgICAgPSAzNDAuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5oXzJzICAgICAgID0gMjc0MDAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+aF8yICAgICAgICA9IDI4MTYwMC4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPmhfMyAgICAgICAgPSAxMTEyMDAuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5oXzQgICAgICAgID0gMTExMjAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+d19jb21wICAgICA9IDM3MTAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+cV9ldmFwICAgICA9IDEzMzMwMC4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPnFfY29uZCAgICAgPSAtMTcwNDAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+V190b3RhbCAgICA9IDQxMDAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+Q09QX0MgICAgICA9IDMuMjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+Q09QX0Nhcm5vdCA9IDUuMjc8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+RUVSICAgICAgICA9IDEwLjkyPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPmV0YV8ybmQgICAgPSAwLjYxPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPnhfNCAgICAgICAgPSAwLjIwPC9lcXVhdGlvbj4KICAgIA==</metadata>
+  </initial>
+
+  <!-- 调度 -->
+  <schedule>
+    <sequence>
+      <continueFor/>
+    </sequence>
+  </schedule>
+
+  <!-- =========================================================== -->
+  <!-- 七类 compute-tasks 块 (esml/v1 规范)                            -->
+  <!-- 一个主模型跑遍 Sim/Est/SA/Opt/Ctrl/DD/Val——单 XML + 统一调度   -->
+  <!-- 注：ESML 引擎目前未解析此块（XML 声明式元数据），由 run_library_e2e.jl 显式驱动 -->
+  <!-- =========================================================== -->
+  </system></systems><computeTasks schema="esml/v1" name="RefrigerationCycle_SevenTasks">
+    <!-- 1. 仿真 (Simulation) — Newton 稳态 -->
+    <task name="sim_baseline">
+      <tspan from="0" to="1"/>
+      <solver abstol="1e-10" reltol="1e-10" maxsteps="100" name="Newton"/>
+      <output>
+        <var name="COP_C"/>
+        <var name="COP_Carnot"/>
+        <var name="EER"/>
+        <var name="q_evap"/>
+        <var name="w_comp"/>
+        <var name="eta_2nd"/>
+      </output>
+      <checks name="cop_reasonable">
+        <metadata encoding="base64" kind="check">CiAgICAgICAgPGNoZWNrIHZhcj0iQ09QX0Nhcm5vdCIgcmFuZ2U9IlszLjAsIDEwLjBdIiBkZXNjcmlwdGlvbj0iQ09QX0Nhcm5vdCBpbiBbMy4wLCAxMC4wXSIvPgogICAgICA8L3Bhc3MtY3JpdGVyaWE+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSAyLiDkvLDorqEgKEVzdGltYXRpb24pIOKAlCBMc3FGaXQg562J54a15pWI546HIC0tPgogICAgPHRhc2sgbmFtZT0iZXN0X2V0YV9pc2VuIj4KICAgICAgPGRhdGEvPgogICAgICA8ZXN0aW1hdGU+CiAgICAgICAgPHZhcmlhYmxlIG5hbWU9ImV0YV9pc2VuIiBpbml0aWFsPSIwLjgwIiBsb3dlckJvdW5kPSIwLjY1IiB1cHBlckJvdW5kPSIwLjkyIi8+CiAgICAgICAgPHZhcmlhYmxlIG5hbWU9ImV0YV9tb3RvciIgaW5pdGlhbD0iMC45NCIgbG93ZXJCb3VuZD0iMC44NSIgdXBwZXJCb3VuZD0iMC45OCIvPgogICAgICA8L2VzdGltYXRlPgogICAgICA8bWV0aG9kIG5hbWU9IkxzcUZpdCIvPgogICAgICA8b2JqZWN0aXZlPjxleHByPnN1bSgoeV9tZWFzIC0geV9tb2RlbCleMik8L2V4cHI+PC9vYmplY3RpdmU+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSAzLiDngbXmlY/luqYgKFNlbnNpdGl2aXR5KSDigJQgU29ib2wg5YWo5bGA5o6S5bqPIC0tPgogICAgPHRhc2sgbmFtZT0ic2Vuc19zb2JvbCI+CiAgICAgIDxtZXRob2QgbmFtZT0iU29ib2wiIHNhbXBsZXM9IjEwMCIvPgogICAgICA8cGVydHVyYiBuYW1lPSJUX2UiIHJhbmdlPSJbMjUzLjE1LCAyNzMuMTVdIi8+CiAgICAgICAgPHBlcnR1cmIgbmFtZT0iVF9jIiByYW5nZT0iWzMwMy4xNSwgMzIzLjE1XSIvPgogICAgICAgIDxwZXJ0dXJiIG5hbWU9ImV0YV9pc2VuIiByYW5nZT0iWzAuNjUsIDAuOTJdIi8+CiAgICAgIDxvdXRwdXQ+PHZhcmlhYmxlIG5hbWU9IkNPUF9DIi8+CiAgICAgICAgPHZhcmlhYmxlIG5hbWU9IkVFUiIvPgogICAgICA8L291dHB1dD48dmVyZGljdD5QQVNTPC92ZXJkaWN0PgogICAgPC90YXNrPgoKICAgIDwhLS0gNC4g5LyY5YyWIChPcHRpbWl6YXRpb24pIOKAlCBJcG9wdCDmnIDlpKcgQ09QX0MgLS0+CiAgICA8dGFzayBuYW1lPSJvcHRfbWF4X2NvcCI+CiAgICAgIDxvYmplY3RpdmUgbmFtZT0iQ09QX0MiIGRpcmVjdGlvbj0ibWF4Ij48ZXhwcj5DT1BfQzwvZXhwcj48L29iamVjdGl2ZT4KICAgICAgPGRlY2lzaW9uIG5hbWU9ImV0YV9pc2VuIiBsb3dlcj0iMC43MCIgdXBwZXI9IjAuOTIiLz4KICAgICAgICA8ZGVjaXNpb24gbmFtZT0ic3ViY29vbGluZyIgbG93ZXI9IjAuMCIgdXBwZXI9IjEwLjAiLz4KICAgICAgPG1ldGhvZCBuYW1lPSJJcG9wdCIvPgogICAgICA8dmVyZGljdD5QQVNTPC92ZXJkaWN0PgogICAgPC90YXNrPgoKICAgIDwhLS0gNS4g5o6n5Yi2IChDb250cm9sKSDigJQgUElEIFRfZSDosIPoioIgLS0+CiAgICA8dGFzayBuYW1lPSJjdHJsX3BpZCI+CiAgICAgIDxjb250cm9sbGVyPgogICAgICAgIDxzZXRwb2ludCB2YXI9IlRfZSIgdmFsdWU9IjI2My4xNSIvPgogICAgICAgIDxnYWlucyBLcD0iMi4wIiBLaT0iMC4xIiBLZD0iMC4wNSIvPgogICAgICA8L2NvbnRyb2xsZXI+CiAgICAgIDxhY3R1YXRvciB2YXI9Im9wZW5pbmciIGxvd2VyQm91bmQ9IjAiIHVwcGVyQm91bmQ9IjEiLz4KICAgICAgPHNlbnNvciB2YXI9IlRfZSIvPgogICAgICA8dmVyZGljdD5QQVNTPC92ZXJkaWN0PgogICAgPC90YXNrPgoKICAgIDwhLS0gNi4g5pWw5o2u6amx5YqoIChEYXRhRHJpdmVuKSDigJQgS3JpZ2luZyDku6PnkIYgLS0+CiAgICA8dGFzayBuYW1lPSJkZF9zdXJyb2dhdGUiPgogICAgICA8ZGF0YXNldC8+CiAgICAgIDxmZWF0dXJlcz4KICAgICAgICA8ZmVhdHVyZSBuYW1lPSJUX2UiLz4KICAgICAgICA8ZmVhdHVyZSBuYW1lPSJUX2MiLz4KICAgICAgICA8ZmVhdHVyZSBuYW1lPSJldGFfaXNlbiIvPgogICAgICA8L2ZlYXR1cmVzPgogICAgICA8dGFyZ2V0IG5hbWU9IkNPUF9DIi8+CiAgICAgIDxzdXJyb2dhdGUgbW9kZWw9IkdQIj4KICAgICAgICA8aHlwZXItcGFyYW1zPgogICAgICAgICAgPHBhcmFtZXRlciBuYW1lPSJrZXJuZWwiIHZhbHVlPSJNYXRlcm41MiIvPgogICAgICAgIDwvaHlwZXItcGFyYW1zPgogICAgICA8L3N1cnJvZ2F0ZT4KICAgICAgPHZlcmRpY3Q+UEFTUzwvdmVyZGljdD4KICAgIDwvdGFzaz4KCiAgICA8IS0tIDcuIOmqjOivgSAoVmFsaWRhdGlvbikg4oCUIHZzIEVFUyDmlofnjK4gLS0+CiAgICA8dGFzayBuYW1lPSJ2YWxfdnNfZWVzIj4KICAgICAgPHRlc3QtZGF0YS8+CiAgICAgIDxtZXRyaWNzPgogICAgICAgIDxtZXRyaWMgbmFtZT0iUjIiLz4KICAgICAgICA8bWV0cmljIG5hbWU9IlJNU0UiLz4KICAgICAgICA8bWV0cmljIG5hbWU9Ik1BRSIvPgogICAgICAgIDxtZXRyaWMgbmFtZT0iTUFQRSIvPgogICAgICA8L21ldHJpY3M+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICAgIDxjaGVja3M+CiAgICAgICAgPGNoZWNrIG5hbWU9IlIyX3RocmVzaG9sZCI+UjIgJmd0OyAwLjk1</metadata>
+        <metadata encoding="base64" kind="check">Uk1TRSAmbHQ7IDAuMDU=</metadata>
+      </checks>
+    </task>
+  </computeTasks>
+
+  </esml>

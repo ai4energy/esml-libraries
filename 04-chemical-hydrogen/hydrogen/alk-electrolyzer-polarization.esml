@@ -1,0 +1,104 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 004 / 风光耦合多电解槽制氢系统容量配置与运行调度优化研究-史书婧.pdf (XJTU Ch. 2, Table 2-1, Eqs. 2-6..2-10)
+  Model: Alkaline water electrolyzer electrochemical polarization (Nernst + KOH activity + Butler-Volmer + bubble/diaphragm ohmic drop).
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="AlkElectrolyzerPolarization" version="1.0.0">
+  <units name="alkel-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+      <unit name="A" base="A" scale="1" offset="0"/>
+      <unit name="mol" base="mol" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="V" base="kg*m^2/(s^3*A)" scale="1" offset="0"/>
+      <unit name="V/K" base="kg*m^2/(s^3*A*K)" scale="1" offset="0"/>
+      <unit name="A/m2" base="A/m^2" scale="1" offset="0"/>
+      <unit name="m2" base="m^2" scale="1" offset="0"/>
+      <unit name="Ohm*m2" base="kg*m^4/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="kg/mol" base="kg/mol" scale="1" offset="0"/>
+      <unit name="J/kg" base="m^2/s^2" scale="1" offset="0"/>
+      <unit name="J/(mol*K)" base="kg*m^2/(s^2*mol*K)" scale="1" offset="0"/>
+      <unit name="C/mol" base="A*s/mol" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="alkel-types">
+    <type name="Temperature" unit="K" default="353.15"/>
+    <type name="Voltage" unit="V" default="1.85"/>
+    <type name="VoltageTempCoeff" unit="V/K" default="0.0009"/>
+    <type name="CurrentDensity" unit="A/m2" default="4000.0"/>
+    <type name="Area" unit="m2" default="1.5"/>
+    <type name="AreaResist" unit="Ohm*m2" default="0.00010"/>
+    <type name="Power" unit="W" default="5.0e6"/>
+    <type name="MassFlow" unit="kg/s" default="0.025"/>
+    <type name="MolarMass" unit="kg/mol" default="0.002016"/>
+    <type name="HeatingValue" unit="J/kg" default="1.418e8"/>
+    <type name="MolarGasConst" unit="J/(mol*K)" default="8.314"/>
+    <type name="FaradayConst" unit="C/mol" default="96500.0"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="alkel-models">
+    <modelType name="AlkElectrolyzerCellStack" discipline="hydrogen" description="Pressurized 5 MW alkaline electrolyzer polarization curve, Faraday H2 yield &amp; HHV efficiency.">
+      <annotation>
+        <icon src="symbol:electrochem/electrolyzer-stack" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="nCells" type="Dimensionless" default="420.0" description="Cells in series per electrolyzer stack"/>
+        <parameter name="areaCell" type="Area" default="1.60" description="Active diaphragm electrode area (m2)"/>
+        <parameter name="jCurr" type="CurrentDensity" default="4000.0" description="Operating current density (A/m2)"/>
+        <parameter name="tEl" type="Temperature" default="353.15" description="KOH electrolyzer temp 80 C (K)"/>
+        <parameter name="tStd" type="Temperature" default="298.15" description="Standard reference temp (K)"/>
+        <parameter name="uStd" type="Voltage" default="1.23" description="Standard reversible decomposition potential (V)"/>
+        <parameter name="kTemp" type="VoltageTempCoeff" default="0.0009" description="Temperature slope dU_ocv/dT (V/K)"/>
+        <parameter name="pH2Bar" type="Dimensionless" default="30.0" description="Cathode H2 pressure (bar)"/>
+        <parameter name="pO2Bar" type="Dimensionless" default="30.0" description="Anode O2 pressure (bar)"/>
+        <parameter name="aH2oKoh" type="Dimensionless" default="0.72" description="Water activity in 30 wt% KOH"/>
+        <parameter name="rGas" type="MolarGasConst" default="8.314" description="Universal gas constant (J/(mol*K))"/>
+        <parameter name="faraday" type="FaradayConst" default="96500.0" description="Faraday constant from Table 2-1 (C/mol)"/>
+        <parameter name="alphaAn" type="Dimensionless" default="1.85" description="Anode charge transfer coeff (Table 2-1)"/>
+        <parameter name="alphaCat" type="Dimensionless" default="0.85" description="Cathode charge transfer coeff (Table 2-1)"/>
+        <parameter name="j0An" type="CurrentDensity" default="1.0e-7" description="Anode exchange current density 1e-11 A/cm2 (A/m2)"/>
+        <parameter name="j0Cat" type="CurrentDensity" default="10.0" description="Cathode exchange current density 1e-3 A/cm2 (A/m2)"/>
+        <parameter name="rAreaOhm" type="AreaResist" default="8.2e-5" description="Diaphragm + bubble electrolyte ASR (Ohm*m2)"/>
+        <parameter name="etaFaraday" type="Dimensionless" default="0.96" description="Faraday current efficiency at rated load"/>
+        <parameter name="mMolarH2" type="MolarMass" default="0.002016" description="Hydrogen molar mass (kg/mol)"/>
+        <parameter name="hhvH2" type="HeatingValue" default="1.418e8" description="Hydrogen HHV (J/kg)"/>
+        <parameter name="pRef" type="Power" default="1.0e6" description="Power normalization scale (W)"/>
+      </parameters>
+      <variables>
+        <variable name="uOcv" type="Voltage" role="algebraic" initial="1.26" description="Reversible Nernst potential (V)"/>
+        <variable name="uAct" type="Voltage" role="algebraic" initial="0.62" description="Anode + cathode activation overpotential (V)"/>
+        <variable name="uOhm" type="Voltage" role="algebraic" initial="0.33" description="Ohmic electrolyte + diaphragm loss (V)"/>
+        <variable name="uCell" type="Voltage" role="algebraic" initial="2.21" description="Single cell operating voltage (V)"/>
+        <variable name="pStack" type="Power" role="algebraic" initial="5.9e6" description="Total DC stack electrical input (W)"/>
+        <variable name="mH2" type="MassFlow" role="algebraic" initial="0.027" description="Hydrogen production mass rate (kg/s)"/>
+        <variable name="etaHhv" type="Dimensionless" role="algebraic" initial="0.65" description="Electrolyzer HHV efficiency"/>
+      </variables>
+      <equations>
+        <equation>uOcv = uStd - kTemp * (tEl - tStd) + (rGas * tEl / (2.0 * faraday)) * ln(pH2Bar * (pO2Bar ^ 0.5) / aH2oKoh)</equation>
+        <equation>uAct = (rGas * tEl / (alphaAn * faraday)) * ln(jCurr / j0An) + (rGas * tEl / (alphaCat * faraday)) * ln(jCurr / j0Cat)</equation>
+        <equation>uOhm = jCurr * rAreaOhm</equation>
+        <equation>uCell = uOcv + uAct + uOhm</equation>
+        <equation>(pStack - nCells * uCell * jCurr * areaCell) / pRef = 0.0</equation>
+        <equation>mH2 = etaFaraday * nCells * (jCurr * areaCell / (2.0 * faraday)) * mMolarH2</equation>
+        <equation>etaHhv = (mH2 * hhvH2) / pStack</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="PressurizedAlk5MW">
+      <instances>
+        <instance name="alk" type="AlkElectrolyzerCellStack"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Demand — edge type for incompressible liquid flow networks.
+
+  Source: Applications of DAE (Campbell ed. 2019), Chapter 6
+          eq. (Dej) — prescribed mass flow:
+            q_j = q̄_De_j(t)
+  The demand provides a flow boundary condition. Assumption N4
+  says every junction connects at most one demand branch, and
+  no demand connects to a reservoir.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Model_Types">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="flow" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <modelTypes xmlns="https://www.ai4energy.cn/esml/v1"><modelType xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Demand" discipline="coupled-flow" coordinate="ai4energy:models-coupled-flow:Demand:1.0.0" version="1.0.0">
+      <annotation>
+        <icon src="symbol:fluid/sink-material" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+  <metadata encoding="base64" kind="preferred">CiAgICA8cmF0aW9uYWxlPkNvbnN0YW50IGZsb3cgZHJhdzogMSBlcSArIDEgcGFyYW0gKyAxIGNvbm5lY3Rvci48L3JhdGlvbmFsZT4KICA=</metadata>
+  <metadata encoding="base64" kind="candidates">CiAgICA8Y2FuZGlkYXRlIG5hbWU9IkNvbnN0YW50RGVtYW5kIj4KICAgICAgPGNvb3JkaW5hdGU+YWk0ZW5lcmd5Om1vZGVscy1jb3VwbGVkLWZsb3c6Q29uc3RhbnREZW1hbmQ6MS4wLjA8L2Nvb3JkaW5hdGU+CiAgICA8L2NhbmRpZGF0ZT4KICAgIDxjYW5kaWRhdGUgbmFtZT0iVGltZVZhcnlpbmdEZW1hbmQiPgogICAgICA8Y29vcmRpbmF0ZT5haTRlbmVyZ3k6bW9kZWxzLWNvdXBsZWQtZmxvdzpUaW1lVmFyeWluZ0RlbWFuZDoxLjAuMDwvY29vcmRpbmF0ZT4KICAgIDwvY2FuZGlkYXRlPgogICAgPGNhbmRpZGF0ZSBuYW1lPSJTdGVwRGVtYW5kIj4KICAgICAgPGNvb3JkaW5hdGU+YWk0ZW5lcmd5Om1vZGVscy1jb3VwbGVkLWZsb3c6U3RlcERlbWFuZDoxLjAuMDwvY29vcmRpbmF0ZT4KICAgIDwvY2FuZGlkYXRlPgogIA==</metadata>
+  <metadata encoding="base64" kind="graphical-representation">CiAgICA8aWNvbi1yZWYgcmVmPSJpY29uLmNvdXBsZWQtZmxvdy5kZW1hbmQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIvPgogICAgPHBvcnQtcG9zaXRpb24gbmFtZT0icF9pbiIgeD0iMCIgeT0iNTAiIHB0eXBlPSJmbG93Ii8+CiAg</metadata>
+</modelType></modelTypes>
+</esml>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- Pure-SI PID Controller with Back-Calculation Anti-Windup + First-Order Thermal Plant. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PidAntiwindupFopdtLoop" version="0.1" coordinate="cn.ai4energy.esml.control:pid-antiwindup-fopdt-loop:0.1">
+  <metadata>
+    <description>纯 SI 反计算抗饱和 PID 控制器与一阶惯性热力对象闭环标准模型（含限幅与外部扰动抑制）。</description>
+  </metadata>
+
+  <variableTypes name="pid-aw-types">
+    <type name="UnitTemperature" unit="K" default="350.0"/>
+    <type name="UnitPower" unit="W" default="1.0e4"/>
+    <type name="UnitTime" unit="s" default="30.0"/>
+    <type name="UnitGain" unit="W/K" default="500.0"/>
+    <type name="UnitPlantGain" unit="K/W" default="0.004"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="pid-aw-models">
+    <modelType name="PIDAntiWindupThermalLoop" discipline="control">
+      <annotation>
+        <icon src="symbol:thermal/body" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+      </annotation>
+      <description>反计算抗饱和 PI 温度控制闭环：通过跟踪时间常数 tTrack 抑制执行器饱和积分风卷，联立一阶对象求解稳态控制量与静差。</description>
+      <parameters>
+        <parameter name="tSet" type="UnitTemperature" default="360.0"/>
+        <parameter name="tAmb" type="UnitTemperature" default="300.0"/>
+        <parameter name="kp" type="UnitGain" default="400.0"/>
+        <parameter name="tInt" type="UnitTime" default="40.0"/>
+        <parameter name="tTrack" type="UnitTime" default="10.0"/>
+        <parameter name="uMin" type="UnitPower" default="0.0"/>
+        <parameter name="uMax" type="UnitPower" default="3.0e4"/>
+        <parameter name="kPlant" type="UnitPlantGain" default="0.004"/>
+        <parameter name="tauPlant" type="UnitTime" default="120.0"/>
+        <parameter name="qDist" type="UnitPower" default="-2000.0"/>
+      </parameters>
+      <variables>
+        <variable name="tProc" type="UnitTemperature" role="state" initial="360.0"/>
+        <variable name="uInt" type="UnitPower" role="state" initial="1.7e4"/>
+        <variable name="errT" type="UnitTemperature" initial="0.0"/>
+        <variable name="uRaw" type="UnitPower" initial="1.7e4"/>
+        <variable name="uSat" type="UnitPower" initial="1.7e4"/>
+      </variables>
+      <equations>
+        <equation>errT = tSet - tProc</equation>
+        <equation>uRaw = kp * errT + uInt</equation>
+        <equation>uSat = min(max(uRaw, uMin), uMax)</equation>
+        <equation>Der(uInt) = (kp / tInt) * errT + (uSat - uRaw) / tTrack</equation>
+        <equation>tauPlant * Der(tProc) + (tProc - tAmb) = kPlant * (uSat + qDist)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems name="pid-aw-demo">
+    <system name="Demo" type="control" description="反计算抗饱和 PI 温度闭环控制（目标 360 K，扰动 -2 kW）零静差稳态验证系统">
+      <instances>
+        <instance name="loop" type="PIDAntiWindupThermalLoop"/>
+      </instances>
+      <schedule><sequence><continueFor time="300.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

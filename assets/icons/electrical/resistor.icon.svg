@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML Precision Industrial CAD Symbol (electrical/resistor.icon.svg) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="electrical-resistor-cyl-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.22" stop-color="#f8fafc"/>
+      <stop offset="0.52" stop-color="#cbd5e1"/>
+      <stop offset="0.84" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="electrical-resistor-cyl-v" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cbd5e1"/>
+      <stop offset="0.24" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="0.86" stop-color="#64748b"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="electrical-resistor-cast" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="0.45" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="electrical-resistor-motor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="0.28" stop-color="#0f766e"/>
+      <stop offset="0.82" stop-color="#115e59"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="electrical-resistor-liq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#0284c7" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#0369a1" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="electrical-resistor-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.35" stop-color="#ea580c"/>
+      <stop offset="0.85" stop-color="#9a3412"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="electrical-resistor-flame" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.48" stop-color="#f97316"/>
+      <stop offset="0.88" stop-color="#dc2626"/>
+      <stop offset="1" stop-color="#7f1d1d" stop-opacity="0.9"/>
+    </radialGradient>
+    <linearGradient id="electrical-resistor-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="0.5" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <line x1="0" y1="30.0" x2="14.0" y2="30.0" stroke="#334155" stroke-width="2.2"/>
+  <ellipse cx="3.5" cy="30.0" rx="1.3" ry="4.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+  <ellipse cx="6.5" cy="30.0" rx="1.3" ry="4.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+  <ellipse cx="9.5" cy="30.0" rx="1.3" ry="4.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+  <line x1="86.0" y1="30.0" x2="100" y2="30.0" stroke="#334155" stroke-width="2.2"/>
+  <ellipse cx="96.5" cy="30.0" rx="1.3" ry="4.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+  <ellipse cx="93.5" cy="30.0" rx="1.3" ry="4.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+  <ellipse cx="90.5" cy="30.0" rx="1.3" ry="4.2" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+  <line x1="12" y1="30" x2="24" y2="30" stroke="#334155" stroke-width="2.4"/>
+  <line x1="76" y1="30" x2="88" y2="30" stroke="#334155" stroke-width="2.4"/>
+  <rect x="24" y="20" width="52" height="20" rx="3" fill="url(#electrical-resistor-cyl-h)" stroke="#334155" stroke-width="1.3"/>
+  <path d="M 30 30 L 35 23 L 41 37 L 47 23 L 53 37 L 59 23 L 65 37 L 70 30" fill="none" stroke="url(#electrical-resistor-copper)" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>

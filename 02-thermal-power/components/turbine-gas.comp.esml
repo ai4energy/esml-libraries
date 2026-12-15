@@ -1,0 +1,404 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!-- TurbineGas —— 燃气轮机(燃料燃烧→电力 + 排气)（燃气轮机）· ESML 域库实现
+     （独立目录 examples/，canonical camelCase，2026-09-29，
+     新 units 口径 ADR-0005 §2：带单位声明的值一律相干 SI 存取
+     v_SI = v·scale + offset；复合单位名一律不重声明、按名字查表；
+     本文件数值口径 = SI，webhelp 原单位（%、MW、°C、GJ/h、kJ/kWh）仅注释对照）。
+     权威定义: 源库文档(版本见台账 provenance)
+        源库 Utilities/Turbine_gas/
+        {Turbine gas,Ports,Specifications,Variables}.htm
+        —— **无 Key equations 页**（Utilities 域通例）⇒ 按 Overview/Ports/
+        Specifications/Variables 语义 + 守恒实现**功能核心极小 pass**。
+
+     构件语义（Overview 原文）：The Turbine gas model can be used to
+     represent the conversion of chemical energy from fuel combustion to
+     electrical power. The model has inlet streams for fuel and air, and
+     outlet streams for exhaust gas and electrical power. The model is
+     configured by specifying the performance.
+     Ports 原文：1 inlet_air | AirStream | Inlet | Air stream inlet；
+                 2 inlet_fuel | FuelStream | Inlet | Fuel stream inlet；
+                 3 outlet_gas | AirStream | Outlet | Gas stream outlet；
+                 4 outlet_power | EnergyStream | Outlet | Power stream outlet。
+     Specifications 原文（节选）：Specification mode（Selector：Fixed
+        efficiency / Heat rate / Lookup table）、Status（1/0）、Power
+        output（MW）、Exhaust temperature（°C）、Efficiency（%）、
+        Heat rate（kJ/kWh）、Steam injection ratio、Steam injection
+        enthalpy、Exhaust gas correction factor。
+     Variables 原文：F（Power output, MW）、Unit_ON、Q（Heat transfer, GJ/h）、
+        F_flue（Exhaust mass flow rate, t/h）、T_flue（Exhaust temperature, °C）、
+        Eff、Efficiency、HR（Heat rate, kJ/kWh）、AF_ratio、F_o2、F_co2、F_h2o、
+        h_flue、SF_ratio、h_steam、CF_heatloss。
+
+     极小 pass 口径（webhelp 无公式页 ⇒ 守恒 + 规格语义 + 假设，逐条登记）：
+       * Status（1/0，integer 参数）门控：
+         (1) F_power = status · FpowerSet
+         status 是**参数**（规格）而非求解变量 ⇒ 单一真方程，无 one-hot
+         零支/重合支结构奇异（off 档 status=0 ⇒ 功率=0，全式退化为
+         纯透传：OutletGas≡InletAir、Outlet_power.Q=0）。
+       * 规格模式 mode 0/1/2（ESML 域库参考手册 档，本 pass 实现 0+1）：
+         mode 0（Fixed efficiency）：η 固定，spec 功率
+           F_fuel = FpowerSet / (η · HR_thermal)
+           其中 HR_thermal = 3600 kJ/kWh = 1 kWh ⇒ 3600 kJ 化学能 = 1 kWh 电
+           ⇒ F_fuel = Fpower · (kW→kJ/s=1) / (η · 1 kJ/kJ)
+                     = Fpower / η  (kW/kJ per kJ/s = unitless, kJ/s cancel)
+           实际 F_fuel (kJ/s) = Fpower (kJ/s) / η_eff
+           ⇒ F_fuel (kW) = Fpower (kW) / η_eff
+         mode 1（Heat rate）：HR 规格，spec 功率
+           F_fuel = Fpower · HR  (kW·kJ/kWh → kJ/s conversion needed)
+           1 kW · 1 kJ/kWh = 1 kW · 1/3600 (kJ/kJ·s) = 1/3600 kW = 1/3.6 W?
+           Actually HR (kJ/kWh) and Power (kW):
+             Energy in per hour (kJ/h) = HR (kJ/kWh) · P (kW)
+             Energy in per second (kW) = HR · P / 3600
+           ⇒ F_fuel (kW) = Fpower (kW) · HR (kJ/kWh) / 3600 (kJ/kW·h) ⇒ kW
+       * one-hot（mode 0/1）：
+         η_eff = ifelse(mode == 0, η, a0 + a1·Fpower + a2·Fpower²)
+         F_fuel = ifelse(mode == 0,
+                   FpowerSet / η_eff,
+                   FpowerSet * HR / 3600.0)
+         本 pass 仅实现 mode 0（fixed efficiency，最简）+ mode 1（heat rate）；
+         mode 2（lookup table）= 缺口（同 Pump_water §4-3）。
+       * 烟气侧（衡算 + 线性物性；A1 气侧无压降）：
+         (5) mAir = InletAir.F
+         (6) mFuel = F_fuel / InletFuel.LHV     燃料质量流率
+         (7) OutletGas.F = mAir + mFuel
+         (8) OutletGas.h = (InletAir.F·InletAir.h + F_fuel) / OutletGas.F
+              烟气能量衡算（燃料低位热值全部计入气相显焓）
+         (9) OutletGas.T = Tref + (OutletGas.h − h0) / c_p_gas
+         (10) OutletGas.p = InletAir.p   【假设 A1：气侧无压降】
+         (11) InletAir.T = Tref + (InletAir.h − h0) / c_p_gas
+         (12) Outlet_power.Q = FpowerSet
+       * 内部变量：Q、F_flue、T_flue、Eff、HR、AF_ratio、F_o2、F_co2、F_h2o、
+         h_flue、SF_ratio、h_steam、CF_heatloss 报表量。
+     命名（webhelp snake_case → canonical camelCase）：
+        inlet_air → InletAir，inlet_fuel → InletFuel，outlet_gas → OutletGas，
+        outlet_power → OutletPower；规格 → 状态/参数。
+     物性口径（ADR-40）：
+        烟气 h = c_p_gas·(T − Tref)，c_p_gas=1.005 kJ/(kg·K), Tref=273.15 K
+
+     缺口登记（OBSERVATIONS §7）：
+        1. 完整化学计量（O2/CO2/H2O 流股 F_o2/F_co2/F_h2o + AF_ratio/
+           SF_ratio）= 物性包缺口（无燃料组分）；本 pass 仅给占位
+           （F_o2=F_co2=F_h2o=0）。
+        2. Steam injection（蒸汽注入 + h_steam 入口蒸汽焓）= 缺口
+           （物性包缺口 #55 同根）。
+        3. Exhaust gas correction factor（CF_heatloss 烟气焓损系数）=
+           缺口；本 pass 不计。
+        4. Lookup table（mode 2 档）= 缺口（同 Pump_water §4-3）；
+           本 pass 仅给 mode 0/1 两种真方程。
+        5. Heat rate 物理：HR 数值合理性自检（webhelp 典型 GT HR
+           8000–12000 kJ/kWh）⇒ Demo 选用 HR=10000 kJ/kWh 验证。
+        6. Turbine_gas 与 Heat_recovery_gas 的跨模型引用（HRG 的
+           FpowerSet = TG 的 Fpower 实际输出）= 缺口（同 #57 跨模型
+           引用），本 pass 以 FpowerSet 参数规格。
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="TurbineGas" version="0.1"
+       coordinate="cn.ai4energy.esml.thermal:turbine-gas:0.1">
+  <units name="turbine-gas-units">
+    <unitsBase>
+      <unit name="kg" base="kg"     scale="1" offset="0"/>
+      <unit name="s"  base="s"     scale="1" offset="0"/>
+      <unit name="K"  base="K" scale="1" offset="0"/>
+          <unit name="kWh" base="J" scale="3.6e6"/>
+    </unitsBase>
+  </units>
+
+  <variableTypes name="turbine-gas-types">
+    <type name="real"     unit="1"     default="0.0"/>
+    <type name="MASSFLOW" unit="kg/s"  default="0.0"/>
+    <type name="TEMP"     unit="K"     default="500.0"/>
+    <type name="MASSENTH" unit="kJ/kg" default="0.0"/>
+    <type name="PRESSURE" unit="bar"   default="1.0"/>
+    <type name="ENERGY"   unit="kW"    default="0.0"/>
+    <type name="CP"       unit="kJ/kg/K" default="1.005"/>
+    <type name="Efficiency" unit="1" default="0.0"/>
+      <type name="Dimensionless" unit="1" default="0.0"/>
+  <type name="UnitInvPowerKW" unit="1/kW" default="0.0"/>
+  <type name="UnitInvPowerKWSq" unit="1/kW^2" default="0.0"/>
+  <type name="UnitHeatRateKJperKWh" unit="kJ/kWh" default="0.0"/>
+</variableTypes>
+
+  <portTypes name="turbine-gas-ports">
+    <portType name="FuelStream" connectorFamily="fuel-stream">
+      <variables>
+        <portVariable name="F"   type="ENERGY"   initial="0.0" portRole="flow"/>
+        <portVariable name="LHV" type="MASSENTH" portRole="stream" initial="4.0e4"/>
+        <portVariable name="OD"  type="real"     initial="1.5" portRole="stream"/>
+        <portVariable name="CI"  type="real"     initial="0.7" portRole="stream"/>
+      </variables>
+    </portType>
+    <portType name="AirStream" connectorFamily="air-stream">
+      <variables>
+        <portVariable name="F" type="MASSFLOW" portRole="flow" initial="50.0"/>
+        <portVariable name="p" type="PRESSURE" portRole="potential" initial="1.05"/>
+        <portVariable name="T" type="TEMP" portRole="stream"     initial="298.15"/>
+        <portVariable name="h" type="MASSENTH" portRole="stream" initial="25.125"/>
+      </variables>
+    </portType>
+    <portType name="EnergyStream" connectorFamily="energy-stream">
+      <variables>
+        <portVariable name="Q" type="ENERGY" initial="0.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes name="turbine-gas-models">
+
+    <!-- ═══ SourceAirPH ═══ demo-only：F/p/h 规格空气源（T 不规格） -->
+    <modelType name="SourceAirPH">
+      <annotation>
+        <icon src="symbol:thermal/source-air-ph" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <description>Demo-only：F/p/h 规格空气源（T 由下游 Turbine 入口线性物性导出）。</description>
+      <parameters>
+        <parameter name="Fset" type="MASSFLOW" default="50.0"/>
+        <parameter name="pset" type="PRESSURE" default="1.05"/>
+        <parameter name="hset" type="MASSENTH" default="25.125"/>
+      </parameters>
+      <ports><port name="Outlet" portType="AirStream"/></ports>
+      <equations>
+        <equation>Outlet.F = Fset</equation>
+        <equation>Outlet.p = pset</equation>
+        <equation>Outlet.h = hset</equation>
+      </equations>
+    </modelType>
+
+    <!-- ═══ SourceFuelProps ═══ demo-only：规格燃料特性（LHV/OD/CI）；
+         F 不规格 —— 由 Turbine 衡算定 -->
+    <modelType name="SourceFuelProps">
+      <annotation>
+        <icon src="symbol:thermal/source-fuel-props" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <description>Demo-only：规格燃料特性（LHV/OD/CI）。</description>
+      <parameters>
+        <parameter name="LHVset" type="MASSENTH" default="4.0e4"/>
+        <parameter name="ODset"  type="Dimensionless"     default="1.5"/>
+        <parameter name="CIset"  type="Dimensionless"     default="0.7"/>
+      </parameters>
+      <ports><port name="Outlet" portType="FuelStream"/></ports>
+      <equations>
+        <equation>Outlet.LHV = LHVset</equation>
+        <equation>Outlet.OD = ODset</equation>
+        <equation>Outlet.CI = CIset</equation>
+      </equations>
+    </modelType>
+
+    <!-- ═══ SinkGas ═══ demo-only：烟气汇 -->
+    <modelType name="SinkGas">
+      <annotation>
+        <icon src="symbol:thermal/sink-gas" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>Demo-only：烟气汇（无方程）。</description>
+      <ports><port name="Inlet" portType="AirStream"/></ports>
+      <equations></equations>
+    </modelType>
+
+    <!-- ═══ SinkPower ═══ demo-only：电网汇（Q 开口由 Turbine 定） -->
+    <modelType name="SinkPower">
+      <annotation>
+        <icon src="symbol:power/sink-power" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>Demo-only：电网汇（Q 由 Turbine 出口规格）。</description>
+      <ports><port name="Inlet" portType="EnergyStream"/></ports>
+      <equations></equations>
+    </modelType>
+
+    <!-- ═══ TurbineGas ═══ TurbineGas —— 燃气轮机 -->
+    <modelType name="TurbineGas">
+      <annotation>
+        <icon src="symbol:thermal/turbine-gas" w="100" h="60" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="96" h="62" rot="0"/>
+        <port name="InletAir" side="left" offset="0.333"/>
+        <port name="InletFuel" side="left" offset="0.667"/>
+        <port name="OutletGas" side="right" offset="0.333"/>
+        <port name="OutletPower" side="right" offset="0.667"/>
+      </annotation>
+      <description>TurbineGas —— 燃气轮机（status 门控；mode 0=固定 η / mode 1=规格 HR；衡算 + 线性物性；A1 气侧无压降；O2/CO2/H2O 化学计量/蒸汽注入/烟气焓损=缺口 OBSERVATIONS §7）。</description>
+      <parameters>
+        <parameter name="status"    type="integer"     default="1"/>
+        <parameter name="mode"      type="integer"     default="0"/>
+        <parameter name="FpowerSet" type="ENERGY"      default="5000.0"/>
+        <parameter name="eta"       type="Efficiency"        default="0.35"/>
+        <parameter name="HR"        type="UnitHeatRateKJperKWh"        default="10000.0"/>
+        <parameter name="a0"        type="Dimensionless"        default="0.35"/>
+        <parameter name="a1"        type="UnitInvPowerKW"        default="0.0"/>
+        <parameter name="a2"        type="UnitInvPowerKWSq"        default="0.0"/>
+        <parameter name="c_p_gas"   type="CP"          default="1.005"/>
+        <parameter name="Tref"      type="TEMP"        default="273.15"/>
+        <parameter name="h0"        type="MASSENTH"    default="0.0"/>
+      </parameters>
+      <variables>
+        <variable name="Fpower"    type="ENERGY"      initial="5000.0"/>
+        <variable name="eta_eff"   type="real"        initial="0.35"/>
+        <variable name="F_fuel"    type="ENERGY"      initial="14285.7"/>
+        <variable name="mAir"      type="MASSFLOW"    initial="50.0"/>
+        <variable name="mFuel"     type="MASSFLOW"    initial="0.357"/>
+        <variable name="Q"         type="ENERGY"      initial="19285.7"/>
+        <variable name="F_flue"    type="MASSFLOW"    initial="50.357"/>
+        <variable name="T_flue"    type="TEMP"        initial="700.0"/>
+        <variable name="Eff"       type="real"        initial="0.35"/>
+        <variable name="AF_ratio"  type="real"        initial="0.0"/>
+        <variable name="F_o2"      type="MASSFLOW"    initial="0.0"/>
+        <variable name="F_co2"     type="MASSFLOW"    initial="0.0"/>
+        <variable name="F_h2o"     type="MASSFLOW"    initial="0.0"/>
+        <variable name="h_flue"    type="MASSENTH"    initial="430.0"/>
+        <variable name="SF_ratio"  type="real"        initial="0.0"/>
+        <variable name="h_steam"   type="MASSENTH"    initial="0.0"/>
+        <variable name="CF_heatloss" type="real"      initial="0.0"/>
+        <variable name="HR_v"     type="real"        initial="10000.0"/>
+      </variables>
+      <ports>
+        <port name="InletAir"     portType="AirStream"/>
+        <port name="InletFuel"    portType="FuelStream"/>
+        <port name="OutletGas"    portType="AirStream"/>
+        <port name="OutletPower"  portType="EnergyStream"/>
+      </ports>
+      <equations>
+        <!-- (1) status 门控（off 档 ⇒ 0，全式退化） -->
+        <equation>OutletPower.Q = status * FpowerSet</equation>
+        <!-- 内部 Fpower = 规格 -->
+        <equation>Fpower = FpowerSet</equation>
+        <!-- (2)(3) 效率 one-hot（mode 0 固定 / mode 1 二次拟合） -->
+        <equation>eta_eff = ifelse(mode == 0, eta,
+                            a0 + a1 * Fpower + a2 * Fpower^2)</equation>
+        <!-- (4) 燃料能量流率 one-hot（mode 0 Fpower/η / mode 1 Fpower·HR/3600） -->
+        <equation>F_fuel = ifelse(mode == 0,
+                          Fpower / eta_eff,
+                          Fpower * HR / 3600.0)</equation>
+        <!-- 端口：InletFuel.F 由衡算给 -->
+        <equation>InletFuel.F = F_fuel</equation>
+        <!-- (5)(6)(7) 烟气质量衡算（mAir + mFuel = OutletGas.F） -->
+        <equation>mAir = InletAir.F</equation>
+        <equation>mFuel = F_fuel / InletFuel.LHV</equation>
+        <equation>OutletGas.F = mAir + mFuel</equation>
+        <!-- (8) 烟气能量衡算 -->
+        <equation>OutletGas.F * OutletGas.h = InletAir.F * InletAir.h + F_fuel</equation>
+        <!-- (9) 烟气线性物性 T -->
+        <equation>OutletGas.T = Tref + (OutletGas.h - h0) / c_p_gas</equation>
+        <!-- (10) 气侧无压降 A1 -->
+        <equation>OutletGas.p = InletAir.p</equation>
+        <!-- (11) 入口空气线性物性 T -->
+        <equation>InletAir.T = Tref + (InletAir.h - h0) / c_p_gas</equation>
+        <!-- 报表量 -->
+        <equation>Q = F_fuel</equation>
+        <equation>F_flue = OutletGas.F</equation>
+        <equation>T_flue = OutletGas.T</equation>
+        <equation>Eff = eta_eff</equation>
+        <equation>HR_v = HR</equation>
+        <equation>AF_ratio = 0.0</equation>
+        <equation>F_o2 = 0.0</equation>
+        <equation>F_co2 = 0.0</equation>
+        <equation>F_h2o = 0.0</equation>
+        <equation>h_flue = OutletGas.h</equation>
+        <equation>SF_ratio = 0.0</equation>
+        <equation>h_steam = 0.0</equation>
+        <equation>CF_heatloss = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <!-- ═══ Demo 1：DemoTurbineGasFixed —— mode=0（固定 η=0.35）═══
+         规格（SI 声明单位值；物性 c_p_gas=1.005 kJ/(kg·K)）：
+           空气源：F=50 kg/s、p=1.05 bar、h=25.125 kJ/kg（T=298.15 K 自洽）
+           燃料源：LHV=4.0e4 kJ/kg（40 MJ/kg）
+           燃气轮机：status=1、mode=0、FpowerSet=5000 kW（5 MW）、η=0.35
+         手算（SI）：
+           F_fuel = 5000 / 0.35 = 14285.71 kW
+           mFuel = 14285.71 / 40000 = 0.357143 kg/s
+           OutletGas.F = 50 + 0.357 = 50.357 kg/s
+           OutletGas.h = (50·25.125e3 + 14285.71e3) / 50.357
+                       = (1.256e6 + 1.4286e7) / 50.357
+                       = 1.5542e7 / 50.357 = 308632.5 J/kg = 308.6 kJ/kg
+           OutletGas.T = 273.15 + 308632.5/1005 = 273.15 + 307.10 = 580.25 K
+           InletAir.T = 273.15 + 25125/1005 = 273.15 + 25.0 = 298.15 K
+         自由度：43 未知 / 43 方程。 -->
+    <system name="DemoTurbineGasFixed">
+      <instances>
+        <instance name="SrcAir"  type="SourceAirPH"/>
+        <instance name="SrcFuel" type="SourceFuelProps"/>
+        <instance name="TG"      type="TurbineGas"/>
+        <instance name="SnkGas"  type="SinkGas"/>
+        <instance name="SnkPwr"  type="SinkPower"/>
+      </instances>
+      <connections>
+        <connection from="SrcAir.Outlet"  to="TG.InletAir"/>
+        <connection from="SrcFuel.Outlet" to="TG.InletFuel"/>
+        <connection from="TG.OutletGas"   to="SnkGas.Inlet"/>
+        <connection from="TG.OutletPower" to="SnkPwr.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="SrcAir">
+          <set path="Fset" value="50.0"/>
+          <set path="pset" value="1.05"/>
+          <set path="hset" value="25.125"/>
+        </scope>
+        <scope instance="SrcFuel">
+          <set path="LHVset" value="4.0e4"/>
+        </scope>
+        <scope instance="TG">
+          <set path="status"    value="1"/>
+          <set path="mode"      value="0"/>
+          <set path="FpowerSet" value="5000.0"/>
+          <set path="eta"       value="0.35"/>
+        </scope>
+      </sets>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+
+    <!-- ═══ Demo 2：DemoTurbineGasHR —— mode=1（spec HR=10000 kJ/kWh）═══
+         同 Demo 1 规格，仅 mode=1、HR=10000 kJ/kWh。
+         手算（SI）：
+           F_fuel = 5000 · 10000 / 3600 = 13888.89 kW
+           mFuel = 13888.89 / 40000 = 0.34722 kg/s
+           OutletGas.F = 50 + 0.347 = 50.347 kg/s
+           OutletGas.h = (50·25.125e3 + 13888.89e3) / 50.347
+                       = (1.256e6 + 1.3889e7) / 50.347
+                       = 1.5145e7 / 50.347 = 300815.7 J/kg = 300.82 kJ/kg
+           OutletGas.T = 273.15 + 300815.7/1005 = 273.15 + 299.32 = 572.47 K
+           隐含 η = Fpower / F_fuel = 5000 / 13888.89 = 0.36
+         验收：check errors=0；simulate 数值与手算逐位吻合。 -->
+    <system name="DemoTurbineGasHR">
+      <instances>
+        <instance name="SrcAir"  type="SourceAirPH"/>
+        <instance name="SrcFuel" type="SourceFuelProps"/>
+        <instance name="TG"      type="TurbineGas"/>
+        <instance name="SnkGas"  type="SinkGas"/>
+        <instance name="SnkPwr"  type="SinkPower"/>
+      </instances>
+      <connections>
+        <connection from="SrcAir.Outlet"  to="TG.InletAir"/>
+        <connection from="SrcFuel.Outlet" to="TG.InletFuel"/>
+        <connection from="TG.OutletGas"   to="SnkGas.Inlet"/>
+        <connection from="TG.OutletPower" to="SnkPwr.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="SrcAir">
+          <set path="Fset" value="50.0"/>
+          <set path="pset" value="1.05"/>
+          <set path="hset" value="25.125"/>
+        </scope>
+        <scope instance="SrcFuel">
+          <set path="LHVset" value="4.0e4"/>
+        </scope>
+        <scope instance="TG">
+          <set path="status"    value="1"/>
+          <set path="mode"      value="1"/>
+          <set path="FpowerSet" value="5000.0"/>
+          <set path="HR"        value="10000.0"/>
+        </scope>
+      </sets>
+      <schedule><sequence><continueFor time="10"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

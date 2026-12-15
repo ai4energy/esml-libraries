@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "05-energy-storage"
+display_name = "Energy Storage Basics (电池与热力学储能基础库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml.energy.storage"]
+cross_references = ["00-core", "01-power-grid"]

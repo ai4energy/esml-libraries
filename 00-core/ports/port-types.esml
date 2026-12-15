@@ -1,0 +1,1053 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="thermal-power-port-types">
+  
+<variableTypes name="pt-types">
+    <typesGeneric><type name="real" unit="1" default="0.0" /></typesGeneric>
+  </variableTypes>
+  <portTypes name="lib9-pt">
+    
+    <portType name="SteamPower.Basics.Interfaces.FluidPortIn" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="h" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.FluidPortOut" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="h" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.GasPortIn" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.GasPortOut" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.FuelFlueGas_inlet" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.Connected2SimCenter" connectorFamily="signal">
+      <variables>
+        <portVariable name="y" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Units.EnthalpyMassSpecific" connectorFamily="fluid">
+      <variables>
+        <portVariable name="h" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Media.FuelObject" connectorFamily="fluid">
+      <variables>
+        <portVariable name="y" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Basics.ControlVolumes.GasVolumes.VolumeGas_L2" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="Basics.ControlVolumes.SolidVolumes.CylindricalThickWall_L4" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="q" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.ControlVolumes.FluidVolumes.VolumeVLE_L2" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="h" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.ControlVolumes.FluidVolumes.VolumeVLE_L3_TwoZonesNPort" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="h" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.ControlVolumes.SolidVolumes.CylindricalThickWall_L4" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="q" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.StaticCycles.Fundamentals.SteamSignal_blue_a" connectorFamily="signal">
+      <variables>
+        <portVariable name="y" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.StaticCycles.Fundamentals.SteamSignal_blue_b" connectorFamily="signal">
+      <variables>
+        <portVariable name="y" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Fundamentals.SteamSignal_blue_a" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Fundamentals.SteamSignal_blue_b" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Fundamentals.SteamSignal_green_a" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Fundamentals.SteamSignal_green_b" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Fundamentals.SteamSignal_red_a" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Fundamentals.Summary" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Summary" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="HeatTransfer" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="q" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="MechanicalEquilibrium" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Standard.Blocks.Tables.CombiTable1Dv" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="Standard.Units.SI.Pressure" connectorFamily="fluid">
+      <variables><portVariable name="p" portRole="potential" type="real" /></variables>
+    </portType>
+    <portType name="TILMedia.Gas.Gas_pT" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="T" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="TILMedia.VLEFluid.MixtureCompatible.VLEFluid" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="h" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+    <portType name="TILMedia.VLEFluid.MixtureCompatible.VLEFluid_ph" connectorFamily="fluid">
+      <variables>
+        <portVariable name="p" portRole="potential" type="real" />
+        <portVariable name="h" portRole="potential" type="real" />
+        <portVariable name="m_flow" portRole="flow" type="real" />
+      </variables>
+    </portType>
+  
+    <portType name="Base.PartloadEfficiency.PartloadEfficiency" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BaseClasses.ASHRAEHeatLoss" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BaseClasses.ASHRAESolarGain" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BaseClasses.Buoyancy" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BaseClasses.ExteriorWall" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BaseClasses.InteriorWall" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BaseClasses.ThermSplitter" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Basics.Blocks.Sources.RealVectorExpression" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Basics.Interfaces.Thermal.FluidPortIn" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Basics.Interfaces.Thermal.FluidPortOut" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boolean" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_ElectricPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_FluidPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_GasPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_H2Port" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_HydrogenPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_O2Port" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_StoragePort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_ThermalPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_WaterPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Boundary_WaterQualityPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.BoundaryConditions.SolarIrradiation.DiffusePerez" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.BoundaryConditions.SolarIrradiation.DirectTiltedSurface" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Interfaces.RealOutput" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Logical.Sources.Constant" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Reals.Derivative" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Reals.IntegratorWithReset" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Reals.Limiter" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Reals.MultiplyByParameter" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Reals.Sources.Constant" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Controls.OBC.CDL.Utilities.Assert" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Delays.DelayFirstOrder" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.FixedResistances.PressureDrop" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.HeatExchangers.BaseClasses.HADryCoil" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.HeatExchangers.BaseClasses.WetCoilDryWetRegime" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.HeatExchangers.BaseClasses.WetCoilUARated" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.HeatExchangers.HeaterCooler_u" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Humidifiers.Humidifier_u" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Interfaces.ConservationEquation" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Interfaces.StaticTwoPortConservationEquation" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Interfaces.StaticTwoPortHeatMassExchanger" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Movers.BaseClasses.FlowMachineInterface" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Movers.BaseClasses.IdealSource" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Movers.BaseClasses.PowerInterface" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Sensors.MassFlowRate" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Sensors.RelativePressure" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.Fluid.Types.HeatExchangerFlowRegime" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="BuildingHVAC.HeatTransfer.Sources.PrescribedTemperature" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.ControlVolumes.GasVolumes.VolumeGas_L4_advanced" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.ControlVolumes.SolidVolumes.CylindricalThinWall_L4" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.Connected2SimCenter" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.FluidPortIn" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.FluidPortOut" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.GasPortIn" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Interfaces.GasPortOut" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SteamPower.Basics.Units.EnthalpyMassSpecific" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Controls.OBC.CDL.Logical.Sources.Constant" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="CoolPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="ElectricPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Extractor" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FlueGasesInlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FlueGasesInletI" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FlueGasesOutlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FlueGasesOutletI" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Fluid.MixingVolumes.MixingVolume" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Fluid.MixingVolumes.MixingVolumeMoistAir" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Fluid.Sensors.RelativePressure" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FluidInlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FluidOutlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FluidPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FluidPortIn" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FluidPortOut" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FuelInlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FuelInletI" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="FuelOutlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="GasPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="H2Port" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HeatDemandPrediction.HeatingGenerationCharline" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HeatPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HeatPort_a" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HeatPort_b" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HeatTransfer" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HydraulicPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="HydrogenPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="InputLogical" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="InputReal" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Insulation" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Limiter" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="MassFlowCharacteristicLines" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="MechanicalTorque" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="MechanichalTorque" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Medium.Temperature" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Model_pipDis" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Continuous.Derivative" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Continuous.FirstOrder" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Continuous.Integrator" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Continuous.LimPID" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Interfaces.RealInput" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Interfaces.RealOutput" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Math.Add" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Math.Add3" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Math.Gain" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Math.MultiSum" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Math.Sum" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Nonlinear.FixedDelay" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Nonlinear.SlewRateLimiter" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Routing.Multiplex3" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Sources.Constant" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Sources.RealExpression" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Blocks.Tables.CombiTable1Ds" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Fluid.Interfaces.FluidPort_a" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Fluid.Interfaces.FluidPort_b" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Components.Convection" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Components.HeatCapacitor" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Components.ThermalCollector" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Components.ThermalConductor" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Components.ThermalResistor" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_b" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Sensors.HeatFlowSensor" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Sources.PrescribedHeatFlow" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Units.SI.HeatFlowRate" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Units.SI.MassFlowRate" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Units.SI.PressureDifference" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Units.SI.Temperature" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Units.SI.ThermalConductance" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Standard.Units.SI.VolumeFlowRate" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="O2Port" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="OnePort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="OutputReal" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Pin" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Real" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SI.Energy" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="SI.Time" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Sources.Constant" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="StoragePort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Summary" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="TILMedia.Internals.VLEFluidConfigurations.FullyMixtureCompatible.VLEFluid_pT" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="TILMedia.Internals.VLEFluidConfigurations.FullyMixtureCompatible.VLEFluid_ph" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="TILMedia.VLEFluid.MixtureCompatible.VLEFluid_ph" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="ThermalPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Basics.Tables.Ambient.Temperature_Hamburg_900s_2012" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Basics.Units.MonetaryUnit" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Mechanical.TwoStateInertiaWithIdealClutch" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Sensors.ElectricFrequency" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectCostsGeneral" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectElectricPower" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectGwpEmissionsElectric" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.PowerPlantCost" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Components.Statistics.Functions.GetFuelSpecificCO2Emissions" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Adapter_H2toNG" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Consumer" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Mixer1" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Mixer2" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Pipe_yellow" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Source_blue" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Source_yellow" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Split" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Valve_cutFlow" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="TwoPin" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="Utilities.Math.IntegratorWithReset" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="VLEFluid_ph" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="WaterPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="WaterQualityPort" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="WaterSolutionInlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+    <portType name="WaterSolutionOutlet" connectorFamily="generic">
+      <variables>
+        <portVariable name="x" portRole="potential" type="real" />
+      </variables>
+    </portType>
+  
+
+    <portType name="Standard.Fluid.Interfaces.FluidPort_a" connectorFamily="fluid">
+      <variables><portVariable name="p" portRole="potential" type="real"/><portVariable name="m_flow" portRole="flow" type="real"/></variables>
+    </portType>
+    <portType name="Standard.Fluid.Interfaces.FluidPort_b" connectorFamily="fluid">
+      <variables><portVariable name="p" portRole="potential" type="real"/><portVariable name="m_flow" portRole="flow" type="real"/></variables>
+    </portType>
+    <portType name="Standard.Blocks.Interfaces.RealInput" connectorFamily="signal">
+      <variables><portVariable name="u" portRole="potential" type="real"/></variables>
+    </portType>
+    <portType name="Standard.Blocks.Interfaces.RealOutput" connectorFamily="signal">
+      <variables><portVariable name="y" portRole="potential" type="real"/></variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a" connectorFamily="thermal">
+      <variables><portVariable name="Q_flow" portRole="flow" type="real"/></variables>
+    </portType>
+    <portType name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_b" connectorFamily="thermal">
+      <variables><portVariable name="Q_flow" portRole="flow" type="real"/></variables>
+    </portType>
+    <portType name="Standard.Units.SI.Pressure" connectorFamily="generic"/>
+    <portType name="Standard.Units.SI.HeatFlowRate" connectorFamily="generic"/>
+    <portType name="Standard.Units.SI.MassFlowRate" connectorFamily="generic"/>
+    <portType name="Standard.Units.SI.PressureDifference" connectorFamily="generic"/>
+    <portType name="Standard.Units.SI.Temperature" connectorFamily="generic"/>
+    <portType name="Standard.Units.SI.ThermalConductance" connectorFamily="generic"/>
+    <portType name="Standard.Units.SI.VolumeFlowRate" connectorFamily="generic"/>
+    <portType name="IntegratedGrid.Components.Sensors.ElectricFrequencyPort" connectorFamily="signal"/>
+    <portType name="IntegratedGrid.Basics.Units.MonetaryUnit" connectorFamily="generic"/>
+    <portType name="IntegratedGrid.Grid.Gas.StaticCycles.Pipe_yellow" connectorFamily="generic"/>
+    <portType name="IntegratedGrid.Basics.Tables.Ambient.Temperature_Heating" connectorFamily="generic"/>
+    <portType name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectElectricPower" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Sources.Constant" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Sources.RealExpression" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.AddD" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.AddD" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Continuous.Derivative" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Continuous.FirstOrder" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Continuous.Integrator" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Continuous.LimPID" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.AddD" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.addD" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.addI" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.addP" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.AddPID" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.addSat" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.Gain" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.MultiSum" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Math.Sum" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Nonlinear.FixedDelay" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Nonlinear.SlewRateLimiter" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Routing.Multiplex3" connectorFamily="signal"/>
+    <portType name="Standard.Blocks.Tables.CombiTable1Ds" connectorFamily="signal"/>
+    <!-- Thermal heat transfer components -->
+    <portType name="Standard.Thermal.HeatTransfer.Components.Convection" connectorFamily="thermal"/>
+    <portType name="Standard.Thermal.HeatTransfer.Components.HeatCapacitor" connectorFamily="thermal"/>
+    <portType name="Standard.Thermal.HeatTransfer.Components.ThermalCollector" connectorFamily="thermal"/>
+    <portType name="Standard.Thermal.HeatTransfer.Components.ThermalConductor" connectorFamily="thermal"/>
+    <portType name="Standard.Thermal.HeatTransfer.Components.ThermalResistor" connectorFamily="thermal"/>
+    <portType name="Standard.Thermal.HeatTransfer.sensors.HeatFlowSensor" connectorFamily="thermal"/>
+    <portType name="Standard.Thermal.HeatTransfer.Sources.PrescribedHeatFlow" connectorFamily="thermal"/>
+    <portType name="TILMedia.Internals.VLEFluidConfigurations.Full" connectorFamily="generic"/>
+</portTypes>
+</esml>

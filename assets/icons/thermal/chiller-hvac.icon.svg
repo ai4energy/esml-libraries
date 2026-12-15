@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+  <!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> | ESML 2D SCADA Precision Symbol (thermal/chiller-hvac.icon.svg) -->
+  <defs>
+    <linearGradient id="thermal-chiller-hvac-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-body-h" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="45%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-crimson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f87171"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="thermal-chiller-hvac-solar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+<!-- Preserved ports: left (0,22) & right (100,38) water leads -->
+  <line x1="0" y1="22" x2="18" y2="22" stroke="#0284c7" stroke-width="2.4"/>
+  <rect x="0" y="17.5" width="3" height="9" rx="0.8" fill="#38bdf8" stroke="#1e293b" stroke-width="0.9"/>
+  <line x1="82" y1="38" x2="100" y2="38" stroke="#0284c7" stroke-width="2.4"/>
+  <rect x="97" y="33.5" width="3" height="9" rx="0.8" fill="#38bdf8" stroke="#1e293b" stroke-width="0.9"/>
+  <!-- Skid base -->
+  <rect x="16" y="49" width="68" height="5" rx="1.5" fill="url(#thermal-chiller-hvac-dark)"/>
+  <!-- Upper condenser & lower evaporator shells -->
+  <rect x="16" y="13" width="68" height="14" rx="7" fill="url(#thermal-chiller-hvac-body)" stroke="#334155" stroke-width="1.5"/>
+  <rect x="16" y="34" width="68" height="15" rx="7.5" fill="url(#thermal-chiller-hvac-body)" stroke="#334155" stroke-width="1.5"/>
+  <rect x="23" y="38" width="28" height="7" rx="2.5" fill="url(#thermal-chiller-hvac-teal)" opacity="0.88"/>
+  <!-- Compressor head & dark HMI screen -->
+  <rect x="35" y="7" width="30" height="22" rx="3.5" fill="url(#thermal-chiller-hvac-panel)" stroke="#334155" stroke-width="1.4"/>
+  <rect x="56" y="24" width="22" height="19" rx="2" fill="url(#thermal-chiller-hvac-screen)" stroke="#334155" stroke-width="1.2"/>
+  <path d="M 60 30 H 74 M 60 35 H 70" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="46" cy="17" r="2.2" fill="#10b981" stroke="#ffffff" stroke-width="0.7"/>
+</svg>

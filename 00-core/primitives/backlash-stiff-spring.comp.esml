@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BacklashStiffSpring" version="0.1" coordinate="cn.ai4energy.esml.base:backlash-stiff-spring:0.1">
+  <variableTypes name="unit-types">
+    <type name="UnitAngle" unit="rad" default="0.0"/>
+    <type name="UnitInertia" unit="kg*m^2" default="0.0"/>
+    <type name="UnitRotStiffness" unit="N*m/rad" default="0.0"/>
+    <type name="UnitRotDamping" unit="N*m*s/rad" default="0.0"/>
+  </variableTypes>
+  <modelTypes>
+    <modelType name="BacklashStiffSpring">
+      <annotation>
+        <icon src="symbol:rotational/spring" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>齿轮间隙 2-DOF 系统：用刚度弹簧（kb·sign(dphi)·max(|dphi|-b/2, 0)）+ 阻尼（c1·dphi + d1·Der(dphi)）+ 转动惯量（J1/J2）模拟间隙（b）+ 线性连接。Der(dphi) 跨代数 → 撕裂归约消到状态导数。4 状态（phi1/phi2/omega1/omega2）+ 1 代数（dphi）。</description>
+      <parameters>
+        <parameter name="b"  type="UnitAngle" default="0.5"/>
+        <parameter name="J1" type="UnitInertia" default="0.4"/>
+        <parameter name="J2" type="UnitInertia" default="1.0"/>
+        <parameter name="c1" type="UnitRotStiffness" default="11.0"/>
+        <parameter name="c2" type="UnitRotStiffness" default="5.0"/>
+        <parameter name="kb" type="UnitRotStiffness" default="1000.0"/>
+        <parameter name="d1" type="UnitRotDamping" default="0.2"/>
+        <parameter name="d2" type="UnitRotDamping" default="1.0"/>
+      </parameters>
+      <variables>
+        <variable name="phi1"   type="real" role="state" initial="0.0"/>
+        <variable name="phi2"   type="real" role="state" initial="0.0"/>
+        <variable name="omega1" type="real" role="state" initial="5.0"/>
+        <variable name="omega2" type="real" role="state" initial="0.0"/>
+        <variable name="dphi"   type="real"/>
+      </variables>
+      <equations>
+        <equation>dphi = phi2 - phi1</equation>
+        <equation>omega1 = Der(phi1)</equation>
+        <equation>omega2 = Der(phi2)</equation>
+        <equation>J1 * Der(omega1) = kb * sign(dphi) * max(abs(dphi) - b/2.0, 0.0) + c1 * dphi + d1 * Der(dphi)</equation>
+        <equation>J2 * Der(omega2) = kb * sign(-dphi) * max(abs(dphi) - b/2.0, 0.0) - c1 * dphi - d1 * Der(dphi) - c2 * phi2 - d2 * Der(phi2)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+  <systems name="backlash-demo">
+    <system name="Demo" type="mechanical" description="2-DOF 齿轮间隙刚性弹簧自检系统（ADR-0014）">
+      <instances>
+        <instance name="gear" type="BacklashStiffSpring"/>
+      </instances>
+      <schedule><sequence><continueFor time="2.0"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

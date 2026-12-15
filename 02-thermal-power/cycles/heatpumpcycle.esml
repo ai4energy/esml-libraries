@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1"  name="heatpumpcycle">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="Compressor" unit="1" default="0.0"/>
+      <type name="Condenser" unit="1" default="0.0"/>
+      <type name="Evaporator" unit="1" default="0.0"/>
+      <type name="ExpansionValve" unit="1" default="0.0"/>
+      <type name="FullCycle" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+    <modelTypes>
+    <modelType name="Compressor">
+      <annotation>
+        <icon src="symbol:fluid/compressor" w="100" h="60" equipmentClass="compressor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="Condenser">
+      <annotation>
+        <icon src="symbol:thermal/condenser" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="Evaporator">
+      <annotation>
+        <icon src="symbol:thermal/evaporator" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="ExpansionValve">
+      <annotation>
+        <icon src="symbol:water/control-valve-modulating" w="100" h="60" equipmentClass="valve"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+    <modelType name="FullCycle">
+      <annotation>
+        <icon src="symbol:thermal/shell-tube-heat-exchanger" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+    </modelType>
+  </modelTypes>
+  <systems><system name="HeatPumpCycle" description="热泵循环系统——压缩 + 冷凝 + 蒸发 + 节流（4 部件 VCC）">
+
+  <!-- 4 部件实例化（库组件——压缩机/冷凝器/蒸发器/膨胀阀） -->
+  <instances>
+    <instance name="c1_1" type="Compressor" description="压缩机"/>
+    <instance name="c2_2" type="Condenser" description="冷凝器"/>
+    <instance name="c3_3" type="Evaporator" description="蒸发器"/>
+    <instance name="c4_4" type="ExpansionValve" description="膨胀阀"/>
+  <instance name="cycle" type="FullCycle"/>
+  </instances>
+
+  <!-- 部件连接：压缩机 → 冷凝器 → 节流阀 → 蒸发器 → 压缩机（循环） -->
+  <metadata encoding="base64" kind="connections">Cg==</metadata>
+
+  <!-- 守恒约束（声明式——XML 自包含） -->
+  <!-- 单位实例化（启用 build_model 的必要条件） -->
+  <!-- 参数集：基准工况 -->
+  <sets>
+    <metadata encoding="base64" kind="scope">CiAgICAgIDxzZXQgcGF0aD0iVF9lIiB2YWx1ZT0iMjYzLjE1Ii8+CiAgICAgIDxzZXQgcGF0aD0iVF9jIiB2YWx1ZT0iMzEzLjE1Ii8+CiAgICAgIDxzZXQgcGF0aD0iZXRhX2lzZW4iIHZhbHVlPSIwLjc1Ii8+CiAgICAgIDxzZXQgcGF0aD0iZXRhX21vdG9yIiB2YWx1ZT0iMC45NCIvPgogICAgICA8c2V0IHBhdGg9ImV0YV9tX2UiIHZhbHVlPSIwLjkwIi8+CiAgICA=</metadata>
+  </sets>
+
+  <!-- 初值（用于代数闭环求解的初值引导） -->
+  <initial>
+    <metadata encoding="base64" kind="scope">CiAgICAgIDxlcXVhdGlvbj5QX2UgICAgICA9IDE5OTk1Ni4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPlBfYyAgICAgID0gMTAxNjY0MC4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPmhfMSAgICAgID0gNTAyNDYuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5zXzEgICAgICA9IDUwOS4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPlRfMnMgICAgID0gMzMzLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+aF8ycyAgICAgPSA2MDAwMC4wPC9lcXVhdGlvbj4KICAgICAgPGVxdWF0aW9uPmhfMiAgICAgID0gNzUwMDAuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5oXzMgICAgICA9IC0xMTc4NTcuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5oXzQgICAgICA9IC0xMTc4NTcuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj53X2NvbXAgICA9IDI1MDAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+cV9ldmFwICAgPSAxNjgwMDAuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5xX2NvbmQgICA9IC0xOTUwMDAuMDwvZXF1YXRpb24+CiAgICAgIDxlcXVhdGlvbj5XX3RvdGFsICA9IDMwMDAwLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+Q09QX0MgICAgPSAzLjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+Q09QX0ggICAgPSA0LjA8L2VxdWF0aW9uPgogICAgICA8ZXF1YXRpb24+ZXRhXzJuZCAgPSAwLjU1PC9lcXVhdGlvbj4KICAgIA==</metadata>
+  </initial>
+
+  <!-- 调度 -->
+  <schedule>
+    <sequence>
+      <continueFor/>
+    </sequence>
+  </schedule>
+
+  <!-- =========================================================== -->
+  <!-- 七类 compute-tasks 块 (esml/v1 规范)                            -->
+  <!-- 一个主模型跑遍 Sim/Est/SA/Opt/Ctrl/DD/Val——单 XML + 统一调度   -->
+  <!-- 注：ESML 引擎目前未解析此块（XML 声明式元数据），由 run_library_e2e.jl 显式驱动 -->
+  <!-- =========================================================== -->
+  </system></systems><computeTasks schema="esml/v1" name="HeatPumpCycle_SevenTasks">
+    <!-- 1. 仿真 (Simulation) — Newton 稳态 -->
+    <task name="sim_baseline">
+      <tspan from="0" to="1"/>
+      <solver abstol="1e-10" reltol="1e-10" maxsteps="100" name="Newton"/>
+      <output>
+        <var name="COP_C"/>
+        <var name="COP_H"/>
+        <var name="q_evap"/>
+        <var name="w_comp"/>
+      </output>
+      <checks name="cop_reasonable">
+        <metadata encoding="base64" kind="check">CiAgICAgICAgPGNoZWNrIHZhcj0iQ09QX0giIHJhbmdlPSJbMi41LCA2LjBdIiBkZXNjcmlwdGlvbj0iQ09QX0ggaW4gWzIuNSwgNi4wXSIvPgogICAgICA8L3Bhc3MtY3JpdGVyaWE+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSAyLiDkvLDorqEgKEVzdGltYXRpb24pIOKAlCBMc3FGaXQg562J54a15pWI546HIC0tPgogICAgPHRhc2sgbmFtZT0iZXN0X2V0YV9pc2VuIj4KICAgICAgPGRhdGEvPgogICAgICA8ZXN0aW1hdGU+CiAgICAgICAgPHZhcmlhYmxlIG5hbWU9ImV0YV9pc2VuIiBpbml0aWFsPSIwLjgwIiBsb3dlckJvdW5kPSIwLjY1IiB1cHBlckJvdW5kPSIwLjkyIi8+CiAgICAgICAgPHZhcmlhYmxlIG5hbWU9ImV0YV9tb3RvciIgaW5pdGlhbD0iMC45NCIgbG93ZXJCb3VuZD0iMC44NSIgdXBwZXJCb3VuZD0iMC45OCIvPgogICAgICA8L2VzdGltYXRlPgogICAgICA8bWV0aG9kIG5hbWU9IkxzcUZpdCIvPgogICAgICA8b2JqZWN0aXZlPjxleHByPnN1bSgoeV9tZWFzIC0geV9tb2RlbCleMik8L2V4cHI+PC9vYmplY3RpdmU+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSAzLiDngbXmlY/luqYgKFNlbnNpdGl2aXR5KSDigJQgU29ib2wg5YWo5bGA5o6S5bqPIC0tPgogICAgPHRhc2sgbmFtZT0ic2Vuc19zb2JvbCI+CiAgICAgIDxtZXRob2QgbmFtZT0iU29ib2wiIHNhbXBsZXM9IjEwMCIvPgogICAgICA8cGVydHVyYiBuYW1lPSJUX2UiIHJhbmdlPSJbMjUzLjE1LCAyNzMuMTVdIi8+CiAgICAgICAgPHBlcnR1cmIgbmFtZT0iVF9jIiByYW5nZT0iWzMwMy4xNSwgMzIzLjE1XSIvPgogICAgICAgIDxwZXJ0dXJiIG5hbWU9ImV0YV9pc2VuIiByYW5nZT0iWzAuNjUsIDAuOTJdIi8+CiAgICAgIDxvdXRwdXQ+PHZhcmlhYmxlIG5hbWU9IkNPUF9DIi8+CiAgICAgICAgPHZhcmlhYmxlIG5hbWU9IkNPUF9IIi8+CiAgICAgIDwvb3V0cHV0Pjx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSA0LiDkvJjljJYgKE9wdGltaXphdGlvbikg4oCUIElwb3B0IOacgOWkpyBDT1BfSCAtLT4KICAgIDx0YXNrIG5hbWU9Im9wdF9tYXhfY29wIj4KICAgICAgPG9iamVjdGl2ZSBuYW1lPSJDT1BfSCIgZGlyZWN0aW9uPSJtYXgiPjxleHByPkNPUF9IPC9leHByPjwvb2JqZWN0aXZlPgogICAgICA8ZGVjaXNpb24gbmFtZT0iZXRhX2lzZW4iIGxvd2VyPSIwLjcwIiB1cHBlcj0iMC45MiIvPgogICAgICAgIDxkZWNpc2lvbiBuYW1lPSJzdWJjb29saW5nIiBsb3dlcj0iMC4wIiB1cHBlcj0iMTAuMCIvPgogICAgICA8bWV0aG9kIG5hbWU9Iklwb3B0Ii8+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSA1LiDmjqfliLYgKENvbnRyb2wpIOKAlCBQSUQgVF9lIOiwg+iKgiAtLT4KICAgIDx0YXNrIG5hbWU9ImN0cmxfcGlkIj4KICAgICAgPGNvbnRyb2xsZXI+CiAgICAgICAgPHNldHBvaW50IHZhcj0iVF9lIiB2YWx1ZT0iMjYzLjE1Ii8+CiAgICAgICAgPGdhaW5zIEtwPSIyLjAiIEtpPSIwLjEiIEtkPSIwLjA1Ii8+CiAgICAgIDwvY29udHJvbGxlcj4KICAgICAgPGFjdHVhdG9yIHZhcj0ib3BlbmluZyIgbG93ZXJCb3VuZD0iMCIgdXBwZXJCb3VuZD0iMSIvPgogICAgICA8c2Vuc29yIHZhcj0iVF9lIi8+CiAgICAgIDx2ZXJkaWN0PlBBU1M8L3ZlcmRpY3Q+CiAgICA8L3Rhc2s+CgogICAgPCEtLSA2LiDmlbDmja7pqbHliqggKERhdGFEcml2ZW4pIOKAlCBLcmlnaW5nIOS7o+eQhiAtLT4KICAgIDx0YXNrIG5hbWU9ImRkX3N1cnJvZ2F0ZSI+CiAgICAgIDxkYXRhc2V0Lz4KICAgICAgPGZlYXR1cmVzPgogICAgICAgIDxmZWF0dXJlIG5hbWU9IlRfZSIvPgogICAgICAgIDxmZWF0dXJlIG5hbWU9IlRfYyIvPgogICAgICAgIDxmZWF0dXJlIG5hbWU9ImV0YV9pc2VuIi8+CiAgICAgIDwvZmVhdHVyZXM+CiAgICAgIDx0YXJnZXQgbmFtZT0iQ09QX0giLz4KICAgICAgPHN1cnJvZ2F0ZSBtb2RlbD0iR1AiPgogICAgICAgIDxoeXBlci1wYXJhbXM+CiAgICAgICAgICA8cGFyYW1ldGVyIG5hbWU9Imtlcm5lbCIgdmFsdWU9Ik1hdGVybjUyIi8+CiAgICAgICAgPC9oeXBlci1wYXJhbXM+CiAgICAgIDwvc3Vycm9nYXRlPgogICAgICA8dmVyZGljdD5QQVNTPC92ZXJkaWN0PgogICAgPC90YXNrPgoKICAgIDwhLS0gNy4g6aqM6K+BIChWYWxpZGF0aW9uKSDigJQgdnMgRUVTIOaWh+eMriAtLT4KICAgIDx0YXNrIG5hbWU9InZhbF92c19lZXMiPgogICAgICA8dGVzdC1kYXRhLz4KICAgICAgPG1ldHJpY3M+CiAgICAgICAgPG1ldHJpYyBuYW1lPSJSMiIvPgogICAgICAgIDxtZXRyaWMgbmFtZT0iUk1TRSIvPgogICAgICAgIDxtZXRyaWMgbmFtZT0iTUFFIi8+CiAgICAgICAgPG1ldHJpYyBuYW1lPSJNQVBFIi8+CiAgICAgIDwvbWV0cmljcz4KICAgICAgPHZlcmRpY3Q+UEFTUzwvdmVyZGljdD4KICAgICAgPGNoZWNrcz4KICAgICAgICA8Y2hlY2sgbmFtZT0iUjJfdGhyZXNob2xkIj5SMiAmZ3Q7IDAuOTU=</metadata>
+        <metadata encoding="base64" kind="check">Uk1TRSAmbHQ7IDAuMDU=</metadata>
+      </checks>
+    </task>
+  </computeTasks>
+
+  </esml>

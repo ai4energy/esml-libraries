@@ -1,0 +1,214 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="sys_caes_plant" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+    <units name="local-units">
+      <unitsDerived>
+        <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+        <unit name="var" base="W" scale="1"/>
+      </unitsDerived>
+    </units>
+    <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="CAESCompressor" unit="1" default="0.0"/>
+      <type name="CAESExpander" unit="1" default="0.0"/>
+      <type name="CAESKPIAggregator" unit="1" default="0.0"/>
+      <type name="CeramicRecuperator" unit="1" default="0.0"/>
+      <type name="SaltCavern" unit="1" default="0.0"/>
+      <type name="SynchronousMachine" unit="1" default="0.0"/>
+      <type name="control" unit="1" default="0.0"/>
+      <type name="datadriven" unit="1" default="0.0"/>
+      <type name="estimate" unit="1" default="0.0"/>
+      <type name="optimize" unit="1" default="0.0"/>
+      <type name="sensitivity" unit="1" default="0.0"/>
+      <type name="simulate" unit="1" default="0.0"/>
+      <type name="validate" unit="1" default="0.0"/>
+          <type name="UnitTemperature" unit="K" default="0.0"/>
+      <type name="UnitPressure" unit="Pa" default="0.0"/>
+      <type name="UnitMassFlowRate" unit="kg/s" default="0.0"/>
+      <type name="UnitSpecificHeat" unit="J/(kg*K)" default="0.0"/>
+      <type name="UnitVolume" unit="m^3" default="0.0"/>
+      <type name="UnitVoltage" unit="V" default="0.0"/>
+      <type name="UnitResistance" unit="Ohm" default="0.0"/>
+      <type name="UnitPower" unit="W" default="0.0"/>
+      <type name="UnitReactivePower" unit="var" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <modelTypes>
+    <modelType name="CAESCompressor">
+      <annotation>
+        <icon src="symbol:fluid/compressor" w="100" h="60" equipmentClass="compressor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_poly" type="Dimensionless" default="0.86"/>
+        <parameter name="gamma" type="Dimensionless" default="1.4"/>
+        <parameter name="T_in" type="UnitTemperature" default="308.15"/>
+        <parameter name="P_in" type="UnitPressure" default="0.1e6"/>
+        <parameter name="P_out" type="UnitPressure" default="10.0e6"/>
+        <parameter name="m_dot" type="UnitMassFlowRate" default="209.0"/>
+        <parameter name="cp_air" type="UnitSpecificHeat" default="1005.0"/>
+      </parameters>
+      <variables>
+        <variable name="W_compressor" initial="0.0"/>
+        <variable name="P_ratio" initial="100.0"/>
+      </variables>
+      <equations>
+        <equation>P_ratio = P_out / P_in</equation>
+        <equation>W_compressor = m_dot * cp_air * T_in * (P_ratio^((gamma-1.0)/gamma) - 1.0) / eta_poly / 1.0e6</equation>
+      </equations>
+    </modelType>
+    <modelType name="SaltCavern">
+      <annotation>
+        <icon src="symbol:fluid/gas-storage-cavern" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="V_cavern" type="UnitVolume" default="1.0e6"/>
+        <parameter name="T_storage" type="UnitTemperature" default="308.15"/>
+        <parameter name="R_air" type="UnitSpecificHeat" default="287.0"/>
+        <parameter name="m_dot_in" type="UnitMassFlowRate" default="0.0"/>
+        <parameter name="m_dot_out" type="UnitMassFlowRate" default="0.0"/>
+        <parameter name="alpha_leak" default="0.05"/>
+      </parameters>
+      <variables>
+        <variable name="m_air" initial="0.0"/>
+        <variable name="P_tank" initial="0.0"/>
+        <variable name="E_cap" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Der(m_air) = m_dot_in - m_dot_out - alpha_leak * m_air / 3600.0</equation>
+        <equation>P_tank = m_air * R_air * T_storage / V_cavern</equation>
+        <equation>E_cap = P_tank * V_cavern / 3.6e9</equation>
+      </equations>
+    </modelType>
+    <modelType name="CAESExpander">
+      <annotation>
+        <icon src="symbol:fluid/turbine" w="100" h="60" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="eta_poly" type="Dimensionless" default="0.88"/>
+        <parameter name="gamma" type="Dimensionless" default="1.4"/>
+        <parameter name="T_in" type="UnitTemperature" default="873.15"/>
+        <parameter name="P_in" type="UnitPressure" default="10.0e6"/>
+        <parameter name="P_out" type="UnitPressure" default="0.1e6"/>
+        <parameter name="m_dot" type="UnitMassFlowRate" default="209.0"/>
+        <parameter name="cp_air" type="UnitSpecificHeat" default="1005.0"/>
+      </parameters>
+      <variables>
+        <variable name="W_expander" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>W_expander = eta_poly * m_dot * cp_air * T_in * (1.0 - (P_out/P_in)^((gamma-1.0)/gamma)) / 1.0e6</equation>
+      </equations>
+    </modelType>
+    <modelType name="CeramicRecuperator">
+      <annotation>
+        <icon src="symbol:thermal/shell-tube-heat-exchanger" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="T_high_in" type="UnitTemperature" default="873.15"/>
+        <parameter name="T_low_in" type="UnitTemperature" default="473.15"/>
+        <parameter name="cp_high" type="UnitSpecificHeat" default="1100.0"/>
+        <parameter name="cp_low" type="UnitSpecificHeat" default="1005.0"/>
+        <parameter name="m_dot_high" type="UnitMassFlowRate" default="209.0"/>
+        <parameter name="m_dot_low" type="UnitMassFlowRate" default="209.0"/>
+        <parameter name="epsilon_R" type="Dimensionless" default="0.90"/>
+      </parameters>
+      <variables>
+        <variable name="Q_recup" initial="0.0"/>
+        <variable name="T_high_out" initial="0.0"/>
+        <variable name="T_low_out" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>Q_recup = epsilon_R * min(m_dot_high * cp_high, m_dot_low * cp_low) * (T_high_in - T_low_in)</equation>
+        <equation>T_high_out = T_high_in - Q_recup / (m_dot_high * cp_high)</equation>
+        <equation>T_low_out = T_low_in + Q_recup / (m_dot_low * cp_low)</equation>
+      </equations>
+    </modelType>
+    <modelType name="SynchronousMachine">
+      <annotation>
+        <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="U_term" type="UnitVoltage" default="18.0e3"/>
+        <parameter name="E_0" type="UnitVoltage" default="22.0e3"/>
+        <parameter name="X_d" type="UnitResistance" default="1.8"/>
+        <parameter name="P_set" type="UnitPower" default="100.0e6"/>
+        <parameter name="Q_set" type="UnitReactivePower" default="100.0e6"/>
+      </parameters>
+      <variables>
+        <variable name="P_out" initial="0.0"/>
+        <variable name="Q_out" initial="0.0"/>
+        <variable name="delta" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>delta = asin(P_set * X_d / (U_term * E_0))</equation>
+        <equation>P_out = (U_term * E_0 / X_d) * sin(delta)</equation>
+        <equation>Q_out = (U_term * E_0 / X_d) * cos(delta) - U_term * U_term / X_d</equation>
+      </equations>
+    </modelType>
+    <modelType name="CAESKPIAggregator">
+      <annotation>
+        <icon src="symbol:power/battery-pack" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="W_c" default="145.0"/>
+        <parameter name="W_t" default="100.0"/>
+        <parameter name="eta_RT_raw" type="Dimensionless" default="0.690"/>
+        <parameter name="alpha_aux" type="Dimensionless" default="0.05"/>
+        <parameter name="alpha_leak" type="Dimensionless" default="0.05"/>
+        <parameter name="alpha_ctrl" type="Dimensionless" default="0.02"/>
+        <parameter name="eta_HTHX" type="Dimensionless" default="0.90"/>
+      </parameters>
+      <variables>
+        <variable name="eta_total" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation>eta_total = eta_RT_raw * (1.0 - alpha_aux) * (1.0 - alpha_leak) * (1.0 - alpha_ctrl) * eta_HTHX</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="CAESPlantSystem">
+      <instances>
+        <instance name="comp1" type="CAESCompressor"/>
+        <instance name="cave1" type="SaltCavern"/>
+        <instance name="exp1" type="CAESExpander"/>
+        <instance name="rec1" type="CeramicRecuperator"/>
+        <instance name="syn1" type="SynchronousMachine"/>
+        <instance name="kpi1" type="CAESKPIAggregator"/>
+      </instances>
+      <schedule>
+        <sequence>
+          <continueFor/>
+        </sequence>
+      </schedule>
+    </system>
+  </systems>
+
+  <!-- 七类计算统一调度（Sim / Est / SA / Opt / Ctrl / DD / Val）-->
+  <computeTasks>
+    <task name="caes_sim" kind="simulate">
+      <tspan from="0" to="10"/>
+    </task>
+    <task name="caes_est" kind="estimation">
+      <output><var name="cave1.P_tank"/></output>
+    </task>
+    <task name="caes_sa" kind="sensitivity"/>
+    <task name="caes_opt" kind="optimize"/>
+    <task name="caes_ctrl" kind="control">
+      <output><var name="exp1.W_expander"/></output>
+    </task>
+    <task name="caes_dd" kind="surrogate"/>
+    <task name="caes_val" kind="validation">
+      <output><var name="kpi1.eta_total"/></output>
+    </task>
+  </computeTasks>
+</esml>

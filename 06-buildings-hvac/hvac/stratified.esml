@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="Stratified">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        
+        
+        <type name="Temperature" unit="K" default="0.0"/><type name="HeatFlowRate" unit="W" default="0.0"/>
+        <type name="MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="PressureDifference" unit="Pa" default="0.0"/>
+        <type name="Real" unit="1" default="0.0"/>
+        <type name="Real1" unit="1" default="0.0"/>
+      <type name="Medium_AbsolutePressure" unit="Pa" default="0.0"/>
+        <type name="Medium_Temperature" unit="K" default="0.0"/>
+        <type name="Medium_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Standard_Blocks_Interfaces_RealOutput" unit="1" default="0.0"/>
+        <type name="Standard_Fluid_Types_Dynamics" unit="1" default="0.0"/>
+        <type name="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a" unit="1" default="0.0"/>
+        <type name="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a[nSeg]" unit="1" default="0.0"/>
+        <type name="Standard_Thermal_HeatTransfer_Sensors_HeatFlowSensor" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Area" unit="m2" default="0.0"/>
+        <type name="Standard_Units_SI_Length" unit="m" default="0.0"/>
+        <type name="Standard_Units_SI_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Standard_Units_SI_ThermalConductance" unit="W/K" default="0.0"/>
+        <type name="Standard_Units_SI_ThermalConductivity" unit="W/(m*K)" default="0.0"/>
+        <type name="Standard_Units_SI_Time" unit="s" default="0.0"/>
+        <type name="Standard_Units_SI_Volume" unit="m3" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Integer" unit="1" default="0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="BaseClasses_Buoyancy"><variables><portVariable name="T" portRole="flow" type="Temperature"/></variables></portType>
+  <portType name="Standard_Blocks_Math_Sum"><variables><portVariable name="sum" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Blocks_Routing_Multiplex3"><variables><portVariable name="output" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_a"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_b"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_ThermalCollector"><variables><portVariable name="Q_flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Thermal_HeatTransfer_Components_ThermalConductor"><variables><portVariable name="Q_flow" portRole="flow" type="HeatFlowRate"/></variables></portType>
+    <portType name="Standard_Units_SI_MassFlowRate"><variables><portVariable name="flow" portRole="flow" type="MassFlowRate"/></variables></portType>
+    <portType name="Standard_Units_SI_PressureDifference"><variables><portVariable name="p" portRole="flow" type="PressureDifference"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="Stratified" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:thermal/chiller-hvac" w="100" h="60" equipmentClass="exchanger"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="port_a" side="left" offset="0.10"/>
+      <port name="m_flow" side="left" offset="0.30"/>
+      <port name="buo" side="left" offset="0.50"/>
+      <port name="mul" side="left" offset="0.70"/>
+      <port name="theCol" side="left" offset="0.90"/>
+      <port name="port_b" side="right" offset="0.12"/>
+      <port name="dp" side="right" offset="0.38"/>
+      <port name="conBot" side="right" offset="0.62"/>
+      <port name="sum1" side="right" offset="0.88"/>
+      <port name="conTop" side="top" offset="0.50"/>
+    </annotation>
+  <ports>
+    <port name="port_a" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="m_flow" portType="Standard_Units_SI_MassFlowRate" size="1" description="Standard.Units.SI.MassFlowRate"/>
+    <port name="dp" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="buo" portType="BaseClasses_Buoyancy" size="1" description="BaseClasses.Buoyancy"/>
+    <port name="conTop" portType="Standard_Thermal_HeatTransfer_Components_ThermalConductor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalConductor"/>
+    <port name="conBot" portType="Standard_Thermal_HeatTransfer_Components_ThermalConductor" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalConductor"/>
+    <port name="mul" portType="Standard_Blocks_Routing_Multiplex3" size="1" description="Standard.Blocks.Routing.Multiplex3"/>
+    <port name="sum1" portType="Standard_Blocks_Math_Sum" size="1" description="Standard.Blocks.Math.Sum"/>
+    <port name="theCol" portType="Standard_Thermal_HeatTransfer_Components_ThermalCollector" size="1" description="Standard.Thermal.HeatTransfer.Components.ThermalCollector"/>
+  </ports>
+  <parameters>
+    <parameter name="allowFlowReversal" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal"/>
+    <parameter name="m_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m_flow_small" type="Standard_Units_SI_MassFlowRate" default="1E-4*abs(
+    m_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="show_T" type="Boolean" default="false" description="= true, if actual temperature at port is computed"/>
+    <parameter name="VTan" type="Standard_Units_SI_Volume" default="" description="Tank volume"/>
+    <parameter name="hTan" type="Standard_Units_SI_Length" default="" description="Height of tank (without insulation)"/>
+    <parameter name="dIns" type="Standard_Units_SI_Length" default="" description="Thickness of insulation"/>
+    <parameter name="kIns" type="Standard_Units_SI_ThermalConductivity" default="0.04" description="Specific heat conductivity of insulation"/>
+    <parameter name="nSeg" type="Integer" default="2" description="Number of volume segments"/>
+    <parameter name="energyDynamics" type="Standard_Fluid_Types_Dynamics" default="Standard.Fluid.Types.Dynamics.FixedInitial" description="Formulation of energy balance"/>
+    <parameter name="p_start" type="Medium_AbsolutePressure" default="Medium.p_default" description="Start value of pressure"/>
+    <parameter name="T_start" type="Medium_Temperature" default="Medium.T_default" description="Start value of temperature"/>
+    <parameter name="quantity" type="Dimensionless" default="Medium.extraPropertiesNames)=fill(0, Medium.nC)" description="Start value of trace substances"/>
+    <parameter name="tau" type="Standard_Units_SI_Time" default="1" description="Time constant for mixing"/>
+    <parameter name="sta_default" type="Medium_ThermodynamicState" default="Medium.setState_pTX(
+    T=Medium.T_default,
+    p=Medium.p_default,
+    X=Medium.X_default[1:Medium.nXi])" description="Medium state at default properties"/>
+    <parameter name="hSeg" type="Standard_Units_SI_Length" default="hTan/nSeg" description="Height of a tank segment"/>
+    <parameter name="ATan" type="Standard_Units_SI_Area" default="VTan/hTan" description="Tank cross-sectional area (without insulation)"/>
+    <parameter name="rTan" type="Standard_Units_SI_Length" default="sqrt(ATan/pi)" description="Tank diameter (without insulation)"/>
+    <parameter name="conFluSeg" type="Standard_Units_SI_ThermalConductance" default="ATan*
+      Medium.thermalConductivity(sta_default)/hSeg" description="Thermal conductance between fluid volumes"/>
+    <parameter name="conTopSeg" type="Standard_Units_SI_ThermalConductance" default="ATan*kIns/dIns" description="Thermal conductance from center of top (or bottom) volume through tank insulation at top (or bottom)"/>
+  </parameters>
+  <variables>
+    <variable name="sta_a" type="Medium_ThermodynamicState" default="" description="Medium properties in port_a"/>
+    <variable name="sta_b" type="Medium_ThermodynamicState" default="" description="Medium properties in port_b"/>
+    <variable name="Ql_flow" type="Standard_Blocks_Interfaces_RealOutput" default="" description="Heat loss of tank (positive if heat flows from tank to ambient)"/>
+    <variable name="heaPorVol" type="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a[nSeg]" default="" description="Heat port that connects to the control volumes of the tank"/>
+    <variable name="heaPorSid" type="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a" default="" description="Heat port tank side (outside insulation)"/>
+    <variable name="heaPorTop" type="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a" default="" description="Heat port tank top (outside insulation)"/>
+    <variable name="heaPorBot" type="Standard_Thermal_HeatTransfer_Interfaces_HeatPort_a" default="" description="Heat port tank bottom (outside insulation). Leave unconnected for adiabatic condition"/>
+    <variable name="energyDynamics" type="Real" default="energyDynamics,
+    each massDynamics=energyDynamics,
+    each p_start=p_start,
+    T_start=TFlu_start,
+    each X_start=X_start,
+    each C_start=C_start,
+    each V=VTan/nSeg,
+    each m_flow_nominal=m_flow_nominal,
+    each final mSenFac=1,
+    each final m_flow_small=m_flow_small,
+    each final allowFlowReversal=allowFlowReversal)" description="Tank segment"/>
+    <variable name="G" type="Real" default="conFluSeg)" description="Thermal conductance in fluid between the segments"/>
+    <variable name="heaFloTop" type="Standard_Thermal_HeatTransfer_Sensors_HeatFlowSensor" default="" description="Heat flow at top of tank (outside insulation)"/>
+    <variable name="heaFloBot" type="Standard_Thermal_HeatTransfer_Sensors_HeatFlowSensor" default="" description="Heat flow at bottom of tank (outside insulation)"/>
+  </variables>
+  <equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

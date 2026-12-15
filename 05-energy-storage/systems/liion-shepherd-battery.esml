@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 001 / pvsystems-thesis.pdf (Section 3.3, Eq. 3.6, p. 22; Tremblay-Dessaint 2007 Li-ion battery model)
+  Equations: E = E0 - K * Q / (Q - it) + A * exp(-B * it),  Vb = E - Rint * Ib,  Pb = Vb * Ib
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="LiionShepherdBattery" version="1.0.0">
+  <units name="bess-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="A" base="A" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="V" base="kg*m^2/(s^3*A)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="Ah" base="A*s" scale="3600" offset="0"/>
+      <unit name="1/Ah" base="1/(A*s)" scale="0.0002777777777777778" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="bess-types">
+    <type name="Voltage" unit="V" default="48.0"/>
+    <type name="Current" unit="A" default="20.0"/>
+    <type name="Power" unit="W" default="960.0"/>
+    <type name="Resistance" unit="Ohm" default="0.025"/>
+    <type name="CapacityAh" unit="Ah" default="100.0"/>
+    <type name="InvCapacity" unit="1/Ah" default="0.35"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="bess-models">
+    <modelType name="ShepherdLiIonPack" discipline="storage" description="Shepherd/Tremblay Li-ion battery polarization &amp; internal-resistance equivalent circuit.">
+      <annotation>
+        <icon src="symbol:power/battery-pack" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="e0" type="Voltage" default="51.8" description="Battery constant OCV (V)"/>
+        <parameter name="kPol" type="Voltage" default="0.45" description="Polarization voltage constant K (V)"/>
+        <parameter name="qCap" type="CapacityAh" default="100.0" description="Nominal pack capacity Q (Ah)"/>
+        <parameter name="itDisch" type="CapacityAh" default="20.0" description="Extracted discharge charge it (Ah)"/>
+        <parameter name="aExp" type="Voltage" default="3.2" description="Exponential zone amplitude A (V)"/>
+        <parameter name="bExp" type="InvCapacity" default="0.35" description="Inverse exponential constant B (1/Ah)"/>
+        <parameter name="rInt" type="Resistance" default="0.025" description="Internal resistance (Ohm)"/>
+        <parameter name="iBat" type="Current" default="25.0" description="Discharge current Ib (A)"/>
+      </parameters>
+      <variables>
+        <variable name="eInternal" type="Voltage" role="algebraic" initial="51.2" description="Internal EMF E (V)"/>
+        <variable name="vTerminal" type="Voltage" role="algebraic" initial="50.6" description="Pack terminal voltage Vb (V)"/>
+        <variable name="pDischarge" type="Power" role="algebraic" initial="1265.0" description="Delivered electrical power (W)"/>
+        <variable name="soc" type="Dimensionless" role="algebraic" initial="0.80" description="State of charge (0..1)"/>
+      </variables>
+      <equations>
+        <equation>eInternal = e0 - kPol * qCap / (qCap - itDisch) + aExp * exp(-bExp * itDisch)</equation>
+        <equation>vTerminal = eInternal - rInt * iBat</equation>
+        <equation>pDischarge = vTerminal * iBat</equation>
+        <equation>soc = 1.0 - itDisch / qCap</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="DischargeNominal80Soc">
+      <instances>
+        <instance name="pack" type="ShepherdLiIonPack"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

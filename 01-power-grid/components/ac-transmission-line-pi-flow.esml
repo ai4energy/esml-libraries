@@ -1,0 +1,86 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 007 / 并网技术2018-08.pdf & 并网技术2018-10.pdf (500 kV 250 km AC transmission line)
+  Model: Nominal-pi AC transmission line voltage drop, shunt charging reactive compensation & active power loss.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="AcTransmissionLinePiFlow" version="1.0.0">
+  <units name="acline-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="A" base="A" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="V" base="kg*m^2/(s^3*A)" scale="1" offset="0"/>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="Ohm/m" base="kg*m/(s^3*A^2)" scale="1" offset="0"/>
+      <unit name="S" base="A^2*s^3/(kg*m^2)" scale="1" offset="0"/>
+      <unit name="S/m" base="A^2*s^3/(kg*m^3)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="acline-types">
+    <type name="Length" unit="m" default="2.5e5"/>
+    <type name="UnitImpedance" unit="Ohm/m" default="1.0e-4"/>
+    <type name="UnitSusceptance" unit="S/m" default="3.91e-9"/>
+    <type name="Impedance" unit="Ohm" default="25.0"/>
+    <type name="Susceptance" unit="S" default="5.0e-4"/>
+    <type name="Voltage" unit="V" default="5.0e5"/>
+    <type name="Power" unit="W" default="1.0e8"/>
+    <type name="Dimensionless" unit="1" default="0.98"/>
+  </variableTypes>
+
+  <modelTypes name="acline-models">
+    <modelType name="AcTransmissionLinePiFlow" discipline="electrical" description="Three-phase nominal-pi AC transmission line voltage drop, shunt charging &amp; loss.">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="lLine" type="Length" default="2.5e5" description="Transmission line corridor length 250 km (m)"/>
+        <parameter name="r0" type="UnitImpedance" default="2.6e-5" description="Per-unit-length resistance 0.026 Ohm/km (Ohm/m)"/>
+        <parameter name="x0" type="UnitImpedance" default="2.8e-4" description="Per-unit-length inductive reactance 0.28 Ohm/km (Ohm/m)"/>
+        <parameter name="b0" type="UnitSusceptance" default="3.91e-9" description="Per-unit-length shunt susceptance 3.91 uS/km (S/m)"/>
+        <parameter name="u2" type="Voltage" default="5.0e5" description="Receiving-end RMS line-to-line voltage 500 kV (V)"/>
+        <parameter name="p2" type="Power" default="8.0e8" description="Receiving-end delivered active power 800 MW (W)"/>
+        <parameter name="q2" type="Power" default="1.5e8" description="Receiving-end reactive demand 150 Mvar (W)"/>
+        <parameter name="vRef" type="Voltage" default="1.0e5" description="Voltage normalization scale (V)"/>
+        <parameter name="pRef" type="Power" default="1.0e8" description="Power normalization scale (W)"/>
+      </parameters>
+      <variables>
+        <variable name="rLine" type="Impedance" role="algebraic" initial="6.5" description="Total series phase resistance (Ohm)"/>
+        <variable name="xLine" type="Impedance" role="algebraic" initial="70.0" description="Total series phase reactance (Ohm)"/>
+        <variable name="bHalf" type="Susceptance" role="algebraic" initial="4.89e-4" description="Half-line nominal-pi shunt susceptance (S)"/>
+        <variable name="qCh2" type="Power" role="algebraic" initial="1.22e8" description="Receiving-end shunt capacitive charging power (W)"/>
+        <variable name="qSer" type="Power" role="algebraic" initial="2.78e7" description="Net series-branch receiving reactive flow (W)"/>
+        <variable name="dU" type="Voltage" role="algebraic" initial="1.43e4" description="Longitudinal line voltage drop component (V)"/>
+        <variable name="deltaU" type="Voltage" role="algebraic" initial="1.12e5" description="Transverse quadrature voltage drop component (V)"/>
+        <variable name="u1" type="Voltage" role="algebraic" initial="5.26e5" description="Sending-end RMS line-to-line voltage (V)"/>
+        <variable name="pLoss" type="Power" role="algebraic" initial="1.67e7" description="Series resistive active power loss (W)"/>
+        <variable name="etaLine" type="Dimensionless" role="algebraic" initial="0.980" description="Corridor active power transmission efficiency"/>
+      </variables>
+      <equations>
+        <equation>rLine = r0 * lLine</equation>
+        <equation>xLine = x0 * lLine</equation>
+        <equation>bHalf = 0.5 * b0 * lLine</equation>
+        <equation>(qCh2 - u2^2 * bHalf) / pRef = 0.0</equation>
+        <equation>(qSer - (q2 - qCh2)) / pRef = 0.0</equation>
+        <equation>(dU - (p2 * rLine + qSer * xLine) / u2) / vRef = 0.0</equation>
+        <equation>(deltaU - (p2 * xLine - qSer * rLine) / u2) / vRef = 0.0</equation>
+        <equation>(u1^2 - ((u2 + dU)^2 + deltaU^2)) / vRef^2 = 0.0</equation>
+        <equation>(pLoss - (p2^2 + qSer^2) * rLine / u2^2) / pRef = 0.0</equation>
+        <equation>etaLine = p2 / (p2 + pLoss)</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="Line500kV250kmPiFlow">
+      <instances>
+        <instance name="line" type="AcTransmissionLinePiFlow"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

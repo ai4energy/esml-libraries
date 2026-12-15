@@ -1,0 +1,84 @@
+<?xml version='1.0' encoding='utf-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ReactivityFeedbacks" version="1.0.0">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+    <units name="local-units">
+      <unitsDerived>
+        <unit name="pcm" base="1" scale="1e-5"/>
+      </unitsDerived>
+    </units>
+    <variableTypes name="ai4energy-types">
+    <typesGeneric>
+      <type name="Boolean" unit="1" default="0.0"/>
+      <type name="Integer" unit="1" default="0.0"/>
+      <type name="Real" unit="1" default="0.0"/>
+      <type name="ThermalPower.Units.SI.Temperature" unit="K" default="0.0"/>
+          <type name="UnitReactivityPcm" unit="pcm" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes name="ai4energy-ports">
+    <portType name="InputReal" connectorFamily="generic"/>
+    <portType name="OutputReal" connectorFamily="generic"/>
+  </portTypes>
+  <modelTypes name="ReactivityFeedbacks-types">
+    <modelType name="ReactivityFeedbacks" discipline="energy.generic">
+      <annotation>
+        <icon src="symbol:nuclear/reactor-core" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="SortieReac" side="left" offset="0.17"/>
+        <port name="EntreeT_CoreAv" side="left" offset="0.50"/>
+        <port name="EntreeCxenon" side="left" offset="0.83"/>
+        <port name="EntreeCbore" side="right" offset="0.25"/>
+        <port name="EntreeT_fuel" side="right" offset="0.75"/>
+      </annotation>
+
+      <ports>
+      <port name="SortieReac" portType="OutputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.OutputReal"/>
+      <port name="EntreeCbore" portType="InputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.InputReal"/>
+      <port name="EntreeT_CoreAv" portType="InputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.InputReal"/>
+      <port name="EntreeT_fuel" portType="InputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.InputReal"/>
+      <port name="EntreeCxenon" portType="InputReal" size="1" description="ThermalPower.InstrumentationAndControl.Connectors.InputReal"/>
+      </ports>
+      <parameters>
+      <parameter name="alfa_dop" type="Real" default="-3" description="Doppler coefficient (pcm/K)"/>
+      <parameter name="steady_state" type="Boolean" default="true" description=""/>
+      <parameter name="alfa_mod" type="Real" default="-30" description="Moderator Coefficient (pcm/K)"/>
+      <parameter name="Tref_mod" type="ThermalPower.Units.SI.Temperature" default="585.45" description="Moderator Reference Temperature"/>
+      <parameter name="kxe" type="Real" default="-3.e-20" description="Xenon Coefficient"/>
+      <parameter name="kB" type="Real" default="-10" description="Soluble Poison (Boron) Coefficient (pcm/ppm)"/>
+      <parameter name="Tref_fuel" type="ThermalPower.Units.SI.Temperature" default="" description="fuel effective reference temperature (K)"/>
+      <parameter name="n_rods" type="Integer" default="2" description="Number of Control Rods"/>
+      <parameter name="rod_stroke" type="Real" default="100" description="Rod Stroke in the core (in steps, cm...)"/>
+      <parameter name="constant_rodWorth" type="Boolean" default="true" description="Whether to use constant rod worths or tables"/>
+      <parameter name="rod_nodes" type="Integer" default="10" description="Number of sections in the rod worth tables"/>
+      <parameter name="ReacFuel" type="UnitReactivityPcm" default="" description="Reference Reactivity of Fuel"/>
+      </parameters>
+      <variables>
+      <variable name="T_fuel" type="Real" default="" description="Fuel effective temperature (K)"/>
+      <variable name="T_CoreAv" type="Real" default="" description="Average temperature of the moderator in the core (K)"/>
+      <variable name="Cbore" type="Real" default="" description="Concentration of the boron"/>
+      <variable name="Cxenon" type="Real" default="" description="Concentration of the xénon"/>
+      <variable name="Reac" type="Real" default="" description="Total reactivity (pcm)"/>
+      <variable name="ReacP" type="Real" default="" description="Reactivity given by soluble poison, i.e. Boron (pcm)"/>
+      <variable name="ReacB" type="Real" default="" description="Reactivity given by the control bars (pcm)"/>
+      <variable name="ReacD" type="Real" default="" description="Reactivity given by the Doppler effect (fuel temperature) (pcm)"/>
+      <variable name="ReacM" type="Real" default="" description="Reactivity given by the moderator effect (pcm)"/>
+      <variable name="ReacX" type="Real" default="" description="Reactivity given by the Xenon (pcm)"/>
+      </variables>
+      <equations>
+      <equation>RodsPos = RodsPos0</equation>
+      <equation>Tref_fuel=T_fuel</equation>
+      <equation>Reac=0</equation>
+      <equation>RodsSpeedsValue = RodsSpeeds.signal</equation>
+      <equation>T_fuel = EntreeT_fuel.signal</equation>
+      <equation>T_CoreAv = EntreeT_CoreAv.signal</equation>
+      <equation>Cbore = EntreeCbore.signal</equation>
+      <equation>Cxenon = EntreeCxenon.signal</equation>
+      <equation>ReacP = kB * Cbore</equation>
+      <equation>ReacX = kxe*Cxenon</equation>
+      <equation>Reac = ReacFuel + ReacB + ReacD + ReacM + ReacX + ReacP</equation>
+      </equations>
+
+    </modelType>
+  </modelTypes>
+</esml>

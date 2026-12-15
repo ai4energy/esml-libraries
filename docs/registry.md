@@ -40,7 +40,7 @@ python3 tools/validate_registry.py
 
 ### 官方包（本仓）
 
-1. 在 `packages/<layer>/<name>/` 建目录，写 `package.esml` 与 `src/`（或原型 `scenarios/`）；
+1. 在对应学科目录（`00-core/` .. `10-multi-energy/`）新增或更新 `.esml` 文件，并在根目录 `registry.tsv` 与 `modules.json` 登记坐标；
 2. 在 `registry/namespaces.tsv` 分配命名空间；
 3. 在 `registry/index.tsv` 增加一行，`repository=local`；
 4. 运行 `--write-digests` 生成指纹；

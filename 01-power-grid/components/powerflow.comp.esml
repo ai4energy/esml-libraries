@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!--
+  AC power-flow element library (ADR-109).
+
+  **ESML-native**: the network is expressed as **components + port connections**
+  (Kirchhoff via implicit `potential`/`flow` conservation, ADR-49/50), not a
+  Python-generated flat equation set. A case is a `<system>` with `Bus`/`Line`/
+  `Trafo` instances + `<connection>`; the engine assembles the equations.
+
+  Port `PowerPort` (real, polar):
+    Vm, Va — potential (voltage magnitude / angle)
+    P,  Q  — flow (active / reactive power into the port)
+  Sign: a port's `P`/`Q` is power flowing **into** the component at that port.
+  At a bus, `net.P = Pgen − Pload`; `connect(bus.net, line.a)` equates Vm/Va and
+  sums P/Q (conservation).
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PowerFlow">
+  <!-- The power-flow case data is per-unit (baseMVA = 100) with angles in
+       radians. Declare both as dimensionless so results carry explicit units
+       (`unit: "1"`) instead of `null`; the values themselves are unchanged. -->
+  <units name="powerflow-units">
+    <unitsBase>
+      <unit name="1" base="1" scale="1" offset="0" description="dimensionless (per-unit / radian)"/>
+          <unit name="pu" base="1" scale="1"/>
+    </unitsBase>
+  </units>
+
+  <variableTypes name="powerflow-types">
+    <typesDimensionless discipline="electrical">
+      <type name="per_unit" unit="1" default="0.0" description="per-unit value (Vm / P / Q)"/>
+      <type name="angle"    unit="1" default="0.0" description="angle in radians (Va)"/>
+    </typesDimensionless>
+      <type name="UnitPerUnit" unit="pu" default="0.0"/>
+  <type name="UnitAngle" unit="rad" default="0.0"/>
+</variableTypes>
+
+  <portTypes>
+    <portType name="PowerPort" connectorFamily="electrical">
+      <variables>
+        <portVariable name="Vm" type="per_unit" portRole="potential"/>
+        <portVariable name="Va" type="angle"    portRole="potential"/>
+        <portVariable name="P"  type="per_unit" portRole="flow"/>
+        <portVariable name="Q"  type="per_unit" portRole="flow"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes>
+
+    <!-- Slack (reference) bus: Vm, Va fixed. -->
+    <modelType name="SlackBus" discipline="electrical">
+      <ports><port name="net" portType="PowerPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/power/slack-bus.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="net" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Vg" type="UnitPerUnit" default="1.0"/>
+        <parameter name="Va0" type="UnitAngle" default="0.0"/>
+      </parameters>
+      <equations>
+        <equation>net.Vm = Vg</equation>
+        <equation>net.Va = Va0</equation>
+      </equations>
+    </modelType>
+
+    <!-- PV bus: P fixed, Vm fixed (Q free). -->
+    <modelType name="PVBus" discipline="electrical">
+      <ports><port name="net" portType="PowerPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/power/pv-bus.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="net" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Pg" type="UnitPerUnit" default="0.0"/>
+        <parameter name="Pd" type="UnitPerUnit" default="0.0"/>
+        <parameter name="Vg" type="UnitPerUnit" default="1.0"/>
+      </parameters>
+      <equations>
+        <equation>net.P = Pd - Pg</equation>
+        <equation>net.Vm = Vg</equation>
+      </equations>
+    </modelType>
+
+    <!-- PQ bus: P, Q fixed (injection = −load). -->
+    <modelType name="PQBus" discipline="electrical">
+      <ports><port name="net" portType="PowerPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/power/pq-bus.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="net" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Pd" type="UnitPerUnit" default="0.0"/>
+        <parameter name="Qd" type="UnitPerUnit" default="0.0"/>
+      </parameters>
+      <equations>
+        <equation>net.P = Pd</equation>
+        <equation>net.Q = Qd</equation>
+      </equations>
+    </modelType>
+
+    <!-- π-model branch (a—b): series y = g + jb, half shunt b_sh each end,
+         off-nominal tap ratio `tap` on side a (tap=1 = plain line).
+           ga = g/tap², ba = b/tap², gc = g/tap, bc = b/tap, θ = Va_a − Va_b
+           P_a = ga·Vm_a² − Vm_a·Vm_b·(gc·cosθ + bc·sinθ)
+           Q_a = −(ba + b_sh/2/tap²)·Vm_a² − Vm_a·Vm_b·(gc·sinθ − bc·cosθ)
+           P_b = g·Vm_b² − Vm_a·Vm_b·(gc·cosθ − bc·sinθ)
+           Q_b = −(b + b_sh/2)·Vm_b² + Vm_a·Vm_b·(gc·sinθ + bc·cosθ) -->
+    <modelType name="Line" discipline="electrical">
+      <ports><port name="a" portType="PowerPort"/><port name="b" portType="PowerPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/power/line.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="a" side="left"  offset="0.5"/>
+        <port name="b" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="g"   type="UnitPerUnit" default="0.0"/>
+        <parameter name="bs"  type="UnitPerUnit" default="0.0"/>
+        <parameter name="bsh" type="UnitPerUnit" default="0.0"/>
+        <parameter name="tap" type="UnitPerUnit" default="1.0"/>
+      </parameters>
+      <equations>
+        <equation>a.P = (g/tap/tap)*a.Vm*a.Vm - a.Vm*b.Vm*((g/tap)*cos(a.Va-b.Va) + (bs/tap)*sin(a.Va-b.Va))</equation>
+        <equation>a.Q = -((bs + bsh/2)/tap/tap)*a.Vm*a.Vm - a.Vm*b.Vm*((g/tap)*sin(a.Va-b.Va) - (bs/tap)*cos(a.Va-b.Va))</equation>
+        <equation>b.P = g*b.Vm*b.Vm - a.Vm*b.Vm*((g/tap)*cos(a.Va-b.Va) - (bs/tap)*sin(a.Va-b.Va))</equation>
+        <equation>b.Q = -(bs + bsh/2)*b.Vm*b.Vm + a.Vm*b.Vm*((g/tap)*sin(a.Va-b.Va) + (bs/tap)*cos(a.Va-b.Va))</equation>
+      </equations>
+    </modelType>
+
+    <!-- Bus shunt compensation (Gs + jBs, per-unit admittance at V=1):
+           P = Gs·Vm²,  Q = −Bs·Vm²  (power flowing into the shunt). -->
+    <modelType name="Shunt" discipline="electrical">
+      <ports><port name="net" portType="PowerPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/power/shunt.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="net" side="right" offset="0.5"/>
+      </annotation>
+      <parameters>
+        <parameter name="Gs" type="UnitPerUnit" default="0.0"/>
+        <parameter name="Bs" type="UnitPerUnit" default="0.0"/>
+      </parameters>
+      <equations>
+        <equation>net.P = Gs*net.Vm*net.Vm</equation>
+        <equation>net.Q = -Bs*net.Vm*net.Vm</equation>
+      </equations>
+    </modelType>
+
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo (2-bus Slack→Shunt, no Line).
+       SlackBus(Vg=1.05, Va0=0.0) → Shunt(Gs=0.5, Bs=0.2).
+       At Vm_slack=1.05: P_into_shunt = Gs*Vm² = 0.5*1.1025 = 0.55125,
+                          Q_into_shunt = -Bs*Vm² = -0.2*1.1025 = -0.2205.
+       Slack supplies P=0.55125, Q=-0.2205.
+       8 unknowns / 8 equations, well-posed (no trig → Jacobian non-singular). -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="slack" type="SlackBus"/>
+        <instance name="sh"    type="Shunt"/>
+      </instances>
+      <connections>
+        <connection from="slack.net" to="sh.net"/>
+      </connections>
+      <sets>
+        <scope instance="slack">
+          <set path="Vg" value="1.05"/>
+          <set path="Va0" value="0.0"/>
+        </scope>
+        <scope instance="sh">
+          <set path="Gs" value="0.5"/>
+          <set path="Bs" value="0.2"/>
+        </scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

@@ -1,0 +1,43 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "06-buildings-hvac",
+  "display_name": "Buildings & HVAC Standard Components (建筑 5R1C 与暖通热泵标准库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 22,
+    "subpackages": [
+      "controls",
+      "envelopes",
+      "hvac"
+    ]
+  },
+  "assets": [
+    "06-buildings-hvac/controls/integrator-with-reset.esml",
+    "06-buildings-hvac/controls/lim-pid.esml",
+    "06-buildings-hvac/controls/pid.esml",
+    "06-buildings-hvac/envelopes/building-5r1c.comp.esml",
+    "06-buildings-hvac/envelopes/multi-layer.esml",
+    "06-buildings-hvac/envelopes/one-element.esml",
+    "06-buildings-hvac/envelopes/reduced-order-zone-rc.esml",
+    "06-buildings-hvac/envelopes/single-layer.esml",
+    "06-buildings-hvac/envelopes/two-elements.esml",
+    "06-buildings-hvac/hvac/boiler-polynomial.esml",
+    "06-buildings-hvac/hvac/building-5r1c-dynamic-tasks.esml",
+    "06-buildings-hvac/hvac/building-5r1c-envelope.esml",
+    "06-buildings-hvac/hvac/carnot-t-con.esml",
+    "06-buildings-hvac/hvac/constant-effectiveness.esml",
+    "06-buildings-hvac/hvac/heat-pump-building-mpc.esml",
+    "06-buildings-hvac/hvac/heat-pump-r134a-cycle.esml",
+    "06-buildings-hvac/hvac/heat-pump.comp.esml",
+    "06-buildings-hvac/hvac/hvac.comp.esml",
+    "06-buildings-hvac/hvac/mixing-volume.esml",
+    "06-buildings-hvac/hvac/stratified.esml",
+    "06-buildings-hvac/hvac/systems-hvac.comp.esml",
+    "06-buildings-hvac/hvac/two-way-linear.esml"
+  ]
+}

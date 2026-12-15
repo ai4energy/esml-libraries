@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Power-system element library — DC power-flow (snapshots).
+
+  The DC PF linearises the AC PF by assuming:
+    - All bus voltage magnitudes equal 1.0 p.u.
+    - Branch conductance g = 0 (lossless)
+    - Branch charging bsh = 0
+    - Off-nominal turns ratio `tap` on side a (per-unit)
+  Result: a *linear* system  B · Va = Pnet  with Va_slack = 0.
+
+  Design extraction (per the L-IEEE intake workflow):
+    Port `DcPort` (potential/flow pair):
+      Va — voltage angle (rad)
+      P  — power flow into the port at this end (p.u., per-unit)
+      Sign convention: P > 0 ⇒ power flowing INTO the component
+      at this port (matches AC `PowerPort` convention).
+
+    modelType `DcSlackBus` (1 port `net`):
+      Equations:
+        net.Va = 0       (slack angle reference)
+      Parameters: none.
+      Initial value: net.Va = 0.
+
+    modelType `DcPvBus` (1 port `net`):
+      Equations:
+        net.P = Pd − Pg    (matches AC PVBus convention; net.P is
+                            power INTO bus from network; load draws
+                            positive, gen makes it negative)
+      Parameters: Pg, Pd  (per-unit).
+      Initial value: net.Va = 0.
+
+    modelType `DcPqBus` (1 port `net`):
+      Equations:
+        net.P = Pd        (matches AC PQBus convention)
+      Parameters: Pd  (per-unit).
+      Initial value: net.Va = 0.
+
+    modelType `DcLine` (2 ports `a`, `b`):
+      Equations (lossless DC with tap on side a, library convention
+      bs = −1/X for inductive):
+        a.P = −(bs/tap²)·a.Va + (bs/tap)·b.Va
+        b.P = +(bs/tap)·a.Va −  bs ·b.Va
+      Reduced form (tap = 1): a.P = −bs·(a.Va − b.Va); b.P = −a.P.
+      Parameters: bs  (per-unit, library convention),
+                  tap (per-unit, default 1.0).
+      Initial values: a.Va = 0; b.Va = 0.
+
+  Reference (linear DC PF, baseMVA=100, Va in rad; full-table
+  match in examples/power/network/dcpf14.esml — see that file for
+  the 14-node reference values; matches the linear solve on the
+  bus susceptance matrix with tap scaling on the off-diagonal to
+  ~1e-6).
+
+  Self-contained canonical element group; no `<use>` outside.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PowerFlowDcpf">
+  <units>
+    <unitsBase>
+      <!-- Per-unit, baseMVA = 100 MVA (set at the system level).  All
+      quantities here are dimensionless (per-unit) — `rad` for
+      voltage angles; `pu` for power injections / loads /
+      susceptances / turns ratios. -->
+      <unit name="rad" base="rad" scale="1"/>
+      <unit name="pu"  base="1"   scale="1"/>
+    </unitsBase>
+  </units>
+
+  <variableTypes name="unit-types">
+    <type name="UnitPerUnit" unit="pu" default="0.0"/>
+  </variableTypes>
+  <portTypes>
+    <portType name="DcPort" connectorFamily="electrical">
+      <variables>
+        <portVariable name="Va" portRole="potential"/>
+        <portVariable name="P"  portRole="flow"/>
+      </variables>
+    </portType>
+  </portTypes>
+
+  <modelTypes>
+
+    <modelType name="DcSlackBus" discipline="electrical">
+      <annotation>
+        <icon src="symbol:power/slack-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="net" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="net" portType="DcPort"/></ports>
+      <equations>
+        <equation>net.Va = 0</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="DcPvBus" discipline="electrical">
+      <annotation>
+        <icon src="symbol:power/pv-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="net" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="net" portType="DcPort"/></ports>
+      <parameters>
+        <parameter name="Pg" type="UnitPerUnit" default="0.0"/>
+        <parameter name="Pd" type="UnitPerUnit" default="0.0"/>
+      </parameters>
+      <equations>
+        <equation>net.P = Pd - Pg</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="DcPqBus" discipline="electrical">
+      <annotation>
+        <icon src="symbol:power/pq-bus" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="net" side="left" offset="0.50"/>
+      </annotation>
+      <ports><port name="net" portType="DcPort"/></ports>
+      <parameters>
+        <parameter name="Pd" type="UnitPerUnit" default="0.0"/>
+      </parameters>
+      <equations>
+        <equation>net.P = Pd</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="DcLine" discipline="electrical">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="a" side="left" offset="0.50"/>
+        <port name="b" side="right" offset="0.50"/>
+      </annotation>
+      <ports><port name="a" portType="DcPort"/><port name="b" portType="DcPort"/></ports>
+      <parameters>
+        <parameter name="bs"  type="UnitPerUnit" default="0.0"/>
+        <parameter name="tap" type="UnitPerUnit" default="1.0"/>
+      </parameters>
+      <equations>
+        <equation>a.P = -(bs/tap/tap)*a.Va + (bs/tap)*b.Va</equation>
+        <equation>b.P = (bs/tap)*a.Va - bs*b.Va</equation>
+      </equations>
+    </modelType>
+
+  </modelTypes>
+
+  <!-- Self-contained demo (ADR-0014): 3-bus DC PF.
+       Slack ──Line── PQ(load=1) ──Line── PQ(load=1)
+       Two parallel lines feed two loads of 1 pu, total 2 pu drawn
+       from the slack. -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="slack" type="DcSlackBus"/>
+        <instance name="ln1"   type="DcLine"/>
+        <instance name="ln2"   type="DcLine"/>
+        <instance name="b1"    type="DcPqBus"/>
+        <instance name="b2"    type="DcPqBus"/>
+      </instances>
+      <connections>
+        <connection from="slack.net" to="ln1.a"/>
+        <connection from="b1.net"    to="ln1.b"/>
+        <connection from="slack.net" to="ln2.a"/>
+        <connection from="b2.net"    to="ln2.b"/>
+      </connections>
+      <sets>
+        <scope instance="ln1"><set path="bs" value="-10.0"/><set path="tap" value="1.0"/></scope>
+        <scope instance="ln2"><set path="bs" value="-10.0"/><set path="tap" value="1.0"/></scope>
+        <scope instance="b1"><set path="Pd" value="1.0"/></scope>
+        <scope instance="b2"><set path="Pd" value="1.0"/></scope>
+      </sets>
+      <initial>
+        <scope instance="slack"><equation>net.Va = 0</equation></scope>
+        <scope instance="b1"><equation>net.Va = 0</equation></scope>
+        <scope instance="b2"><equation>net.Va = 0</equation></scope>
+      </initial>
+    </system>
+  </systems>
+</esml>

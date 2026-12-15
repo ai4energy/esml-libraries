@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 003 / 张宇航智慧能源大作业—基于Julia语言与JuMP.jl平台的热泵系统COP优化.docx
+  Model: Vapor-compression heat pump thermodynamic cycle coupled with counterflow condenser LMTD sizing & COP evaluation.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="HeatpumpLmtdCycle" version="1.0.0">
+  <units name="hplmtd-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="W/K" base="kg*m^2/(s^3*K)" scale="1" offset="0"/>
+      <unit name="J/kg" base="m^2/s^2" scale="1" offset="0"/>
+      <unit name="J/(kg*K)" base="m^2/(s^2*K)" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="hplmtd-types">
+    <type name="MassFlow" unit="kg/s" default="0.4"/>
+    <type name="Temperature" unit="K" default="328.15"/>
+    <type name="TempDiff" unit="K" default="15.0"/>
+    <type name="Power" unit="W" default="75000.0"/>
+    <type name="Conductance" unit="W/K" default="4500.0"/>
+    <type name="Enthalpy" unit="J/kg" default="4.0e5"/>
+    <type name="SpecificHeat" unit="J/(kg*K)" default="4180.0"/>
+    <type name="Dimensionless" unit="1" default="4.0"/>
+  </variableTypes>
+
+  <modelTypes name="hplmtd-models">
+    <modelType name="VaporCompressionLmtdHeatPump" discipline="thermal" description="Heat pump cycle (R134a/R1234ze enthalpy points + counterflow condenser LMTD &amp; COP).">
+      <annotation>
+        <icon src="symbol:thermal/heat-pump-skid" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="mRef" type="MassFlow" default="0.45" description="Refrigerant circulation rate (kg/s)"/>
+        <parameter name="h1EvapOut" type="Enthalpy" default="4.04e5" description="Compressor suction enthalpy (J/kg)"/>
+        <parameter name="h2sIsen" type="Enthalpy" default="4.38e5" description="Isentropic discharge enthalpy (J/kg)"/>
+        <parameter name="h3CondOut" type="Enthalpy" default="2.79e5" description="Condenser subcooled liquid enthalpy (J/kg)"/>
+        <parameter name="etaIs" type="Dimensionless" default="0.78" description="Compressor isentropic efficiency"/>
+        <parameter name="tCond" type="Temperature" default="338.15" description="Condensing saturation temperature 65 C (K)"/>
+        <parameter name="tWaterIn" type="Temperature" default="313.15" description="Heating water return temp 40 C (K)"/>
+        <parameter name="tWaterOut" type="Temperature" default="328.15" description="Heating water supply temp 55 C (K)"/>
+        <parameter name="cpWater" type="SpecificHeat" default="4180.0" description="Hydronic water specific heat (J/(kg*K))"/>
+        <parameter name="qRef" type="Power" default="100000.0" description="Thermal power scale (W)"/>
+      </parameters>
+      <variables>
+        <variable name="h2Disch" type="Enthalpy" role="algebraic" initial="4.47e5" description="Actual compressor discharge enthalpy (J/kg)"/>
+        <variable name="wComp" type="Power" role="algebraic" initial="19600.0" description="Compressor shaft power (W)"/>
+        <variable name="qCond" type="Power" role="algebraic" initial="75900.0" description="Condenser heating duty (W)"/>
+        <variable name="qEvap" type="Power" role="algebraic" initial="56300.0" description="Evaporator heat absorption (W)"/>
+        <variable name="mWater" type="MassFlow" role="algebraic" initial="1.21" description="Hydronic water mass flow rate (kg/s)"/>
+        <variable name="lmtdCond" type="TempDiff" role="algebraic" initial="16.4" description="Counterflow condenser log mean temp diff (K)"/>
+        <variable name="uaCond" type="Conductance" role="algebraic" initial="4620.0" description="Required condenser UA product (W/K)"/>
+        <variable name="copHeat" type="Dimensionless" role="algebraic" initial="3.87" description="Cycle coefficient of performance"/>
+      </variables>
+      <equations>
+        <equation>(h2Disch - (h1EvapOut + (h2sIsen - h1EvapOut) / etaIs)) / 1.0e5 = 0.0</equation>
+        <equation>(wComp - mRef * (h2Disch - h1EvapOut)) / qRef = 0.0</equation>
+        <equation>(qCond - mRef * (h2Disch - h3CondOut)) / qRef = 0.0</equation>
+        <equation>(qEvap - (qCond - wComp)) / qRef = 0.0</equation>
+        <equation>(qCond - mWater * cpWater * (tWaterOut - tWaterIn)) / qRef = 0.0</equation>
+        <equation>lmtdCond = ((tCond - tWaterIn) - (tCond - tWaterOut)) / ln((tCond - tWaterIn) / (tCond - tWaterOut))</equation>
+        <equation>(qCond - uaCond * lmtdCond) / qRef = 0.0</equation>
+        <equation>copHeat = qCond / wComp</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="CounterflowHeatingDesign">
+      <instances>
+        <instance name="hp" type="VaporCompressionLmtdHeatPump"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

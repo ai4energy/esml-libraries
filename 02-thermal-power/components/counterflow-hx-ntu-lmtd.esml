@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 005 / 传热学10.1-10.3.pptx & 传热学课件合集压缩版.pdf
+  Model: Cylindrical finned-tube heat exchanger overall thermal resistance, counterflow eps-NTU & LMTD verification.
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="CounterflowHxNtuLmtd" version="1.0.0">
+  <units name="hxntu-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+      <unit name="K" base="K" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="kg/s" base="kg/s" scale="1" offset="0"/>
+      <unit name="J/(kg*K)" base="m^2/(s^2*K)" scale="1" offset="0"/>
+      <unit name="W/(m2*K)" base="kg/(s^3*K)" scale="1" offset="0"/>
+      <unit name="W/(m*K)" base="kg*m/(s^3*K)" scale="1" offset="0"/>
+      <unit name="m2*K/W" base="s^3*K/kg" scale="1" offset="0"/>
+      <unit name="m2" base="m^2" scale="1" offset="0"/>
+      <unit name="W/K" base="kg*m^2/(s^3*K)" scale="1" offset="0"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="hxntu-types">
+    <type name="MassFlow" unit="kg/s" default="2.0"/>
+    <type name="SpecificHeat" unit="J/(kg*K)" default="4180.0"/>
+    <type name="Temperature" unit="K" default="350.0"/>
+    <type name="HeatTransferCoeff" unit="W/(m2*K)" default="500.0"/>
+    <type name="Length" unit="m" default="0.02"/>
+    <type name="ThermalCond" unit="W/(m*K)" default="45.0"/>
+    <type name="FoulingResist" unit="m2*K/W" default="0.0002"/>
+    <type name="Area" unit="m2" default="18.0"/>
+    <type name="HeatCapacityRate" unit="W/K" default="5000.0"/>
+    <type name="HeatRate" unit="W" default="3.0e5"/>
+    <type name="Dimensionless" unit="1" default="0.7"/>
+  </variableTypes>
+
+  <modelTypes name="hxntu-models">
+    <modelType name="CounterflowHxNtuLmtd" discipline="thermal" description="Finned cylindrical-tube counterflow heat exchanger with eps-NTU and exact LMTD consistency.">
+      <annotation>
+        <icon src="symbol:thermal/shell-tube-heat-exchanger" w="100" h="60" equipmentClass="exchanger"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="mHot" type="MassFlow" default="2.5" description="Hot oil mass flow rate (C_min side) (kg/s)"/>
+        <parameter name="cpHot" type="SpecificHeat" default="2100.0" description="Hot oil specific heat (J/(kg*K))"/>
+        <parameter name="tHotIn" type="Temperature" default="393.15" description="Hot oil inlet temp 120 C (K)"/>
+        <parameter name="mCold" type="MassFlow" default="1.8" description="Cooling water mass flow rate (C_max side) (kg/s)"/>
+        <parameter name="cpCold" type="SpecificHeat" default="4180.0" description="Cooling water specific heat (J/(kg*K))"/>
+        <parameter name="tColdIn" type="Temperature" default="308.15" description="Cooling water inlet temp 35 C (K)"/>
+        <parameter name="hIn" type="HeatTransferCoeff" default="1800.0" description="Tube-side convective HTC (W/(m2*K))"/>
+        <parameter name="hOut" type="HeatTransferCoeff" default="320.0" description="Shell/gas-side convective HTC (W/(m2*K))"/>
+        <parameter name="etaFin" type="Dimensionless" default="0.88" description="Outer finned-surface overall efficiency"/>
+        <parameter name="betaFin" type="Dimensionless" default="4.5" description="Finned-to-bare outer area enhancement ratio"/>
+        <parameter name="dIn" type="Length" default="0.020" description="Tube inner diameter (m)"/>
+        <parameter name="dOut" type="Length" default="0.025" description="Tube outer root diameter (m)"/>
+        <parameter name="kWall" type="ThermalCond" default="45.0" description="Carbon-steel tube wall conductivity (W/(m*K))"/>
+        <parameter name="rFoul" type="FoulingResist" default="0.0002" description="Combined fouling resistance referenced to Ao (m2*K/W)"/>
+        <parameter name="areaOut" type="Area" default="18.0" description="Outer bare heat transfer reference area (m2)"/>
+        <parameter name="cRef" type="HeatCapacityRate" default="1.0e3" description="Capacity rate normalization scale (W/K)"/>
+        <parameter name="qRef" type="HeatRate" default="1.0e5" description="Heat transfer normalization scale (W)"/>
+      </parameters>
+      <variables>
+        <variable name="cHot" type="HeatCapacityRate" role="algebraic" initial="5250.0" description="Hot stream heat capacity rate C_min (W/K)"/>
+        <variable name="cCold" type="HeatCapacityRate" role="algebraic" initial="7524.0" description="Cold stream heat capacity rate C_max (W/K)"/>
+        <variable name="cRatio" type="Dimensionless" role="algebraic" initial="0.698" description="Capacity ratio C_min / C_max"/>
+        <variable name="uOverall" type="HeatTransferCoeff" role="algebraic" initial="572.9" description="Overall HTC referenced to outer bare area (W/(m2*K))"/>
+        <variable name="ntu" type="Dimensionless" role="algebraic" initial="1.964" description="Number of transfer units U*Ao/C_min"/>
+        <variable name="epsHx" type="Dimensionless" role="algebraic" initial="0.728" description="Counterflow heat exchanger effectiveness"/>
+        <variable name="qHx" type="HeatRate" role="algebraic" initial="3.249e5" description="Heat duty from eps-NTU correlation (W)"/>
+        <variable name="tHotOut" type="Temperature" role="algebraic" initial="331.25" description="Hot fluid outlet temperature (K)"/>
+        <variable name="tColdOut" type="Temperature" role="algebraic" initial="351.35" description="Cold fluid outlet temperature (K)"/>
+        <variable name="dTlm" type="Temperature" role="algebraic" initial="31.5" description="Counterflow log mean temperature difference (K)"/>
+        <variable name="qLmtd" type="HeatRate" role="algebraic" initial="3.249e5" description="Heat duty cross-check via U*Ao*LMTD (W)"/>
+      </variables>
+      <equations>
+        <equation>(cHot - mHot * cpHot) / cRef = 0.0</equation>
+        <equation>(cCold - mCold * cpCold) / cRef = 0.0</equation>
+        <equation>cRatio = cHot / cCold</equation>
+        <equation>uOverall * ((dOut / dIn) / hIn + (dOut / (2.0 * kWall)) * ln(dOut / dIn) + 1.0 / (hOut * etaFin * betaFin) + rFoul) = 1.0</equation>
+        <equation>ntu = uOverall * areaOut / cHot</equation>
+        <equation>epsHx = (1.0 - exp(-ntu * (1.0 - cRatio))) / (1.0 - cRatio * exp(-ntu * (1.0 - cRatio)))</equation>
+        <equation>(qHx - epsHx * cHot * (tHotIn - tColdIn)) / qRef = 0.0</equation>
+        <equation>tHotOut = tHotIn - qHx / cHot</equation>
+        <equation>tColdOut = tColdIn + qHx / cCold</equation>
+        <equation>dTlm * ln((tHotIn - tColdOut) / (tHotOut - tColdIn)) = (tHotIn - tColdOut) - (tHotOut - tColdIn)</equation>
+        <equation>(qLmtd - uOverall * areaOut * dTlm) / qRef = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="OilWaterCounterflowExchanger">
+      <instances>
+        <instance name="hx" type="CounterflowHxNtuLmtd"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

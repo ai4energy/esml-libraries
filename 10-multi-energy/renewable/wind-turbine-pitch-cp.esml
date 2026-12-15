@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Provenance: Doc-Batch 001 / WindPowerPlants.pdf (Eberhart, Chung, Haumer, Kral, Modelica 2015)
+  Equations:
+    1) Tip-speed ratio: lambda = omega * D / (2 * v)
+    2) Internal ratio:  1/lambda_i = 1/(lambda + 0.08*beta) - 0.035/(beta^3 + 1)
+    3) Empirical c_p:   c_p = c1*(c2/lambda_i - c3*beta - c4)*exp(-c5/lambda_i) + c6*lambda_i
+       (Thongam et al. 2009 coefficients: c1=0.5176, c2=116.0, c3=0.4, c4=5.0, c5=21.0, c6=0.006795)
+    4) Wind kinetic & harvested power: P_w = 0.5*rho*(pi*D^2/4)*v^3, P_mech = cp*P_w, tau = P_mech/omega
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="WindTurbinePitchCp" version="1.0.0">
+  <units name="wind-units">
+    <unitsBase>
+      <unit name="kg" base="kg" scale="1" offset="0"/>
+      <unit name="m" base="m" scale="1" offset="0"/>
+      <unit name="s" base="s" scale="1" offset="0"/>
+    </unitsBase>
+    <unitsDerived>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0"/>
+      <unit name="rad/s" base="1/s" scale="1" offset="0"/>
+      <unit name="m/s" base="m/s" scale="1" offset="0"/>
+      <unit name="kg/m3" base="kg/m^3" scale="1" offset="0"/>
+      <unit name="N*m" base="kg*m^2/s^2" scale="1" offset="0"/>
+    </unitsDerived>
+  </units>
+
+  <variableTypes name="wind-types">
+    <type name="Length" unit="m" default="80.0"/>
+    <type name="Velocity" unit="m/s" default="10.0"/>
+    <type name="Density" unit="kg/m3" default="1.225"/>
+    <type name="Omega" unit="rad/s" default="2.0"/>
+    <type name="Power" unit="W" default="1.0e6"/>
+    <type name="Torque" unit="N*m" default="5.0e5"/>
+    <type name="Dimensionless" unit="1" default="1.0"/>
+  </variableTypes>
+
+  <modelTypes name="wind-models">
+    <modelType name="WindTurbineAeroRotor" discipline="renewable" description="Variable-speed pitch-controlled wind turbine aerodynamic power model (Betz limit 16/27).">
+      <annotation>
+        <icon src="symbol:power/wind-turbine" w="100" h="80" equipmentClass="turbine"/>
+        <placement x="0" y="0" w="84" h="64" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="D" type="Length" default="82.0" description="Rotor diameter (m)"/>
+        <parameter name="rho" type="Density" default="1.225" description="Air density (kg/m3)"/>
+        <parameter name="vWind" type="Velocity" default="10.5" description="Incoming wind speed (m/s)"/>
+        <parameter name="omega" type="Omega" default="2.05" description="Rotor angular speed (rad/s)"/>
+        <parameter name="betaDeg" type="Dimensionless" default="0.0" description="Blade pitch angle (deg)"/>
+        <parameter name="c1" type="Dimensionless" default="0.5176"/>
+        <parameter name="c2" type="Dimensionless" default="116.0"/>
+        <parameter name="c3" type="Dimensionless" default="0.4"/>
+        <parameter name="c4" type="Dimensionless" default="5.0"/>
+        <parameter name="c5" type="Dimensionless" default="21.0"/>
+        <parameter name="c6" type="Dimensionless" default="0.006795"/>
+      </parameters>
+      <variables>
+        <variable name="lambda" type="Dimensionless" role="algebraic" initial="8.0" description="Tip-speed ratio"/>
+        <variable name="invLambdaI" type="Dimensionless" role="algebraic" initial="0.09" description="Inverse internal tip-speed ratio"/>
+        <variable name="cp" type="Dimensionless" role="algebraic" initial="0.47" description="Power coefficient"/>
+        <variable name="pWind" type="Power" role="algebraic" initial="3.7e6" description="Kinetic wind power (W)"/>
+        <variable name="pMech" type="Power" role="algebraic" initial="1.75e6" description="Harvested mechanical power (W)"/>
+        <variable name="tauShaft" type="Torque" role="algebraic" initial="8.5e5" description="Aerodynamic rotor torque (N*m)"/>
+      </variables>
+      <equations>
+        <equation>lambda * 2.0 * vWind = omega * D</equation>
+        <equation>invLambdaI = 1.0 / (lambda + 0.08 * betaDeg) - 0.035 / (betaDeg ^ 3 + 1.0)</equation>
+        <equation>cp = c1 * (c2 * invLambdaI - c3 * betaDeg - c4) * exp(-c5 * invLambdaI) + c6 / invLambdaI</equation>
+        <equation>pWind = 0.5 * rho * (3.141592653589793 * D ^ 2 / 4.0) * vWind ^ 3</equation>
+        <equation>pMech = cp * pWind</equation>
+        <equation>tauShaft * omega = pMech</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="RatedWindPoint">
+      <instances>
+        <instance name="wt" type="WindTurbineAeroRotor"/>
+      </instances>
+    </system>
+  </systems>
+</esml>

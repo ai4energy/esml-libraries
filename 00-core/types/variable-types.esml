@@ -1,0 +1,1837 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" version="1.0.0" name="industrial-variable-types" description="generated types for industrial building asset domain">
+  <units name="local-units">
+    <unitsDerived>
+      <unit name="VA" base="W" scale="1"/>
+      <unit name="Ohm" base="kg*m^2/(s^3*A^2)" scale="1"/>
+    </unitsDerived>
+  </units>
+  <variableTypes name="industrial-variable-types">
+
+  <typesGeneric>
+    <type name="BaseClasses.AirFlow" unit="1" default="0.0" description="Industrial domain type BaseClasses.AirFlow" />    <type name="BaseClasses.Generic_R_m_flow" unit="1" default="0.0" description="Industrial domain type BaseClasses.Generic_R_m_flow" />    <type name="BaseClasses.HeatingCoolingData" unit="1" default="0.0" description="Industrial domain type BaseClasses.HeatingCoolingData" />    <type name="BaseClasses.TemperatureDifference" unit="K" default="0.0" description="Industrial domain type BaseClasses.TemperatureDifference" />    <type name="BaseClasses.UACorrection" unit="1" default="0.0" description="Industrial domain type BaseClasses.UACorrection" />  </typesGeneric>
+  <typesGeneric>
+    <type name="BoundaryConditions.GroundTemperature.ClimaticConstants.Boston" unit="1" default="0.0" description="Industrial domain type BoundaryConditions.GroundTemperature.ClimaticConstants.Boston" />    <type name="BoundaryConditions.GroundTemperature.ClimaticConstants.Generic" unit="1" default="0.0" description="Industrial domain type BoundaryConditions.GroundTemperature.ClimaticConstants.Generic" />  </typesGeneric>
+  <typesGeneric>
+    <type name="BuildingHVAC.BoundaryConditions.GroundTemperature.ClimaticConstants.Boston" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.BoundaryConditions.GroundTemperature.ClimaticConstants.Boston" />    <type name="BuildingHVAC.BoundaryConditions.Types.DataSource" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.BoundaryConditions.Types.DataSource" />    <type name="BuildingHVAC.BoundaryConditions.Types.RadiationDataSource" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.BoundaryConditions.Types.RadiationDataSource" />    <type name="BuildingHVAC.BoundaryConditions.Types.SkyTemperatureCalculation" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.BoundaryConditions.Types.SkyTemperatureCalculation" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.HeadPressureControl" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.HeadPressureControl" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.TowerSpeedControl" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.TowerSpeedControl" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.ASHRAEClimateZone" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.ASHRAEClimateZone" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.ControlEconomizer" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.ControlEconomizer" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.CoolingCoil" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.CoolingCoil" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.EnergyStandard" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.EnergyStandard" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.FreezeStat" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.FreezeStat" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.HeatingCoil" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.HeatingCoil" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.OutdoorAirSection" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.OutdoorAirSection" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.PressureControl" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.PressureControl" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.Title24ClimateZone" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.Title24ClimateZone" />    <type name="BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.VentilationStandard" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.ASHRAE.G36.Types.VentilationStandard" />    <type name="BuildingHVAC.Controls.OBC.CDL.Types.SimpleController" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.OBC.CDL.Types.SimpleController" />    <type name="BuildingHVAC.Controls.Predictors.Types.PredictionModel" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Controls.Predictors.Types.PredictionModel" />    <type name="BuildingHVAC.DHC.ETS.Types.ConnectionConfiguration" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.DHC.ETS.Types.ConnectionConfiguration" />    <type name="BuildingHVAC.DHC.Examples.Combined.BaseClasses.DesignDataSeries" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.DHC.Examples.Combined.BaseClasses.DesignDataSeries" />    <type name="BuildingHVAC.DHC.Loads.BaseClasses.Types.DistributionType" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.DHC.Loads.BaseClasses.Types.DistributionType" />    <type name="BuildingHVAC.DHC.Loads.HotWater.Data.GenericDomesticHotWaterWithHeatExchanger" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.DHC.Loads.HotWater.Data.GenericDomesticHotWaterWithHeatExchanger" />    <type name="BuildingHVAC.Electrical.Types.CharacteristicReactance" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Electrical.Types.CharacteristicReactance" />    <type name="BuildingHVAC.Electrical.Types.CharacteristicResistance" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Electrical.Types.CharacteristicResistance" />    <type name="BuildingHVAC.Electrical.Types.InitMode" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Electrical.Types.InitMode" />    <type name="BuildingHVAC.Electrical.Types.Load" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Electrical.Types.Load" />    <type name="BuildingHVAC.Electrical.Types.LoadConnection" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Electrical.Types.LoadConnection" />    <type name="BuildingHVAC.Electrical.Types.PerUnit" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Electrical.Types.PerUnit" />    <type name="BuildingHVAC.Fluid.Actuators.Valves.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Actuators.Valves.Data.Generic" />    <type name="BuildingHVAC.Fluid.AirFilters.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.AirFilters.Data.Generic" />    <type name="BuildingHVAC.Fluid.Boilers.Data.Lochinvar.Crest.FBdash2501" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Boilers.Data.Lochinvar.Crest.FBdash2501" />    <type name="BuildingHVAC.Fluid.CHPs.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.CHPs.Data.Generic" />    <type name="BuildingHVAC.Fluid.CHPs.Data.ValidationData1" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.CHPs.Data.ValidationData1" />    <type name="BuildingHVAC.Fluid.CHPs.Data.ValidationData2" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.CHPs.Data.ValidationData2" />    <type name="BuildingHVAC.Fluid.CHPs.Data.ValidationData3" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.CHPs.Data.ValidationData3" />    <type name="BuildingHVAC.Fluid.CHPs.OrganicRankine.Data.WorkingFluids.R245fa" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.CHPs.OrganicRankine.Data.WorkingFluids.R245fa" />    <type name="BuildingHVAC.Fluid.Chillers.Data.AbsorptionIndirectSteam.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.AbsorptionIndirectSteam.Generic" />    <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" />    <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_York_YCAL0033EE_101kW_3_1COP_AirCooled" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_York_YCAL0033EE_101kW_3_1COP_AirCooled" />    <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_York_YT_1055kW_5_96COP_Vanes" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_York_YT_1055kW_5_96COP_Vanes" />    <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_York_YT_563kW_10_61COP_Vanes" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.ElectricEIRChiller_York_YT_563kW_10_61COP_Vanes" />    <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.Generic" />    <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricReformulatedEIR.ReformEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Chillers.Data.ElectricReformulatedEIR.ReformEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" />    <type name="BuildingHVAC.Fluid.DXSystems.Cooling.AirSource.Data.Generic.BaseClasses.NominalValues" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Cooling.AirSource.Data.Generic.BaseClasses.NominalValues" />    <type name="BuildingHVAC.Fluid.DXSystems.Cooling.AirSource.Data.Generic.BaseClasses.PerformanceCurve" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Cooling.AirSource.Data.Generic.BaseClasses.PerformanceCurve" />    <type name="BuildingHVAC.Fluid.DXSystems.Heating.AirSource.Data.Generic.BaseClasses.NominalValues" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Heating.AirSource.Data.Generic.BaseClasses.NominalValues" />    <type name="BuildingHVAC.Fluid.DXSystems.Heating.AirSource.Data.Generic.BaseClasses.PerformanceCurve" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Heating.AirSource.Data.Generic.BaseClasses.PerformanceCurve" />    <type name="BuildingHVAC.Fluid.DXSystems.Heating.AirSource.Data.Generic.DXCoil" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Heating.AirSource.Data.Generic.DXCoil" />    <type name="BuildingHVAC.Fluid.DXSystems.Heating.BaseClasses.Types.DefrostOperation" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Heating.BaseClasses.Types.DefrostOperation" />    <type name="BuildingHVAC.Fluid.DXSystems.Heating.BaseClasses.Types.DefrostTimeMethods" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DXSystems.Heating.BaseClasses.Types.DefrostTimeMethods" />    <type name="BuildingHVAC.Fluid.Data.Fuels.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Data.Fuels.Generic" />    <type name="BuildingHVAC.Fluid.Data.Pipes.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Data.Pipes.Generic" />    <type name="BuildingHVAC.Fluid.Data.Pipes.PEX_RADTEST" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Data.Pipes.PEX_RADTEST" />    <type name="BuildingHVAC.Fluid.DataCenterEquipment.Racks.AirCooled.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DataCenterEquipment.Racks.AirCooled.Data.Generic" />    <type name="BuildingHVAC.Fluid.DataCenterEquipment.Racks.BaseClasses.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DataCenterEquipment.Racks.BaseClasses.Data.Generic" />    <type name="BuildingHVAC.Fluid.DataCenterEquipment.Racks.Hybrid.Data.LiquidCooledSinglePhase.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DataCenterEquipment.Racks.Hybrid.Data.LiquidCooledSinglePhase.Generic" />    <type name="BuildingHVAC.Fluid.DataCenterEquipment.Racks.LiquidCooledSinglePhase.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DataCenterEquipment.Racks.LiquidCooledSinglePhase.Data.Generic" />    <type name="BuildingHVAC.Fluid.DataCenterEquipment.Racks.LiquidCooledSinglePhase.Data.OCP_1kW_OAM_PG25" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.DataCenterEquipment.Racks.LiquidCooledSinglePhase.Data.OCP_1kW_OAM_PG25" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.BaseClasses.HeatTransfer.Validation.BaseClasses.SmallScale_Borefield" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.BaseClasses.HeatTransfer.Validation.BaseClasses.SmallScale_Borefield" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Borefield.Example" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Borefield.Example" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Borefield.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Borefield.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Configuration.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Configuration.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Filling.Bentonite" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Filling.Bentonite" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Filling.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Filling.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Soil.SandStone" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Soil.SandStone" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Data.Soil.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Data.Soil.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.TOUGH.Data.Borefield.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.TOUGH.Data.Borefield.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.TOUGH.Data.Configuration.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.TOUGH.Data.Configuration.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.TOUGH.Data.Filling.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.TOUGH.Data.Filling.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Types.BoreholeConfiguration" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Types.BoreholeConfiguration" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Validation.BaseClasses.ConstantHeatInjection_100Boreholes_Borefield" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Validation.BaseClasses.ConstantHeatInjection_100Boreholes_Borefield" />    <type name="BuildingHVAC.Fluid.Geothermal.Borefields.Validation.BaseClasses.SandBox_Borefield" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.Borefields.Validation.BaseClasses.SandBox_Borefield" />    <type name="BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Borefield.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Borefield.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Borefield.Validation" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Borefield.Validation" />    <type name="BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Configuration.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Configuration.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Filling.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Filling.Template" />    <type name="BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Soil.Template" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Geothermal.ZonedBorefields.Data.Soil.Template" />    <type name="BuildingHVAC.Fluid.HeatExchangers.ActiveBeams.Data.BaseClasses.WaterFlow" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.ActiveBeams.Data.BaseClasses.WaterFlow" />    <type name="BuildingHVAC.Fluid.HeatExchangers.CoolingTowers.BaseClasses.Characteristics.fan" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.CoolingTowers.BaseClasses.Characteristics.fan" />    <type name="BuildingHVAC.Fluid.HeatExchangers.CoolingTowers.Data.DryCooler.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.CoolingTowers.Data.DryCooler.Generic" />    <type name="BuildingHVAC.Fluid.HeatExchangers.RadiantSlabs.Types.HeatTransfer" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.RadiantSlabs.Types.HeatTransfer" />    <type name="BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.ASHRAE" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.ASHRAE" />    <type name="BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.Characteristics.HeatExchangerEffectiveness" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.Characteristics.HeatExchangerEffectiveness" />    <type name="BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.Characteristics.MotorEfficiency" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.Characteristics.MotorEfficiency" />    <type name="BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatExchangers.ThermalWheels.Data.Generic" />    <type name="BuildingHVAC.Fluid.HeatPumps.Data.ScrollWaterToWater.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HeatPumps.Data.ScrollWaterToWater.Generic" />    <type name="BuildingHVAC.Fluid.HydronicConfigurations.Types.Control" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HydronicConfigurations.Types.Control" />    <type name="BuildingHVAC.Fluid.HydronicConfigurations.Types.ValveCharacteristic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.HydronicConfigurations.Types.ValveCharacteristic" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.efficiencyParameters" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.efficiencyParameters" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.efficiencyParameters_yMot" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.efficiencyParameters_yMot" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.flowParameters" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.flowParameters" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.powerParameters" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Characteristics.powerParameters" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Euler.peak" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Euler.peak" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Types.HydraulicEfficiencyMethod" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Types.HydraulicEfficiencyMethod" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Types.MotorEfficiencyMethod" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Types.MotorEfficiencyMethod" />    <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Types.PrescribedVariable" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.BaseClasses.Types.PrescribedVariable" />    <type name="BuildingHVAC.Fluid.Movers.Data.Fans.Greenheck.BIDW13" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.Data.Fans.Greenheck.BIDW13" />    <type name="BuildingHVAC.Fluid.Movers.Data.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.Data.Generic" />    <type name="BuildingHVAC.Fluid.Movers.Data.Pumps.Wilo.Stratos50slash1to12" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.Data.Pumps.Wilo.Stratos50slash1to12" />    <type name="BuildingHVAC.Fluid.Movers.Data.Pumps.Wilo.Stratos80slash1to12" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Movers.Data.Pumps.Wilo.Stratos80slash1to12" />    <type name="BuildingHVAC.Fluid.SolarCollectors.Data.GenericASHRAE93" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.SolarCollectors.Data.GenericASHRAE93" />    <type name="BuildingHVAC.Fluid.SolarCollectors.Types.HeatCapacity" unit="J/K" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.SolarCollectors.Types.HeatCapacity" />    <type name="BuildingHVAC.Fluid.SolarCollectors.Types.NumberSelection" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.SolarCollectors.Types.NumberSelection" />    <type name="BuildingHVAC.Fluid.SolarCollectors.Types.SystemConfiguration" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.SolarCollectors.Types.SystemConfiguration" />    <type name="BuildingHVAC.Fluid.Storage.Ice.Data.Tank.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Storage.Ice.Data.Tank.Generic" />    <type name="BuildingHVAC.Fluid.Types.CvTypes" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Types.CvTypes" />    <type name="BuildingHVAC.Fluid.Types.EfficiencyCurves" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Fluid.Types.EfficiencyCurves" />    <type name="BuildingHVAC.HeatTransfer.Data.BoreholeFillings.Bentonite" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.BoreholeFillings.Bentonite" />    <type name="BuildingHVAC.HeatTransfer.Data.GlazingSystems.DoubleClearAir13Clear" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.GlazingSystems.DoubleClearAir13Clear" />    <type name="BuildingHVAC.HeatTransfer.Data.GlazingSystems.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.GlazingSystems.Generic" />    <type name="BuildingHVAC.HeatTransfer.Data.GlazingSystems.SingleClear3" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.GlazingSystems.SingleClear3" />    <type name="BuildingHVAC.HeatTransfer.Data.GlazingSystems.TripleClearAir13ClearAir13Clear" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.GlazingSystems.TripleClearAir13ClearAir13Clear" />    <type name="BuildingHVAC.HeatTransfer.Data.OpaqueConstructions.Brick120" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.OpaqueConstructions.Brick120" />    <type name="BuildingHVAC.HeatTransfer.Data.OpaqueConstructions.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.OpaqueConstructions.Generic" />    <type name="BuildingHVAC.HeatTransfer.Data.OpaqueConstructions.Insulation100Concrete200" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.OpaqueConstructions.Insulation100Concrete200" />    <type name="BuildingHVAC.HeatTransfer.Data.Resistances.Carpet" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Resistances.Carpet" />    <type name="BuildingHVAC.HeatTransfer.Data.Soil.Concrete" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Soil.Concrete" />    <type name="BuildingHVAC.HeatTransfer.Data.Soil.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Soil.Generic" />    <type name="BuildingHVAC.HeatTransfer.Data.Soil.Granite" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Soil.Granite" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.Brick" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.Brick" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.Concrete" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.Concrete" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.Generic" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.Glass" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.Glass" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.GypsumBoard" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.GypsumBoard" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.InsulationBoard" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.InsulationBoard" />    <type name="BuildingHVAC.HeatTransfer.Data.Solids.Plywood" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.Solids.Plywood" />    <type name="BuildingHVAC.HeatTransfer.Data.SolidsPCM.Generic" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Data.SolidsPCM.Generic" />    <type name="BuildingHVAC.HeatTransfer.Types.ExteriorConvection" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Types.ExteriorConvection" />    <type name="BuildingHVAC.HeatTransfer.Types.InteriorConvection" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Types.InteriorConvection" />    <type name="BuildingHVAC.HeatTransfer.Types.SurfaceRoughness" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Types.SurfaceRoughness" />    <type name="BuildingHVAC.HeatTransfer.Windows.BaseClasses.RadiationData" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.HeatTransfer.Windows.BaseClasses.RadiationData" />    <type name="BuildingHVAC.Obsolete.Controls.OBC.CDL.Types.Reset" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Obsolete.Controls.OBC.CDL.Types.Reset" />    <type name="BuildingHVAC.Templates.AirHandlersFans.Components.Data.PartialController" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.AirHandlersFans.Components.Data.PartialController" />    <type name="BuildingHVAC.Templates.AirHandlersFans.Configuration.PartialAirHandler" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.AirHandlersFans.Configuration.PartialAirHandler" />    <type name="BuildingHVAC.Templates.AirHandlersFans.Types.Configuration" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.AirHandlersFans.Types.Configuration" />    <type name="BuildingHVAC.Templates.AirHandlersFans.Types.Controller" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.AirHandlersFans.Types.Controller" />    <type name="BuildingHVAC.Templates.Components.Data.Chiller" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.Chiller" />    <type name="BuildingHVAC.Templates.Components.Data.Coil" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.Coil" />    <type name="BuildingHVAC.Templates.Components.Data.Damper" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.Damper" />    <type name="BuildingHVAC.Templates.Components.Data.Fan" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.Fan" />    <type name="BuildingHVAC.Templates.Components.Data.PumpMultiple" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.PumpMultiple" />    <type name="BuildingHVAC.Templates.Components.Data.PumpSingle" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.PumpSingle" />    <type name="BuildingHVAC.Templates.Components.Data.Valve" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Data.Valve" />    <type name="BuildingHVAC.Templates.Components.Types.Chiller" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.Chiller" />    <type name="BuildingHVAC.Templates.Components.Types.Coil" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.Coil" />    <type name="BuildingHVAC.Templates.Components.Types.Damper" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.Damper" />    <type name="BuildingHVAC.Templates.Components.Types.Fan" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.Fan" />    <type name="BuildingHVAC.Templates.Components.Types.HeatPump" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.HeatPump" />    <type name="BuildingHVAC.Templates.Components.Types.IntegrationPoint" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.IntegrationPoint" />    <type name="BuildingHVAC.Templates.Components.Types.Pump" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.Pump" />    <type name="BuildingHVAC.Templates.Components.Types.PumpArrangement" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.PumpArrangement" />    <type name="BuildingHVAC.Templates.Components.Types.Valve" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Components.Types.Valve" />    <type name="BuildingHVAC.Templates.Data.AllSystems" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Data.AllSystems" />    <type name="BuildingHVAC.Templates.Plants.Controls.Types.Actuator" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.Controls.Types.Actuator" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Components.Data.Controller" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Components.Data.Controller" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Components.Data.HeatPumpGroup" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Components.Data.HeatPumpGroup" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Configuration.HeatPumpPlant" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Configuration.HeatPumpPlant" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Types.Controller" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Types.Controller" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Types.Distribution" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Types.Distribution" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Types.PumpsPrimary" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Types.PumpsPrimary" />    <type name="BuildingHVAC.Templates.Plants.HeatPumps.Types.PumpsSecondary" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.Plants.HeatPumps.Types.PumpsSecondary" />    <type name="BuildingHVAC.Templates.ZoneEquipment.Components.Data.PartialController" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.ZoneEquipment.Components.Data.PartialController" />    <type name="BuildingHVAC.Templates.ZoneEquipment.Configuration.PartialAirTerminal" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.ZoneEquipment.Configuration.PartialAirTerminal" />    <type name="BuildingHVAC.Templates.ZoneEquipment.Types.Configuration" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.ZoneEquipment.Types.Configuration" />    <type name="BuildingHVAC.Templates.ZoneEquipment.Types.Controller" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Templates.ZoneEquipment.Types.Controller" />    <type name="BuildingHVAC.ThermalZones.Detailed.BaseClasses.Overhang" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.BaseClasses.Overhang" />    <type name="BuildingHVAC.ThermalZones.Detailed.BaseClasses.ParameterConstructionWithWindow" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.BaseClasses.ParameterConstructionWithWindow" />    <type name="BuildingHVAC.ThermalZones.Detailed.BaseClasses.SideFins" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.BaseClasses.SideFins" />    <type name="BuildingHVAC.ThermalZones.Detailed.Types.CFDBoundaryConditions" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Types.CFDBoundaryConditions" />    <type name="BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.ExteriorWallCase680" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.ExteriorWallCase680" />    <type name="BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.ExteriorWallCase900" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.ExteriorWallCase900" />    <type name="BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.ExteriorWallCase980" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.ExteriorWallCase980" />    <type name="BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.FloorCase900" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.FloorCase900" />    <type name="BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.RoofCase680" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.RoofCase680" />    <type name="BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.Win600" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.Detailed.Validation.BESTEST.Data.Win600" />    <type name="BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Data.RunPeriod" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Data.RunPeriod" />    <type name="BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Types.LogLevels" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Types.LogLevels" />    <type name="BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Types.Units" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Types.Units" />    <type name="BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Types.WeekDays" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.ThermalZones.EnergyPlus_24_2_0.Types.WeekDays" />    <type name="BuildingHVAC.Types.Reset" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Types.Reset" />    <type name="BuildingHVAC.Utilities.IO.Files.BaseClasses.OutputTime" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Utilities.IO.Files.BaseClasses.OutputTime" />    <type name="BuildingHVAC.Utilities.Plotters.Types.GlobalActivation" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Utilities.Plotters.Types.GlobalActivation" />    <type name="BuildingHVAC.Utilities.Plotters.Types.LocalActivation" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Utilities.Plotters.Types.LocalActivation" />    <type name="BuildingHVAC.Utilities.Plotters.Types.TimeUnit" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Utilities.Plotters.Types.TimeUnit" />    <type name="BuildingHVAC.Utilities.Time.Types.ZeroTime" unit="1" default="0.0" description="Industrial domain type BuildingHVAC.Utilities.Time.Types.ZeroTime" />  </typesGeneric>
+  <typesGeneric>
+    <type name="CDL.Types.SimpleController" unit="1" default="0.0" description="Industrial domain type CDL.Types.SimpleController" />  </typesGeneric>
+  <typesGeneric>
+    <type name="ClimaticConstants.Boston" unit="1" default="0.0" description="Industrial domain type ClimaticConstants.Boston" />    <type name="ClimaticConstants.Generic" unit="1" default="0.0" description="Industrial domain type ClimaticConstants.Generic" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Cooling.AirSource.Data.Generic.BaseClasses.NominalValues" unit="1" default="0.0" description="Industrial domain type Cooling.AirSource.Data.Generic.BaseClasses.NominalValues" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Data.BaseClasses.Generic_R_m_flow" unit="1" default="0.0" description="Industrial domain type Data.BaseClasses.Generic_R_m_flow" />    <type name="Data.Borefield.Template" unit="1" default="0.0" description="Industrial domain type Data.Borefield.Template" />    <type name="Data.ElectricEIR.ElectricEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" unit="1" default="0.0" description="Industrial domain type Data.ElectricEIR.ElectricEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" />    <type name="Data.ElectricEIR.ElectricEIRChiller_York_YCAL0033EE_101kW_3_1COP_AirCooled" unit="1" default="0.0" description="Industrial domain type Data.ElectricEIR.ElectricEIRChiller_York_YCAL0033EE_101kW_3_1COP_AirCooled" />    <type name="Data.ElectricReformulatedEIR.ReformEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" unit="1" default="0.0" description="Industrial domain type Data.ElectricReformulatedEIR.ReformEIRChiller_McQuay_WSC_471kW_5_89COP_Vanes" />    <type name="Data.EquationFitReversible.Generic" unit="1" default="0.0" description="Industrial domain type Data.EquationFitReversible.Generic" />    <type name="Data.EquationFitReversible.Trane_Axiom_EXW240" unit="1" default="0.0" description="Industrial domain type Data.EquationFitReversible.Trane_Axiom_EXW240" />    <type name="Data.Generic" unit="1" default="0.0" description="Industrial domain type Data.Generic" />    <type name="Data.GlazedFlatPlate.FP_VerificationModel" unit="1" default="0.0" description="Industrial domain type Data.GlazedFlatPlate.FP_VerificationModel" />    <type name="Data.Merkel.Generic" unit="1" default="0.0" description="Industrial domain type Data.Merkel.Generic" />    <type name="Data.OCP_1kW_OAM_PG25" unit="1" default="0.0" description="Industrial domain type Data.OCP_1kW_OAM_PG25" />    <type name="Data.OpaqueConstructions.Insulation100Concrete200" unit="1" default="0.0" description="Industrial domain type Data.OpaqueConstructions.Insulation100Concrete200" />    <type name="Data.Pipes.PEX_RADTEST" unit="1" default="0.0" description="Industrial domain type Data.Pipes.PEX_RADTEST" />    <type name="Data.PumpSingle" unit="1" default="0.0" description="Industrial domain type Data.PumpSingle" />    <type name="Data.Pumps.Wilo.Stratos25slash1to6" unit="1" default="0.0" description="Industrial domain type Data.Pumps.Wilo.Stratos25slash1to6" />    <type name="Data.Pumps.Wilo.Stratos80slash1to12" unit="1" default="0.0" description="Industrial domain type Data.Pumps.Wilo.Stratos80slash1to12" />    <type name="Data.ReciprocatingWaterToWater.Generic" unit="1" default="0.0" description="Industrial domain type Data.ReciprocatingWaterToWater.Generic" />    <type name="Data.Solids.Glass" unit="1" default="0.0" description="Industrial domain type Data.Solids.Glass" />    <type name="Data.ValidationData2" unit="1" default="0.0" description="Industrial domain type Data.ValidationData2" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Fluid.Chillers.Data.ElectricReformulatedEIR.Generic" unit="1" default="0.0" description="Industrial domain type Fluid.Chillers.Data.ElectricReformulatedEIR.Generic" />    <type name="Fluid.Chillers.Data.ElectricReformulatedEIR.ReformEIRChiller_Carrier_19XR_1403kW_7_09COP_VSD" unit="1" default="0.0" description="Industrial domain type Fluid.Chillers.Data.ElectricReformulatedEIR.ReformEIRChiller_Carrier_19XR_1403kW_7_09COP_VSD" />    <type name="Fluid.DataCenterEquipment.CDUs.LiquidToLiquid.Data.Generic_2MW" unit="1" default="0.0" description="Industrial domain type Fluid.DataCenterEquipment.CDUs.LiquidToLiquid.Data.Generic_2MW" />    <type name="Fluid.DataCenterEquipment.CDUs.Types.Media" unit="1" default="0.0" description="Industrial domain type Fluid.DataCenterEquipment.CDUs.Types.Media" />    <type name="Fluid.HeatExchangers.CoolingTowers.Data.DryCooler.Generic" unit="1" default="0.0" description="Industrial domain type Fluid.HeatExchangers.CoolingTowers.Data.DryCooler.Generic" />    <type name="Fluid.HeatPumps.ModularReversible.Data.TableData2D.GenericHeatPump" unit="1" default="0.0" description="Industrial domain type Fluid.HeatPumps.ModularReversible.Data.TableData2D.GenericHeatPump" />  </typesGeneric>
+  <typesGeneric>
+    <type name="HeatTransfer.Data.GlazingSystems.DoubleElectrochromicAir13Clear" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.GlazingSystems.DoubleElectrochromicAir13Clear" />    <type name="HeatTransfer.Data.GlazingSystems.Generic" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.GlazingSystems.Generic" />    <type name="HeatTransfer.Data.OpaqueConstructions.Brick120" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.OpaqueConstructions.Brick120" />    <type name="HeatTransfer.Data.OpaqueConstructions.Generic" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.OpaqueConstructions.Generic" />    <type name="HeatTransfer.Data.OpaqueConstructions.Insulation100Concrete200" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.OpaqueConstructions.Insulation100Concrete200" />    <type name="HeatTransfer.Data.Resistances.Carpet" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.Resistances.Carpet" />    <type name="HeatTransfer.Data.Soil.Generic" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.Soil.Generic" />    <type name="HeatTransfer.Data.Solids.Concrete" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.Solids.Concrete" />    <type name="HeatTransfer.Data.Solids.Generic" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.Solids.Generic" />    <type name="HeatTransfer.Data.Solids.GypsumBoard" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.Solids.GypsumBoard" />    <type name="HeatTransfer.Data.Solids.Plywood" unit="1" default="0.0" description="Industrial domain type HeatTransfer.Data.Solids.Plywood" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Loads.HotWater.Data.GenericDomesticHotWaterWithHeatExchanger" unit="1" default="0.0" description="Industrial domain type Loads.HotWater.Data.GenericDomesticHotWaterWithHeatExchanger" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Medium.AbsolutePressure" unit="Pa" default="0.0" description="Industrial domain type Medium.AbsolutePressure" />    <type name="Medium.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type Medium.MassFlowRate" />    <type name="Medium.SpecificEnthalpy" unit="J/kg" default="0.0" description="Industrial domain type Medium.SpecificEnthalpy" />    <type name="Medium.Temperature" unit="K" default="0.0" description="Industrial domain type Medium.Temperature" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Medium1.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type Medium1.MassFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Medium2.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type Medium2.MassFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Medium3.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type Medium3.MassFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Medium4.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type Medium4.MassFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="MediumCon.AbsolutePressure" unit="Pa" default="0.0" description="Industrial domain type MediumCon.AbsolutePressure" />    <type name="MediumCon.Temperature" unit="K" default="0.0" description="Industrial domain type MediumCon.Temperature" />  </typesGeneric>
+  <typesGeneric>
+    <type name="MediumEva.AbsolutePressure" unit="Pa" default="0.0" description="Industrial domain type MediumEva.AbsolutePressure" />    <type name="MediumEva.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type MediumEva.MassFlowRate" />    <type name="MediumEva.Temperature" unit="K" default="0.0" description="Industrial domain type MediumEva.Temperature" />  </typesGeneric>
+  <typesGeneric>
+    <type name="MediumPla.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type MediumPla.MassFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="MediumRac.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type MediumRac.MassFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" description="Industrial domain type Standard.Blocks.Interfaces.RealInput" />    <type name="Standard.Blocks.Types.Extrapolation" unit="1" default="0.0" description="Industrial domain type Standard.Blocks.Types.Extrapolation" />    <type name="Standard.Blocks.Types.Init" unit="1" default="0.0" description="Industrial domain type Standard.Blocks.Types.Init" />    <type name="Standard.Blocks.Types.SimpleController" unit="1" default="0.0" description="Industrial domain type Standard.Blocks.Types.SimpleController" />    <type name="Standard.Blocks.Types.Smoothness" unit="1" default="0.0" description="Industrial domain type Standard.Blocks.Types.Smoothness" />    <type name="Standard.Fluid.Types.Dynamics" unit="1" default="0.0" description="Industrial domain type Standard.Fluid.Types.Dynamics" />    <type name="Standard.Fluid.Types.PortFlowDirection" unit="1" default="0.0" description="Industrial domain type Standard.Fluid.Types.PortFlowDirection" />    <type name="Standard.Media.Interfaces.Types.Temperature" unit="K" default="0.0" description="Industrial domain type Standard.Media.Interfaces.Types.Temperature" />    <type name="Standard.Units.NonSI.Temperature_degC" unit="1" default="0.0" description="Industrial domain type Standard.Units.NonSI.Temperature_degC" />    <type name="Standard.Units.SI.AbsolutePressure" unit="Pa" default="0.0" description="Industrial domain type Standard.Units.SI.AbsolutePressure" />    <type name="Standard.Units.SI.Angle" unit="rad" default="0.0" description="Industrial domain type Standard.Units.SI.Angle" />    <type name="Standard.Units.SI.AngularVelocity" unit="rad/s" default="0.0" description="Industrial domain type Standard.Units.SI.AngularVelocity" />    <type name="Standard.Units.SI.ApparentPower" unit="VA" default="0.0" description="Industrial domain type Standard.Units.SI.ApparentPower" />    <type name="Standard.Units.SI.Area" unit="m2" default="0.0" description="Industrial domain type Standard.Units.SI.Area" />    <type name="Standard.Units.SI.Capacitance" unit="F" default="0.0" description="Industrial domain type Standard.Units.SI.Capacitance" />    <type name="Standard.Units.SI.CoefficientOfHeatTransfer" unit="W/(m2.K)" default="0.0" description="Industrial domain type Standard.Units.SI.CoefficientOfHeatTransfer" />    <type name="Standard.Units.SI.Density" unit="kg/m3" default="0.0" description="Industrial domain type Standard.Units.SI.Density" />    <type name="Standard.Units.SI.DensityOfHeatFlowRate" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.DensityOfHeatFlowRate" />    <type name="Standard.Units.SI.Diameter" unit="m" default="0.0" description="Industrial domain type Standard.Units.SI.Diameter" />    <type name="Standard.Units.SI.DimensionlessRatio" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.DimensionlessRatio" />    <type name="Standard.Units.SI.Distance" unit="m" default="0.0" description="Industrial domain type Standard.Units.SI.Distance" />    <type name="Standard.Units.SI.Duration" unit="s" default="0.0" description="Industrial domain type Standard.Units.SI.Duration" />    <type name="Standard.Units.SI.DynamicViscosity" unit="Pa.s" default="0.0" description="Industrial domain type Standard.Units.SI.DynamicViscosity" />    <type name="Standard.Units.SI.Efficiency" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.Efficiency" />    <type name="Standard.Units.SI.Emissivity" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.Emissivity" />    <type name="Standard.Units.SI.Energy" unit="J" default="0.0" description="Industrial domain type Standard.Units.SI.Energy" />    <type name="Standard.Units.SI.Frequency" unit="Hz" default="0.0" description="Industrial domain type Standard.Units.SI.Frequency" />    <type name="Standard.Units.SI.HeatCapacity" unit="J/K" default="0.0" description="Industrial domain type Standard.Units.SI.HeatCapacity" />    <type name="Standard.Units.SI.HeatFlowRate" unit="W" default="0.0" description="Industrial domain type Standard.Units.SI.HeatFlowRate" />    <type name="Standard.Units.SI.HeatFlux" unit="W/m2" default="0.0" description="Industrial domain type Standard.Units.SI.HeatFlux" />    <type name="Standard.Units.SI.Height" unit="m" default="0.0" description="Industrial domain type Standard.Units.SI.Height" />    <type name="Standard.Units.SI.Inductance" unit="H" default="0.0" description="Industrial domain type Standard.Units.SI.Inductance" />    <type name="Standard.Units.SI.Irradiance" unit="W/m2" default="0.0" description="Industrial domain type Standard.Units.SI.Irradiance" />    <type name="Standard.Units.SI.Length" unit="m" default="0.0" description="Industrial domain type Standard.Units.SI.Length" />    <type name="Standard.Units.SI.Mass" unit="kg" default="0.0" description="Industrial domain type Standard.Units.SI.Mass" />    <type name="Standard.Units.SI.MassFlowRate" unit="kg/s" default="0.0" description="Industrial domain type Standard.Units.SI.MassFlowRate" />    <type name="Standard.Units.SI.MassFraction" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.MassFraction" />    <type name="Standard.Units.SI.MolarMass" unit="kg/mol" default="0.0" description="Industrial domain type Standard.Units.SI.MolarMass" />    <type name="Standard.Units.SI.Power" unit="W" default="0.0" description="Industrial domain type Standard.Units.SI.Power" />    <type name="Standard.Units.SI.Pressure" unit="Pa" default="0.0" description="Industrial domain type Standard.Units.SI.Pressure" />    <type name="Standard.Units.SI.PressureDifference" unit="Pa" default="0.0" description="Industrial domain type Standard.Units.SI.PressureDifference" />    <type name="Standard.Units.SI.Radius" unit="m" default="0.0" description="Industrial domain type Standard.Units.SI.Radius" />    <type name="Standard.Units.SI.ReflectionCoefficient" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.ReflectionCoefficient" />    <type name="Standard.Units.SI.Resistance" unit="Ohm" default="0.0" description="Industrial domain type Standard.Units.SI.Resistance" />    <type name="Standard.Units.SI.SpecificEnergy" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.SpecificEnergy" />    <type name="Standard.Units.SI.SpecificEnthalpy" unit="J/kg" default="0.0" description="Industrial domain type Standard.Units.SI.SpecificEnthalpy" />    <type name="Standard.Units.SI.SpecificHeatCapacity" unit="J/(kg.K)" default="0.0" description="Industrial domain type Standard.Units.SI.SpecificHeatCapacity" />    <type name="Standard.Units.SI.SpecificInternalEnergy" unit="1" default="0.0" description="Industrial domain type Standard.Units.SI.SpecificInternalEnergy" />    <type name="Standard.Units.SI.Temperature" unit="K" default="0.0" description="Industrial domain type Standard.Units.SI.Temperature" />    <type name="Standard.Units.SI.TemperatureDifference" unit="K" default="0.0" description="Industrial domain type Standard.Units.SI.TemperatureDifference" />    <type name="Standard.Units.SI.ThermalConductance" unit="W/K" default="0.0" description="Industrial domain type Standard.Units.SI.ThermalConductance" />    <type name="Standard.Units.SI.ThermalConductivity" unit="W/(m.K)" default="0.0" description="Industrial domain type Standard.Units.SI.ThermalConductivity" />    <type name="Standard.Units.SI.ThermalDiffusivity" unit="m2/s" default="0.0" description="Industrial domain type Standard.Units.SI.ThermalDiffusivity" />    <type name="Standard.Units.SI.ThermalInsulance" unit="m2.K/W" default="0.0" description="Industrial domain type Standard.Units.SI.ThermalInsulance" />    <type name="Standard.Units.SI.ThermalResistance" unit="K/W" default="0.0" description="Industrial domain type Standard.Units.SI.ThermalResistance" />    <type name="Standard.Units.SI.ThermodynamicTemperature" unit="K" default="0.0" description="Industrial domain type Standard.Units.SI.ThermodynamicTemperature" />    <type name="Standard.Units.SI.Time" unit="s" default="0.0" description="Industrial domain type Standard.Units.SI.Time" />    <type name="Standard.Units.SI.TransmissionCoefficient" unit="W/(m2.K)" default="0.0" description="Industrial domain type Standard.Units.SI.TransmissionCoefficient" />    <type name="Standard.Units.SI.Velocity" unit="m/s" default="0.0" description="Industrial domain type Standard.Units.SI.Velocity" />    <type name="Standard.Units.SI.Voltage" unit="V" default="0.0" description="Industrial domain type Standard.Units.SI.Voltage" />    <type name="Standard.Units.SI.Volume" unit="m3" default="0.0" description="Industrial domain type Standard.Units.SI.Volume" />    <type name="Standard.Units.SI.VolumeFlowRate" unit="m3/s" default="0.0" description="Industrial domain type Standard.Units.SI.VolumeFlowRate" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Shades.Generic" unit="1" default="0.0" description="Industrial domain type Shades.Generic" />  </typesGeneric>
+  <typesGeneric>
+    <type name="SignalTypes.SignalsForKPIs" unit="1" default="0.0" description="Industrial domain type SignalTypes.SignalsForKPIs" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Types.HeatExchangerConfiguration" unit="1" default="0.0" description="Industrial domain type Types.HeatExchangerConfiguration" />    <type name="Types.InitMode" unit="1" default="0.0" description="Industrial domain type Types.InitMode" />    <type name="Types.VentilationStandard" unit="1" default="0.0" description="Industrial domain type Types.VentilationStandard" />  </typesGeneric>
+  <typesGeneric>
+    <type name="X." unit="1" default="0.0" description="Industrial domain type X." />  </typesGeneric>
+  <typesGeneric>
+    <type name="ZonedBorefields.Data.Configuration.Validation" unit="1" default="0.0" description="Industrial domain type ZonedBorefields.Data.Configuration.Validation" />    <type name="ZonedBorefields.Data.Filling.Bentonite" unit="1" default="0.0" description="Industrial domain type ZonedBorefields.Data.Filling.Bentonite" />    <type name="ZonedBorefields.Data.Soil.SandStone" unit="1" default="0.0" description="Industrial domain type ZonedBorefields.Data.Soil.SandStone" />  </typesGeneric>
+  <typesGeneric>
+    <type name="cha.fan" unit="1" default="0.0" description="Industrial domain type cha.fan" />  </typesGeneric>
+  <typesGeneric>
+    <type name="OperationModes" unit="1" default="0.0" description="Industrial domain type OperationModes" />    <type name="TypeOfSystem" unit="1" default="0.0" description="Industrial domain type TypeOfSystem" />  </typesGeneric>
+  <typesGeneric>
+    <type name="Integer[2]" unit="1" default="0.0" description="generated array-variant stub for Integer" />    <type name="Integer[nBor]" unit="1" default="0.0" description="generated array-variant stub for Integer" />    <type name="Integer[nDat]" unit="1" default="0.0" description="generated array-variant stub for Integer" />    <type name="Integer[nZon]" unit="1" default="0.0" description="generated array-variant stub for Integer" />    <type name="Integer[n_clusters]" unit="1" default="0.0" description="generated array-variant stub for Integer" />    <type name="Standard.Units.SI.Area[numVal]" unit="m2" default="0.0" description="generated array-variant stub for Standard.Units.SI.Area" />    <type name="Standard.Units.SI.Density[numVal]" unit="kg/m3" default="0.0" description="generated array-variant stub for Standard.Units.SI.Density" />    <type name="Standard.Units.SI.Distance[2]" unit="m" default="0.0" description="generated array-variant stub for Standard.Units.SI.Distance" />    <type name="Standard.Units.SI.Height[7]" unit="m" default="0.0" description="generated array-variant stub for Standard.Units.SI.Height" />    <type name="Standard.Units.SI.MassFlowRate[nZon]" unit="kg/s" default="0.0" description="generated array-variant stub for Standard.Units.SI.MassFlowRate" />    <type name="Standard.Units.SI.MassFlowRate[numVal]" unit="kg/s" default="0.0" description="generated array-variant stub for Standard.Units.SI.MassFlowRate" />    <type name="Standard.Units.SI.Position[nPip]" unit="m" default="0.0" description="generated array-variant stub for Standard.Units.SI.Position" />    <type name="Standard.Units.SI.PressureDifference[numVal]" unit="Pa" default="0.0" description="generated array-variant stub for Standard.Units.SI.PressureDifference" />    <type name="Standard.Units.SI.Pressure[nZon]" unit="Pa" default="0.0" description="generated array-variant stub for Standard.Units.SI.Pressure" />    <type name="Standard.Units.SI.Radius[5]" unit="m" default="0.0" description="generated array-variant stub for Standard.Units.SI.Radius" />    <type name="Standard.Units.SI.Time[2]" unit="s" default="0.0" description="generated array-variant stub for Standard.Units.SI.Time" />    <type name="Standard.Units.SI.Time[i]" unit="s" default="0.0" description="generated array-variant stub for Standard.Units.SI.Time" />    <type name="Standard.Units.SI.Time[nTimTot]" unit="s" default="0.0" description="generated array-variant stub for Standard.Units.SI.Time" />    <type name="Standard.Units.SI.Time[nTim]" unit="s" default="0.0" description="generated array-variant stub for Standard.Units.SI.Time" />    <type name="Real[27]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[3]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[4]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[6,2]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[6]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[nRow,2]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[nSpe]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[nTimTot]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[n_clusters,nDim]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[numVal]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="Real[num]" unit="1" default="0.0" description="generated array-variant stub for Real" />    <type name="String[nin]" unit="1" default="0.0" description="generated array-variant stub for String" />  </typesGeneric>
+<variableTypes name="ibpsa-units">
+    <typesGeneric>
+      <type name="Standard.Units.NonSI.Temperature_degC" unit="degC" default="0.0" />
+      <type name="Standard.Units.SI.AbsolutePressure" unit="Pa" default="0.0" />
+      <type name="Standard.Units.SI.Angle" unit="rad" default="0.0" />
+      <type name="Standard.Units.SI.AngularVelocity" unit="rad/s" default="0.0" />
+      <type name="Standard.Units.SI.ApparentPower" unit="VA" default="0.0" />
+      <type name="Standard.Units.SI.Area" unit="m2" default="0.0" />
+      <type name="Standard.Units.SI.Capacitance" unit="F" default="0.0" />
+      <type name="Standard.Units.SI.CoefficientOfHeatTransfer" unit="W/(m2.K)" default="0.0" />
+      <type name="Standard.Units.SI.Current" unit="A" default="0.0" />
+      <type name="Standard.Units.SI.Density" unit="kg/m3" default="0.0" />
+      <type name="Standard.Units.SI.Diameter" unit="m" default="0.0" />
+      <type name="Standard.Units.SI.Distance" unit="m" default="0.0" />
+      <type name="Standard.Units.SI.Duration" unit="s" default="0.0" />
+      <type name="Standard.Units.SI.DynamicViscosity" unit="Pa.s" default="0.0" />
+      <type name="Standard.Units.SI.Efficiency" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Emissivity" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Energy" unit="J" default="0.0" />
+      <type name="Standard.Units.SI.Frequency" unit="Hz" default="0.0" />
+      <type name="Standard.Units.SI.HeatCapacity" unit="J/K" default="0.0" />
+      <type name="Standard.Units.SI.HeatFlowRate" unit="W" default="0.0" />
+      <type name="Standard.Units.SI.HeatFlux" unit="W/m2" default="0.0" />
+      <type name="Standard.Units.SI.Height" unit="m" default="0.0" />
+      <type name="Standard.Units.SI.Inductance" unit="H" default="0.0" />
+      <type name="Standard.Units.SI.Length" unit="m" default="0.0" />
+      <type name="Standard.Units.SI.Mass" unit="kg" default="0.0" />
+      <type name="Standard.Units.SI.MassFlowRate" unit="kg/s" default="0.0" />
+      <type name="Standard.Units.SI.MassFraction" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.MolarMass" unit="kg/mol" default="0.0" />
+      <type name="Standard.Units.SI.Position" unit="m" default="0.0" />
+      <type name="Standard.Units.SI.Power" unit="W" default="0.0" />
+      <type name="Standard.Units.SI.Pressure" unit="Pa" default="0.0" />
+      <type name="Standard.Units.SI.PressureDifference" unit="Pa" default="0.0" />
+      <type name="Standard.Units.SI.Radius" unit="m" default="0.0" />
+      <type name="Standard.Units.SI.Reactance" unit="Ohm" default="0.0" />
+      <type name="Standard.Units.SI.ReflectionCoefficient" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Resistance" unit="Ohm" default="0.0" />
+      <type name="Standard.Units.SI.SpecificEnthalpy" unit="J/kg" default="0.0" />
+      <type name="Standard.Units.SI.SpecificHeatCapacity" unit="J/(kg.K)" default="0.0" />
+      <type name="Standard.Units.SI.Temperature" unit="K" default="0.0" />
+      <type name="Standard.Units.SI.TemperatureDifference" unit="K" default="0.0" />
+      <type name="Standard.Units.SI.ThermalConductance" unit="W/K" default="0.0" />
+      <type name="Standard.Units.SI.ThermalConductivity" unit="W/(m.K)" default="0.0" />
+      <type name="Standard.Units.SI.ThermalDiffusivity" unit="m2/s" default="0.0" />
+      <type name="Standard.Units.SI.ThermalInsulance" unit="m2.K/W" default="0.0" />
+      <type name="Standard.Units.SI.ThermalResistance" unit="K/W" default="0.0" />
+      <type name="Standard.Units.SI.ThermodynamicTemperature" unit="K" default="0.0" />
+      <type name="Standard.Units.SI.Time" unit="s" default="0.0" />
+      <type name="Standard.Units.SI.TransmissionCoefficient" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Velocity" unit="m/s" default="0.0" />
+      <type name="Standard.Units.SI.Voltage" unit="V" default="0.0" />
+      <type name="Standard.Units.SI.Volume" unit="m3" default="0.0" />
+      <type name="Standard.Units.SI.VolumeFlowRate" unit="m3/s" default="0.0" />
+    </typesGeneric>
+    <typesGeneric>
+      <type name="BaseClasses.AirFlow" unit="1" default="0.0" />
+      <type name="BaseClasses.TemperatureDifference" unit="1" default="0.0" />
+      <type name="BoundaryConditions.WeatherData.Bus" unit="1" default="0.0" />
+      <type name="Data.Borefield.Template" unit="1" default="0.0" />
+      <type name="Data.Generic" unit="1" default="0.0" />
+      <type name="Data.GlazedFlatPlate.FP_VerificationModel" unit="1" default="0.0" />
+      <type name="Data.Pumps.Wilo.Stratos25slash1to6" unit="1" default="0.0" />
+      <type name="Data.Pumps.Wilo.Stratos80slash1to12" unit="1" default="0.0" />
+      <type name="Data.ReciprocatingWaterToWater.Generic" unit="1" default="0.0" />
+      <type name="IBPSA.BoundaryConditions.Types.DataSource" unit="1" default="0.0" />
+      <type name="IBPSA.BoundaryConditions.Types.RadiationDataSource" unit="1" default="0.0" />
+      <type name="IBPSA.BoundaryConditions.Types.SkyTemperatureCalculation" unit="1" default="0.0" />
+      <type name="IBPSA.BoundaryConditions.WeatherData.Bus" unit="1" default="0.0" />
+      <type name="IBPSA.Electrical.Types.CharacteristicReactance" unit="1" default="0.0" />
+      <type name="IBPSA.Electrical.Types.CharacteristicResistance" unit="1" default="0.0" />
+      <type name="IBPSA.Electrical.Types.Load" unit="1" default="0.0" />
+      <type name="IBPSA.Electrical.Types.LoadConnection" unit="1" default="0.0" />
+      <type name="IBPSA.Electrical.Types.PerUnit" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.CHPs.OrganicRankine.Data.WorkingFluids.R245fa" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.BaseClasses.HeatTransfer.Validation.BaseClasses.SmallScale_Borefield" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Borefield.Example" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Borefield.Template" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Configuration.Template" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Filling.Bentonite" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Filling.Template" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Soil.SandStone" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Data.Soil.Template" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Types.BoreholeConfiguration" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Validation.BaseClasses.ConstantHeatInjection_100Boreholes_Borefield" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Geothermal.Borefields.Validation.BaseClasses.SandBox_Borefield" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.HeatExchangers.ActiveBeams.Data.BaseClasses.WaterFlow" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.HeatPumps.Data.ScrollWaterToWater.Generic" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Characteristics.efficiencyParameters" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Characteristics.efficiencyParameters_yMot" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Characteristics.flowParameters" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Characteristics.powerParameters" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Euler.peak" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Types.HydraulicEfficiencyMethod" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Types.MotorEfficiencyMethod" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.BaseClasses.Types.PrescribedVariable" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.Data.Fans.Greenheck.BIDW13" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.Data.Generic" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.Movers.Data.Pumps.Wilo.Stratos30slash1to8" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.SolarCollectors.Data.GenericASHRAE93" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.SolarCollectors.Types.HeatCapacity" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.SolarCollectors.Types.NumberSelection" unit="1" default="0.0" />
+      <type name="IBPSA.Fluid.SolarCollectors.Types.SystemConfiguration" unit="1" default="0.0" />
+      <type name="IBPSA.Types.Reset" unit="1" default="0.0" />
+      <type name="IBPSA.Utilities.IO.Files.BaseClasses.OutputTime" unit="1" default="0.0" />
+      <type name="IBPSA.Utilities.Time.Types.ZeroTime" unit="1" default="0.0" />
+      <type name="Medium.AbsolutePressure" unit="1" default="0.0" />
+      <type name="Medium.Density" unit="1" default="0.0" />
+      <type name="Medium.MassFlowRate" unit="1" default="0.0" />
+      <type name="Medium.SpecificEnthalpy" unit="1" default="0.0" />
+      <type name="Medium.Temperature" unit="1" default="0.0" />
+      <type name="Medium.ThermodynamicState" unit="1" default="0.0" />
+      <type name="Medium1.MassFlowRate" unit="1" default="0.0" />
+      <type name="Medium2.MassFlowRate" unit="1" default="0.0" />
+      <type name="Medium3.MassFlowRate" unit="1" default="0.0" />
+      <type name="Medium4.MassFlowRate" unit="1" default="0.0" />
+      <type name="MediumSte.ThermodynamicState" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.IntegerInput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Logical.Not" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Logical.Switch" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Add" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Gain" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Max" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Min" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.Extrapolation" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.Init" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.SimpleController" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.Smoothness" unit="1" default="0.0" />
+      <type name="Standard.Fluid.Types.Dynamics" unit="1" default="0.0" />
+      <type name="Standard.Units.NonSI.Temperature_degC" unit="1" default="0.0" />
+      <type name="Plant" unit="1" default="0.0" />
+      <type name="Received" unit="1" default="0.0" />
+      <type name="SignalTypes.SignalsForKPIs" unit="1" default="0.0" />
+      <type name="SmoothMax" unit="1" default="0.0" />
+      <type name="Temperature" unit="1" default="0.0" />
+      <type name="Terminal_n" unit="1" default="0.0" />
+      <type name="Terminal_p" unit="1" default="0.0" />
+      <type name="Types.HeatExchangerConfiguration" unit="1" default="0.0" />
+      <type name="Types.InitMode" unit="1" default="0.0" />
+      <type name="V   if" unit="1" default="0.0" />
+      <type name="WeatherData.Bus" unit="1" default="0.0" />
+    </typesGeneric>
+  </variableTypes>
+<typesGeneric>
+    <type name="Air.AbsolutePressure" unit="Pa" />
+    <type name="Air.MassFlowRate" unit="kg/s" />
+    <type name="Air.Temperature" unit="K" />
+    <type name="Area" unit="m^2" />
+    <type name="Buses.Actuators" unit="1" />
+    <type name="Choices.Flow1D.FFtypes" unit="1" />
+    <type name="Choices.Flow1D.HCtypes" unit="1" />
+    <type name="Choices.FluidPhase.FluidPhases" unit="1" />
+    <type name="Choices.Init.Options" unit="1" />
+    <type name="Components.FrequencySensor" unit="1" />
+    <type name="Components.Grid_3in" unit="1" />
+    <type name="Components.PowerSensor" unit="1" />
+    <type name="DHT" unit="1" />
+    <type name="DHTVolumes" unit="1" />
+    <type name="DHThtc" unit="1" />
+    <type name="DHThtc_in" unit="1" />
+    <type name="Density" unit="kg/m^3" />
+    <type name="Electrical.Breaker" unit="1" />
+    <type name="Electrical.FrequencySensor" unit="1" />
+    <type name="Electrical.Generator" unit="1" />
+    <type name="Electrical.Grid" unit="1" />
+    <type name="Electrical.Load" unit="1" />
+    <type name="Electrical.PowerConnection" unit="1" />
+    <type name="Exhaust.AbsolutePressure" unit="Pa" />
+    <type name="Exhaust.MassFlowRate" unit="kg/s" />
+    <type name="Exhaust.Temperature" unit="K" />
+    <type name="FFtypes" unit="1" />
+    <type name="FlangeB" unit="1" />
+    <type name="FlueGasMedium.BaseProperties" unit="1" />
+    <type name="FluidMedium.SaturationProperties" unit="1" />
+    <type name="Fuel.MassFlowRate" unit="kg/s" />
+    <type name="Gas.SensT" unit="1" />
+    <type name="HCtypes" unit="1" />
+    <type name="HT" unit="1" />
+    <type name="HThtc_in" unit="1" />
+    <type name="HeatExchangerTopology" unit="1" />
+    <type name="Length" unit="m" />
+    <type name="Medium.AbsolutePressure" unit="Pa" />
+    <type name="Medium.BaseProperties" unit="1" />
+    <type name="Medium.Density" unit="kg/m^3" />
+    <type name="Medium.DynamicViscosity" unit="Pa*s" />
+    <type name="Medium.MassFlowRate" unit="kg/s" />
+    <type name="Medium.MassFraction" unit="1" />
+    <type name="Medium.SaturationProperties" unit="1" />
+    <type name="Medium.SurfaceTension" unit="1" />
+    <type name="Medium.Temperature" unit="K" />
+    <type name="Medium.ThermalConductivity" unit="W/(m*K)" />
+    <type name="Medium.ThermodynamicState" unit="1" />
+    <type name="Standard.Blocks.Interfaces.BooleanInput" unit="1" />
+    <type name="Standard.Blocks.Interfaces.RealInput" unit="1" />
+    <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" />
+    <type name="Standard.Blocks.Math.Add" unit="1" />
+    <type name="Standard.Blocks.Math.Feedback" unit="1" />
+    <type name="Standard.Blocks.Sources.Constant" unit="1" />
+    <type name="Standard.Blocks.Sources.Step" unit="1" />
+    <type name="Standard.Mechanics.Rotational.Components.Fixed" unit="1" />
+    <type name="Standard.Mechanics.Rotational.Interfaces.Flange_a" unit="1" />
+    <type name="Standard.Mechanics.Rotational.Interfaces.Flange_b" unit="1" />
+    <type name="Standard.Mechanics.Rotational.Sources.Torque" unit="N*m" />
+    <type name="Standard.SIunits.Angle" unit="rad" />
+    <type name="Standard.SIunits.Area" unit="m^2" />
+    <type name="Standard.SIunits.CoefficientOfHeatTransfer" unit="W/(m^2*K)" />
+    <type name="Standard.SIunits.Conversions.NonSIunits.Time_hour" unit="1" />
+    <type name="Standard.SIunits.Conversions.NonSIunits.Time_minute" unit="1" />
+    <type name="Standard.SIunits.Diameter" unit="m" />
+    <type name="Standard.SIunits.Emissivity" unit="1" />
+    <type name="Standard.SIunits.EnergyFlowRate" unit="W" />
+    <type name="Standard.SIunits.Height" unit="m" />
+    <type name="Standard.SIunits.Illuminance" unit="lx" />
+    <type name="Standard.SIunits.Length" unit="m" />
+    <type name="Standard.SIunits.MassFlowRate" unit="kg/s" />
+    <type name="Standard.SIunits.PerUnit" unit="1" />
+    <type name="Standard.SIunits.Power" unit="W" />
+    <type name="Standard.SIunits.Pressure" unit="Pa" />
+    <type name="Standard.SIunits.Radius" unit="m" />
+    <type name="Standard.SIunits.Temp_K" unit="1" />
+    <type name="Standard.SIunits.Temperature" unit="K" />
+    <type name="Standard.SIunits.Time" unit="s" />
+    <type name="Standard.SIunits.Velocity" unit="m/s" />
+    <type name="Standard.SIunits.Volume" unit="m^3" />
+    <type name="NodeDistribution" unit="1" />
+    <type name="NonSI.AngularVelocity_rpm" unit="1" />
+    <type name="Plant" unit="1" />
+    <type name="PowerConnection" unit="1" />
+    <type name="Pressure" unit="Pa" />
+    <type name="SI.ActivePower" unit="W" />
+    <type name="SI.Angle" unit="rad" />
+    <type name="SI.AngularVelocity" unit="rad/s" />
+    <type name="SI.Area" unit="m^2" />
+    <type name="SI.CoefficientOfHeatTransfer" unit="W/(m^2*K)" />
+    <type name="SI.Conversions.NonSIunits.AngularVelocity_rpm" unit="1" />
+    <type name="SI.Density" unit="kg/m^3" />
+    <type name="SI.Diameter" unit="m" />
+    <type name="SI.Distance" unit="m" />
+    <type name="SI.DynamicViscosity" unit="Pa*s" />
+    <type name="SI.Energy" unit="J" />
+    <type name="SI.EnergyFlowRate" unit="W" />
+    <type name="SI.Enthalpy" unit="J/kg" />
+    <type name="SI.Frequency" unit="Hz" />
+    <type name="SI.HeatCapacity" unit="J/K" />
+    <type name="SI.HeatFlowRate" unit="W" />
+    <type name="SI.Height" unit="m" />
+    <type name="SI.InternalEnergy" unit="J/kg" />
+    <type name="SI.Length" unit="m" />
+    <type name="SI.Mass" unit="kg" />
+    <type name="SI.MassFlowRate" unit="kg/s" />
+    <type name="SI.MolarMass" unit="kg/mol" />
+    <type name="SI.MomentOfInertia" unit="kg*m^2" />
+    <type name="SI.PerUnit" unit="1" />
+    <type name="SI.Position" unit="m" />
+    <type name="SI.Power" unit="W" />
+    <type name="SI.Pressure" unit="Pa" />
+    <type name="SI.Radius" unit="m" />
+    <type name="SI.Temperature" unit="K" />
+    <type name="SI.ThermalConductance" unit="W/K" />
+    <type name="SI.ThermalConductivity" unit="W/(m*K)" />
+    <type name="SI.Thickness" unit="m" />
+    <type name="SI.Time" unit="s" />
+    <type name="SI.Torque" unit="N*m" />
+    <type name="SI.Velocity" unit="m/s" />
+    <type name="SI.Volume" unit="m^3" />
+    <type name="SI.VolumeFlowRate" unit="m^3/s" />
+    <type name="Stress" unit="Pa" />
+    <type name="System" unit="1" />
+    <type name="TableTypes" unit="1" />
+    <type name="Temp_C" unit="1" />
+    <type name="Temp_K" unit="1" />
+    <type name="Temperature" unit="K" />
+    <type name="Thermal.ConvHT" unit="1" />
+    <type name="Thermal.ConvHT2N_htc" unit="1" />
+    <type name="Thermal.ConvHT_htc" unit="1" />
+    <type name="Thermal.DHT" unit="1" />
+    <type name="Thermal.DHTNodes" unit="1" />
+    <type name="Thermal.DHTVolumes" unit="1" />
+    <type name="Thermal.TempSource1DFEM" unit="1" />
+    <type name="Thermal.TempSource1Dlin" unit="1" />
+    <type name="ThermoPower.Choices.Flow1D.FFtypes" unit="1" />
+    <type name="ThermoPower.Choices.Flow1D.HCtypes" unit="1" />
+    <type name="ThermoPower.Choices.Init.Options" unit="1" />
+    <type name="ThermoPower.Choices.PressDrop.FFtypes" unit="1" />
+    <type name="ThermoPower.Choices.Valve.CvTypes" unit="1" />
+    <type name="ThermoPower.Thermal.DHT" unit="1" />
+    <type name="ThermoPower.Thermal.DHTNodes" unit="1" />
+    <type name="ThermoPower.Thermal.DHTVolumes" unit="1" />
+    <type name="ThermoPower.Thermal.DHThtc_in" unit="1" />
+    <type name="ThermoPower.Thermal.TempSource1DFV" unit="1" />
+    <type name="ThermoPower.Water.FlangeA" unit="1" />
+    <type name="ThermoPower.Water.FlangeB" unit="1" />
+    <type name="ThermoPower.Water.FlowJoin" unit="1" />
+    <type name="ThermoPower.Water.FlowSplit" unit="1" />
+    <type name="ThermoPower.Water.PressDropLin" unit="1" />
+    <type name="ThermoPower.Water.SensP" unit="1" />
+    <type name="ThermoPower.Water.SensT" unit="1" />
+    <type name="ThermoPower.Water.SinkPressure" unit="1" />
+    <type name="ThermoPower.Water.ValveLin" unit="1" />
+    <type name="Types.EnumerationTypes.PAR_PRIO" unit="1" />
+    <type name="Units.AbsolutePressure" unit="Pa" />
+    <type name="Units.AbsoluteTemperature" unit="K" />
+    <type name="Units.GasDensity" unit="kg/m^3" />
+    <type name="Units.HydraulicConductance" unit="m^3/(Pa*s)" />
+    <type name="Units.HydraulicResistance" unit="Pa*s/m^3" />
+    <type name="Units.LiquidDensity" unit="kg/m^3" />
+    <type name="Water.FlangeA" unit="1" />
+    <type name="Water.FlangeB" unit="1" />
+    <type name="Water.FlowSplit" unit="1" />
+    <type name="Water.PressDropLin" unit="1" />
+    <type name="Water.SensP" unit="1" />
+    <type name="Water.SensT" unit="1" />
+    <type name="Water.SinkPressure" unit="1" />
+    <type name="Water.SourceMassFlow" unit="1" />
+    <type name="Water.ValveLin" unit="1" />
+  </typesGeneric>
+<variableTypes name="jlib10-types">
+    <typesGeneric>
+      <type name="-" unit="1" default="0.0" />
+      <type name="1" unit="1" default="0.0" />
+      <type name="A" unit="1" default="0.0" />
+      <type name="AC_DC_Rectifier" unit="1" default="0.0" />
+      <type name="AGCController" unit="1" default="0.0" />
+      <type name="AVCController" unit="1" default="0.0" />
+      <type name="Absorber" unit="1" default="0.0" />
+      <type name="AirPreheater" unit="1" default="0.0" />
+      <type name="AlgorithmLibraryFramework" unit="1" default="0.0" />
+      <type name="AlkalineElectrolyzer" unit="1" default="0.0" />
+      <type name="AmmoniaCarrier" unit="1" default="0.0" />
+      <type name="AmmoniaCatalAdiabatic" unit="1" default="0.0" />
+      <type name="AmmoniaCompressor" unit="1" default="0.0" />
+      <type name="AmmoniaDLNCombustor" unit="1" default="0.0" />
+      <type name="AmmoniaFlashSep" unit="1" default="0.0" />
+      <type name="AmmoniaGTurbine" unit="1" default="0.0" />
+      <type name="Anaerobic_Digester_CSTR" unit="1" default="0.0" />
+      <type name="Anode" unit="1" default="0.0" />
+      <type name="AnomalyDetector" unit="1" default="0.0" />
+      <type name="Area" unit="1" default="0.0" />
+      <type name="AxialCompressor" unit="1" default="0.0" />
+      <type name="AxialFan" unit="1" default="0.0" />
+      <type name="BMS" unit="1" default="0.0" />
+      <type name="B_pu" unit="1" default="0.0" />
+      <type name="Base.CCS.NoCCS" unit="1" default="0.0" />
+      <type name="Base.PartloadEfficiency.PartloadEfficiency" unit="1" default="0.0" />
+      <type name="Base.PartloadEfficiency.PartloadEfficiencyCharacteristic" unit="1" default="0.0" />
+      <type name="BaseClasses.ASHRAEHeatLoss" unit="1" default="0.0" />
+      <type name="BaseClasses.ASHRAESolarGain" unit="1" default="0.0" />
+      <type name="BaseClasses.Buoyancy" unit="1" default="0.0" />
+      <type name="BaseClasses.ExteriorWall" unit="1" default="0.0" />
+      <type name="BaseClasses.InteriorWall" unit="1" default="0.0" />
+      <type name="BaseClasses.ThermSplitter" unit="1" default="0.0" />
+      <type name="BaseVLEFluid" unit="1" default="0.0" />
+      <type name="Basics.Blocks.Sources.RealVectorExpression" unit="1" default="0.0" />
+      <type name="Basics.Interfaces.Thermal.FluidPortIn" unit="1" default="0.0" />
+      <type name="Basics.Interfaces.Thermal.FluidPortOut" unit="1" default="0.0" />
+      <type name="Basics.Units.Pressure" unit="1" default="0.0" />
+      <type name="Basics.Units.Temperature" unit="1" default="0.0" />
+      <type name="Battery" unit="1" default="0.0" />
+      <type name="BatteryCell" unit="1" default="0.0" />
+      <type name="BatteryPack" unit="1" default="0.0" />
+      <type name="Bearing" unit="1" default="0.0" />
+      <type name="Biomass5MW" unit="1" default="0.0" />
+      <type name="BlendPct" unit="1" default="0.0" />
+      <type name="Boiler" unit="1" default="0.0" />
+      <type name="Boolean" unit="1" default="0.0" />
+      <type name="Boolean[1]" unit="1" default="0.0" />
+      <type name="Boolean[3]" unit="1" default="0.0" />
+      <type name="Boolean[5]" unit="1" default="0.0" />
+      <type name="Boolean[nout]" unit="1" default="0.0" />
+      <type name="BoundaryConditions.AirHumidity" unit="1" default="0.0" />
+      <type name="BoundaryConditions.Sink" unit="1" default="0.0" />
+      <type name="BoundarySource" unit="1" default="0.0" />
+      <type name="Boundary_ElectricPort" unit="1" default="0.0" />
+      <type name="Boundary_FluidPort" unit="1" default="0.0" />
+      <type name="Boundary_GasPort" unit="1" default="0.0" />
+      <type name="Boundary_O2Port" unit="1" default="0.0" />
+      <type name="Boundary_StoragePort" unit="1" default="0.0" />
+      <type name="Boundary_ThermalPort" unit="1" default="0.0" />
+      <type name="Boundary_WaterPort" unit="1" default="0.0" />
+      <type name="Boundary_WaterQualityPort" unit="1" default="0.0" />
+      <type name="Brake" unit="1" default="0.0" />
+      <type name="BuildingHVAC.BoundaryConditions.SolarIrradiation.DiffusePerez" unit="1" default="0.0" />
+      <type name="BuildingHVAC.BoundaryConditions.SolarIrradiation.DirectTiltedSurface" unit="1" default="0.0" />
+      <type name="BuildingHVAC.BoundaryConditions.WeatherData.Bus" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Interfaces.BooleanInput" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Interfaces.RealInput" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Interfaces.RealOutput" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Logical.Sources.Constant" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.Add" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.Derivative" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.IntegratorWithReset" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.Limiter" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.MultiplyByParameter" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.Sources.Constant" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Reals.Subtract" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Types.SimpleController" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Controls.OBC.CDL.Utilities.Assert" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Chillers.Data.ElectricEIR.Generic" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Data.Fuels.Generic" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Delays.DelayFirstOrder" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.FixedResistances.PressureDrop" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.HeatExchangers.BaseClasses.HADryCoil" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.HeatExchangers.BaseClasses.WetCoilDryWetRegime" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.HeatExchangers.BaseClasses.WetCoilUARated" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.HeatExchangers.HeaterCooler_u" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Humidifiers.Humidifier_u" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Interfaces.ConservationEquation" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Interfaces.StaticTwoPortConservationEquation" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Interfaces.StaticTwoPortHeatMassExchanger" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Movers.BaseClasses.FlowMachineInterface" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Movers.BaseClasses.IdealSource" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Movers.BaseClasses.PowerInterface" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Movers.BaseClasses.Types.PrescribedVariable" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Sensors.MassFlowRate" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Sensors.RelativePressure" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.SolarCollectors.Types.NumberSelection" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.SolarCollectors.Types.SystemConfiguration" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Types.CvTypes" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Types.EfficiencyCurves" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Types.HeatExchangerConfiguration" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Types.HeatExchangerFlowRegime" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Fluid.Types.InputType" unit="1" default="0.0" />
+      <type name="BuildingHVAC.HeatTransfer.Sources.PrescribedHeatFlow" unit="1" default="0.0" />
+      <type name="BuildingHVAC.HeatTransfer.Sources.PrescribedTemperature" unit="1" default="0.0" />
+      <type name="BuildingHVAC.Types.Reset" unit="1" default="0.0" />
+      <type name="Bus" unit="1" default="0.0" />
+      <type name="Busbar" unit="1" default="0.0" />
+      <type name="C" unit="1" default="0.0" />
+      <type name="CAESCompressor" unit="1" default="0.0" />
+      <type name="CAESExpander" unit="1" default="0.0" />
+      <type name="CAESKPIAggregator" unit="1" default="0.0" />
+      <type name="CFDVoxelReactor" unit="1" default="0.0" />
+      <type name="CGH2Tank" unit="1" default="0.0" />
+      <type name="CSPPlant50MWe" unit="1" default="0.0" />
+      <type name="CSTR" unit="1" default="0.0" />
+      <type name="C_th" unit="1" default="0.0" />
+      <type name="CapacityFact" unit="1" default="0.0" />
+      <type name="CaptureUnit" unit="1" default="0.0" />
+      <type name="CarrierSymbol" unit="1" default="0.0" />
+      <type name="Cell" unit="1" default="0.0" />
+      <type name="CellStack" unit="1" default="0.0" />
+      <type name="CellVoltage" unit="1" default="0.0" />
+      <type name="CentrifugalPump" unit="1" default="0.0" />
+      <type name="CeramicRecuperator" unit="1" default="0.0" />
+      <type name="Chlorination" unit="1" default="0.0" />
+      <type name="CityGate" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.ControlVolumes.GasVolumes.VolumeGas_L4_advanced" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.ControlVolumes.SolidVolumes.CylindricalThinWall_L4" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Interfaces.Connected2SimCenter" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Interfaces.FluidPortIn" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Interfaces.FluidPortOut" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Interfaces.GasPortIn" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Interfaces.GasPortOut" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Interfaces.HeatPort_a" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Records.FlangeGas" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Records.FlangeVLE" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Records.FluidVLE_L2" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Units.DensityMassSpecific" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Units.EnthalpyMassSpecific" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Units.Length" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Units.Mass" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Units.MassFlowRate" unit="1" default="0.0" />
+      <type name="SteamPower.Basics.Units.Pressure" unit="1" default="0.0" />
+      <type name="SteamPower.Components.TurboMachines.Compressors.Fundamentals.GetInputsHydraulic" unit="1" default="0.0" />
+      <type name="SteamPower.Components.TurboMachines.Compressors.Fundamentals.PresetVariableType" unit="1" default="0.0" />
+      <type name="Clarifier" unit="1" default="0.0" />
+      <type name="ClausSulfur" unit="1" default="0.0" />
+      <type name="ColdShot" unit="1" default="0.0" />
+      <type name="ColdStream" unit="1" default="0.0" />
+      <type name="CombustionChamber" unit="1" default="0.0" />
+      <type name="CombustionSubsystem" unit="1" default="0.0" />
+      <type name="Complex" unit="1" default="0.0" />
+      <type name="Complex[1]" unit="1" default="0.0" />
+      <type name="Complex[3]" unit="1" default="0.0" />
+      <type name="Complex[5]" unit="1" default="0.0" />
+      <type name="Complex[nout]" unit="1" default="0.0" />
+      <type name="Components.GlobalStatisticsAdapter" unit="1" default="0.0" />
+      <type name="CompressionPressure" unit="1" default="0.0" />
+      <type name="Compressor" unit="1" default="0.0" />
+      <type name="CompressorStation" unit="1" default="0.0" />
+      <type name="CondPump" unit="1" default="0.0" />
+      <type name="Condenser" unit="1" default="0.0" />
+      <type name="Containment" unit="1" default="0.0" />
+      <type name="Control" unit="1" default="0.0" />
+      <type name="ControlRod" unit="1" default="0.0" />
+      <type name="ControlValve" unit="1" default="0.0" />
+      <type name="Controls.OBC.CDL.Interfaces.BooleanInput" unit="1" default="0.0" />
+      <type name="Controls.OBC.CDL.Logical.Sources.Constant" unit="1" default="0.0" />
+      <type name="Converter" unit="1" default="0.0" />
+      <type name="CoolPort" unit="1" default="0.0" />
+      <type name="CoolingSystem" unit="1" default="0.0" />
+      <type name="CoolingTower" unit="1" default="0.0" />
+      <type name="CoreMakeupTank" unit="1" default="0.0" />
+      <type name="Count" unit="1" default="0.0" />
+      <type name="Cp" unit="1" default="0.0" />
+      <type name="Current" unit="1" default="0.0" />
+      <type name="CurrentDensity" unit="1" default="0.0" />
+      <type name="CycleSummary" unit="1" default="0.0" />
+      <type name="DCACInverter" unit="1" default="0.0" />
+      <type name="DCACInverterPV" unit="1" default="0.0" />
+      <type name="DCCombiner" unit="1" default="0.0" />
+      <type name="DCDCConverter" unit="1" default="0.0" />
+      <type name="DFTElectronicStructure" unit="1" default="0.0" />
+      <type name="DHG_FeedForward_Controller" unit="1" default="0.0" />
+      <type name="DT" unit="1" default="0.0" />
+      <type name="Dashboard" unit="1" default="0.0" />
+      <type name="DataDriven" unit="1" default="0.0" />
+      <type name="DataLoader" unit="1" default="0.0" />
+      <type name="DataSource" unit="1" default="0.0" />
+      <type name="Deaerator" unit="1" default="0.0" />
+      <type name="Density" unit="1" default="0.0" />
+      <type name="Depth" unit="1" default="0.0" />
+      <type name="DigitalTwinCore" unit="1" default="0.0" />
+      <type name="DirectDistill" unit="1" default="0.0" />
+      <type name="DirectReactor" unit="1" default="0.0" />
+      <type name="Disinfection" unit="1" default="0.0" />
+      <type name="DistillationColumn" unit="1" default="0.0" />
+      <type name="DoubleEffectReboiler" unit="1" default="0.0" />
+      <type name="DropHX" unit="1" default="0.0" />
+      <type name="EMS_Emergency" unit="1" default="0.0" />
+      <type name="ETLPipeline" unit="1" default="0.0" />
+      <type name="EdgeNode" unit="1" default="0.0" />
+      <type name="Eff" unit="1" default="0.0" />
+      <type name="Effectiveness" unit="1" default="0.0" />
+      <type name="Efficiency" unit="1" default="0.0" />
+      <type name="ElectricPort" unit="1" default="0.0" />
+      <type name="ElectrolyteTank" unit="1" default="0.0" />
+      <type name="Electrolyzer" unit="1" default="0.0" />
+      <type name="Emission" unit="1" default="0.0" />
+      <type name="Energy" unit="1" default="0.0" />
+      <type name="EnergyResource" unit="1" default="0.0" />
+      <type name="EnergySource" unit="1" default="0.0" />
+      <type name="EnthalpyFlowRate" unit="1" default="0.0" />
+      <type name="EntrainedFlow" unit="1" default="0.0" />
+      <type name="EquationOfState" unit="1" default="0.0" />
+      <type name="Estimation" unit="1" default="0.0" />
+      <type name="Evaporator" unit="1" default="0.0" />
+      <type name="Expander" unit="1" default="0.0" />
+      <type name="ExpansionValve" unit="1" default="0.0" />
+      <type name="Extractor" unit="1" default="0.0" />
+      <type name="FCStack_Emergency" unit="1" default="0.0" />
+      <type name="F_const" unit="1" default="0.0" />
+      <type name="FaradayEff" unit="1" default="0.0" />
+      <type name="FeatureExtractor" unit="1" default="0.0" />
+      <type name="FeedPreheater" unit="1" default="0.0" />
+      <type name="FeedwaterPump" unit="1" default="0.0" />
+      <type name="FixedBed" unit="1" default="0.0" />
+      <type name="FlashDrum" unit="1" default="0.0" />
+      <type name="Flocculator" unit="1" default="0.0" />
+      <type name="FlowRouter" unit="1" default="0.0" />
+      <type name="FlueGasesFluidType" unit="1" default="0.0" />
+      <type name="FlueGasesInlet" unit="1" default="0.0" />
+      <type name="FlueGasesInletI" unit="1" default="0.0" />
+      <type name="FlueGasesOutlet" unit="1" default="0.0" />
+      <type name="FlueGasesOutletI" unit="1" default="0.0" />
+      <type name="Fluid.MixingVolumes.MixingVolume" unit="1" default="0.0" />
+      <type name="Fluid.MixingVolumes.MixingVolumeMoistAir" unit="1" default="0.0" />
+      <type name="Fluid.Sensors.RelativePressure" unit="1" default="0.0" />
+      <type name="FluidInlet" unit="1" default="0.0" />
+      <type name="FluidOutlet" unit="1" default="0.0" />
+      <type name="FluidPort" unit="1" default="0.0" />
+      <type name="FluidPortIn" unit="1" default="0.0" />
+      <type name="FluidPortOut" unit="1" default="0.0" />
+      <type name="FluidType" unit="1" default="0.0" />
+      <type name="FluidizedBed" unit="1" default="0.0" />
+      <type name="Flywheel" unit="1" default="0.0" />
+      <type name="Friction" unit="1" default="0.0" />
+      <type name="FuelCell" unit="1" default="0.0" />
+      <type name="FuelInlet" unit="1" default="0.0" />
+      <type name="FuelInletI" unit="1" default="0.0" />
+      <type name="FuelOutlet" unit="1" default="0.0" />
+      <type name="FullCycle" unit="1" default="0.0" />
+      <type name="GJperT" unit="1" default="0.0" />
+      <type name="GasCompressor" unit="1" default="0.0" />
+      <type name="GasPipe" unit="1" default="0.0" />
+      <type name="GasPort" unit="1" default="0.0" />
+      <type name="GasSink" unit="1" default="0.0" />
+      <type name="GasSource" unit="1" default="0.0" />
+      <type name="GasTreatment" unit="1" default="0.0" />
+      <type name="GasTurbine" unit="1" default="0.0" />
+      <type name="GasValve" unit="1" default="0.0" />
+      <type name="GasificationSubsystem" unit="1" default="0.0" />
+      <type name="Gasifier" unit="1" default="0.0" />
+      <type name="Gearbox" unit="1" default="0.0" />
+      <type name="Generator" unit="1" default="0.0" />
+      <type name="GeneratorMotor" unit="1" default="0.0" />
+      <type name="GeothermalGrad" unit="1" default="0.0" />
+      <type name="GridBus" unit="1" default="0.0" />
+      <type name="H2CH4Mixer" unit="1" default="0.0" />
+      <type name="H2Compressor" unit="1" default="0.0" />
+      <type name="H2Expander" unit="1" default="0.0" />
+      <type name="H2Liquefier" unit="1" default="0.0" />
+      <type name="H2Pipeline" unit="1" default="0.0" />
+      <type name="H2PipelineSegment" unit="1" default="0.0" />
+      <type name="H2StorageMass" unit="1" default="0.0" />
+      <type name="H2StorageTank" unit="1" default="0.0" />
+      <type name="H2Tank" unit="1" default="0.0" />
+      <type name="HRSG" unit="1" default="0.0" />
+      <type name="HTFPump" unit="1" default="0.0" />
+      <type name="Head" unit="1" default="0.0" />
+      <type name="HeatDemandPrediction.HeatingGenerationCharline" unit="1" default="0.0" />
+      <type name="HeatEngine" unit="1" default="0.0" />
+      <type name="HeatExchanger" unit="1" default="0.0" />
+      <type name="HeatExchangerNetwork" unit="1" default="0.0" />
+      <type name="HeatFlow" unit="1" default="0.0" />
+      <type name="HeatFlux" unit="1" default="0.0" />
+      <type name="HeatPort" unit="1" default="0.0" />
+      <type name="HeatPort_a" unit="1" default="0.0" />
+      <type name="HeatPort_b" unit="1" default="0.0" />
+      <type name="HeatPump" unit="1" default="0.0" />
+      <type name="HeatRecovery" unit="1" default="0.0" />
+      <type name="HeatTransCoeff" unit="1" default="0.0" />
+      <type name="HeatTransfer" unit="1" default="0.0" />
+      <type name="HighPressureCondenser" unit="1" default="0.0" />
+      <type name="HighPressureRefluxDrum" unit="1" default="0.0" />
+      <type name="HotStream" unit="1" default="0.0" />
+      <type name="HydraulicPort" unit="1" default="0.0" />
+      <type name="I" unit="1" default="0.0" />
+      <type name="IF97Region" unit="1" default="0.0" />
+      <type name="IGBT" unit="1" default="0.0" />
+      <type name="IRWST" unit="1" default="0.0" />
+      <type name="ITLoad" unit="1" default="0.0" />
+      <type name="IdealGas" unit="1" default="0.0" />
+      <type name="IndirectDistill" unit="1" default="0.0" />
+      <type name="IndirectReactor" unit="1" default="0.0" />
+      <type name="InjectionWell" unit="1" default="0.0" />
+      <type name="InputLogical" unit="1" default="0.0" />
+      <type name="InputReal" unit="1" default="0.0" />
+      <type name="Insulation" unit="1" default="0.0" />
+      <type name="Integer" unit="1" default="0.0" />
+      <type name="Integer[1]" unit="1" default="0.0" />
+      <type name="Integer[3]" unit="1" default="0.0" />
+      <type name="Integer[5]" unit="1" default="0.0" />
+      <type name="Integer[nout]" unit="1" default="0.0" />
+      <type name="Interpolator" unit="1" default="0.0" />
+      <type name="Inverter" unit="1" default="0.0" />
+      <type name="IoTGateway" unit="1" default="0.0" />
+      <type name="IonExchanger" unit="1" default="0.0" />
+      <type name="J_per_molk" unit="1" default="0.0" />
+      <type name="Junction" unit="1" default="0.0" />
+      <type name="Junctions.Mixer2" unit="1" default="0.0" />
+      <type name="Junctions.Splitter2" unit="1" default="0.0" />
+      <type name="K" unit="1" default="0.0" />
+      <type name="LCFilter" unit="1" default="0.0" />
+      <type name="LCOECalc" unit="1" default="0.0" />
+      <type name="LCOHAnalyzer" unit="1" default="0.0" />
+      <type name="LH2Tank" unit="1" default="0.0" />
+      <type name="LIB_Control" unit="1" default="0.0" />
+      <type name="LIB_DataDriven" unit="1" default="0.0" />
+      <type name="LIB_Estimation" unit="1" default="0.0" />
+      <type name="LIB_Optimization" unit="1" default="0.0" />
+      <type name="LIB_Sensitivity" unit="1" default="0.0" />
+      <type name="LIB_Sim" unit="1" default="0.0" />
+      <type name="LIB_Validation" unit="1" default="0.0" />
+      <type name="LMTDHX" unit="1" default="0.0" />
+      <type name="LSTMForecaster" unit="1" default="0.0" />
+      <type name="LSTMModel" unit="1" default="0.0" />
+      <type name="Lambda" unit="1" default="0.0" />
+      <type name="Length" unit="1" default="0.0" />
+      <type name="LiBattery_Emergency" unit="1" default="0.0" />
+      <type name="LiIonBattery" unit="1" default="0.0" />
+      <type name="LiftPump" unit="1" default="0.0" />
+      <type name="Limiter" unit="1" default="0.0" />
+      <type name="Line" unit="1" default="0.0" />
+      <type name="LinearAlgebraSolver" unit="1" default="0.0" />
+      <type name="Load" unit="1" default="0.0" />
+      <type name="LoadForecaster" unit="1" default="0.0" />
+      <type name="Loads.ZLoad" unit="1" default="0.0" />
+      <type name="LowerReservoir" unit="1" default="0.0" />
+      <type name="MDForceField" unit="1" default="0.0" />
+      <type name="MJ_per_m3" unit="1" default="0.0" />
+      <type name="MLModel" unit="1" default="0.0" />
+      <type name="MOSFET" unit="1" default="0.0" />
+      <type name="MPCController" unit="1" default="0.0" />
+      <type name="MPPTController" unit="1" default="0.0" />
+      <type name="MPa" unit="1" default="0.0" />
+      <type name="MQTTBroker" unit="1" default="0.0" />
+      <type name="MVTransformer" unit="1" default="0.0" />
+      <type name="MW" unit="1" default="0.0" />
+      <type name="MW_power" unit="1" default="0.0" />
+      <type name="MacroPFRHierarchical" unit="1" default="0.0" />
+      <type name="MainHeatExchanger" unit="1" default="0.0" />
+      <type name="MassFlow" unit="1" default="0.0" />
+      <type name="MassFlowCharacteristicLines" unit="1" default="0.0" />
+      <type name="MassFlowRate" unit="1" default="0.0" />
+      <type name="MassFraction" unit="1" default="0.0" />
+      <type name="MechanicalTorque" unit="1" default="0.0" />
+      <type name="MechanichalTorque" unit="1" default="0.0" />
+      <type name="Medium.AbsolutePressure" unit="1" default="0.0" />
+      <type name="Medium.MassFraction" unit="1" default="0.0" />
+      <type name="Medium.Temperature" unit="1" default="0.0" />
+      <type name="Medium.ThermodynamicState" unit="1" default="0.0" />
+      <type name="Medium1.AbsolutePressure" unit="1" default="0.0" />
+      <type name="Medium1.ExtraProperty" unit="1" default="0.0" />
+      <type name="Medium1.MassFlowRate" unit="1" default="0.0" />
+      <type name="Medium1.Temperature" unit="1" default="0.0" />
+      <type name="Medium1.ThermodynamicState" unit="1" default="0.0" />
+      <type name="Medium2.AbsolutePressure" unit="1" default="0.0" />
+      <type name="Medium2.MassFlowRate" unit="1" default="0.0" />
+      <type name="Medium2.Temperature" unit="1" default="0.0" />
+      <type name="Medium2.ThermodynamicState" unit="1" default="0.0" />
+      <type name="Membrane" unit="1" default="0.0" />
+      <type name="MesoCatalystPellet" unit="1" default="0.0" />
+      <type name="MetalHydrideBed" unit="1" default="0.0" />
+      <type name="MethanolFeed" unit="1" default="0.0" />
+      <type name="MethanolMainColumnHP" unit="1" default="0.0" />
+      <type name="MethanolPreColumn" unit="1" default="0.0" />
+      <type name="MethanolRecoveryColumn" unit="1" default="0.0" />
+      <type name="MetricsComputer" unit="1" default="0.0" />
+      <type name="ModPowerSystems.Base.System" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorSinglePhase.Basics.Capacitor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorSinglePhase.Basics.Inductor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorSinglePhase.Basics.Resistor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorThreePhase.Basics.Capacitor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorThreePhase.Basics.Inductor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorThreePhase.Basics.Resistor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorThreePhase.Connections.BusBar" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorThreePhase.Connections.PiLine" unit="1" default="0.0" />
+      <type name="ModPowerSystems.DynPhasorThreePhase.Loads.ZLoad" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtSinglePhase.Basics.Capacitor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtSinglePhase.Basics.CurrentDC" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtSinglePhase.Basics.Inductor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtSinglePhase.Basics.Resistor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtSinglePhase.Connections.BusBar" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtSinglePhase.Loads.ZLoad" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Basics.Capacitor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Basics.Ground" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Basics.Inductor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Basics.Resistor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Basics.VCVS_DQ" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Connections.BusBar" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Connections.PiLine" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Control.CurrentCtrl" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Control.InverterPQCtrl" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Control.PowerCtrl" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Fault.ThreePhaseFault" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Generation.Controllers.ExciterSteadyState" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Generation.SynchronousGenerator_3rdOrderModel" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Generation.SynchronousGenerator_FullModel" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Loads.RLoad" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Loads.ZLoad" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Measurements.CurrentMeasurementABC" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Measurements.VoltageMeasurementABC" unit="1" default="0.0" />
+      <type name="ModPowerSystems.EmtThreePhase.Transforms.ABCtoDQ0_Park" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Basics.Capacitor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Basics.Inductor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Basics.Resistor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Connections.BusBar" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Connections.RxLine" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Generation.PVNode" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Loads.PQLoad" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Slack.Slack" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorSinglePhase.Switches.Breaker" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorThreePhase.Basics.Capacitor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorThreePhase.Basics.Inductor" unit="1" default="0.0" />
+      <type name="ModPowerSystems.PhasorThreePhase.Basics.Resistor" unit="1" default="0.0" />
+      <type name="Model_pipDis" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Continuous.Derivative" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Continuous.FirstOrder" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Continuous.Integrator" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Continuous.LimPID" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.BooleanInput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.IntegerInput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Add" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Add3" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Feedback" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Gain" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.MultiSum" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Product" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Math.Sum" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Nonlinear.FixedDelay" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Nonlinear.SlewRateLimiter" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Routing.Multiplex3" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Routing.RealPassThrough" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Sources.Constant" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Sources.RealExpression" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Tables.CombiTable1Ds" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.Init" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.SimpleController" unit="1" default="0.0" />
+      <type name="Standard.Blocks.Types.Smoothness" unit="1" default="0.0" />
+      <type name="Standard.Fluid.Interfaces.FluidPort_a" unit="1" default="0.0" />
+      <type name="Standard.Fluid.Interfaces.FluidPort_b" unit="1" default="0.0" />
+      <type name="Standard.Fluid.Types.Dynamics" unit="1" default="0.0" />
+      <type name="Standard.Fluid.Types.PortFlowDirection" unit="1" default="0.0" />
+      <type name="Standard.SIunits.ActivePower" unit="1" default="0.0" />
+      <type name="Standard.SIunits.ActivePower[3]" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Angle" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Capacitance" unit="1" default="0.0" />
+      <type name="Standard.SIunits.ComplexCurrent" unit="1" default="0.0" />
+      <type name="Standard.SIunits.ComplexVoltage" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Conductance" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Current" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Inductance" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Reactance" unit="1" default="0.0" />
+      <type name="Standard.SIunits.ReactivePower" unit="1" default="0.0" />
+      <type name="Standard.SIunits.ReactivePower[3]" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Resistance" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Susceptance" unit="1" default="0.0" />
+      <type name="Standard.SIunits.Voltage" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Components.Convection" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Components.HeatCapacitor" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Components.ThermalCollector" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Components.ThermalConductor" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Components.ThermalResistor" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a[nSeg]" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_b" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Sensors.HeatFlowSensor" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Sensors.TemperatureSensor" unit="1" default="0.0" />
+      <type name="Standard.Thermal.HeatTransfer.Sources.PrescribedHeatFlow" unit="1" default="0.0" />
+      <type name="Standard.Units.NonSI.Temperature_degC" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Angle" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Area" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.CoefficientOfHeatTransfer" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Density" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.DynamicViscosity" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Efficiency" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.HeatCapacity" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.HeatFlowRate" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Length" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Mass" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.MassFlowRate" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.MassFraction" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.NumberDensityOfMolecules" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Power" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Pressure" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.PressureDifference" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.SpecificEnthalpy" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.SpecificHeatCapacity" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.SpecificInternalEnergy" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Temperature" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.TemperatureDifference" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.ThermalConductance" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.ThermalConductivity" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.ThermalResistance" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Time" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.TransmissionCoefficient" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.Volume" unit="1" default="0.0" />
+      <type name="Standard.Units.SI.VolumeFlowRate" unit="1" default="0.0" />
+      <type name="MoleFraction" unit="1" default="0.0" />
+      <type name="MoltenSaltTank" unit="1" default="0.0" />
+      <type name="MonteCarloSampler" unit="1" default="0.0" />
+      <type name="MotorGenerator" unit="1" default="0.0" />
+      <type name="MultimediaFilter" unit="1" default="0.0" />
+      <type name="MultiscaleCoordinator" unit="1" default="0.0" />
+      <type name="NTU" unit="1" default="0.0" />
+      <type name="N_cell" unit="1" default="0.0" />
+      <type name="NetworkEdge" unit="1" default="0.0" />
+      <type name="NetworkNode" unit="1" default="0.0" />
+      <type name="NonlinearSolver" unit="1" default="0.0" />
+      <type name="NonlinearSolverInstance" unit="1" default="0.0" />
+      <type name="O2Port" unit="1" default="0.0" />
+      <type name="ODEIntegrator" unit="1" default="0.0" />
+      <type name="ODESolverInstance" unit="1" default="0.0" />
+      <type name="OPCUAServer" unit="1" default="0.0" />
+      <type name="ORCCondenser" unit="1" default="0.0" />
+      <type name="ORCEvaporator" unit="1" default="0.0" />
+      <type name="ORCTurbine" unit="1" default="0.0" />
+      <type name="OnePort" unit="1" default="0.0" />
+      <type name="Optimization" unit="1" default="0.0" />
+      <type name="Optimizer" unit="1" default="0.0" />
+      <type name="OrcCondenser" unit="1" default="0.0" />
+      <type name="OrcPump" unit="1" default="0.0" />
+      <type name="OrcTurbine" unit="1" default="0.0" />
+      <type name="OrganicRankineCycle" unit="1" default="0.0" />
+      <type name="Outline" unit="1" default="0.0" />
+      <type name="OutputReal" unit="1" default="0.0" />
+      <type name="PCM_Storage_Enthalpy" unit="1" default="0.0" />
+      <type name="PCM_Storage_Switched" unit="1" default="0.0" />
+      <type name="PCS" unit="1" default="0.0" />
+      <type name="PEMElectrolyzer" unit="1" default="0.0" />
+      <type name="PEMFuelCell" unit="1" default="0.0" />
+      <type name="PFR" unit="1" default="0.0" />
+      <type name="PID" unit="1" default="0.0" />
+      <type name="PIDController" unit="1" default="0.0" />
+      <type name="PID_Controller" unit="1" default="0.0" />
+      <type name="PSAHydrogen" unit="1" default="0.0" />
+      <type name="PSAPurifier" unit="1" default="0.0" />
+      <type name="PVArray" unit="1" default="0.0" />
+      <type name="PVModule" unit="1" default="0.0" />
+      <type name="PVModule415Wp" unit="1" default="0.0" />
+      <type name="PVString" unit="1" default="0.0" />
+      <type name="PVStringSeries" unit="1" default="0.0" />
+      <type name="P_MW" unit="1" default="0.0" />
+      <type name="P_in" unit="1" default="0.0" />
+      <type name="Pa" unit="1" default="0.0" />
+      <type name="Pa_s" unit="1" default="0.0" />
+      <type name="ParallelExecutor" unit="1" default="0.0" />
+      <type name="PartialReboiler" unit="1" default="0.0" />
+      <type name="PathComparator" unit="1" default="0.0" />
+      <type name="PathSplitter" unit="1" default="0.0" />
+      <type name="PerformanceRatio" unit="1" default="0.0" />
+      <type name="PhaseBorder" unit="1" default="0.0" />
+      <type name="PhaseChange" unit="1" default="0.0" />
+      <type name="Pipe" unit="1" default="0.0" />
+      <type name="Pipeline" unit="1" default="0.0" />
+      <type name="PitchSystem" unit="1" default="0.0" />
+      <type name="Plant" unit="1" default="0.0" />
+      <type name="Power" unit="1" default="0.0" />
+      <type name="PowerSensor" unit="1" default="0.0" />
+      <type name="PowerWorldModel" unit="1" default="0.0" />
+      <type name="Preheater" unit="1" default="0.0" />
+      <type name="Pressure" unit="1" default="0.0" />
+      <type name="PressureDifference" unit="1" default="0.0" />
+      <type name="PressureDrop" unit="1" default="0.0" />
+      <type name="PressureLoss" unit="1" default="0.0" />
+      <type name="PressureSensor" unit="1" default="0.0" />
+      <type name="Pressurizer" unit="1" default="0.0" />
+      <type name="PrimaryEnergyCarrier" unit="1" default="0.0" />
+      <type name="ProductionWell" unit="1" default="0.0" />
+      <type name="ProjectComponent" unit="1" default="0.0" />
+      <type name="PropertyCalculator" unit="1" default="0.0" />
+      <type name="PropertyTable" unit="1" default="0.0" />
+      <type name="Pump" unit="1" default="0.0" />
+      <type name="PumpTurbine" unit="1" default="0.0" />
+      <type name="Q_MVAr" unit="1" default="0.0" />
+      <type name="Q_rated" unit="1" default="0.0" />
+      <type name="R" unit="1" default="0.0" />
+      <type name="ROUnit" unit="1" default="0.0" />
+      <type name="R_cell" unit="1" default="0.0" />
+      <type name="R_pu" unit="1" default="0.0" />
+      <type name="R_th" unit="1" default="0.0" />
+      <type name="RapidMixer" unit="1" default="0.0" />
+      <type name="Ratio" unit="1" default="0.0" />
+      <type name="Re" unit="1" default="0.0" />
+      <type name="ReactorCoolantPump" unit="1" default="0.0" />
+      <type name="ReactorCore" unit="1" default="0.0" />
+      <type name="Real" unit="1" default="0.0" />
+      <type name="Real[1]" unit="1" default="0.0" />
+      <type name="Real[3]" unit="1" default="0.0" />
+      <type name="Real[5]" unit="1" default="0.0" />
+      <type name="Real[nout]" unit="1" default="0.0" />
+      <type name="Rectisol" unit="1" default="0.0" />
+      <type name="RecycleCompressor" unit="1" default="0.0" />
+      <type name="Reducer" unit="1" default="0.0" />
+      <type name="RefluxDrum" unit="1" default="0.0" />
+      <type name="RefluxValve" unit="1" default="0.0" />
+      <type name="Refrigerator" unit="1" default="0.0" />
+      <type name="Reservoir" unit="1" default="0.0" />
+      <type name="ReservoirT" unit="1" default="0.0" />
+      <type name="Resistance" unit="1" default="0.0" />
+      <type name="Rotor" unit="1" default="0.0" />
+      <type name="SCADAConnector" unit="1" default="0.0" />
+      <type name="SCO2Compressor" unit="1" default="0.0" />
+      <type name="SCO2Cooler" unit="1" default="0.0" />
+      <type name="SCO2Heater" unit="1" default="0.0" />
+      <type name="SCO2Recompressor" unit="1" default="0.0" />
+      <type name="SCO2Recuperator" unit="1" default="0.0" />
+      <type name="SCO2Turbine" unit="1" default="0.0" />
+      <type name="SCO2_ControlPID" unit="1" default="0.0" />
+      <type name="SCO2_Estimation" unit="1" default="0.0" />
+      <type name="SCO2_Optimization" unit="1" default="0.0" />
+      <type name="SCO2_Sensitivity" unit="1" default="0.0" />
+      <type name="SCO2_Sim" unit="1" default="0.0" />
+      <type name="SCO2_Surrogate" unit="1" default="0.0" />
+      <type name="SCO2_Validation" unit="1" default="0.0" />
+      <type name="SI.ActivePower" unit="1" default="0.0" />
+      <type name="SI.ActivePower[3]" unit="1" default="0.0" />
+      <type name="SI.Angle" unit="1" default="0.0" />
+      <type name="SI.Capacitance" unit="1" default="0.0" />
+      <type name="SI.ComplexCurrent" unit="1" default="0.0" />
+      <type name="SI.ComplexVoltage" unit="1" default="0.0" />
+      <type name="SI.Conductance" unit="1" default="0.0" />
+      <type name="SI.Conductance[3,3]" unit="1" default="0.0" />
+      <type name="SI.Current" unit="1" default="0.0" />
+      <type name="SI.Efficiency" unit="1" default="0.0" />
+      <type name="SI.Energy" unit="1" default="0.0" />
+      <type name="SI.EnthalpyFlowRate" unit="1" default="0.0" />
+      <type name="SI.HeatCapacity" unit="1" default="0.0" />
+      <type name="SI.HeatFlowRate" unit="1" default="0.0" />
+      <type name="SI.HeatFlowRate[N_axial]" unit="1" default="0.0" />
+      <type name="SI.Impedance" unit="1" default="0.0" />
+      <type name="SI.Inductance" unit="1" default="0.0" />
+      <type name="SI.Inertia" unit="1" default="0.0" />
+      <type name="SI.InstantaneousPower" unit="1" default="0.0" />
+      <type name="SI.MassFlowRate" unit="1" default="0.0" />
+      <type name="SI.MassFraction" unit="1" default="0.0" />
+      <type name="SI.Power" unit="1" default="0.0" />
+      <type name="SI.Pressure" unit="1" default="0.0" />
+      <type name="SI.Reactance" unit="1" default="0.0" />
+      <type name="SI.Reactance[3,3]" unit="1" default="0.0" />
+      <type name="SI.ReactivePower" unit="1" default="0.0" />
+      <type name="SI.ReactivePower[3]" unit="1" default="0.0" />
+      <type name="SI.Resistance" unit="1" default="0.0" />
+      <type name="SI.Resistance[3,3]" unit="1" default="0.0" />
+      <type name="SI.Resistance[3]" unit="1" default="0.0" />
+      <type name="SI.SpecificEnthalpy" unit="1" default="0.0" />
+      <type name="SI.Susceptance" unit="1" default="0.0" />
+      <type name="SI.Susceptance[3,3]" unit="1" default="0.0" />
+      <type name="SI.Temperature" unit="1" default="0.0" />
+      <type name="SI.TemperatureDifference" unit="1" default="0.0" />
+      <type name="SI.TemperatureSlope" unit="1" default="0.0" />
+      <type name="SI.ThermalConductance" unit="1" default="0.0" />
+      <type name="SI.ThermalResistance" unit="1" default="0.0" />
+      <type name="SI.Time" unit="1" default="0.0" />
+      <type name="SI.Voltage" unit="1" default="0.0" />
+      <type name="SI.VolumeFlowRate" unit="1" default="0.0" />
+      <type name="SOECElectrolyzer" unit="1" default="0.0" />
+      <type name="SOFCCHP" unit="1" default="0.0" />
+      <type name="SOFCStack" unit="1" default="0.0" />
+      <type name="S_base_MVA" unit="1" default="0.0" />
+      <type name="SaltCavern" unit="1" default="0.0" />
+      <type name="SandFilter" unit="1" default="0.0" />
+      <type name="SedimentationTank" unit="1" default="0.0" />
+      <type name="Sensitivity" unit="1" default="0.0" />
+      <type name="Sensor" unit="1" default="0.0" />
+      <type name="Set" unit="1" default="0.0" />
+      <type name="Shaft" unit="1" default="0.0" />
+      <type name="ShellTube" unit="1" default="0.0" />
+      <type name="ShellTubeHX" unit="1" default="0.0" />
+      <type name="SideDrawPump" unit="1" default="0.0" />
+      <type name="Simulation" unit="1" default="0.0" />
+      <type name="Slack.Slack" unit="1" default="0.0" />
+      <type name="SmartSensor" unit="1" default="0.0" />
+      <type name="SoC" unit="1" default="0.0" />
+      <type name="SolarCollector" unit="1" default="0.0" />
+      <type name="SolarField" unit="1" default="0.0" />
+      <type name="SolarORC_ControlPID" unit="1" default="0.0" />
+      <type name="SolarORC_Estimation" unit="1" default="0.0" />
+      <type name="SolarORC_Optimization" unit="1" default="0.0" />
+      <type name="SolarORC_Sensitivity" unit="1" default="0.0" />
+      <type name="SolarORC_Sim" unit="1" default="0.0" />
+      <type name="SolarORC_Surrogate" unit="1" default="0.0" />
+      <type name="SolarORC_Validation" unit="1" default="0.0" />
+      <type name="SolidH2Storage" unit="1" default="0.0" />
+      <type name="Sources.Constant" unit="1" default="0.0" />
+      <type name="SpEnthalpy" unit="1" default="0.0" />
+      <type name="SpecHeatCap" unit="1" default="0.0" />
+      <type name="SpecificEnthalpy" unit="1" default="0.0" />
+      <type name="Spring" unit="1" default="0.0" />
+      <type name="Stack" unit="1" default="0.0" />
+      <type name="StackVoltage" unit="1" default="0.0" />
+      <type name="Stages" unit="1" default="0.0" />
+      <type name="StateOfCharge" unit="1" default="0.0" />
+      <type name="SteamCondenser" unit="1" default="0.0" />
+      <type name="SteamGenerator" unit="1" default="0.0" />
+      <type name="SteamMixer" unit="1" default="0.0" />
+      <type name="SteamTurbine" unit="1" default="0.0" />
+      <type name="StoragePort" unit="1" default="0.0" />
+      <type name="StorageTank" unit="1" default="0.0" />
+      <type name="StorageUnit" unit="1" default="0.0" />
+      <type name="String" unit="1" default="0.0" />
+      <type name="StringInverter" unit="1" default="0.0" />
+      <type name="String[1]" unit="1" default="0.0" />
+      <type name="String[3]" unit="1" default="0.0" />
+      <type name="String[5]" unit="1" default="0.0" />
+      <type name="String[nout]" unit="1" default="0.0" />
+      <type name="Stripper" unit="1" default="0.0" />
+      <type name="Subcooler" unit="1" default="0.0" />
+      <type name="Subcooling" unit="1" default="0.0" />
+      <type name="Summary" unit="1" default="0.0" />
+      <type name="Supercapacitor" unit="1" default="0.0" />
+      <type name="SupplyAndReturnTemperatureDHG" unit="1" default="0.0" />
+      <type name="SynchronousGenerator" unit="1" default="0.0" />
+      <type name="SynchronousMachine" unit="1" default="0.0" />
+      <type name="SyngasFeed" unit="1" default="0.0" />
+      <type name="T" unit="1" default="0.0" />
+      <type name="TILMedia.GasTypes.BaseGas" unit="1" default="0.0" />
+      <type name="TILMedia.Internals.VLEFluidConfigurations.FullyMixtureCompatible.VLEFluid_pT" unit="1" default="0.0" />
+      <type name="TILMedia.Internals.VLEFluidConfigurations.FullyMixtureCompatible.VLEFluid_ph" unit="1" default="0.0" />
+      <type name="TILMedia.VLEFluid.MixtureCompatible.VLEFluid_ph" unit="1" default="0.0" />
+      <type name="TILMedia.VLEFluidTypes.BaseVLEFluid" unit="1" default="0.0" />
+      <type name="T_amb" unit="1" default="0.0" />
+      <type name="T_in" unit="1" default="0.0" />
+      <type name="T_melt" unit="1" default="0.0" />
+      <type name="T_sat" unit="1" default="0.0" />
+      <type name="T_sys" unit="1" default="0.0" />
+      <type name="Tank" unit="1" default="0.0" />
+      <type name="Temperature" unit="1" default="0.0" />
+      <type name="TemperatureDelta" unit="1" default="0.0" />
+      <type name="TemperatureDifference" unit="1" default="0.0" />
+      <type name="TemperatureSensor" unit="1" default="0.0" />
+      <type name="ThermalPort" unit="1" default="0.0" />
+      <type name="ThermalStorage" unit="1" default="0.0" />
+      <type name="ThermalPower.FlueGases.BoundaryConditions.SinkG" unit="1" default="0.0" />
+      <type name="ThermalPower.FlueGases.PressureLosses.InvSingularPressureLoss" unit="1" default="0.0" />
+      <type name="ThermalPower.Fluid.BoundaryConditions.AirHumidity" unit="1" default="0.0" />
+      <type name="ThermalPower.Fluid.BoundaryConditions.Sink" unit="1" default="0.0" />
+      <type name="ThermalPower.Fluid.Sensors.SensorP" unit="1" default="0.0" />
+      <type name="ThermalPower.InstrumentationAndControl.Blocks.Sources.Constante" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Area" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.CoefficientOfHeatTransfer" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Density" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Diameter" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Energy" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Length" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.MassFraction" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.NeutronFluenceRate" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Position" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Power" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.PressureDifference" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Radius" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.SpecificHeatCapacity" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Temperature" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.TemperatureDifference" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Time" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.TotalNeutronSourceDensity" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.SI.Volume" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.nonSI.Angle_deg" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.nonSI.AngularVelocity_rpm" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.xSI.Cv" unit="1" default="0.0" />
+      <type name="ThermalPower.Units.xSI.PressureLossCoefficient" unit="1" default="0.0" />
+      <type name="ThermalPower.WaterSolution.LoopBreakers.LoopBreakerQ" unit="1" default="0.0" />
+      <type name="ThermalPower.WaterSteam.BoundaryConditions.Sink" unit="1" default="0.0" />
+      <type name="ThermalPower.WaterSteam.HeatExchangers.SimpleStaticCondenser" unit="1" default="0.0" />
+      <type name="ThermalPower.WaterSteam.Sensors.SensorP" unit="1" default="0.0" />
+      <type name="TimeSeriesDB" unit="1" default="0.0" />
+      <type name="TotalCondenser" unit="1" default="0.0" />
+      <type name="Tower" unit="1" default="0.0" />
+      <type name="Transformer" unit="1" default="0.0" />
+      <type name="TransformerHF" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Blocks.HoldBlock" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.Electrical.ActivePowerPort" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.Electrical.ElectricPowerIn" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.Electrical.ElectricPowerOut" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.General.MassFlowRateIn" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.General.MassFlowRateOut" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.General.TemperatureCelsiusIn" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.Thermal.HeatFlowRateIn" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Interfaces.Thermal.HeatFlowRateOut" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Records.Costs" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Records.FlangeRealGas" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Tables.Ambient.Temperature_Hamburg_900s_2012" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Tables.ElectricGrid.ElectricityPrices.SpotPriceElectricity_Phelix_3600s_2012" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Units.MonetaryUnit" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Basics.Units.MonetaryUnitPerEnergy" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Mechanical.TwoStateInertiaWithIdealClutch" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Sensors.ElectricFrequency" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectCostsGeneral" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectElectricPower" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.CollectGwpEmissionsElectric" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Statistics.Collectors.LocalCollectors.PowerPlantCost" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Statistics.Functions.GetFuelSpecificCO2Emissions" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Components.Turbogroups.Base.GradientLimitingChoices" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Adapter_H2toNG" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Consumer" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Mixer1" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Mixer2" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Pipe_yellow" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Source_blue" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Source_yellow" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Split" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Gas.StaticCycles.Valve_cutFlow" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Heat.HeatGridControl.Base.DHGHeatFlowDivisionCharacteristicLines.GenericHeatFlowDivisionCharacteristicLines" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Heat.HeatGridControl.Base.DHGMassFlowCharacteristicLines.GenericMassFlowCharacteristicLines" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Heat.HeatGridControl.Controllers.DHNPowerScheduler_L0" unit="1" default="0.0" />
+      <type name="IntegratedGrid.Grid.Heat.HeatGridControl.SupplyAndReturnTemperatureDHG" unit="1" default="0.0" />
+      <type name="TransientHX" unit="1" default="0.0" />
+      <type name="TransmissionLine" unit="1" default="0.0" />
+      <type name="TransportCorrelation" unit="1" default="0.0" />
+      <type name="Turbine" unit="1" default="0.0" />
+      <type name="UA" unit="1" default="0.0" />
+      <type name="UA_sg" unit="1" default="0.0" />
+      <type name="UPS" unit="1" default="0.0" />
+      <type name="UVDisinfection" unit="1" default="0.0" />
+      <type name="Units.SI.AbsolutePressure" unit="1" default="0.0" />
+      <type name="Units.SI.Acceleration" unit="1" default="0.0" />
+      <type name="Units.SI.Angle" unit="1" default="0.0" />
+      <type name="Units.SI.AngularAcceleration" unit="1" default="0.0" />
+      <type name="Units.SI.AngularVelocity" unit="1" default="0.0" />
+      <type name="Units.SI.Area" unit="1" default="0.0" />
+      <type name="Units.SI.CoefficientOfHeatTransfer" unit="1" default="0.0" />
+      <type name="Units.SI.Density" unit="1" default="0.0" />
+      <type name="Units.SI.DerDensityByEnthalpy" unit="1" default="0.0" />
+      <type name="Units.SI.DerDensityByPressure" unit="1" default="0.0" />
+      <type name="Units.SI.Diameter" unit="1" default="0.0" />
+      <type name="Units.SI.Distance" unit="1" default="0.0" />
+      <type name="Units.SI.DynamicViscosity" unit="1" default="0.0" />
+      <type name="Units.SI.Energy" unit="1" default="0.0" />
+      <type name="Units.SI.Force" unit="1" default="0.0" />
+      <type name="Units.SI.Height" unit="1" default="0.0" />
+      <type name="Units.SI.Length" unit="1" default="0.0" />
+      <type name="Units.SI.Mass" unit="1" default="0.0" />
+      <type name="Units.SI.MassFlowRate" unit="1" default="0.0" />
+      <type name="Units.SI.MomentOfInertia" unit="1" default="0.0" />
+      <type name="Units.SI.NusseltNumber" unit="1" default="0.0" />
+      <type name="Units.SI.PathLength" unit="1" default="0.0" />
+      <type name="Units.SI.Position" unit="1" default="0.0" />
+      <type name="Units.SI.Power" unit="1" default="0.0" />
+      <type name="Units.SI.PrandtlNumber" unit="1" default="0.0" />
+      <type name="Units.SI.Pressure" unit="1" default="0.0" />
+      <type name="Units.SI.Radius" unit="1" default="0.0" />
+      <type name="Units.SI.ReynoldsNumber" unit="1" default="0.0" />
+      <type name="Units.SI.SpecificEnergy" unit="1" default="0.0" />
+      <type name="Units.SI.SpecificEnthalpy" unit="1" default="0.0" />
+      <type name="Units.SI.SpecificEntropy" unit="1" default="0.0" />
+      <type name="Units.SI.SpecificHeatCapacity" unit="1" default="0.0" />
+      <type name="Units.SI.Temperature" unit="1" default="0.0" />
+      <type name="Units.SI.ThermalConductivity" unit="1" default="0.0" />
+      <type name="Units.SI.Thickness" unit="1" default="0.0" />
+      <type name="Units.SI.Time" unit="1" default="0.0" />
+      <type name="Units.SI.Torque" unit="1" default="0.0" />
+      <type name="Units.SI.Velocity" unit="1" default="0.0" />
+      <type name="Units.SI.Volume" unit="1" default="0.0" />
+      <type name="Units.SI.VolumeFlowRate" unit="1" default="0.0" />
+      <type name="UpperReservoir" unit="1" default="0.0" />
+      <type name="Utilities.Math.IntegratorWithReset" unit="1" default="0.0" />
+      <type name="Utility" unit="1" default="0.0" />
+      <type name="V" unit="1" default="0.0" />
+      <type name="VLEFluid_ph" unit="1" default="0.0" />
+      <type name="VRFBSystemMain" unit="1" default="0.0" />
+      <type name="V_base_kV" unit="1" default="0.0" />
+      <type name="V_oc0" unit="1" default="0.0" />
+      <type name="V_tank" unit="1" default="0.0" />
+      <type name="Va_rad" unit="1" default="0.0" />
+      <type name="Validation" unit="1" default="0.0" />
+      <type name="Valve" unit="1" default="0.0" />
+      <type name="Velocity" unit="1" default="0.0" />
+      <type name="Vm_pu" unit="1" default="0.0" />
+      <type name="Voltage" unit="1" default="0.0" />
+      <type name="W" unit="1" default="0.0" />
+      <type name="WGSReactor" unit="1" default="0.0" />
+      <type name="WaterPort" unit="1" default="0.0" />
+      <type name="WaterQualityPort" unit="1" default="0.0" />
+      <type name="WaterSolution.BoundaryConditions.RefQ" unit="1" default="0.0" />
+      <type name="WaterSolutionInlet" unit="1" default="0.0" />
+      <type name="WaterSolutionOutlet" unit="1" default="0.0" />
+      <type name="WaterSteam.BoundaryConditions.SinkPQ" unit="1" default="0.0" />
+      <type name="WaterSteamFluidType" unit="1" default="0.0" />
+      <type name="Waterway" unit="1" default="0.0" />
+      <type name="WellDiameter" unit="1" default="0.0" />
+      <type name="WindResource" unit="1" default="0.0" />
+      <type name="X_pu" unit="1" default="0.0" />
+      <type name="YawSystem" unit="1" default="0.0" />
+      <type name="activity" unit="1" default="0.0" />
+      <type name="age" unit="1" default="0.0" />
+      <type name="amount" unit="1" default="0.0" />
+      <type name="area" unit="1" default="0.0" />
+      <type name="bar" unit="1" default="0.0" />
+      <type name="beta_eff" unit="1" default="0.0" />
+      <type name="boolean_state" unit="1" default="0.0" />
+      <type name="bus_type" unit="1" default="0.0" />
+      <type name="c_V_tot" unit="1" default="0.0" />
+      <type name="capacity" unit="1" default="0.0" />
+      <type name="carrier_id" unit="1" default="0.0" />
+      <type name="charge_rate" unit="1" default="0.0" />
+      <type name="chlorine" unit="1" default="0.0" />
+      <type name="chlorine_concentration" unit="1" default="0.0" />
+      <type name="comp_eff" unit="1" default="0.0" />
+      <type name="conc" unit="1" default="0.0" />
+      <type name="conc_NTU" unit="1" default="0.0" />
+      <type name="control" unit="1" default="0.0" />
+      <type name="control_signal" unit="1" default="0.0" />
+      <type name="converged" unit="1" default="0.0" />
+      <type name="coolflow" unit="1" default="0.0" />
+      <type name="cop" unit="1" default="0.0" />
+      <type name="count" unit="1" default="0.0" />
+      <type name="coupling_C" unit="1" default="0.0" />
+      <type name="coupling_p" unit="1" default="0.0" />
+      <type name="coupling_q" unit="1" default="0.0" />
+      <type name="cp_primary" unit="1" default="0.0" />
+      <type name="cp_water" unit="1" default="0.0" />
+      <type name="cpu_time" unit="1" default="0.0" />
+      <type name="current" unit="1" default="0.0" />
+      <type name="datacenter" unit="1" default="0.0" />
+      <type name="datadriven" unit="1" default="0.0" />
+      <type name="decay_constant" unit="1" default="0.0" />
+      <type name="delta_p" unit="1" default="0.0" />
+      <type name="demand" unit="1" default="0.0" />
+      <type name="density" unit="1" default="0.0" />
+      <type name="dependent" unit="1" default="0.0" />
+      <type name="diameter" unit="1" default="0.0" />
+      <type name="each" unit="1" default="0.0" />
+      <type name="edge_flow" unit="1" default="0.0" />
+      <type name="eff" unit="1" default="0.0" />
+      <type name="efficiency" unit="1" default="0.0" />
+      <type name="electric_power" unit="1" default="0.0" />
+      <type name="electrical" unit="1" default="0.0" />
+      <type name="elevation" unit="1" default="0.0" />
+      <type name="else" unit="1" default="0.0" />
+      <type name="elseif" unit="1" default="0.0" />
+      <type name="energy" unit="1" default="0.0" />
+      <type name="estimate" unit="1" default="0.0" />
+      <type name="flow" unit="1" default="0.0" />
+      <type name="fluid" unit="1" default="0.0" />
+      <type name="friction_factor" unit="1" default="0.0" />
+      <type name="fuel_rate" unit="1" default="0.0" />
+      <type name="gas" unit="1" default="0.0" />
+      <type name="gas_constant" unit="1" default="0.0" />
+      <type name="head" unit="1" default="0.0" />
+      <type name="head-flow" unit="1" default="0.0" />
+      <type name="heat_capacity" unit="1" default="0.0" />
+      <type name="heat_capacity_ratio" unit="1" default="0.0" />
+      <type name="heat_duty" unit="1" default="0.0" />
+      <type name="heat_flux" unit="1" default="0.0" />
+      <type name="heatflow" unit="1" default="0.0" />
+      <type name="hierarchical" unit="1" default="0.0" />
+      <type name="hydraulic_radius" unit="1" default="0.0" />
+      <type name="hypergraph" unit="1" default="0.0" />
+      <type name="ice_fraction" unit="1" default="0.0" />
+      <type name="integer" unit="1" default="0.0" />
+      <type name="irradiance" unit="1" default="0.0" />
+      <type name="kJ_per_g" unit="1" default="0.0" />
+      <type name="kJ_per_mol" unit="1" default="0.0" />
+      <type name="kJ_per_mol_H2" unit="1" default="0.0" />
+      <type name="kJkg" unit="1" default="0.0" />
+      <type name="kJkgK" unit="1" default="0.0" />
+      <type name="kW" unit="1" default="0.0" />
+      <type name="kg" unit="1" default="0.0" />
+      <type name="kg_per_h" unit="1" default="0.0" />
+      <type name="kg_per_m3" unit="1" default="0.0" />
+      <type name="kg_per_mol" unit="1" default="0.0" />
+      <type name="kg_per_s" unit="1" default="0.0" />
+      <type name="kgps" unit="1" default="0.0" />
+      <type name="km" unit="1" default="0.0" />
+      <type name="lambda" unit="1" default="0.0" />
+      <type name="lambda_d" unit="1" default="0.0" />
+      <type name="latent_heat" unit="1" default="0.0" />
+      <type name="length" unit="1" default="0.0" />
+      <type name="level" unit="1" default="0.0" />
+      <type name="liquid_fraction" unit="1" default="0.0" />
+      <type name="m" unit="1" default="0.0" />
+      <type name="m3" unit="1" default="0.0" />
+      <type name="mCp" unit="1" default="0.0" />
+      <type name="m^2" unit="1" default="0.0" />
+      <type name="mass" unit="1" default="0.0" />
+      <type name="mass_flow" unit="1" default="0.0" />
+      <type name="massflow" unit="1" default="0.0" />
+      <type name="maximize" unit="1" default="0.0" />
+      <type name="mdot_primary" unit="1" default="0.0" />
+      <type name="minimize" unit="1" default="0.0" />
+      <type name="mm" unit="1" default="0.0" />
+      <type name="molar_flow" unit="1" default="0.0" />
+      <type name="molar_mass" unit="1" default="0.0" />
+      <type name="molfr" unit="1" default="0.0" />
+      <type name="net_eff" unit="1" default="0.0" />
+      <type name="neutron_power" unit="1" default="0.0" />
+      <type name="node_pressure" unit="1" default="0.0" />
+      <type name="optimize" unit="1" default="0.0" />
+      <type name="or" unit="1" default="0.0" />
+      <type name="phase_alpha" unit="1" default="0.0" />
+      <type name="pipe_c1" unit="1" default="0.0" />
+      <type name="pipe_c2" unit="1" default="0.0" />
+      <type name="pipe_c3" unit="1" default="0.0" />
+      <type name="population" unit="1" default="0.0" />
+      <type name="power" unit="1" default="0.0" />
+      <type name="pr" unit="1" default="0.0" />
+      <type name="prediction" unit="1" default="0.0" />
+      <type name="press" unit="1" default="0.0" />
+      <type name="pressure" unit="1" default="0.0" />
+      <type name="primary_P" unit="1" default="0.0" />
+      <type name="primary_T" unit="1" default="0.0" />
+      <type name="primary_mass" unit="1" default="0.0" />
+      <type name="process" unit="1" default="0.0" />
+      <type name="pump_a0" unit="1" default="0.0" />
+      <type name="pump_a1" unit="1" default="0.0" />
+      <type name="pump_head" unit="1" default="0.0" />
+      <type name="pump_speed" unit="1" default="0.0" />
+      <type name="r2" unit="1" default="0.0" />
+      <type name="r_squared" unit="1" default="0.0" />
+      <type name="rate" unit="1" default="0.0" />
+      <type name="ratio" unit="1" default="0.0" />
+      <type name="reaction_rate" unit="1" default="0.0" />
+      <type name="reactivity" unit="1" default="0.0" />
+      <type name="real" unit="1" default="0.0" />
+      <type name="residual" unit="1" default="0.0" />
+      <type name="resistance" unit="1" default="0.0" />
+      <type name="rmse" unit="1" default="0.0" />
+      <type name="roughness" unit="1" default="0.0" />
+      <type name="roughness_dw_mm" unit="1" default="0.0" />
+      <type name="roughness_hw" unit="1" default="0.0" />
+      <type name="s" unit="1" default="0.0" />
+      <type name="sched_flow" unit="1" default="0.0" />
+      <type name="sched_pressure" unit="1" default="0.0" />
+      <type name="score" unit="1" default="0.0" />
+      <type name="sens" unit="1" default="0.0" />
+      <type name="sensitivity" unit="1" default="0.0" />
+      <type name="signal" unit="1" default="0.0" />
+      <type name="simulate" unit="1" default="0.0" />
+      <type name="soc" unit="1" default="0.0" />
+      <type name="sp_enthalpy" unit="1" default="0.0" />
+      <type name="sp_heat_cap" unit="1" default="0.0" />
+      <type name="specific_R" unit="1" default="0.0" />
+      <type name="specific_heat" unit="1" default="0.0" />
+      <type name="storage_SoC" unit="1" default="0.0" />
+      <type name="stored_energy" unit="1" default="0.0" />
+      <type name="tank_area" unit="1" default="0.0" />
+      <type name="tap_ratio" unit="1" default="0.0" />
+      <type name="tempco_res" unit="1" default="0.0" />
+      <type name="temperature" unit="1" default="0.0" />
+      <type name="thermal_eff" unit="1" default="0.0" />
+      <type name="thermal_power" unit="1" default="0.0" />
+      <type name="thm" unit="1" default="0.0" />
+      <type name="thm_concentration" unit="1" default="0.0" />
+      <type name="time" unit="1" default="0.0" />
+      <type name="turb_eff" unit="1" default="0.0" />
+      <type name="turbine_eff" unit="1" default="0.0" />
+      <type name="validate" unit="1" default="0.0" />
+      <type name="valve_k" unit="1" default="0.0" />
+      <type name="valve_opening" unit="1" default="0.0" />
+      <type name="valve_setting" unit="1" default="0.0" />
+      <type name="valve_type" unit="1" default="0.0" />
+      <type name="velocity" unit="1" default="0.0" />
+      <type name="voltage" unit="1" default="0.0" />
+      <type name="volume" unit="1" default="0.0" />
+      <type name="wall_reaction_rate" unit="1" default="0.0" />
+      <type name="water_age" unit="1" default="0.0" />
+    </typesGeneric>
+  </variableTypes>
+  <variableTypes name="lib9-types" version="1.0.0" description="canonical variable-types for lib9 (ASM-Wastewater + IndustrialDomain-solar + IndustrialDomain-pvsystems + IndustrialDomain-wind + SteamPower)">
+    <typesGeneric>
+      <type name="Area" unit="1" default="0.0" description="generated stub"/>
+      <type name="C" unit="1" default="0.0" description="generated stub"/>
+      <type name="Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="MeasurePort" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Volume" unit="1" default="0.0" description="generated stub"/>
+      <type name="Rates" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Area" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="Simba" unit="1" default="0.0" description="generated stub"/>
+      <type name="WWU.Alkalinity" unit="1" default="0.0" description="generated stub"/>
+      <type name="WWU.MassConcentration" unit="1" default="0.0" description="generated stub"/>
+      <type name="WWU.SedimentationFlux" unit="1" default="0.0" description="generated stub"/>
+      <type name="WWU.SedimentationVelocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="WWU.SludgeVolumeIndex" unit="1" default="0.0" description="generated stub"/>
+      <type name="WWU.VolumeFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Xmeoh" unit="1" default="0.0" description="generated stub"/>
+      <type name="components" unit="1" default="0.0" description="generated stub"/>
+      <type name="concentration" unit="1" default="0.0" description="generated stub"/>
+      <type name="derivatives" unit="1" default="0.0" description="generated stub"/>
+      <type name="feed" unit="1" default="0.0" description="generated stub"/>
+      <type name="free" unit="1" default="0.0" description="generated stub"/>
+      <type name="influent" unit="1" default="0.0" description="generated stub"/>
+      <type name="layer" unit="1" default="0.0" description="generated stub"/>
+      <type name="particulate" unit="1" default="0.0" description="generated stub"/>
+      <type name="return" unit="1" default="0.0" description="generated stub"/>
+      <type name="same" unit="1" default="0.0" description="generated stub"/>
+      <type name="signal" unit="1" default="0.0" description="generated stub"/>
+      <type name="tank" unit="1" default="0.0" description="generated stub"/>
+      <type name="velocity" unit="1" default="0.0" description="generated stub"/>
+    </typesGeneric>
+    <typesGeneric>
+      <type name="Compressor" unit="1" default="0.0" description="generated stub"/>
+      <type name="CompressorOnShaft" unit="1" default="0.0" description="generated stub"/>
+      <type name="Connectors.SolarPort_a" unit="1" default="0.0" description="generated stub"/>
+      <type name="Cooling" unit="1" default="0.0" description="generated stub"/>
+      <type name="Cycle" unit="1" default="0.0" description="generated stub"/>
+      <type name="DayOfWeek" unit="1" default="0.0" description="generated stub"/>
+      <type name="DirectDesign.HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="EnergyPrice" unit="1" default="0.0" description="generated stub"/>
+      <type name="Exchanger" unit="1" default="0.0" description="generated stub"/>
+      <type name="FI.EnergyPrice_kWh" unit="1" default="0.0" description="generated stub"/>
+      <type name="FI.Money" unit="1" default="0.0" description="generated stub"/>
+      <type name="FI.MoneyPerYear" unit="1" default="0.0" description="generated stub"/>
+      <type name="FI.Money_USD" unit="1" default="0.0" description="generated stub"/>
+      <type name="FlowSplitter" unit="1" default="0.0" description="generated stub"/>
+      <type name="HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="MedPB.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="MedRec.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium.BaseProperties" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium.Density" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium.DynamicViscosity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium.ThermalConductivity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium1.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium2.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium_A.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="Medium_B.ThermodynamicState" unit="1" default="0.0" description="generated stub"/>
+      <type name="Metadata" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.BooleanInput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.BooleanOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.And" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Not" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Switch" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Timer" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Add" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Feedback" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.RealExpression" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Types.InitPID" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Fluid.Interfaces.FluidPort_a" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Fluid.Interfaces.FluidPort_b" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Fluid.Sources.FixedBoundary" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.AbsolutePressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.AngularVelocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Area" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Density" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Diameter" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Efficiency" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Energy" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.HeatFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.MassFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Power" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.SpecificEnthalpy" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.SpecificEntropy" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Temperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.TemperatureDifference" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.ThermalConductance" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.ThermodynamicTemperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Time" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Velocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_a" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Thermal.HeatTransfer.Interfaces.HeatPort_b" unit="1" default="0.0" description="generated stub"/>
+      <type name="MoleFraction" unit="1" default="0.0" description="generated stub"/>
+      <type name="Nusselt" unit="1" default="0.0" description="generated stub"/>
+      <type name="OnDesign.HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="OptEff" unit="1" default="0.0" description="generated stub"/>
+      <type name="Optical" unit="1" default="0.0" description="generated stub"/>
+      <type name="Price" unit="1" default="0.0" description="generated stub"/>
+      <type name="SAMData.Metadata" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.AbsolutePressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Angle" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.AngularVelocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Area" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.CoefficientOfHeatTransfer" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Density" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Diameter" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.DynamicViscosity" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Efficiency" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Energy" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.HeatFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Height" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Irradiance" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.LinearExpansionCoefficient" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Mass" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.MassFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.MolarEnthalpy" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.MolarFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.MolarMass" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Power" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Pressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.PressureDifference" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.RadiantPower" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Radius" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.SpecificEnergy" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.SpecificEnthalpy" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.SpecificEntropy" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.SpecificHeatCapacity" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Stress" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Temperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.TemperatureDifference" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.ThermalConductance" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.ThermalConductivity" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.ThermodynamicTemperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Thickness" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Time" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Velocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="SI.Volume" unit="1" default="0.0" description="generated stub"/>
+      <type name="SinkFlow" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarPositionDB" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Analysis.Finances.Money" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.CSP.CRS.HeliostatsField.Optical.SolsticeOELT" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Control.Level2Logic" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Control.Switch2" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Control.m_flow_calculations_simple" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Control.m_flow_calculations_simple_2" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Fluid.Interfaces.EnergyPort" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.Compressor" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.Cooler" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.CompressorOnShaft" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.Cooler" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.Exchanger" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.FlowMixer" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.FlowSplitter" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.DirectDesign.Turbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.FlowMixer" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.FlowSplitter" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.HeatRecuperator" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.Heater" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OffDesign.CompressorOnShaft" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OffDesign.Cooler" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OffDesign.Exchanger" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OffDesign.HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OffDesign.HeatRecuperatorTLMD" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OffDesign.Turbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.Compressor" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.CompressorOnShaft" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.Cooler" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.Exchanger" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.FlowMixer" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.FlowSplitter" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.HeatRecuperator" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.Heater" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.OnDesign.Turbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.CompressorOnShaft" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.Cooler" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.Exchanger" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.FlowMixer" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.FlowSplitter" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.HeatRecuperatorDTAve" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.Turbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.QuickCO2PB.interpolSimplePB" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.SinkFlow" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.SourceFlow" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.PowerBlocks.sCO2Cycle.Turbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Models.Sources.Date.SimpleDate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Sources.Date.SimpleDate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Types.Conductance" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Types.EnergyPrice_MWh" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Types.Money" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Types.Solar_angles" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Types.SpecificExergy" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Types.SpecificWork" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Utilities.Polynomial.Poly" unit="1" default="0.0" description="generated stub"/>
+      <type name="SolarTherm.Utilities.Transition.Ramp" unit="1" default="0.0" description="generated stub"/>
+      <type name="Solar_angles" unit="1" default="0.0" description="generated stub"/>
+      <type name="SourceFlow" unit="1" default="0.0" description="generated stub"/>
+      <type name="Tables.CombiTable1Ds" unit="1" default="0.0" description="generated stub"/>
+      <type name="Turbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="nSI.Angle_deg" unit="1" default="0.0" description="generated stub"/>
+      <type name="nSI.Time_hour" unit="1" default="0.0" description="generated stub"/>
+    </typesGeneric>
+    <typesGeneric>
+      <type name="BatteryCapacity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Control.Assemblies.Inverter1phCurrentController" unit="1" default="0.0" description="generated stub"/>
+      <type name="Control.DeadTime" unit="1" default="0.0" description="generated stub"/>
+      <type name="Control.InversePark" unit="1" default="0.0" description="generated stub"/>
+      <type name="Control.PLL" unit="1" default="0.0" description="generated stub"/>
+      <type name="Control.SwitchingPWM" unit="1" default="0.0" description="generated stub"/>
+      <type name="Electrical.IdealCBSwitch" unit="1" default="0.0" description="generated stub"/>
+      <type name="Electrical.PVArray" unit="1" default="0.0" description="generated stub"/>
+      <type name="Electrical.SimpleBattery" unit="1" default="0.0" description="generated stub"/>
+      <type name="IdealCBSwitch" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Continuous.FirstOrder" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Continuous.Integrator" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.BooleanInput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.BooleanOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Less" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Not" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Switch" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Add" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Cos" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Division" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Sin" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.MathBoolean.OnDelay" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Nonlinear.FixedDelay" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.BooleanStep" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.Constant" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.Cosine" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.Sine" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.Step" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Basic.Capacitor" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Basic.Ground" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Basic.Inductor" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Basic.Resistor" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Basic.VariableResistor" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Ideal.IdealClosingSwitch" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Ideal.IdealDiode" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Sources.ConstantVoltage" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Sources.SignalCurrent" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.Analog.Sources.SignalVoltage" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Capacitance" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Charge" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Current" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Frequency" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Inductance" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Power" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Resistance" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Time" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.SIunits.Voltage" unit="1" default="0.0" description="generated stub"/>
+      <type name="PVSystems.Electrical.Assemblies.HBridge" unit="1" default="0.0" description="generated stub"/>
+      <type name="Park" unit="1" default="0.0" description="generated stub"/>
+      <type name="Resistance" unit="1" default="0.0" description="generated stub"/>
+      <type name="SwitchModel" unit="1" default="0.0" description="generated stub"/>
+      <type name="Voltage" unit="1" default="0.0" description="generated stub"/>
+    </typesGeneric>
+    <typesGeneric>
+      <type name="Blocks.AngularVelocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Blocks.AngularVelocityController" unit="1" default="0.0" description="generated stub"/>
+      <type name="Blocks.TorqueLimiter" unit="1" default="0.0" description="generated stub"/>
+      <type name="Blocks.TurbineControlVal" unit="1" default="0.0" description="generated stub"/>
+      <type name="Components.GenericVariableSpeedGenerator" unit="1" default="0.0" description="generated stub"/>
+      <type name="Components.GenericVariableSpeedGeneratorElectrical" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Continuous.LimIntegrator" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Continuous.LimPID" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.BooleanOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.LessThreshold" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Logical.Switch" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Math.Feedback" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Nonlinear.Limiter" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Nonlinear.SlewRateLimiter" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Nonlinear.VariableLimiter" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.Constant" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Sources.RealExpression" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Electrical.QuasiStatic.Polyphase.Basic.Star" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Mechanics.Rotational.Components.IdealGear" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Mechanics.Rotational.Components.Inertia" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Mechanics.Rotational.Sensors.SpeedSensor" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Mechanics.Rotational.Sources.Speed" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.AngularVelocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Height" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Power" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Time" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Torque" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Velocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Voltage" unit="1" default="0.0" description="generated stub"/>
+      <type name="PitchWindTurbine" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.Blocks.LogTerminal" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.Blocks.SpeedAdaptor" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.Blocks.TriangleAndStep" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.Plants.GenericVariableSpeed" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.Plants.GenericVariableSpeedElectrical" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.Records.TurbineControlData.Generic" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.WindSources.Rayleigh" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindPowerPlants.WindSources.RealData" unit="1" default="0.0" description="generated stub"/>
+      <type name="WindSources.RealData" unit="1" default="0.0" description="generated stub"/>
+    </typesGeneric>
+    <typesGeneric>
+      <type name="Basics.Choices.GeometryOrientation" unit="1" default="0.0" description="generated stub"/>
+      <type name="Basics.Units.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="Basics.Units.MassFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Basics.Units.Power" unit="1" default="0.0" description="generated stub"/>
+      <type name="Basics.Units.Pressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="Basics.Units.Temperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="Basics.Units.VolumeFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Choices.GeometryOrientation" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Interfaces.HeatPort_a" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Media.FuelTypes.BaseFuel" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Media.Slag.PartialSlag" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Records.FlangeGas" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Records.FlangeVLE" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Records.FluidVLE_L2" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Records.FluidVLE_L34" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Records.StaCyFlangeVLE" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.Area" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.CoefficientOfHeatTransfer" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.DensityMassSpecific" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.EnthalpyMassSpecific" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.HeatFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.Mass" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.MassFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.MassFraction_ppm" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.Pressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.RPM" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.Temperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Basics.Units.Time" unit="1" default="0.0" description="generated stub"/>
+      <type name="SteamPower.Components.TurboMachines.Fundamentals.GetInputsRotary2" unit="1" default="0.0" description="generated stub"/>
+      <type name="Efficiency" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealInput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Interfaces.RealOutput" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Blocks.Types.Smoothness" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.AbsolutePressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Density" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.EntropyFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Inertia" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Length" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.MassFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.MolarFlowRate" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.MolarMass" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Power" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.Pressure" unit="1" default="0.0" description="generated stub"/>
+      <type name="Standard.Units.SI.SpecificEnthalpy" unit="1" default="0.0" description="generated stub"/>
+      <type name="Outline" unit="1" default="0.0" description="generated stub"/>
+      <type name="PhaseBorder" unit="1" default="0.0" description="generated stub"/>
+      <type name="PressureLoss" unit="1" default="0.0" description="generated stub"/>
+      <type name="TILMedia.Gas.Types.BaseGas" unit="1" default="0.0" description="generated stub"/>
+      <type name="TILMedia.VLEFluid.Types.BaseVLEFluid" unit="1" default="0.0" description="generated stub"/>
+      <type name="Units.MassFraction" unit="1" default="0.0" description="generated stub"/>
+      <type name="Units.Temperature" unit="1" default="0.0" description="generated stub"/>
+      <type name="Units.Velocity" unit="1" default="0.0" description="generated stub"/>
+      <type name="Wall_L4" unit="1" default="0.0" description="generated stub"/>
+    </typesGeneric>
+  </variableTypes>
+
+  </variableTypes>
+</esml>

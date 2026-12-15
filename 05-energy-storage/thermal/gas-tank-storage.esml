@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="GasTankStorage">
+  
+  
+<use library="cn.ai4energy.esml.foundation:port-types:0.1"/>  <variableTypes>
+    <typesGeneric>
+        
+        
+        
+        
+        
+        
+        
+        
+        <type name="amount" unit="mol" default="0.0"/><type name="Tamount" unit="mol" default="0.0"/>
+        <type name="gas_constant" unit="J/(mol*K)" default="0.0"/>
+        <type name="heat_capacity_ratio" unit="1" default="0.0"/>
+        <type name="molar_mass" unit="kg/mol" default="0.0"/><type name="molar_flow" unit="mol/s" default="0.0"/><type name="Tmass" unit="kg" default="0.0"/>
+        <type name="Tvolume" unit="m3" default="0.0"/><type name="efficiency" unit="1" default="0.0"/>
+        <type name="pressure" unit="Pa" default="0.0"/><type name="Real" unit="1" default="0.0"/><type name="energy" unit="J" default="0.0"/>
+        <type name="mass_flow" unit="kg/s" default="0.0"/>
+        <type name="soc" unit="1" default="0.0"/><type name="temperature" unit="K" default="298.15"/><type name="power" unit="W" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="GasPort" connectorFamily="fluid"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType name="GasTankStorage" source="Storage/Gas">
+    <annotation>
+      <icon src="symbol:water/tank" w="60" h="100" equipmentClass="vessel"/>
+      <placement x="0" y="0" w="50" h="84" rot="0"/>
+      <port name="gas" side="left" offset="0.50"/>
+    </annotation><ports>
+    <port name="gas" portType="GasPort" size="1"/>
+  </ports>
+<parameters>
+    <parameter name="V" type="Tvolume" default="10.0" description="储罐容积 [m^3]（10 m^3 家用/小型商用）"/>
+    <parameter name="T" type="temperature" default="293.15" description="储罐温度 [K]（等温假设——大型罐近似）"/>
+    <parameter name="R_gas" type="gas_constant" default="8.314" description="气体常数 [J/(mol·K)]（通用 R——按气体类型取值）"/>
+    <parameter name="MW" type="molar_mass" default="0.016" description="摩尔质量 [kg/mol]（CH4=0.016, H2=0.002, Air=0.029）"/>
+    <parameter name="gamma" type="heat_capacity_ratio" default="1.4" description="比热比 Cp/Cv（空气/CH4 ≈ 1.4, H2 ≈ 1.4）"/>
+    <parameter name="P_min" type="pressure" default="100000" description="最低压力 [Pa]（1 bar——再低则压缩机效率低）"/>
+    <parameter name="P_max" type="pressure" default="2000000" description="最高压力 [Pa]（20 bar——家用调峰；CAES 可到 70+ bar）"/>
+    <parameter name="P0" type="pressure" default="1000000" description="初始压力 [Pa]（10 bar 初始）"/>
+    <parameter name="eta_ch" type="efficiency" default="0.85" description="充气效率（等熵效率——压缩耗功折损）"/>
+    <parameter name="eta_disch" type="efficiency" default="0.90" description="放气效率（释能时膨胀机效率）"/>
+  </parameters>
+<variables>
+    <variable name="P" type="pressure" role="state" initial="P0" description="储罐压力 [Pa]"/>
+    <variable name="n_total" type="amount" role="algebraic" initial="P0*V/(R_gas*T)" description="总摩尔数 [mol]"/>
+    <variable name="mass" type="Tmass" role="algebraic" initial="n_total*MW" description="气体质量 [kg]"/>
+    <variable name="SOC" type="soc" role="algebraic" initial="(P0-P_min)/(P_max-P_min)" description="SOC [0..1]"/>
+    <variable name="E_stored" type="energy" role="algebraic" initial="" description="储气能量 [J]（等熵释放最大功）"/>
+    <variable name="E_nom" type="energy" role="algebraic" initial="P_max*V/(gamma-1)" description="标称容量 [J]"/>
+    <variable name="Q_in_mol" type="molar_flow" role="algebraic" initial="0" description="充气摩尔流量 [mol/s]（正=充气）"/>
+    <variable name="Q_out_mol" type="molar_flow" role="algebraic" initial="0" description="放气摩尔流量 [mol/s]（正=放气）"/>
+    <variable name="Q_in_kg" type="mass_flow" role="algebraic" initial="0" description="充气质量流量 [kg/s]"/>
+    <variable name="Q_out_kg" type="mass_flow" role="algebraic" initial="0" description="放气质量流量 [kg/s]"/>
+    <variable name="W_ch" type="power" role="algebraic" initial="0" description="充气耗功 [W]（正=耗电）"/>
+    <variable name="W_disch" type="power" role="algebraic" initial="0" description="放气释功 [W]（正=发电）"/>
+  </variables>
+<equations>
+    <!-- 等温摩尔平衡（lumped） -->
+    <equation>Der(P) = R_gas * T * (Q_in_mol - Q_out_mol) / V</equation>
+
+    <!-- 状态方程：n_total = P·V/(R·T) -->
+    <equation>n_total = P * V / (R_gas * T)</equation>
+    <equation>mass = n_total * MW</equation>
+
+    <!-- SOC 基于压力 -->
+    <equation>SOC = (P - P_min) / (P_max - P_min)</equation>
+
+    <!-- 储气能量（等温压缩存气——可用做功能力）-->
+    <equation>E_stored = P * V / (gamma - 1) * ln(max(P / P_min, 1.0))</equation>
+    <equation>E_nom = P_max * V / (gamma - 1) * ln(P_max / P_min)</equation>
+
+    <!-- 充气耗功（等熵压缩耗功） -->
+    <equation>W_ch = eta_ch * Q_in_mol * R_gas * T * ln(max(P_max / P, 1.0001))</equation>
+
+    <!-- 放气释功（等熵膨胀释功） -->
+    <equation>W_disch = eta_disch * Q_out_mol * R_gas * T * ln(max(P / P_min, 1.0001))</equation>
+
+    <!-- 质量流量（用于工程实际）-->
+    <equation>Q_in_kg = Q_in_mol * MW</equation>
+    <equation>Q_out_kg = Q_out_mol * MW</equation>
+
+    <!-- 端口净流量（gas.m_flow: 质量流速，SI 标量；正 = 流入储罐）
+         molar -> mass: m_flow = (Q_in_mol - Q_out_mol) * MW -->
+    <equation>gas.m_flow = (Q_in_mol - Q_out_mol) * MW</equation>
+    <equation>gas.T = T</equation>
+    <equation>gas.P = P</equation>
+
+    <equation>0 &lt;= SOC</equation>
+    <equation>SOC &lt;= 1</equation>
+    <equation>P_min &lt;= P</equation>
+    <equation>P &lt;= P_max</equation>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

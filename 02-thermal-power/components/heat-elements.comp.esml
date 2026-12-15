@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="HeatLib" version="0.1">
+  <!-- <units> auto-inserted by scripts/add-units-block.py (2026-09-28): minimal declarations
+       (scale/offset identical to the engine built-in SI table, units.rs => zero numeric
+       change, verified bit-for-bit). Compound specs are resolved by the engine
+       (units.rs resolve) and intentionally NOT redeclared here (A2-4/A2-5). -->
+  <units name="common.comp-units">
+    <unitsBase>
+      <unit name="K" base="K" scale="1" offset="0" description="kelvin"/>
+    </unitsBase>
+  </units>
+
+  <variableTypes name="heat-types">
+    <typesThermal>
+      <type name="temperature" unit="K" default="300"/>
+      <type name="heatflow"    unit="W" default="0"/>
+      <type name="tbound"      unit="K" default="300"/>
+      <type name="resistance"  unit="K/W" default="0.1"/>
+      <!-- M1a 单位修正（2026-11-02）：旧 resistance(K/W) 被误用于电导/热容/辐射参数；
+           新增四个按物理量命名的类型，参数改挂到对应类型（数值不变）。 -->
+      <type name="thermalResistance"    unit="K/W"   default="0.1"/>
+      <type name="thermalConductance"   unit="W/K"   default="1.0"/>
+      <type name="thermalCapacitance"   unit="J/K"   default="1.0"/>
+      <type name="radiationConductance" unit="W/K^4" default="5.67e-8"/>
+    </typesThermal>
+  </variableTypes>
+  <portTypes name="heat-port-types">
+    <portType name="HeatPort" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T" portRole="potential" type="temperature"/>
+        <portVariable name="Q_flow" portRole="flow" type="heatflow"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="heat-components">
+    <!-- 作者约定（ADR-75）：端口变量用**点号**作者语法 `port.T` / `port_a.Q_flow`；
+         引擎把 `port.pvar` 重写为内部 `port__pvar` 并自动物化端口未知量 —— 作者层不写 `__`。
+         role 语义：potential=连接相等、flow=节点守恒（引擎 connect 展开）。
+         状态端口用点号声明覆盖：`<variable name="port.T" role="state"/>`。 -->
+    <modelType name="FixedTemperature" discipline="thermal">
+      <annotation>
+        <icon src="symbol:thermal/fixed-temperature" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="thermalPort" side="right" offset="0.5"/>
+      </annotation>
+      <ports><port name="thermalPort" portType="HeatPort"/></ports>
+      <parameters><parameter name="setTemperature" type="tbound" default="300.0"/></parameters>
+      <equations><equation name="pin">thermalPort.T = setTemperature</equation></equations>
+    </modelType>
+<modelType name="ThermalConductor" discipline="thermal">
+      <ports>
+        <port name="firstSide" portType="HeatPort"/>
+        <port name="secondSide" portType="HeatPort"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/conductor.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="firstSide" side="left"  offset="0.5"/>
+        <port name="secondSide" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="thermalResistance" type="thermalResistance" default="0.1"/></parameters>
+      <equations>
+        <equation name="ohm">firstSide.T - secondSide.T = thermalResistance * firstSide.Q_flow</equation>
+        <equation name="cons">firstSide.Q_flow + secondSide.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+<modelType name="ThermalConductorG" discipline="thermal">
+      <ports>
+        <port name="firstSide" portType="HeatPort"/>
+        <port name="secondSide" portType="HeatPort"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/conductor-g.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="firstSide" side="left"  offset="0.5"/>
+        <port name="secondSide" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="thermalConductance" type="thermalConductance" default="1.0"/></parameters>
+      <equations>
+        <equation name="ohm">firstSide.Q_flow = thermalConductance * (firstSide.T - secondSide.T)</equation>
+        <equation name="cons">firstSide.Q_flow + secondSide.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="ConvectiveHeatTransfer" discipline="thermal">
+      <ports>
+        <port name="solidSide" portType="HeatPort"/>
+        <port name="fluidSide" portType="HeatPort"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/convection.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="solidSide" side="left"  offset="0.5"/>
+        <port name="fluidSide" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="thermalConductance" type="thermalConductance" default="1.0"/></parameters>
+      <equations>
+        <equation name="conv">solidSide.Q_flow = thermalConductance * (solidSide.T - fluidSide.T)</equation>
+        <equation name="cons_fluid">fluidSide.Q_flow + solidSide.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+    <modelType name="ThermalBody" discipline="thermal">
+      <ports><port name="thermalPort" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/body.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="thermalPort" side="top" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="thermalCapacitance" type="thermalCapacitance" default="1.0"/></parameters>
+      <variables>
+        <variable name="thermalPort.T" type="temperature" role="state"/>
+      </variables>
+      <equations>
+        <equation name="dyn">thermalCapacitance * Der(thermalPort.T) = thermalPort.Q_flow</equation>
+      </equations>
+    </modelType>
+    <modelType name="RadiativeHeatTransfer" discipline="thermal">
+      <ports>
+        <port name="firstSide" portType="HeatPort"/>
+        <port name="secondSide" portType="HeatPort"/>
+      </ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/radiation.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="firstSide" side="left"  offset="0.5"/>
+        <port name="secondSide" side="right" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="radiationConductance" type="radiationConductance" default="5.67e-8"/></parameters>
+      <equations>
+        <equation name="rad">firstSide.Q_flow = radiationConductance * (firstSide.T^4 - secondSide.T^4)</equation>
+        <equation name="cons">firstSide.Q_flow + secondSide.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+<modelType name="BoilerA" discipline="thermal">
+      <ports><port name="port" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/boiler-a.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="port" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="Q" type="heatflow" default="0.0"/></parameters>
+      <equations>
+        <equation name="src">port.Q_flow = Q</equation>
+      </equations>
+    </modelType>
+<modelType name="BoilerA2" discipline="thermal">
+      <ports><port name="port" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/boiler-a-2.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="port" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="Q" type="heatflow" default="0.0"/></parameters>
+      <equations>
+        <equation name="src">port.Q_flow = Q</equation>
+      </equations>
+    </modelType>
+    <modelType name="ThermalCapacitor" discipline="thermal">
+      <ports><port name="thermalPort" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/heat-capacitor.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="thermalPort" side="top" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="thermalCapacitance" type="thermalCapacitance" default="1.0"/></parameters>
+      <variables>
+        <variable name="thermalPort.T" type="temperature" role="state"/>
+      </variables>
+      <equations>
+        <equation name="dyn">thermalCapacitance * Der(thermalPort.T) = thermalPort.Q_flow</equation>
+      </equations>
+    </modelType>
+    <modelType name="FixedHeatFlowSource" discipline="thermal">
+      <ports><port name="thermalPort" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/fixed-heat-flow.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="thermalPort" side="bottom" offset="0.5"/>
+      </annotation>
+      <parameters><parameter name="heatFlow" type="heatflow" default="0.0"/></parameters>
+      <equations>
+        <equation name="src">thermalPort.Q_flow = heatFlow</equation>
+      </equations>
+    </modelType>
+    <modelType name="ThermalNode" discipline="thermal">
+      <ports><port name="thermalPort" portType="HeatPort"/></ports>
+      <!-- L-ANNOT: pure UI metadata; solver never reads these fields. -->
+      <annotation>
+        <icon src="../../assets/icons/thermal/node.icon.svg" w="100" h="60"/>
+        <placement x="0" y="0" w="100" h="60" rot="0"/>
+        <port name="thermalPort" side="bottom" offset="0.5"/>
+      </annotation>
+      <equations>
+        <equation name="sum">thermalPort.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- ADR-0014: self-contained Demo. BoilerA(Q=100W) → ThermalConductor(thermalResistance=0.1 K/W)
+       → FixedTemperature(setTemperature=350K).
+       Connection flow conservation makes src.thermalPort.Q_flow = +100 W (out),
+       rod.firstSide.Q_flow = -100 W (in), rod.secondSide.Q_flow = +100 W (out),
+       sink.thermalPort.Q_flow = -100 W (in).
+       ThermalConductor eq: T_a - T_b = thermalResistance * Q_a → T_a = 350 + 0.1*(-100) = 340 K,
+       T_b = 350 K.
+       Expected: src.thermalPort.T=340, sink.thermalPort.T=350, all flows as above.
+       （BoilerA/BoilerA2 不在 M1a 重命名 map 内，保持原名与 Q 参数。） -->
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="src" type="BoilerA"/>
+        <instance name="rod" type="ThermalConductor"/>
+        <instance name="sink" type="FixedTemperature"/>
+      </instances>
+      <connections>
+        <connection from="src.port" to="rod.firstSide"/>
+        <connection from="rod.secondSide" to="sink.thermalPort"/>
+      </connections>
+      <sets>
+        <scope instance="src"><set path="Q" value="100.0"/></scope>
+        <scope instance="rod"><set path="thermalResistance" value="0.1"/></scope>
+        <scope instance="sink"><set path="setTemperature" value="350.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>

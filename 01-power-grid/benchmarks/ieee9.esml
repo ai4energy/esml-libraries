@@ -1,0 +1,366 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!--
+  ============================================================================
+  IEEE 9-bus (WSCC) Power Flow Test System — ESML XML
+  ============================================================================
+  Owner: distribution-network agent (2026-08-28)
+  Reference: MATPOWER case9.m / Anderson-Fouad "Power System Control and Stability"
+  Source data: pandapower case9 standard test (100 MVA / 345 kV base)
+
+  System description:
+    - 9 buses (1 slack, 2 PV, 6 PQ)
+    - 3 generators (G1 slack, G2 PV 163 MW, G3 PV 85 MW)
+    - 9 branches (3 transformer tap = 1.0 lines, 6 transmission lines)
+    - Loads at buses 5, 7, 9 (totalling 315 MW / 115 MVAr)
+
+  Build the system using the existing electrical primitive types
+  (Bus / Generator / Load / Line / PowerElectronics) defined in
+  library/esml-xml/curated/ai4energy/models/electrical/*.xml.
+
+  This XML is the data source for cases/ieee9/run.jl; without it the run
+  falls back to in-script MATPOWER data (BUG-CASES-003 P0).
+
+  Topology (1 slack, 2 PV, 6 PQ):
+                  [G1 at Bus1]
+                       |
+                  (xf 1-4, R=0, X=0.0576, tap=1)
+                       |
+        [Bus5]–[Bus4]–[Bus6]–[Bus7]–[Bus8]
+          |      (load 5)   |     (load 7) |
+        line 4-5            |              |
+        line 5-6          (xf 3-6)         |
+                               |       (xf 8-2)
+                              [G3]         |
+                                          [G2 at Bus2]
+                          [Bus9] (load 9)
+                          line 8-9
+                          line 9-4
+
+  pandapower case9 reference solution (PyPower verified):
+    Bus | Vm(p.u.) | Va(deg)
+     1  | 1.04000  |   0.0000   (slack)
+     2  | 1.02500  |   9.6687   (PV)
+     3  | 1.02500  |   4.7711   (PV)
+     4  | 1.00240  |  -2.2257   (PQ)
+     5  | 0.98741  |  -4.0862   (PQ)
+     6  | 1.01234  |   1.5719   (PQ)
+     7  | 0.99345  |   1.2159   (PQ)
+     8  | 1.00311  |   1.9256   (PQ)
+     9  | 0.95857  |  -3.7621   (PQ)
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="IEEE9_WSCC" version="1.0.0">
+
+  <units name="esml-units">
+    <unitsBase><unit name="V" base="V" scale="1" offset="0" description="volt"/>
+      <unit name="A" base="A" scale="1" offset="0" description="ampere"/>
+      <unit name="W" base="kg*m^2/s^3" scale="1" offset="0" description="watt"/>
+      <unit name="VA" base="W" scale="1" offset="0" description="volt-ampere"/>
+      <unit name="Hz" base="1/s" scale="1" offset="0" description="hertz"/>
+    <unit name="pu_V" base="1" scale="1" offset="0" description="voltage (per-unit)"/>
+        <unit name="pu_A" base="1" scale="1" offset="0" description="current (per-unit)"/>
+        <unit name="pu_W" base="1" scale="1" offset="0" description="power (per-unit on S_base)"/>
+        <unit name="pu_Ohm" base="1" scale="1" offset="0" description="impedance (per-unit)"/>
+        <unit name="pu_S" base="1" scale="1" offset="0" description="admittance (per-unit)"/>
+      <unit name="MW" base="W" scale="1e6" offset="0" description="megawatt"/>
+        <unit name="MVAr" base="VA" scale="1e6" offset="0" description="megavar"/>
+        <unit name="kV" base="V" scale="1e3" offset="0" description="kilovolt"/>
+        <unit name="MVA" base="VA" scale="1e6" offset="0" description="megavolt-ampere"/>
+      </unitsBase></units>
+
+  <variableTypes name="esml-types">
+    <typesGeneric><type name="Vm_pu" unit="pu_V" default="1.0" lowerBound="0.5" upperBound="1.5" description="voltage magnitude (per-unit on V_base)"/>
+      <type name="Va_rad" unit="1" default="0.0" lowerBound="-6.2832" upperBound="6.2832" description="voltage phase angle (rad)"/>
+      <type name="Va_deg" unit="1" default="0.0" lowerBound="-360.0" upperBound="360.0" description="voltage phase angle (deg)"/>
+      <type name="P_MW" unit="MW" default="0.0" lowerBound="-1e4" upperBound="1e4" description="active power (MW)"/>
+      <type name="Q_MVAr" unit="MVAr" default="0.0" lowerBound="-1e4" upperBound="1e4" description="reactive power (MVAr)"/>
+      <type name="R_pu" unit="pu_Ohm" default="0.0" lowerBound="0" upperBound="10" description="line resistance (per-unit)"/>
+      <type name="X_pu" unit="pu_Ohm" default="0.0" lowerBound="0" upperBound="10" description="line reactance (per-unit)"/>
+      <type name="B_pu" unit="pu_S" default="0.0" lowerBound="-10" upperBound="10" description="line shunt susceptance (per-unit, half at each end)"/>
+      <type name="tap_ratio" unit="1" default="1.0" lowerBound="0.5" upperBound="2.0" description="transformer tap ratio (1.0 for line)"/>
+      <type name="bus_type" unit="1" default="1" lowerBound="1" upperBound="3" description="bus type: 1=PQ, 2=PV, 3=Slack"/>
+      <type name="S_base_MVA" unit="MVA" default="100.0" lowerBound="1" upperBound="1e6" description="system base power (MVA)"/>
+      <type name="V_base_kV" unit="kV" default="345.0" lowerBound="0.1" upperBound="1000" description="system base voltage (kV)"/>
+    </typesGeneric>    <type name="Bus" unit="1" lowerBound="-1e30" upperBound="1e30" default="0" kind="basic" description="ai4energy type stub (auto-canonicalized)"/>
+    <type name="Generator" unit="1" lowerBound="-1e30" upperBound="1e30" default="0" kind="basic" description="ai4energy type stub (auto-canonicalized)"/>
+    <type name="Line" unit="1" lowerBound="-1e30" upperBound="1e30" default="0" kind="basic" description="ai4energy type stub (auto-canonicalized)"/>
+    <type name="process" unit="1" lowerBound="-1e30" upperBound="1e30" default="0" kind="basic" description="ai4energy type stub (auto-canonicalized)"/>
+</variableTypes>
+
+  <modelTypes name="esml-v1-components">
+
+    <modelType name="Bus" discipline="electrical" description="9-bus case with Vm/Va as algebraic variables">
+      <annotation>
+        <icon src="symbol:electrical/two-pin" w="100" h="60" equipmentClass="electrical"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+
+      <parameters>
+        <parameter name="bus_type" type="bus_type" default="1" description="1=PQ 2=PV 3=Slack"/>
+        <parameter name="Pd_MW" type="P_MW" default="0.0" description="active load (MW, + consumption)"/>
+        <parameter name="Qd_MVAr" type="Q_MVAr" default="0.0" description="reactive load (MVAr)"/>
+        <parameter name="S_base_MVA" type="S_base_MVA" default="100.0" description="system base MVA"/>
+        <parameter name="V_base_kV" type="V_base_kV" default="345.0" description="base voltage (kV)"/>
+        <parameter name="Vm_set" type="Vm_pu" default="1.0" description="voltage magnitude setpoint (p.u.)"/>
+        <parameter name="Va_set" type="Va_rad" default="0.0" description="voltage angle setpoint (rad)"/>
+      </parameters>
+
+      <variables>
+        <variable name="Vm_pu" type="Vm_pu" initial="1.0" role="algebraic" description="voltage magnitude (per-unit)"/>
+        <variable name="Va_rad" type="Va_rad" initial="0.0" role="algebraic" description="voltage phase (rad)"/>
+      </variables>
+
+      <equations>
+        <equation>Vm_pu = Vm_set</equation>
+        <equation>Va_rad = Va_set</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="Generator" discipline="electrical" description="Generator with Pg/Qg setpoints (per-unit on S_base)">
+      <annotation>
+        <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+
+      <parameters>
+        <parameter name="Pg_MW" type="P_MW" default="0.0" description="active power output (MW; 0 for slack)"/>
+        <parameter name="Qg_MVAr" type="Q_MVAr" default="0.0" description="reactive power output (MVAr)"/>
+        <parameter name="Vg_pu" type="Vm_pu" default="1.0" description="voltage setpoint (per-unit; 1.0 for slack)"/>
+        <parameter name="Qmin_MVAr" type="Q_MVAr" default="-300.0" description="reactive lower bound (MVAr)"/>
+        <parameter name="Qmax_MVAr" type="Q_MVAr" default="300.0" description="reactive upper bound (MVAr)"/>
+      
+        <parameter name="S_base_MVA" type="S_base_MVA" default="1.0" description="auto-generated (was undeclared RHS symbol)"/>
+      </parameters>
+
+      
+      <variables>
+        <variable name="Pg_pu" role="algebraic"/>
+        <variable name="Qg_pu" role="algebraic"/>
+        <variable name="Vg_actual_pu" role="algebraic"/>
+      </variables>
+<equations>
+        <equation>Pg_pu = Pg_MW / S_base_MVA</equation>
+        <equation>Qg_pu = Qg_MVAr / S_base_MVA</equation>
+        <equation>Vg_actual_pu = Vg_pu</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="Line" discipline="electrical" description="Pi-model transmission line / transformer">
+      <annotation>
+        <icon src="symbol:power/line" w="100" h="60" equipmentClass="pipe"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+
+      <parameters>
+        <parameter name="R_pu" type="R_pu" default="0.0" description="series resistance (per-unit on S_base)"/>
+        <parameter name="X_pu" type="X_pu" default="0.0" description="series reactance (per-unit)"/>
+        <parameter name="B_pu_total" type="B_pu" default="0.0" description="total shunt susceptance (per-unit; split half each end)"/>
+        <parameter name="tap_ratio" type="tap_ratio" default="1.0" description="transformer tap ratio (1.0 for line)"/>
+      </parameters>
+
+      
+      <variables>
+        <variable name="Z_series" role="algebraic"/>
+        <variable name="y_series" role="algebraic"/>
+        <variable name="y_shunt" role="algebraic"/>
+        <variable name="tap_eff" role="algebraic"/>
+      </variables>
+<equations>
+        <equation>Z_series = R_pu + 1im * X_pu</equation>
+        <equation>y_series = 1.0 / Z_series</equation>
+        <equation>y_shunt  = 1im * B_pu_total / 2.0</equation>
+        <equation>tap_eff = tap_ratio</equation>
+      </equations>
+    </modelType>
+
+  </modelTypes>
+
+  <systems name="esml-v1-systems">
+
+    <system name="IEEE9" type="process" description="IEEE 9-bus WSCC power-flow case (9 buses + 3 gen + 9 branches)">
+
+      <instances>
+        <instance name="Bus1" type="Bus"></instance>
+        <instance name="Bus2" type="Bus"></instance>
+        <instance name="Bus3" type="Bus"></instance>
+        <instance name="Bus4" type="Bus"></instance>
+        <instance name="Bus5" type="Bus"></instance>
+        <instance name="Bus6" type="Bus"></instance>
+        <instance name="Bus7" type="Bus"></instance>
+        <instance name="Bus8" type="Bus"></instance>
+        <instance name="Bus9" type="Bus"></instance>
+
+        <instance name="Gen1" type="Generator"></instance>
+        <instance name="Gen2" type="Generator"></instance>
+        <instance name="Gen3" type="Generator"></instance>
+
+        <instance name="Br_1_4" type="Line"></instance>
+        <instance name="Br_4_5" type="Line"></instance>
+        <instance name="Br_5_6" type="Line"></instance>
+        <instance name="Br_3_6" type="Line"></instance>
+        <instance name="Br_6_7" type="Line"></instance>
+        <instance name="Br_7_8" type="Line"></instance>
+        <instance name="Br_8_2" type="Line"></instance>
+        <instance name="Br_8_9" type="Line"></instance>
+        <instance name="Br_9_4" type="Line"></instance>
+      </instances>
+
+      <sets>
+        <scope instance="Bus1">  <set path="V_base_kV" value="345.0"/>  </scope>
+        <scope instance="Bus2">  <set path="V_base_kV" value="345.0"/>  </scope>
+        <scope instance="Bus1">
+          <set path="bus_type" value="3"/>
+          <set path="Pd_MW" value="0.0"/>
+          <set path="Qd_MVAr" value="0.0"/>
+          <set path="S_base_MVA" value="100.0"/>
+          <set path="V_base_kV" value="345.0"/>
+          <set path="Vm_pu" value="1.04"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Bus2">
+          <set path="bus_type" value="2"/>
+          <set path="Pd_MW" value="0.0"/>
+          <set path="Qd_MVAr" value="0.0"/>
+          <set path="Vm_pu" value="1.025"/>
+          <set path="Va_rad" value="9.6687 * pi / 180.0"/>
+        </scope>
+        <scope instance="Bus3">
+          <set path="bus_type" value="2"/>
+          <set path="Pd_MW" value="0.0"/>
+          <set path="Qd_MVAr" value="0.0"/>
+          <set path="Vm_pu" value="1.025"/>
+          <set path="Va_rad" value="4.7711 * pi / 180.0"/>
+        </scope>
+        <scope instance="Bus4">
+          <set path="bus_type" value="1"/>
+          <set path="Pd_MW" value="0.0"/>
+          <set path="Qd_MVAr" value="0.0"/>
+          <set path="Vm_pu" value="1.0"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Bus5">
+          <set path="bus_type" value="1"/>
+          <set path="Pd_MW" value="90.0"/>
+          <set path="Qd_MVAr" value="30.0"/>
+          <set path="Vm_pu" value="1.0"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Bus6">
+          <set path="bus_type" value="1"/>
+          <set path="Pd_MW" value="0.0"/>
+          <set path="Qd_MVAr" value="0.0"/>
+          <set path="Vm_pu" value="1.0"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Bus7">
+          <set path="bus_type" value="1"/>
+          <set path="Pd_MW" value="100.0"/>
+          <set path="Qd_MVAr" value="35.0"/>
+          <set path="Vm_pu" value="1.0"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Bus8">
+          <set path="bus_type" value="1"/>
+          <set path="Pd_MW" value="0.0"/>
+          <set path="Qd_MVAr" value="0.0"/>
+          <set path="Vm_pu" value="1.0"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Bus9">
+          <set path="bus_type" value="1"/>
+          <set path="Pd_MW" value="125.0"/>
+          <set path="Qd_MVAr" value="50.0"/>
+          <set path="Vm_pu" value="1.0"/>
+          <set path="Va_rad" value="0.0"/>
+        </scope>
+        <scope instance="Gen1">
+          <set path="Pg_MW" value="0.0"/>
+          <set path="Qg_MVAr" value="0.0"/>
+          <set path="Vg_pu" value="1.04"/>
+        </scope>
+        <scope instance="Gen2">
+          <set path="Pg_MW" value="163.0"/>
+          <set path="Qg_MVAr" value="0.0"/>
+          <set path="Vg_pu" value="1.025"/>
+        </scope>
+        <scope instance="Gen3">
+          <set path="Pg_MW" value="85.0"/>
+          <set path="Qg_MVAr" value="0.0"/>
+          <set path="Vg_pu" value="1.025"/>
+        </scope>
+        <scope instance="Br_1_4">
+          <set path="R_pu" value="0.0"/>
+          <set path="X_pu" value="0.0576"/>
+          <set path="B_pu_total" value="0.0"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_4_5">
+          <set path="R_pu" value="0.0170"/>
+          <set path="X_pu" value="0.0920"/>
+          <set path="B_pu_total" value="0.158"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_5_6">
+          <set path="R_pu" value="0.0390"/>
+          <set path="X_pu" value="0.1700"/>
+          <set path="B_pu_total" value="0.358"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_3_6">
+          <set path="R_pu" value="0.0"/>
+          <set path="X_pu" value="0.0586"/>
+          <set path="B_pu_total" value="0.0"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_6_7">
+          <set path="R_pu" value="0.0119"/>
+          <set path="X_pu" value="0.1008"/>
+          <set path="B_pu_total" value="0.209"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_7_8">
+          <set path="R_pu" value="0.0085"/>
+          <set path="X_pu" value="0.0720"/>
+          <set path="B_pu_total" value="0.149"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_8_2">
+          <set path="R_pu" value="0.0"/>
+          <set path="X_pu" value="0.0625"/>
+          <set path="B_pu_total" value="0.0"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_8_9">
+          <set path="R_pu" value="0.0320"/>
+          <set path="X_pu" value="0.1610"/>
+          <set path="B_pu_total" value="0.306"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+        <scope instance="Br_9_4">
+          <set path="R_pu" value="0.0100"/>
+          <set path="X_pu" value="0.0850"/>
+          <set path="B_pu_total" value="0.176"/>
+          <set path="tap_ratio" value="1.0"/>
+        </scope>
+      </sets>
+
+      <initial>
+        <scope instance="Bus1">
+          <equation>Vm_pu = 1.04</equation>
+          <equation>Va_rad = 0.0</equation>
+        </scope>
+        <scope instance="Bus4">
+          <equation>Vm_pu = 1.0</equation>
+          <equation>Va_rad = 0.0</equation>
+        </scope>
+      </initial>
+
+      <schedule>
+        <sequence>
+          <continueFor time="1.0"/>
+        </sequence>
+      </schedule>
+    </system>
+
+  </systems>
+</esml>

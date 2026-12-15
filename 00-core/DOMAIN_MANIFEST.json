@@ -1,0 +1,53 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "00-core",
+  "display_name": "Core & Primitives (核心基础与通用原语库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 31,
+    "subpackages": [
+      "ports",
+      "primitives",
+      "types",
+      "units"
+    ]
+  },
+  "assets": [
+    "00-core/ports/connectors.comp.esml",
+    "00-core/ports/port-types.esml",
+    "00-core/primitives/ambient-ramp-cooling.comp.esml",
+    "00-core/primitives/backlash-stiff-spring.comp.esml",
+    "00-core/primitives/block-connectors.comp.esml",
+    "00-core/primitives/block-diagrams.comp.esml",
+    "00-core/primitives/bouncing-ball.comp.esml",
+    "00-core/primitives/clocked-behavior.comp.esml",
+    "00-core/primitives/common.comp.esml",
+    "00-core/primitives/electrical.comp.esml",
+    "00-core/primitives/equation-types.comp.esml",
+    "00-core/primitives/flash.comp.esml",
+    "00-core/primitives/fluid-connectors.comp.esml",
+    "00-core/primitives/heat-transfer.comp.esml",
+    "00-core/primitives/hierarchical-blocks.comp.esml",
+    "00-core/primitives/lotka-volterra.comp.esml",
+    "00-core/primitives/properties.comp.esml",
+    "00-core/primitives/rotational.comp.esml",
+    "00-core/primitives/simple-domains.comp.esml",
+    "00-core/primitives/stream-adapters.comp.esml",
+    "00-core/primitives/subsystems.comp.esml",
+    "00-core/primitives/thermal-architectures.comp.esml",
+    "00-core/primitives/thermal-radiation-convection.comp.esml",
+    "00-core/primitives/thermal-rc-dynamic-tasks.esml",
+    "00-core/primitives/translational.comp.esml",
+    "00-core/primitives/vector-arithmetic.comp.esml",
+    "00-core/types/abstract-types.esml",
+    "00-core/types/variable-types.esml",
+    "00-core/units/si-units.esml",
+    "00-core/units/units.comp.esml",
+    "00-core/units/units.esml"
+  ]
+}

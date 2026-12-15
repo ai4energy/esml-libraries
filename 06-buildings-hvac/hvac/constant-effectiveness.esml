@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="ConstantEffectiveness">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        
+        <type name="PressureDifference" unit="Pa" default="0.0"/><type name="Medium1_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Medium1_Temperature" unit="K" default="0.0"/>
+        <type name="Medium1_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Medium2_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Medium2_Temperature" unit="K" default="0.0"/>
+        <type name="Medium2_ThermodynamicState" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_Efficiency" unit="1" default="0.0"/>
+        <type name="Standard_Units_SI_HeatFlowRate" unit="W" default="0.0"/>
+        <type name="Standard_Units_SI_MassFlowRate" unit="kg/s" default="0.0"/>
+        <type name="Standard_Units_SI_PressureDifference" unit="Pa" default="0.0"/>
+        <type name="Standard_Units_SI_SpecificHeatCapacity" unit="J/(kg*K)" default="0.0"/>
+        <type name="Standard_Units_SI_ThermalConductance" unit="W/K" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Real" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Real"><variables><portVariable name="value" portRole="flow" type="Real"/></variables></portType>
+  <portType name="BuildingHVAC_Fluid_Interfaces_StaticTwoPortHeatMassExchanger"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+  <portType name="Standard_Fluid_Interfaces_FluidPort_a"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Fluid_Interfaces_FluidPort_b"><variables><portVariable name="flow" portRole="flow" type="Real"/></variables></portType>
+    <portType name="Standard_Units_SI_PressureDifference"><variables><portVariable name="p" portRole="flow" type="PressureDifference"/></variables></portType>
+    <portType name="Standard_Units_SI_ThermalConductance"><variables><portVariable name="G" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="ConstantEffectiveness" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:thermal/chiller-hvac" w="100" h="60" equipmentClass="exchanger"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="port_a1" side="left" offset="0.08"/>
+      <port name="port_a2" side="left" offset="0.19"/>
+      <port name="dp1" side="left" offset="0.31"/>
+      <port name="bal1" side="left" offset="0.44"/>
+      <port name="C1_flow" side="left" offset="0.56"/>
+      <port name="CMin_flow" side="left" offset="0.69"/>
+      <port name="fra_b1" side="left" offset="0.81"/>
+      <port name="fra_b2" side="left" offset="0.92"/>
+      <port name="port_b1" side="right" offset="0.08"/>
+      <port name="port_b2" side="right" offset="0.21"/>
+      <port name="dp2" side="right" offset="0.36"/>
+      <port name="bal2" side="right" offset="0.50"/>
+      <port name="C2_flow" side="right" offset="0.64"/>
+      <port name="fra_a1" side="right" offset="0.79"/>
+      <port name="fra_a2" side="right" offset="0.92"/>
+    </annotation>
+  <ports>
+    <port name="port_a1" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b1" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="port_a2" portType="Standard_Fluid_Interfaces_FluidPort_a" size="1" description="Standard.Fluid.Interfaces.FluidPort_a"/>
+    <port name="port_b2" portType="Standard_Fluid_Interfaces_FluidPort_b" size="1" description="Standard.Fluid.Interfaces.FluidPort_b"/>
+    <port name="dp1" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="dp2" portType="Standard_Units_SI_PressureDifference" size="1" description="Standard.Units.SI.PressureDifference"/>
+    <port name="bal1" portType="BuildingHVAC_Fluid_Interfaces_StaticTwoPortHeatMassExchanger" size="1" description="BuildingHVAC.Fluid.Interfaces.StaticTwoPortHeatMassExchanger"/>
+    <port name="bal2" portType="BuildingHVAC_Fluid_Interfaces_StaticTwoPortHeatMassExchanger" size="1" description="BuildingHVAC.Fluid.Interfaces.StaticTwoPortHeatMassExchanger"/>
+    <port name="C1_flow" portType="Standard_Units_SI_ThermalConductance" size="1" description="Standard.Units.SI.ThermalConductance"/>
+    <port name="C2_flow" portType="Standard_Units_SI_ThermalConductance" size="1" description="Standard.Units.SI.ThermalConductance"/>
+    <port name="CMin_flow" portType="Standard_Units_SI_ThermalConductance" size="1" description="Standard.Units.SI.ThermalConductance"/>
+    <port name="fra_a1" portType="Real" size="1" description="Real"/>
+    <port name="fra_b1" portType="Real" size="1" description="Real"/>
+    <port name="fra_a2" portType="Real" size="1" description="Real"/>
+    <port name="fra_b2" portType="Real" size="1" description="Real"/>
+  </ports>
+  <parameters>
+    <parameter name="allowFlowReversal1" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal for medium 1"/>
+    <parameter name="allowFlowReversal2" type="Boolean" default="true" description="= false to simplify equations, assuming, but not enforcing, no flow reversal for medium 2"/>
+    <parameter name="m1_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m2_flow_nominal" type="Standard_Units_SI_MassFlowRate" default="" description="Nominal mass flow rate"/>
+    <parameter name="m1_flow_small" type="Medium1_MassFlowRate" default="1E-4*abs(m1_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="m2_flow_small" type="Medium2_MassFlowRate" default="1E-4*abs(m2_flow_nominal)" description="Small mass flow rate for regularization of zero flow"/>
+    <parameter name="show_T" type="Boolean" default="false" description="= true, if actual temperature at port is computed"/>
+    <parameter name="computeFlowResistance1" type="Boolean" default="true" description="=true, compute flow resistance. Set to false to assume no friction"/>
+    <parameter name="from_dp1" type="Boolean" default="false" description="= true, use m_flow = f(dp) else dp = f(m_flow)"/>
+    <parameter name="n1" type="Dimensionless" default="2" description="Flow exponent for side 1, n=1 for laminar, n=2 for turbulent"/>
+    <parameter name="dp1_nominal" type="Standard_Units_SI_PressureDifference" default="" description="Pressure difference"/>
+    <parameter name="linearizeFlowResistance1" type="Boolean" default="false" description="= true, use linear relation between m_flow and dp for any flow rate"/>
+    <parameter name="deltaM1" type="Dimensionless" default="0.1" description="Fraction of nominal flow rate where flow transitions to laminar"/>
+    <parameter name="computeFlowResistance2" type="Boolean" default="true" description="=true, compute flow resistance. Set to false to assume no friction"/>
+    <parameter name="from_dp2" type="Boolean" default="false" description="= true, use m_flow = f(dp) else dp = f(m_flow)"/>
+    <parameter name="n2" type="Dimensionless" default="2" description="Flow exponent for side 2, n=1 for laminar, n=2 for turbulent"/>
+    <parameter name="dp2_nominal" type="Standard_Units_SI_PressureDifference" default="" description="Pressure difference"/>
+    <parameter name="linearizeFlowResistance2" type="Boolean" default="false" description="= true, use linear relation between m_flow and dp for any flow rate"/>
+    <parameter name="deltaM2" type="Dimensionless" default="0.1" description="Fraction of nominal flow rate where flow transitions to laminar"/>
+    <parameter name="delta" type="Dimensionless" default="1E-3" description="Parameter used for smoothing"/>
+    <parameter name="cp1_default" type="Standard_Units_SI_SpecificHeatCapacity" default="Medium1.specificHeatCapacityCp(Medium1.setState_pTX(
+      Medium1.p_default,
+      Medium1.T_default,
+      Medium1.X_default))" description="Specific heat capacity of medium 1 at default medium state"/>
+    <parameter name="cp2_default" type="Standard_Units_SI_SpecificHeatCapacity" default="Medium2.specificHeatCapacityCp(Medium2.setState_pTX(
+      Medium2.p_default,
+      Medium2.T_default,
+      Medium2.X_default))" description="Specific heat capacity of medium 2 at default medium state"/>
+    <parameter name="CMin_flow_small" type="Standard_Units_SI_ThermalConductance" default="min(m1_flow_small*cp1_default, m2_flow_small*cp2_default)" description="Small value for smoothing of minimum heat capacity flow rate"/>
+    <parameter name="eps" type="Standard_Units_SI_Efficiency" default="0.8" description="Heat exchanger effectiveness"/>
+  </parameters>
+  <variables>
+    <variable name="m1_flow" type="Medium1_MassFlowRate" default="port_a1.m_flow" description="Mass flow rate from port_a1 to port_b1 (m1_flow &gt; 0 is design flow direction)"/>
+    <variable name="m2_flow" type="Medium2_MassFlowRate" default="port_a2.m_flow" description="Mass flow rate from port_a2 to port_b2 (m2_flow &gt; 0 is design flow direction)"/>
+    <variable name="sta_a1" type="Medium1_ThermodynamicState" default="" description="Medium properties in port_a1"/>
+    <variable name="sta_b1" type="Medium1_ThermodynamicState" default="" description="Medium properties in port_b1"/>
+    <variable name="sta_a2" type="Medium2_ThermodynamicState" default="" description="Medium properties in port_a2"/>
+    <variable name="sta_b2" type="Medium2_ThermodynamicState" default="" description="Medium properties in port_b2"/>
+    <variable name="state_a1_inflow" type="Medium1_ThermodynamicState" default="Medium1.setState_phX(port_a1.p, inStream(port_a1.h_outflow), inStream(port_a1.Xi_outflow))" description="state for medium inflowing through port_a1"/>
+    <variable name="state_b1_inflow" type="Medium1_ThermodynamicState" default="Medium1.setState_phX(port_b1.p, inStream(port_b1.h_outflow), inStream(port_b1.Xi_outflow))" description="state for medium inflowing through port_b1"/>
+    <variable name="state_a2_inflow" type="Medium2_ThermodynamicState" default="Medium2.setState_phX(port_a2.p, inStream(port_a2.h_outflow), inStream(port_a2.Xi_outflow))" description="state for medium inflowing through port_a2"/>
+    <variable name="state_b2_inflow" type="Medium2_ThermodynamicState" default="Medium2.setState_phX(port_b2.p, inStream(port_b2.h_outflow), inStream(port_b2.Xi_outflow))" description="state for medium inflowing through port_b2"/>
+    <variable name="T_in1" type="Medium1_Temperature" default="" description="Inlet temperature medium 1"/>
+    <variable name="T_in2" type="Medium2_Temperature" default="" description="Inlet temperature medium 2"/>
+    <variable name="QMax_flow" type="Standard_Units_SI_HeatFlowRate" default="CMin_flow*(T_in2 - T_in1)" description="Maximum heat flow rate into medium 1"/>
+    <variable name="_X1" type="Real" default="" description="Fraction of incoming state taken from port a1 (used to avoid excessive calls to regStep)"/>
+    <variable name="_X0" type="Real" default="" description="Fraction of incoming state taken from port b1 (used to avoid excessive calls to regStep)"/>
+  </variables>
+  <equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<!--
+  ESML base common — 公共变量类型 + 公共端口类型（role 形态，引擎自带公共单源）。
+  单源依据：esml-standard 各书 `_libroot/variableTypes.esml` + `portTypes.esml`（≥10 处）与
+  esml-libraries（esml-standard + domains/** ≥3000 处）反复重定义 Temperature/Pressure/
+  MassFlow/Power/... 与 FluidPort/ThermalPort/ElectricPort/SignalPort/MechanicalPort。
+  书/库改 `<use library="cn.ai4energy.esml.base:common:0.1"/>`（见同目录 README.md）。
+  约定（canonical · schema/esml-canonical-basic.xsd · 写法照 examples/syntax/**）：
+    - 标识符一律 camelCase；
+    - 端口变量用 `role=`（potential / flow）—— 引擎 connect 展开：potential 相等、flow 节点守恒；
+    - 类型上下界（lowerBound/upperBound）是**每书策略**，不进公共定义；
+    - 类型 `default=` 是**可继承默认**（ADR-0004）—— 回填时书须保证声明侧 default 不变，避免静默改数值；
+    - port 与 type 同文件：`portVariable` 引 type，`check` 要求 type 在同文件（F10），
+      与 `thermal/common.comp.esml` 同款约定（不拆两文件，避免跨文件 F10）。
+  验证：`esml-new check <本文件>` → errors=0（实测 2026-09-21）。
+-->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="BaseCommon" version="0.1">
+  <!-- <units> auto-inserted by scripts/add-units-block.py (2026-09-28): minimal declarations
+       (scale/offset identical to the engine built-in SI table, units.rs => zero numeric
+       change, verified bit-for-bit). Compound specs are resolved by the engine
+       (units.rs resolve) and intentionally NOT redeclared here (A2-4/A2-5). -->
+  <units name="common.comp-units">
+    <unitsBase>
+      <unit name="m" base="m" scale="1" offset="0" description="metre"/>
+      <unit name="kg" base="kg" scale="1" offset="0" description="kilogram"/>
+      <unit name="s" base="s" scale="1" offset="0" description="second"/>
+      <unit name="K" base="K" scale="1" offset="0" description="kelvin"/>
+      <unit name="A" base="A" scale="1" offset="0" description="ampere"/>
+    </unitsBase>
+  </units>
+
+  <variableTypes name="base-types">
+    <!-- 基本标量 -->
+    <type name="real"          unit="1"    default="0.0" description="实数（基本标量）"/>
+    <type name="dimensionless" unit="1"    default="0.0" description="无量纲量"/>
+    <!-- 热 -->
+    <type name="Temperature"   unit="K"    default="0.0" description="温度"/>
+    <type name="HeatFlux"      unit="W"    default="0.0" description="热流 / 热负荷"/>
+    <!-- 流 / 工艺 -->
+    <type name="Pressure"      unit="Pa"   default="0.0" description="压力"/>
+    <type name="MassFlow"      unit="kg/s" default="0.0" description="质量流量"/>
+    <type name="Velocity"      unit="m/s"  default="0.0" description="速度"/>
+    <type name="Density"       unit="kg/m3" default="0.0" description="密度"/>
+    <!-- 能 / 功率 -->
+    <type name="Power"         unit="W"    default="0.0" description="功率"/>
+    <type name="Energy"        unit="J"    default="0.0" description="能量"/>
+    <type name="Efficiency"    unit="1"    default="0.0" description="效率（无量纲 0..1）"/>
+    <!-- 电 -->
+    <type name="Voltage"       unit="V"    default="0.0" description="电压"/>
+    <type name="Current"       unit="A"    default="0.0" description="电流"/>
+    <type name="Frequency"     unit="Hz"   default="0.0" description="频率"/>
+    <!-- 几何 -->
+    <type name="Area"          unit="m2"   default="0.0" description="面积"/>
+    <type name="Volume"        unit="m3"   default="0.0" description="体积"/>
+    <!-- 机械旋转 -->
+    <type name="AngularVelocity" unit="rad/s" default="0.0" description="角速度"/>
+    <type name="Torque"        unit="N.m"  default="0.0" description="转矩"/>
+  </variableTypes>
+  <portTypes name="base-port-types">
+    <portType name="FluidPort" description="流体接口（公共核：压力 / 温度 / 质量流量）">
+      <variables>
+        <!-- a2-tight ③ (2026-10-03) · 势流对错配：T 原写 role="potential"，
+             于是每个 connect 额外生成一条 **T 两端相等**（flat/connect.rs:1090
+             的 `_` 臂对 potential 与普通变量一视同仁）⇒ 混流节点被强制等温，
+             能量衡算随之失真。本仓自己的流体端口规范形态是「1 流 + 1 势 +
+             1 流股」：docs/design/legacy-source-restore-design.md:139-142
+             （`m_flow` flow / `p` potential / `h` **stream**），语言规格同口径
+             （esml-language-spec.md:141-143 `stream` = 流股、不守恒），
+             tests/fixtures/instream_mixing.esml:11-13 也是这个三角色形状。
+             ⇒ T 改标 stream：connect 走 ADR-87 P4 的**流量加权上游**方程
+             （flat/connect.rs:1037-1088），不再等温。P/mFlow 两行不动。 -->
+        <portVariable name="P"     type="Pressure"    portRole="potential"/>
+        <portVariable name="T"     type="Temperature" portRole="stream"/>
+        <portVariable name="mFlow" type="MassFlow"    portRole="flow"/>
+      </variables>
+    </portType>
+    <portType name="ThermalPort" description="热接口（热流 / 温度）">
+      <variables>
+        <portVariable name="Q" type="HeatFlux"    portRole="flow"/>
+        <portVariable name="T" type="Temperature" portRole="potential"/>
+      </variables>
+    </portType>
+    <portType name="ElectricPort" description="电接口（电压 / 电流 / 功率）">
+      <variables>
+        <portVariable name="V" type="Voltage" portRole="potential"/>
+        <portVariable name="I" type="Current" portRole="flow"/>
+        <portVariable name="P" type="Power"/>
+      </variables>
+    </portType>
+    <portType name="SignalPort" description="信号接口（通用实数信号）">
+      <variables>
+        <portVariable name="value" type="real"/>
+      </variables>
+    </portType>
+    <portType name="MechanicalPort" description="机械轴接口（角速度 / 转矩）">
+      <variables>
+        <portVariable name="omega" type="AngularVelocity" portRole="potential"/>
+        <portVariable name="T"     type="Torque"          portRole="flow"/>
+      </variables>
+    </portType>
+  </portTypes>
+</esml>

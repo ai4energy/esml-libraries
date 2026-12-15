@@ -1,0 +1,42 @@
+{
+  "schema": "esml.domain-manifest/v2",
+  "generated_at": "2026-12-15T00:17:28Z",
+  "library": "ESL",
+  "version": "2.0.0",
+  "tier": "open_standard",
+  "license": "MIT",
+  "domain": "01-power-grid",
+  "display_name": "Power Grid Standard Components (电力系统基础标准库)",
+  "canonical_port_root": "00-core/ports/port-types.esml",
+  "summary": {
+    "total_esml": 22,
+    "subpackages": [
+      "benchmarks",
+      "components"
+    ]
+  },
+  "assets": [
+    "01-power-grid/benchmarks/case14.comp.esml",
+    "01-power-grid/benchmarks/dc-circuit.esml",
+    "01-power-grid/benchmarks/grid-forming-microgrid.comp.esml",
+    "01-power-grid/benchmarks/ieee14.esml",
+    "01-power-grid/benchmarks/ieee9.esml",
+    "01-power-grid/benchmarks/vsg-step-response.esml",
+    "01-power-grid/components/ac-transmission-line-pi-flow.esml",
+    "01-power-grid/components/bus-variants.esml",
+    "01-power-grid/components/bus.esml",
+    "01-power-grid/components/electrical-primitive.esml",
+    "01-power-grid/components/electrical.comp.esml",
+    "01-power-grid/components/generator.esml",
+    "01-power-grid/components/line-rl.esml",
+    "01-power-grid/components/line.esml",
+    "01-power-grid/components/load.esml",
+    "01-power-grid/components/pin.esml",
+    "01-power-grid/components/pin3.esml",
+    "01-power-grid/components/powerflow-dcpf.comp.esml",
+    "01-power-grid/components/powerflow.comp.esml",
+    "01-power-grid/components/synchronous-machine.comp.esml",
+    "01-power-grid/components/three-bus-ac-powerflow.esml",
+    "01-power-grid/components/transformer.esml"
+  ]
+}

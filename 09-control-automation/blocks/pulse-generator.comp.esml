@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- Author: Mingtao Li <mingtao@xjtu.edu.cn> -->
+<!-- Copyright (c) 2026 Ai4Energy -->
+<!-- MIT License — See LICENSE -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="PulseGenerator" version="0.1" coordinate="cn.ai4energy.esml.control:pulse-generator:0.1">
+  <modelTypes>
+    <modelType name="PulseGenerator">
+      <annotation>
+        <icon src="symbol:power/emt-sync-machine" w="100" h="60" equipmentClass="machine"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <description>周期脉冲源：每 sample(0.1, 0.1) 翻转 pulse（0↔1）。</description>
+      <variables>
+        <variable name="tick" type="real" role="state" initial="0.0"/>
+      </variables>
+      <discrete>
+        <variable name="pulse" default="0" values="0,1"/>
+      </discrete>
+      <equations>
+        <equation>Der(tick) = 1.0</equation>
+      </equations>
+      <events>
+        <when condition="sample(0.1, 0.1)">
+          <assign path="pulse" value="1 - pulse"/>
+        </when>
+      </events>
+    </modelType>
+  </modelTypes>
+</esml>

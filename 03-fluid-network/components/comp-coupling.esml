@@ -1,0 +1,124 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Model_Types">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+
+  <variableTypes>
+    <typesGeneric><type name="coupling_q" unit="1" default="0.0" description="耦合端口流量"/>
+      <type name="coupling_p" unit="Pa" default="0.0" description="耦合端口压力"/>
+      <type name="coupling_eta" unit="1" default="0.95" description="耦合效率 η (单端口)"/>
+      <type name="coupling_C" unit="1" default="0.0" description="Geidl 耦合矩阵元素 C[i, j]"/>
+      <type name="carrier_id" unit="1" default="0" description="能流载体编号 (1=elec, 2=gas, 3=heat, 4=liquid)"/>
+          <type name="-" unit="1" default="0.0"/>
+          <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric></variableTypes>
+<modelTypes xmlns="https://www.ai4energy.cn/esml/v1"><modelType xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="CouplingComponents" discipline="coupled-flow" coordinate="ai4energy:models-coupled-flow:Coupling:1.0.0" version="1.0.0">
+      <annotation>
+        <icon src="symbol:water/junction" w="60" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="50" h="50" rot="0"/>
+      </annotation>
+
+  <units>
+    <unitsBase><unit name="kg" base="M" scale="1" description="kilogram"/>
+      <unit name="m" base="L" scale="1" description="metre"/>
+      <unit name="s" base="T" scale="1" description="second"/>
+      <unit name="Pa" base="kg/(m·s²)" scale="1" description="pascal"/>
+      <unit name="-" base="-" scale="1" description="dimensionless"/>
+    <unit name="kPa" base="Pa" scale="1e3" description="kilopascal"/>
+      <unit name="kg/s" base="kg/s" scale="1" description="mass-flow"/>
+    </unitsBase></units>
+
+  <portTypes>
+    <reference name="EnergyCouplingPort" path="portTypes.xml"/>
+    <reference name="EnergyHubCouplingPort" path="portTypes.xml"/>
+  </portTypes>
+
+  <modelTypes>
+
+    <!-- CouplingPort — abstract Definition 5.1 cross-domain port -->
+    <modelType name="CouplingPort" discipline="coupled-flow" coord="ai4energy:models-coupled-flow:CouplingPort:1.0.0" description="跨域耦合端口 — Definition 5.1 (mass + pressure continuity)">
+      <annotation>
+        <icon src="symbol:water/junction" w="60" h="60" equipmentClass="junction"/>
+        <placement x="0" y="0" w="50" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="from_subnet" type="Dimensionless" default="0" description="供方子网 id"/>
+        <parameter name="to_subnet" type="Dimensionless" default="0" description="需方子网 id"/>
+        <parameter name="via" type="Dimensionless" default="0" description="耦合边类型 1=pipe 2=pump"/>
+        <parameter name="carrier_in" type="carrier_id" default="4" description="供方载体 (1=elec, 2=gas, 3=heat, 4=liquid)"/>
+        <parameter name="carrier_out" type="carrier_id" default="4" description="需方载体"/>
+      </parameters>
+      <variables>
+        <variable name="q_coup" type="coupling_q" initial="0.0" description="耦合流量"/>
+        <variable name="p_coup" type="coupling_p" initial="5.0" description="耦合端口压力"/>
+      </variables>
+      <equations>
+        <equation>q_coup = q_De_c - q_Pc_k</equation>
+        <equation>p_coup = p_Re_c - p_Jc_c</equation>
+      </equations>
+    </modelType>
+
+    <!-- HeatPump — elec → heat (Geidl COP ≈ 3.5) -->
+    <modelType name="HeatPump" discipline="coupled-flow" coord="ai4energy:models-coupled-flow:HeatPump:1.0.0" description="电→热 热泵（Geidl COP=3.5）">
+      <annotation>
+        <icon src="symbol:water/pump" w="100" h="60" equipmentClass="pump"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="from_subnet" type="Dimensionless" default="1" description="供方子网 (elec)"/>
+        <parameter name="to_subnet" type="Dimensionless" default="3" description="需方子网 (heat)"/>
+        <parameter name="C_heat_elec" type="coupling_C" default="3.5" description="η_heat ← elec (Geidl COP)"/>
+      </parameters>
+      <variables>
+        <variable name="q_hp" type="coupling_q" initial="0.0" description="热泵热输出"/>
+        <variable name="p_hp" type="coupling_p" initial="5.0" description="热泵端口压力"/>
+      </variables>
+      <equations>
+        <equation>q_hp = C_heat_elec * q_elec_in</equation>
+        <equation>p_hp = p_heat_out</equation>
+      </equations>
+    </modelType>
+
+    <!-- CHP — gas → elec+heat (combined heat & power) -->
+    <modelType name="CHP" discipline="coupled-flow" coord="ai4energy:models-coupled-flow:CHP:1.0.0" description="气→电+热 CHP（Geidl η_elec=0.40, η_heat=0.45）">
+      <annotation>
+        <icon src="symbol:fluid/pipe-linear" w="100" h="60" equipmentClass="pipe"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="from_subnet" type="Dimensionless" default="2" description="供方子网 (gas)"/>
+        <parameter name="to_subnet" type="Dimensionless" default="1" description="需方子网 (elec)"/>
+        <parameter name="C_elec_gas" type="coupling_C" default="0.40" description="η_elec ← gas"/>
+        <parameter name="C_heat_gas" type="coupling_C" default="0.45" description="η_heat ← gas"/>
+      </parameters>
+      <variables>
+        <variable name="q_elec_chp" type="coupling_q" initial="0.0" description="CHP 电输出"/>
+        <variable name="q_heat_chp" type="coupling_q" initial="0.0" description="CHP 热输出"/>
+      </variables>
+      <equations>
+        <equation>q_elec_chp = C_elec_gas * q_gas_in</equation>
+        <equation>q_heat_chp = C_heat_gas * q_gas_in</equation>
+      </equations>
+    </modelType>
+
+    <!-- PowerToGas — elec → gas (electrolyser, η ≈ 0.65) -->
+    <modelType name="PowerToGas" discipline="coupled-flow" coord="ai4energy:models-coupled-flow:PowerToGas:1.0.0" description="电→气 电解槽（Geidl η=0.65）">
+      <annotation>
+        <icon src="symbol:electrochem/electrolyzer-stack" w="100" h="60" equipmentClass="reactor"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+      </annotation>
+      <parameters>
+        <parameter name="from_subnet" type="Dimensionless" default="1" description="供方子网 (elec)"/>
+        <parameter name="to_subnet" type="Dimensionless" default="2" description="需方子网 (gas)"/>
+        <parameter name="C_gas_elec" type="coupling_C" default="0.65" description="η_gas ← elec"/>
+      </parameters>
+      <variables>
+        <variable name="q_p2g" type="coupling_q" initial="0.0" description="电解槽气输出"/>
+      </variables>
+      <equations>
+        <equation>q_p2g = C_gas_elec * q_elec_in</equation>
+      </equations>
+    </modelType>
+
+  </modelTypes>
+</modelType></modelTypes>
+</esml>

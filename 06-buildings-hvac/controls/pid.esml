@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="PID">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>
+  <variableTypes name="lib9-injected">
+    <typesGeneric>
+      
+        <type name="BuildingHVAC_Controls_OBC_CDL_Interfaces_RealInput" unit="1" default="0.0"/>
+        <type name="BuildingHVAC_Controls_OBC_CDL_Interfaces_RealOutput" unit="1" default="0.0"/>
+        <type name="BuildingHVAC_Controls_OBC_CDL_Reals_Add" unit="1" default="0.0"/>
+        <type name="BuildingHVAC_Controls_OBC_CDL_Reals_Subtract" unit="1" default="0.0"/>
+        <type name="BuildingHVAC_Controls_OBC_CDL_Types_SimpleController" unit="1" default="0.0"/><type name="Boolean" unit="1" default="false"/>
+      <type name="Real" unit="1" default="0.0"/>
+          <type name="UnitTime" unit="s" default="0.0"/>
+  <type name="Dimensionless" unit="1" default="0.0"/>
+</typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="BuildingHVAC_Controls_OBC_CDL_Reals_Derivative"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+    <portType name="BuildingHVAC_Controls_OBC_CDL_Reals_IntegratorWithReset"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+    <portType name="BuildingHVAC_Controls_OBC_CDL_Reals_Limiter"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+  <portType name="BuildingHVAC_Controls_OBC_CDL_Logical_Sources_Constant"><variables><portVariable name="y" portRole="flow" type="Boolean"/></variables></portType>
+    <portType name="Sources_Constant"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+  <portType name="BuildingHVAC_Controls_OBC_CDL_Reals_MultiplyByParameter"><variables><portVariable name="output" portRole="flow" type="Real"/></variables></portType>
+    <portType name="BuildingHVAC_Controls_OBC_CDL_Reals_Sources_Constant"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+    <portType name="BuildingHVAC_Controls_OBC_CDL_Utilities_Assert"><variables><portVariable name="condition" portRole="flow" type="Boolean"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType xmlns="https://www.ai4energy.cn/esml/v1" name="PID" discipline="building.hvac">
+    <annotation>
+      <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="P" side="left" offset="0.08"/>
+      <port name="D" side="left" offset="0.19"/>
+      <port name="kDer" side="left" offset="0.31"/>
+      <port name="Dzero" side="left" offset="0.44"/>
+      <port name="uMea_revAct" side="left" offset="0.56"/>
+      <port name="cheYMinMax" side="left" offset="0.69"/>
+      <port name="Izero" side="left" offset="0.81"/>
+      <port name="con1" side="left" offset="0.92"/>
+      <port name="I" side="right" offset="0.08"/>
+      <port name="lim" side="right" offset="0.21"/>
+      <port name="TDer" side="right" offset="0.36"/>
+      <port name="uS_revAct" side="right" offset="0.50"/>
+      <port name="antWinGai" side="right" offset="0.64"/>
+      <port name="assMesYMinMax" side="right" offset="0.79"/>
+      <port name="con" side="right" offset="0.92"/>
+    </annotation>
+  <ports>
+    <port name="P" portType="BuildingHVAC_Controls_OBC_CDL_Reals_MultiplyByParameter" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.MultiplyByParameter"/>
+    <port name="I" portType="BuildingHVAC_Controls_OBC_CDL_Reals_IntegratorWithReset" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.IntegratorWithReset"/>
+    <port name="D" portType="BuildingHVAC_Controls_OBC_CDL_Reals_Derivative" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.Derivative"/>
+    <port name="lim" portType="BuildingHVAC_Controls_OBC_CDL_Reals_Limiter" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.Limiter"/>
+    <port name="kDer" portType="Sources_Constant" size="1" description="Sources.Constant"/>
+    <port name="TDer" portType="Sources_Constant" size="1" description="Sources.Constant"/>
+    <port name="Dzero" portType="BuildingHVAC_Controls_OBC_CDL_Reals_Sources_Constant" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.Sources.Constant"/>
+    <port name="uS_revAct" portType="BuildingHVAC_Controls_OBC_CDL_Reals_MultiplyByParameter" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.MultiplyByParameter"/>
+    <port name="uMea_revAct" portType="BuildingHVAC_Controls_OBC_CDL_Reals_MultiplyByParameter" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.MultiplyByParameter"/>
+    <port name="antWinGai" portType="BuildingHVAC_Controls_OBC_CDL_Reals_MultiplyByParameter" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.MultiplyByParameter"/>
+    <port name="cheYMinMax" portType="BuildingHVAC_Controls_OBC_CDL_Logical_Sources_Constant" size="1" description="BuildingHVAC.Controls.OBC.CDL.Logical.Sources.Constant"/>
+    <port name="assMesYMinMax" portType="BuildingHVAC_Controls_OBC_CDL_Utilities_Assert" size="1" description="BuildingHVAC.Controls.OBC.CDL.Utilities.Assert"/>
+    <port name="Izero" portType="BuildingHVAC_Controls_OBC_CDL_Reals_Sources_Constant" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.Sources.Constant"/>
+    <port name="con" portType="BuildingHVAC_Controls_OBC_CDL_Reals_Sources_Constant" size="1" description="BuildingHVAC.Controls.OBC.CDL.Reals.Sources.Constant"/>
+    <port name="con1" portType="BuildingHVAC_Controls_OBC_CDL_Logical_Sources_Constant" size="1" description="BuildingHVAC.Controls.OBC.CDL.Logical.Sources.Constant"/>
+  </ports>
+  <parameters>
+    <parameter name="controllerType" type="BuildingHVAC_Controls_OBC_CDL_Types_SimpleController" default="BuildingHVAC.Controls.OBC.CDL.Types.SimpleController.PI" description="Type of controller"/>
+    <parameter name="k" type="Dimensionless" default="1" description="Gain of controller"/>
+    <parameter name="Ti" type="UnitTime" default="0.5" description="Time constant of integrator block"/>
+    <parameter name="Td" type="UnitTime" default="0.1" description="Time constant of derivative block"/>
+    <parameter name="r" type="Dimensionless" default="1" description="Typical range of control error, used for scaling the control error"/>
+    <parameter name="yMax" type="Real" default="1" description="Upper limit of output"/>
+    <parameter name="yMin" type="Real" default="0" description="Lower limit of output"/>
+    <parameter name="Ni" type="Dimensionless" default="0.9" description="Ni*Ti is time constant of anti-windup compensation"/>
+    <parameter name="Nd" type="Dimensionless" default="10" description="The higher Nd, the more ideal the derivative block"/>
+    <parameter name="xi_start" type="Real" default="0" description="Initial value of integrator state"/>
+    <parameter name="yd_start" type="Real" default="0" description="Initial value of derivative output"/>
+    <parameter name="reverseActing" type="Boolean" default="true" description="Set to true for reverse acting, or false for direct acting control action"/>
+  </parameters>
+  <variables>
+    <variable name="u_s" type="BuildingHVAC_Controls_OBC_CDL_Interfaces_RealInput" default="" description="Setpoint input signal"/>
+    <variable name="u_m" type="BuildingHVAC_Controls_OBC_CDL_Interfaces_RealInput" default="" description="Measurement input signal"/>
+    <variable name="y" type="BuildingHVAC_Controls_OBC_CDL_Interfaces_RealOutput" default="" description="Actuator output signal"/>
+    <variable name="controlError" type="BuildingHVAC_Controls_OBC_CDL_Reals_Subtract" default="" description="Control error (set point - measurement)"/>
+    <variable name="errP" type="BuildingHVAC_Controls_OBC_CDL_Reals_Subtract" default="" description="P error"/>
+    <variable name="addPD" type="BuildingHVAC_Controls_OBC_CDL_Reals_Add" default="" description="Outputs P and D gains added"/>
+    <variable name="addPID" type="BuildingHVAC_Controls_OBC_CDL_Reals_Add" default="" description="Outputs P, I and D gains added"/>
+  </variables>
+  <equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

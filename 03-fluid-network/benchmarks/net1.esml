@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<!-- Net1: a real distribution-network benchmark.
+     Provenance: imported from the original .inp via the network
+     importer; flowrate units converted to SI. Source attribution and
+     licence in docs/design/library-intake-ledger.md (this work-line's
+     section). Steady-state boundary: r9 and t2 each hold their total
+     head as a constant (the importer's t=0 reading). -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="Net1">
+  <use library="cn.ai4energy.esml.water:pipe-network:0.1"/>
+  <systems><system name="Net1">
+    <annotation>
+      <icon src="symbol:water/pipe" w="100" h="60" equipmentClass="pipe"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+    </annotation>
+      <instances>
+        <instance name="j10" type="Junction"/>
+        <instance name="j11" type="Junction"/>
+        <instance name="j12" type="Junction"/>
+        <instance name="j13" type="Junction"/>
+        <instance name="j21" type="Junction"/>
+        <instance name="j22" type="Junction"/>
+        <instance name="j23" type="Junction"/>
+        <instance name="j31" type="Junction"/>
+        <instance name="j32" type="Junction"/>
+        <instance name="r9" type="Reservoir"/>
+        <instance name="t2" type="Reservoir"/>
+        <instance name="p10" type="Pipe"/>
+        <instance name="p11" type="Pipe"/>
+        <instance name="p12" type="Pipe"/>
+        <instance name="p21" type="Pipe"/>
+        <instance name="p22" type="Pipe"/>
+        <instance name="p31" type="Pipe"/>
+        <instance name="p110" type="Pipe"/>
+        <instance name="p111" type="Pipe"/>
+        <instance name="p112" type="Pipe"/>
+        <instance name="p113" type="Pipe"/>
+        <instance name="p121" type="Pipe"/>
+        <instance name="p122" type="Pipe"/>
+        <instance name="u9" type="Pump"/>
+      </instances>
+      <connections>
+        <connection from="j10.p" to="p10.a"/>
+        <connection from="p10.b" to="j11.p"/>
+        <connection from="j11.p" to="p11.a"/>
+        <connection from="p11.b" to="j12.p"/>
+        <connection from="j12.p" to="p12.a"/>
+        <connection from="p12.b" to="j13.p"/>
+        <connection from="j21.p" to="p21.a"/>
+        <connection from="p21.b" to="j22.p"/>
+        <connection from="j22.p" to="p22.a"/>
+        <connection from="p22.b" to="j23.p"/>
+        <connection from="j31.p" to="p31.a"/>
+        <connection from="p31.b" to="j32.p"/>
+        <connection from="t2.p" to="p110.a"/>
+        <connection from="p110.b" to="j12.p"/>
+        <connection from="j11.p" to="p111.a"/>
+        <connection from="p111.b" to="j21.p"/>
+        <connection from="j12.p" to="p112.a"/>
+        <connection from="p112.b" to="j22.p"/>
+        <connection from="j13.p" to="p113.a"/>
+        <connection from="p113.b" to="j23.p"/>
+        <connection from="j21.p" to="p121.a"/>
+        <connection from="p121.b" to="j31.p"/>
+        <connection from="j22.p" to="p122.a"/>
+        <connection from="p122.b" to="j32.p"/>
+        <connection from="r9.p" to="u9.a"/>
+        <connection from="u9.b" to="j10.p"/>
+      </connections>
+      <sets>
+        <scope instance="r9"><set path="total_head" value="243.84"/></scope>
+        <scope instance="t2"><set path="total_head" value="295.656"/></scope>
+        <scope instance="j10"><set path="base_demand" value="0.0"/></scope>
+        <scope instance="j11"><set path="base_demand" value="0.00946353"/></scope>
+        <scope instance="j12"><set path="base_demand" value="0.00946353"/></scope>
+        <scope instance="j13"><set path="base_demand" value="0.006309019999999999"/></scope>
+        <scope instance="j21"><set path="base_demand" value="0.00946353"/></scope>
+        <scope instance="j22"><set path="base_demand" value="0.012618039999999999"/></scope>
+        <scope instance="j23"><set path="base_demand" value="0.00946353"/></scope>
+        <scope instance="j31"><set path="base_demand" value="0.006309019999999999"/></scope>
+        <scope instance="j32"><set path="base_demand" value="0.006309019999999999"/></scope>
+        <scope instance="p10"><set path="length" value="3209.5440000000003"/><set path="diameter" value="0.4572"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p11"><set path="length" value="1609.344"/><set path="diameter" value="0.35559999999999997"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p12"><set path="length" value="1609.344"/><set path="diameter" value="0.254"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p21"><set path="length" value="1609.344"/><set path="diameter" value="0.254"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p22"><set path="length" value="1609.344"/><set path="diameter" value="0.30479999999999996"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p31"><set path="length" value="1609.344"/><set path="diameter" value="0.15239999999999998"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p110"><set path="length" value="60.96"/><set path="diameter" value="0.4572"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p111"><set path="length" value="1609.344"/><set path="diameter" value="0.254"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p112"><set path="length" value="1609.344"/><set path="diameter" value="0.30479999999999996"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p113"><set path="length" value="1609.344"/><set path="diameter" value="0.2032"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p121"><set path="length" value="1609.344"/><set path="diameter" value="0.2032"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="p122"><set path="length" value="1609.344"/><set path="diameter" value="0.15239999999999998"/><set path="C_hw" value="100.0"/></scope>
+        <scope instance="u9"><set path="H0" value="101.6"/><set path="k" value="2836.1382050961074"/></scope>
+      </sets>
+  </system></systems>
+</esml>

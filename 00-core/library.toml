@@ -1,0 +1,7 @@
+schema = "esml.library-module/v2"
+module = "00-core"
+display_name = "Core & Primitives (核心基础与通用原语库)"
+tier = "open_standard"
+license = "MIT"
+groups = ["cn.ai4energy.esml", "cn.ai4energy.esml.base", "cn.ai4energy.esml.foundation", "cn.ai4energy.esml.foundations", "cn.ai4energy.esml.stdlib", "cn.ai4energy.esml.connectors", "cn.ai4energy.esml.components", "cn.ai4energy.esml.electrical"]
+cross_references = []

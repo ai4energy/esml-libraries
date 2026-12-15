@@ -1,0 +1,147 @@
+<?xml version="1.0"?>
+<!-- Thermal-architecture element set (3 modelTypes + 1 system demo).
+     Provenance: the architectures teaching set (HeatCapacitor /
+     FixedT / Conductor + a thermal-control closed-loop system).
+     Source attribution and licence in
+     docs/design/library-intake-ledger.md (this work-line's section).
+
+     The shared idiom is "plant + boundary + conductor, all on the
+     same HeatPort potential/flow connector, with the engine
+     synthesising ΣQ = 0 at the port node". Three modelTypes cover:
+       * HeatCapacitor: a thermal mass (state integrates port.Q_flow)
+       * FixedT:        a fixed-temperature boundary
+       * Conductor:     a thermal resistance between two HeatPorts
+       * HeatSource:    a constant heat injection (paired demo)
+ -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="ThermalArchitectures"
+      coordinate="cn.ai4energy.esml.foundations:thermal-architectures:0.1" version="1.0.0">
+  <variableTypes name="thermal-arch-types">
+    <type name="temperature" unit="K"     default="300.0"/>
+    <type name="heatflow"    unit="W"     default="0.0"/>
+    <type name="tbound"      unit="K"     default="300.0"/>
+    <type name="resistance"  unit="K/W"   default="0.1"/>
+    <type name="real"        unit="1"     default="0.0"/>
+  </variableTypes>
+  <portTypes name="thermal-arch-ports">
+    <portType name="HeatPort" connectorFamily="thermal">
+      <variables>
+        <portVariable name="T"       portRole="potential" type="temperature"/>
+        <portVariable name="Q_flow"  portRole="flow"      type="heatflow"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="thermal-arch">
+    <!-- 1) Thermal mass: Der(port.T) = port.Q_flow / C. -->
+    <modelType name="HeatCapacitor">
+      <annotation>
+        <icon src="symbol:thermal/heat-capacitor" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="port" side="right" offset="0.5"/>
+      </annotation>
+      <description>Thermal mass: state integrates port.Q_flow;
+        Der(port.T) = port.Q_flow / C.</description>
+      <ports><port name="port" portType="HeatPort"/></ports>
+      <parameters><parameter name="C" type="resistance" default="50.0"/></parameters>
+      <variables>
+        <variable name="port.T"      type="temperature" role="state" initial="300.0"/>
+        <variable name="port.Q_flow" type="heatflow"/>
+      </variables>
+      <equations>
+        <equation>Der(port.T) = port.Q_flow / C</equation>
+      </equations>
+    </modelType>
+
+    <!-- 2) Fixed-temperature boundary. -->
+    <modelType name="FixedT">
+      <annotation>
+        <icon src="symbol:connectors/fixed-t" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="port" side="right" offset="0.5"/>
+      </annotation>
+      <description>Fixed-temperature boundary: port.T is held
+        at parameter Tset.</description>
+      <ports><port name="port" portType="HeatPort"/></ports>
+      <parameters><parameter name="Tset" type="tbound" default="285.0"/></parameters>
+      <variables>
+        <variable name="port.T"      type="temperature"/>
+        <variable name="port.Q_flow" type="heatflow"/>
+      </variables>
+      <equations>
+        <equation>port.T = Tset</equation>
+      </equations>
+    </modelType>
+
+    <!-- 3) Conductor: thermal resistance between two HeatPorts. -->
+    <modelType name="Conductor">
+      <annotation>
+        <icon src="symbol:thermal/conductor" w="100" h="60" equipmentClass="vessel"/>
+        <placement x="0" y="0" w="92" h="56" rot="0"/>
+        <port name="port_a" side="left" offset="0.5"/>
+        <port name="port_b" side="right" offset="0.5"/>
+      </annotation>
+      <description>Thermal resistance between two HeatPorts:
+        Q_flow = (port_a.T - port_b.T) / G.</description>
+      <ports>
+        <port name="port_a" portType="HeatPort"/>
+        <port name="port_b" portType="HeatPort"/>
+      </ports>
+      <parameters><parameter name="G" type="resistance" default="1.0"/></parameters>
+      <variables>
+        <variable name="port_a.T"      type="temperature"/>
+        <variable name="port_a.Q_flow" type="heatflow"/>
+        <variable name="port_b.T"      type="temperature"/>
+        <variable name="port_b.Q_flow" type="heatflow"/>
+      </variables>
+      <equations>
+        <equation>port_a.T - port_b.T = G * port_a.Q_flow</equation>
+        <equation>port_a.Q_flow + port_b.Q_flow = 0.0</equation>
+      </equations>
+    </modelType>
+
+    <!-- 4) Constant heat source (Q_flow fixed). -->
+    <modelType name="HeatSource">
+      <annotation>
+        <icon src="symbol:fluid/source-material" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="port" side="left" offset="0.50"/>
+      </annotation>
+      <description>Fixed heat injection: port.Q_flow is held
+        at parameter Qset.</description>
+      <ports><port name="port" portType="HeatPort"/></ports>
+      <parameters><parameter name="Qset" type="heatflow" default="100.0"/></parameters>
+      <variables>
+        <variable name="port.T"      type="temperature"/>
+        <variable name="port.Q_flow" type="heatflow"/>
+      </variables>
+      <equations>
+        <equation>port.Q_flow = Qset</equation>
+      </equations>
+    </modelType>
+  </modelTypes>
+
+  <!-- Self-contained demo: a closed thermal control loop
+       (HeatCapacitor <-> HeatSource via the same HeatPort node,
+        with a Conductor linking to FixedT). -->
+  <systems>
+    <system name="DemoThermalLoop">
+      <instances>
+        <instance name="cap" type="HeatCapacitor"/>
+        <instance name="src" type="HeatSource"/>
+        <instance name="cond" type="Conductor"/>
+        <instance name="env" type="FixedT"/>
+      </instances>
+      <connections>
+        <connection from="cap.port" to="src.port"/>
+        <connection from="cap.port" to="cond.port_a"/>
+        <connection from="cond.port_b" to="env.port"/>
+      </connections>
+      <sets>
+        <scope instance="cap"><set path="C" value="50.0"/></scope>
+        <scope instance="src"><set path="Qset" value="100.0"/></scope>
+        <scope instance="cond"><set path="G" value="1.0"/></scope>
+        <scope instance="env"><set path="Tset" value="285.0"/></scope>
+      </sets>
+      <schedule><sequence><continueFor time="50"/></sequence></schedule>
+    </system>
+  </systems>
+</esml>

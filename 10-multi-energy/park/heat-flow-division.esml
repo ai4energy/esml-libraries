@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<esml xmlns="https://www.ai4energy.cn/esml/v1" name="HeatFlowDivision">
+  <use library="cn.ai4energy.esml.foundation:port-types:0.1"/>  <variableTypes>
+    <typesGeneric>
+        
+        <type name="Real" unit="1" default="0.0"/><type name="IntegratedGrid_Basics_Interfaces_Thermal_HeatFlowRateIn" unit="1" default="0.0"/>
+        <type name="IntegratedGrid_Grid_Heat_HeatGridControl_Base_DHGHeatFlowDivisionCharacteristicLines_GenericHeatFlowDivisionCharacteristicLines" unit="1" default="0.0"/>
+    </typesGeneric>
+  </variableTypes>
+  <portTypes>
+    <portType name="Standard_Blocks_Tables_CombiTable1Ds"><variables><portVariable name="y" portRole="flow" type="Real"/></variables></portType>
+  </portTypes>
+
+  <modelTypes>
+  <modelType name="HeatFlowDivision" kind="component" discipline="energy.transient" description="1. Purpose of model Provides a practical interface to input the mass flow supplied by a given heating plant as a funciton of the total expected massflow. 2. Level of detail, physical effects considere">
+    <annotation>
+      <icon src="symbol:thermal/thermal-conductor" w="100" h="60" equipmentClass="exchanger"/>
+      <placement x="0" y="0" w="84" h="50" rot="0"/>
+      <port name="combiTable1Ds" side="left" offset="0.50"/>
+    </annotation><ports>
+    <port name="combiTable1Ds" portType="Standard_Blocks_Tables_CombiTable1Ds" size="1" description="Standard.Blocks.Tables.CombiTable1Ds"/>
+  </ports>
+<parameters>
+    <parameter name="HeatFlowCL" type="IntegratedGrid_Grid_Heat_HeatGridControl_Base_DHGHeatFlowDivisionCharacteristicLines_GenericHeatFlowDivisionCharacteristicLines" default="Base.DHGHeatFlowDivisionCharacteristicLines.SampleHeatFlowCharacteristicLines4Units()" description=""/>
+  </parameters>
+<variables>
+    <variable name="Q_flow_total" type="IntegratedGrid_Basics_Interfaces_Thermal_HeatFlowRateIn" default="" description="Input for total heat flow rate"/>
+  </variables>
+<equations>
+  </equations>
+</modelType>
+</modelTypes>
+</esml>

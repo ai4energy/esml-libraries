@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<!-- Signal-domain element set: weighted multiport selector.
+     Provenance: the canonical y_i = Σ_j w_ij * x_j weighted-matrix
+     combiner. Source attribution and licence are kept in the
+     per-work-line intake ledger (this line's section); this file
+     does not repeat them.
+
+     The shared idiom is "vector inlet + matrix-as-scalar-parameters
+     (W flattened to 4 scalars) + vector outlet". 2-element inlet
+     and outlet hard-coded; consumers parameterise at <use> time by
+     changing w_ij values. -->
+<esml xmlns="https://www.ai4energy.cn/esml/v1" schema="esml/v1" name="SignalMultiportSelector"
+      coordinate="cn.ai4energy.esml.control:signal-multiport-selector:0.1" version="1.0.0">
+  <variableTypes name="signal-multiport-selector-types">
+    <type name="SignalAmp"  unit="1" default="0.0"/>
+    <type name="IntCount"   unit="1" default="1"/>
+  </variableTypes>
+  <portTypes name="signal-multiport-selector-ports">
+    <portType name="SignalPort" connectorFamily="signal">
+      <variables>
+        <portVariable name="V" type="SignalAmp" initial="0.0"/>
+      </variables>
+    </portType>
+  </portTypes>
+  <modelTypes name="signal-multiport-selector">
+    <modelType name="MultiportSelector">
+      <annotation>
+        <icon src="symbol:control/pid-controller" w="100" h="60" equipmentClass="control"/>
+        <placement x="0" y="0" w="84" h="50" rot="0"/>
+        <port name="Inlet" side="left" offset="0.50"/>
+        <port name="Outlet" side="right" offset="0.50"/>
+      </annotation>
+      <description>Weighted multiport selector: y_i = Σ_j w_ij * x_j.
+        W is 4 scalar parameters (w11..w22). 2-element inlet and
+        outlet hard-coded.</description>
+      <parameters>
+        <parameter name="w11" type="SignalAmp" default="0.5"/>
+        <parameter name="w12" type="SignalAmp" default="0.5"/>
+        <parameter name="w21" type="SignalAmp" default="0.2"/>
+        <parameter name="w22" type="SignalAmp" default="0.8"/>
+        <parameter name="inputDim"  type="IntCount" default="2"/>
+        <parameter name="outputDim" type="IntCount" default="2"/>
+      </parameters>
+      <ports>
+        <port name="Inlet"   portType="SignalPort" size="2"/>
+        <port name="Outlet"  portType="SignalPort" size="2"/>
+      </ports>
+      <equations>
+        <equation>Outlet[1].V = w11 * Inlet[1].V + w12 * Inlet[2].V</equation>
+        <equation>Outlet[2].V = w21 * Inlet[1].V + w22 * Inlet[2].V</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SourceSignal">
+      <annotation>
+        <icon src="symbol:connectors/source-signal" w="100" h="60" equipmentClass="source"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Outlet" side="right" offset="0.5"/>
+      </annotation>
+      <description>2-element vector signal source (one parameter
+        per element v1..v2).</description>
+      <parameters>
+        <parameter name="v1" type="SignalAmp" default="1.0"/>
+        <parameter name="v2" type="SignalAmp" default="3.0"/>
+      </parameters>
+      <ports>
+        <port name="Outlet" portType="SignalPort" size="2"/>
+      </ports>
+      <equations>
+        <equation>Outlet[1].V = v1</equation>
+        <equation>Outlet[2].V = v2</equation>
+      </equations>
+    </modelType>
+
+    <modelType name="SinkSignal">
+      <annotation>
+        <icon src="symbol:connectors/sink-signal" w="100" h="60" equipmentClass="sink"/>
+        <placement x="0" y="0" w="72" h="44" rot="0"/>
+        <port name="Inlet" side="left" offset="0.5"/>
+      </annotation>
+      <description>Scalar signal sink (terminal dissipation).</description>
+      <ports>
+        <port name="Inlet" portType="SignalPort"/>
+      </ports>
+      <equations/>
+    </modelType>
+  </modelTypes>
+
+  <systems>
+    <system name="Demo">
+      <instances>
+        <instance name="Src"   type="SourceSignal"/>
+        <instance name="MPS"   type="MultiportSelector"/>
+        <instance name="Snk1"  type="SinkSignal"/>
+        <instance name="Snk2"  type="SinkSignal"/>
+      </instances>
+      <connections>
+        <connection from="Src.Outlet[1]" to="MPS.Inlet[1]"/>
+        <connection from="Src.Outlet[2]" to="MPS.Inlet[2]"/>
+        <connection from="MPS.Outlet[1]"  to="Snk1.Inlet"/>
+        <connection from="MPS.Outlet[2]"  to="Snk2.Inlet"/>
+      </connections>
+      <sets>
+        <scope instance="Src"><set path="v1" value="1.0"/></scope>
+        <scope instance="Src"><set path="v2" value="3.0"/></scope>
+      </sets>
+    </system>
+  </systems>
+</esml>
