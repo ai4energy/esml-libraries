@@ -1,0 +1,604 @@
+{
+  "schemaVersion": "ai4e-visual-bindings/v1",
+  "repo": "esml-libraries",
+  "visualCatalogRef": "ai4e-visual-elements@1.0.1",
+  "bindings": [
+    {
+      "file": "core/connectors/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "core/connectors/src/connectors.comp.esml",
+      "esmlModel": "connectors.comp",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "core/properties/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-inst-tt",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "core/properties/src/properties.comp.esml",
+      "esmlModel": "properties.comp",
+      "symbolId": "ai4e-inst-tt",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "core/units/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-inst-pt",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "core/units/src/units.comp.esml",
+      "esmlModel": "units.comp",
+      "symbolId": "ai4e-inst-pt",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "domains/chemical/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {}
+    },
+    {
+      "file": "domains/chemical/src/chemical.comp.esml",
+      "esmlModel": "chemical.comp",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {
+        "feed": "inlet",
+        "product": "outlet",
+        "vapor": "gas_out",
+        "liquid": "outlet",
+        "top": "gas_out",
+        "bottom": "outlet"
+      }
+    },
+    {
+      "file": "domains/control/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "domains/control/src/control.comp.esml",
+      "esmlModel": "control.comp",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "electric",
+      "portMap": {
+        "sp": "inlet",
+        "pv": "inlet",
+        "u": "control",
+        "in": "inlet",
+        "out": "control"
+      }
+    },
+    {
+      "file": "domains/electrical/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "domains/electrical/src/electrical.comp.esml",
+      "esmlModel": "electrical.comp",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {
+        "from": "inlet",
+        "to": "control",
+        "hv": "inlet",
+        "lv": "control",
+        "power": "inlet",
+        "mech": "control",
+        "pin": "inlet",
+        "p": "control"
+      }
+    },
+    {
+      "file": "domains/fluid/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "domains/fluid/src/fluid.comp.esml",
+      "esmlModel": "fluid.comp",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "water",
+      "portMap": {
+        "inlet": "inlet",
+        "outlet": "outlet",
+        "liquid": "outlet"
+      }
+    },
+    {
+      "file": "domains/hvac/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "domains/hvac/src/hvac.comp.esml",
+      "esmlModel": "hvac.comp",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {
+        "power": "heat",
+        "cold": "cold_in",
+        "hot": "inlet",
+        "water_in": "cold_in",
+        "water_out": "cold_out",
+        "air": "outlet"
+      }
+    },
+    {
+      "file": "domains/renewable/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-turbine",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "domains/renewable/src/renewable.comp.esml",
+      "esmlModel": "renewable.comp",
+      "symbolId": "ai4e-turbine",
+      "defaultMedium": "electric",
+      "portMap": {
+        "power": "outlet",
+        "heat": "control"
+      }
+    },
+    {
+      "file": "domains/storage/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "domains/storage/src/storage.comp.esml",
+      "esmlModel": "storage.comp",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "electric",
+      "portMap": {
+        "power": "control",
+        "heat": "gas_out",
+        "flow": "inlet"
+      }
+    },
+    {
+      "file": "domains/tclab/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-inst-tt",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "domains/tclab/src/tclab.comp.esml",
+      "esmlModel": "tclab.comp",
+      "symbolId": "ai4e-inst-tt",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "domains/thermal/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "domains/thermal/src/thermal.comp.esml",
+      "esmlModel": "thermal.comp",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {
+        "inlet": "inlet",
+        "outlet": "outlet",
+        "hot_in": "inlet",
+        "hot_out": "outlet",
+        "cold_in": "cold_in",
+        "cold_out": "cold_out"
+      }
+    },
+    {
+      "file": "prototypes/chemical-cstr/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/chemical-cstr/scenarios/cstr.esml",
+      "esmlModel": "cstr",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {
+        "out": "outlet",
+        "in": "inlet"
+      }
+    },
+    {
+      "file": "prototypes/compressed-air/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-compressor",
+      "defaultMedium": "gas",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/compressed-air/scenarios/three-machine.esml",
+      "esmlModel": "three-machine",
+      "symbolId": "ai4e-compressor",
+      "defaultMedium": "gas",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/compressed-air/src/compressed-air.comp.esml",
+      "esmlModel": "compressed-air.comp",
+      "symbolId": "ai4e-compressor",
+      "defaultMedium": "gas",
+      "portMap": {
+        "out": "outlet",
+        "a": "inlet",
+        "b": "outlet",
+        "c": "inlet",
+        "d": "outlet",
+        "e": "control",
+        "f": "control",
+        "in": "inlet"
+      }
+    },
+    {
+      "file": "prototypes/constrained-mpc-buffer/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/constrained-mpc-buffer/scenarios/buffer-mpc.esml",
+      "esmlModel": "buffer-mpc",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/constrained-mpc-buffer/src/constrained-mpc-buffer.comp.esml",
+      "esmlModel": "constrained-mpc-buffer.comp",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/electrical-dc-circuit/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/electrical-dc-circuit/scenarios/dc-circuit.esml",
+      "esmlModel": "dc-circuit",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {
+        "p": "inlet",
+        "n": "control",
+        "g": "control"
+      }
+    },
+    {
+      "file": "prototypes/energy-microgrid/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/energy-microgrid/scenarios/microgrid.esml",
+      "esmlModel": "microgrid",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {
+        "pv": "inlet",
+        "wind": "inlet",
+        "batt": "inlet",
+        "load": "control",
+        "grid": "control",
+        "power": "control"
+      }
+    },
+    {
+      "file": "prototypes/fluid-two-tank/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/fluid-two-tank/scenarios/two-tank.esml",
+      "esmlModel": "two-tank",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "water",
+      "portMap": {
+        "liquid": "outlet",
+        "inlet": "inlet",
+        "outlet": "outlet"
+      }
+    },
+    {
+      "file": "prototypes/grid-forming-microgrid/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/grid-forming-microgrid/scenarios/vsg-step-response.esml",
+      "esmlModel": "vsg-step-response",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/grid-forming-microgrid/src/grid-forming-microgrid.comp.esml",
+      "esmlModel": "grid-forming-microgrid.comp",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/heat-pump/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/heat-pump/scenarios/building-mpc.esml",
+      "esmlModel": "building-mpc",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/heat-pump/scenarios/r134a-cycle.esml",
+      "esmlModel": "r134a-cycle",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/heat-pump/src/heat-pump.comp.esml",
+      "esmlModel": "heat-pump.comp",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/multi-energy-hub/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/multi-energy-hub/scenarios/hub-dispatch.esml",
+      "esmlModel": "hub-dispatch",
+      "symbolId": "ai4e-inst-pic",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/multi-energy-hub/src/multi-energy-hub.comp.esml",
+      "esmlModel": "multi-energy-hub.comp",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/pipe-cv-prv-water/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-valve-control",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/pipe-cv-prv-water/scenarios/booster-prv-check.esml",
+      "esmlModel": "booster-prv-check",
+      "symbolId": "ai4e-valve-psv",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/pipe-cv-prv-water/src/pipe-cv-prv-water.comp.esml",
+      "esmlModel": "pipe-cv-prv-water.comp",
+      "symbolId": "ai4e-valve-control",
+      "defaultMedium": "water",
+      "portMap": {
+        "a": "inlet",
+        "b": "outlet"
+      }
+    },
+    {
+      "file": "prototypes/steam-network/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "steam",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/steam-network/scenarios/header3-loss.esml",
+      "esmlModel": "header3-loss",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "steam",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/steam-network/scenarios/prv.esml",
+      "esmlModel": "prv",
+      "symbolId": "ai4e-valve-psv",
+      "defaultMedium": "steam",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/steam-network/src/steam-network.comp.esml",
+      "esmlModel": "steam-network.comp",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "steam",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/stiff-benchmark/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/stiff-benchmark/scenarios/robertson-stiff.esml",
+      "esmlModel": "robertson-stiff",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/stiff-benchmark/src/stiff-benchmark.comp.esml",
+      "esmlModel": "stiff-benchmark.comp",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/storage-battery-charge/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/storage-battery-charge/scenarios/battery-charge.esml",
+      "esmlModel": "battery-charge",
+      "symbolId": "ai4e-actuator-electric",
+      "defaultMedium": "electric",
+      "portMap": {
+        "power": "inlet",
+        "pin": "control"
+      }
+    },
+    {
+      "file": "prototypes/thermal-two-capacities/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/thermal-two-capacities/scenarios/two-capacities.esml",
+      "esmlModel": "two-capacities",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {
+        "node": "heat",
+        "a": "inlet",
+        "b": "outlet"
+      }
+    },
+    {
+      "file": "prototypes/water-network/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-pump-centrifugal",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/water-network/scenarios/net1-pda.esml",
+      "esmlModel": "net1-pda",
+      "symbolId": "ai4e-pipe",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "prototypes/water-network/src/water-network.comp.esml",
+      "esmlModel": "water-network.comp",
+      "symbolId": "ai4e-pump-centrifugal",
+      "defaultMedium": "water",
+      "portMap": {
+        "p": "inlet",
+        "a": "inlet",
+        "b": "outlet",
+        "SpeedIn": "control",
+        "Out": "outlet"
+      }
+    },
+    {
+      "file": "systems/energy/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-turbine",
+      "defaultMedium": "electric",
+      "portMap": {}
+    },
+    {
+      "file": "systems/energy/src/systems-energy.comp.esml",
+      "esmlModel": "systems-energy.comp",
+      "symbolId": "ai4e-turbine",
+      "defaultMedium": "electric",
+      "portMap": {
+        "grid": "inlet",
+        "storage": "control",
+        "load": "outlet"
+      }
+    },
+    {
+      "file": "systems/hvac/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {}
+    },
+    {
+      "file": "systems/hvac/src/systems-hvac.comp.esml",
+      "esmlModel": "systems-hvac.comp",
+      "symbolId": "ai4e-hx-shell-tube",
+      "defaultMedium": "water",
+      "portMap": {
+        "source": "inlet",
+        "load": "outlet"
+      }
+    },
+    {
+      "file": "systems/process/package.esml",
+      "esmlModel": "package",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {}
+    },
+    {
+      "file": "systems/process/src/systems-process.comp.esml",
+      "esmlModel": "systems-process.comp",
+      "symbolId": "ai4e-vessel-separator",
+      "defaultMedium": "oil",
+      "portMap": {
+        "feed": "inlet",
+        "product": "outlet"
+      }
+    }
+  ]
+}
