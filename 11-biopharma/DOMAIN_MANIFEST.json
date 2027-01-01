@@ -1,0 +1,38 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "11-biopharma",
+  "display_name": "生物制药过程与无菌工艺标准库",
+  "default_discipline": "biopharma",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "11-biopharma/sterilization/sip-thermal-sterilization:SipSterilizationVessel",
+      "tier": "community",
+      "discipline": "biopharma",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "dual_lumped_thermal_energy_balance_and_gmp_f0_lethality",
+      "provenance": {
+        "basis": "PDA TR1 湿热灭菌原理、双集总热容传热能量平衡、F0 微生物致死率积分与 IAPWS-IF97 饱和蒸汽物性",
+        "references": [
+          "PDA TR1",
+          "IAPWS-IF97"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "11-biopharma/upstream/fedbatch-fermenter:FedBatchFermenter",
+      "tier": "community",
+      "discipline": "biopharma",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "independent_substrate_mass_and_sensible_enthalpy_first_law_balance",
+      "provenance": {
+        "basis": "大肠杆菌补料分批发酵 Monod 生长与基质代谢动力学、气液氧传质闭合及夹套 PI 控温热平衡（生化工程经典教材）",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

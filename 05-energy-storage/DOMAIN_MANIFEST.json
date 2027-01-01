@@ -1,0 +1,35 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "05-energy-storage",
+  "display_name": "电化学与热力学储能模型库",
+  "default_discipline": "energy",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "05-energy-storage/systems/pumped-hydro-hydraulic-cycle:ReversiblePumpTurbineUnit",
+      "tier": "community",
+      "discipline": "energy",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "darcy_weisbach_bidirectional_hydraulic_energy_balance",
+      "provenance": {
+        "basis": "抽水蓄能电站压力钢管 Darcy-Weisbach 水力损失与可逆水泵水轮机双向机电能量转换方程",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "05-energy-storage/thermal/sensible-thermal-storage:SensibleThermalTank",
+      "tier": "community",
+      "discipline": "energy",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "sensible_tes_c2_overtemp_soc_guard_and_integral_first_law",
+      "provenance": {
+        "basis": "承压显热储热罐（TES）集中参数能量守恒微分方程与热边界光滑限幅模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

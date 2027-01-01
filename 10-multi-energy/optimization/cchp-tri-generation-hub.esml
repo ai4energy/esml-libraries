@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：10-multi-energy
+// 物理契约：C2 解析光滑 · 燃机+余热锅炉+吸收式制冷+电制冷多能流单源端口耦合 · 全站热力学第一定律守恒 · 全 5 组件效率/分流比严限 (0, 1) C2 保护与三重 sat30 告警（D23） · 纯 SI 量纲
+esml CchpTriGenerationHub version "3.0.1"
+
+meta {
+  description "园区冷热电三联供（CCHP）多能流能源枢纽标准基准（D23）：模块化集成燃气轮机、余热锅炉、双效吸收式制冷机、互补电制冷机与全站能效审计器，冷负荷单源端口互联避免双端失配，全 5 子模型零符号撞名（D23 零碰撞）；全部效率与分流比经 C2 护栏严限 (0, 1) 且内置 gridImportAlarm、coolingSurplusAlarm 与统一 sat30 domainViolationAlarm 三重告警，附设计、冬季热优先、峰值外购电越限及超 1 效率/负燃料越域护栏回归四工况验证。"
+}
+
+types {
+  // 无量纲效率 [1]
+  type Efficiency [1]
+  // 无量纲分流份额与告警标志 [1]
+  type Fraction [1]
+  // 无量纲制冷能效比 COP 与一次能源利用率 PER [1]
+  type PerformanceCoeff [1]
+  // 燃料低位发热量 [J/kg]
+  type HeatingValue [J/kg]
+}
+
+// 1. 燃气轮机发电与排烟组件（效率与和值严格 (0, 1) C2 护栏）
+
+model GasTurbineChp (discipline=multi) {
+  doc "园区 CCHP 燃气轮机发电与排烟组件（D23）：声明适用域为天然气流量 0.08–0.50 kg/s、低位热值 35–55 MJ/kg、发电效率 0.22–0.45、散热与机械损失份额 0.02–0.15 且 etaElec + etaLoss <= 0.70（C2 护栏严保发电与损失总份额 < 0.85，确保排烟余热恒非负）。"
+  param mGas : MassFlow [kg/s] = 0.24
+  param lhvGas : HeatingValue [J/kg] = 5.0e7
+  param etaElec : Efficiency [1] = 0.34
+  param etaLoss : Efficiency [1] = 0.06
+  param gtMMin : MassFlow [kg/s] = 0.08
+  param gtMMax : MassFlow [kg/s] = 0.50
+  param gtMSc : MassFlow [kg/s] = 0.01
+  param gtLhvMin : HeatingValue [J/kg] = 3.5e7
+  param gtLhvMax : HeatingValue [J/kg] = 5.5e7
+  param gtLhvSc : HeatingValue [J/kg] = 5.0e5
+  var mGasSafe : MassFlow [kg/s] init 0.24
+  var lhvGasSafe : HeatingValue [J/kg] init 5.0e7
+  var etaElecLo : Efficiency [1] init 0.34
+  var etaElecSafe : Efficiency [1] init 0.34
+  var etaLossLo : Efficiency [1] init 0.06
+  var etaLossSafe : Efficiency [1] init 0.06
+  var gtQFuel : Power [W] init 1.2e7
+  var gtPElecOut : Power [W] init 4.08e6
+  var gtQExhOut : Power [W] init 7.2e6
+  var gtQLoss : Power [W] init 7.2e5
+  var gtDomScore : Fraction [1] init 0.0
+  eq eq_gt_msf: mGasSafe = 1.0 * gtMSc + 0.5 * ((mGas - 1.0 * gtMSc) + ((mGas - 1.0 * gtMSc)^2.0 + 1.0e-4 * gtMSc^2.0)^0.5)
+  eq eq_gt_lsf: lhvGasSafe = 20.0 * gtLhvSc + 0.5 * ((lhvGas - 20.0 * gtLhvSc) + ((lhvGas - 20.0 * gtLhvSc)^2.0 + 1.0e-4 * gtLhvSc^2.0)^0.5)
+  eq eq_gt_eelo: etaElecLo = 0.10 + 0.5 * ((etaElec - 0.10) + ((etaElec - 0.10)^2.0 + 1.0e-8)^0.5)
+  eq eq_gt_eesf: etaElecSafe = 0.60 - 0.5 * ((0.60 - etaElecLo) + ((0.60 - etaElecLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_gt_ello: etaLossLo = 0.005 + 0.5 * ((etaLoss - 0.005) + ((etaLoss - 0.005)^2.0 + 1.0e-8)^0.5)
+  eq eq_gt_elsf: etaLossSafe = 0.25 - 0.5 * ((0.25 - etaLossLo) + ((0.25 - etaLossLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_gt_fuel: gtQFuel = mGasSafe * lhvGasSafe
+  eq eq_gt_elec: gtPElecOut = etaElecSafe * gtQFuel
+  eq eq_gt_loss: gtQLoss = etaLossSafe * gtQFuel
+  // 燃气轮机能量守恒：燃料化学能 = 发电功率 + 排烟余热 + 散热与机械损失
+  eq eq_gt_exh: gtQExhOut = gtQFuel - gtPElecOut - gtQLoss
+  eq eq_gt_dom: gtDomScore = 0.5 * ((gtMMin - mGas) / gtMSc + (((gtMMin - mGas) / gtMSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mGas - gtMMax) / gtMSc + (((mGas - gtMMax) / gtMSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gtLhvMin - lhvGas) / gtLhvSc + (((gtLhvMin - lhvGas) / gtLhvSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhvGas - gtLhvMax) / gtLhvSc + (((lhvGas - gtLhvMax) / gtLhvSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.22 - etaElec) / 0.01 + (((0.22 - etaElec) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaElec - 0.45) / 0.01 + (((etaElec - 0.45) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.02 - etaLoss) / 0.005 + (((0.02 - etaLoss) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaLoss - 0.15) / 0.005 + (((etaLoss - 0.15) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * (((etaElec + etaLoss) - 0.70) / 0.01 + ((((etaElec + etaLoss) - 0.70) / 0.01)^2.0 + 1.0e-10)^0.5)
+}
+
+// 2. 余热锅炉与热能分配组件
+
+model WasteHeatBoiler (discipline=thermal) {
+  doc "余热锅炉与热冷分流分配组件（D23）：声明适用域为余热回收效率 0.65–0.92（C2 严限 [0.20, 0.96] ⊂ (0, 1)）、制冷驱动分流比 alphaCoolSplit 0.0–1.0（C2 严限 [0.0, 1.0]）。"
+  param etaHrsg : Efficiency [1] = 0.82
+  param alphaCoolSplit : Fraction [1] = 0.45
+  var etaHrsgLo : Efficiency [1] init 0.82
+  var etaHrsgSafe : Efficiency [1] init 0.82
+  var alphaSplitLo : Fraction [1] init 0.45
+  var alphaSplitSafe : Fraction [1] init 0.45
+  var hrsgQExhIn : Power [W] init 7.2e6
+  var hrsgQRecovered : Power [W] init 5.904e6
+  var hrsgQStackLoss : Power [W] init 1.296e6
+  var hrsgQAbsGenOut : Power [W] init 2.6568e6
+  var hrsgQHeatOut : Power [W] init 3.2472e6
+  var hrsgDomScore : Fraction [1] init 0.0
+  eq eq_hr_elo: etaHrsgLo = 0.20 + 0.5 * ((etaHrsg - 0.20) + ((etaHrsg - 0.20)^2.0 + 1.0e-8)^0.5)
+  eq eq_hr_esf: etaHrsgSafe = 0.96 - 0.5 * ((0.96 - etaHrsgLo) + ((0.96 - etaHrsgLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_hr_alo: alphaSplitLo = 0.5 * (alphaCoolSplit + (alphaCoolSplit^2.0 + 1.0e-8)^0.5)
+  eq eq_hr_asf: alphaSplitSafe = 1.0 - 0.5 * ((1.0 - alphaSplitLo) + ((1.0 - alphaSplitLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_hr_rec: hrsgQRecovered = etaHrsgSafe * hrsgQExhIn
+  eq eq_hr_stk: hrsgQStackLoss = hrsgQExhIn - hrsgQRecovered
+  eq eq_hr_abs: hrsgQAbsGenOut = alphaSplitSafe * hrsgQRecovered
+  eq eq_hr_ht: hrsgQHeatOut = hrsgQRecovered - hrsgQAbsGenOut
+  eq eq_hr_dom: hrsgDomScore = 0.5 * ((0.65 - etaHrsg) / 0.01 + (((0.65 - etaHrsg) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaHrsg - 0.92) / 0.01 + (((etaHrsg - 0.92) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.0 - alphaCoolSplit) / 0.01 + (((0.0 - alphaCoolSplit) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((alphaCoolSplit - 1.0) / 0.01 + (((alphaCoolSplit - 1.0) / 0.01)^2.0 + 1.0e-10)^0.5)
+}
+
+// 3. 双效溴化锂吸收式制冷机组件（含冷却塔排热闭环）
+
+model DoubleEffectAbsChiller (discipline=thermal) {
+  doc "双效溴化锂吸收式制冷机标准组件（D23）：声明适用域为吸收制冷 COP 0.60–1.60（工程典型参考区间，须按制造厂样本核对）。"
+  param copAbs : PerformanceCoeff [1] = 1.25
+  var copAbsLo : PerformanceCoeff [1] init 1.25
+  var copAbsSafe : PerformanceCoeff [1] init 1.25
+  var absQGenIn : Power [W] init 2.6568e6
+  var absQCoolOut : Power [W] init 3.321e6
+  var absQRejectOut : Power [W] init 5.9778e6
+  var absDomScore : Fraction [1] init 0.0
+  eq eq_ab_clo: copAbsLo = 0.20 + 0.5 * ((copAbs - 0.20) + ((copAbs - 0.20)^2.0 + 1.0e-8)^0.5)
+  eq eq_ab_csf: copAbsSafe = 2.0 - 0.5 * ((2.0 - copAbsLo) + ((2.0 - copAbsLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_ab_cl: absQCoolOut = copAbsSafe * absQGenIn
+  eq eq_ab_rj: absQRejectOut = absQGenIn + absQCoolOut
+  eq eq_ab_dom: absDomScore = 0.5 * ((0.60 - copAbs) / 0.02 + (((0.60 - copAbs) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copAbs - 1.60) / 0.02 + (((copAbs - 1.60) / 0.02)^2.0 + 1.0e-10)^0.5)
+}
+
+// 4. 互补电动离心制冷机组件（单源冷负荷定义 + 非负补冷 C2 保护）
+
+model ElectricChiller (discipline=multi) {
+  doc "互补电动离心制冷机标准组件（D23）：单源持有园区冷负荷 qCoolLoad，对不足部分采用 C2 光滑非负补冷（杜绝吸收制冷过剩时电制冷反向发电），并输出冷量裕度 ecCoolShortfallMargin。声明适用域：园区冷负荷 0.5–6.0 MW、电制冷 COP 2.5–7.0。"
+  param qCoolLoad : Power [W] = 4.0e6
+  param copElec : PerformanceCoeff [1] = 4.5
+  param ecQMin : Power [W] = 5.0e5
+  param ecQMax : Power [W] = 6.0e6
+  param ecQSc : Power [W] = 1.0e5
+  var qCoolLoadSafe : Power [W] init 4.0e6
+  var copElecLo : PerformanceCoeff [1] init 4.5
+  var copElecSafe : PerformanceCoeff [1] init 4.5
+  var ecQCoolAbsIn : Power [W] init 3.321e6
+  var ecQCoolNetNeed : Power [W] init 6.79e5
+  var ecQCoolElecOut : Power [W] init 6.79e5
+  var ecQCoolSupplied : Power [W] init 4.0e6
+  var ecPElecIn : Power [W] init 1.5089e5
+  var ecQRejectOut : Power [W] init 8.2989e5
+  var ecDomScore : Fraction [1] init 0.0
+  eq eq_ec_qsf: qCoolLoadSafe = 0.5 * (qCoolLoad + (qCoolLoad^2.0 + 1.0e-4 * ecQSc^2.0)^0.5)
+  eq eq_ec_clo: copElecLo = 1.0 + 0.5 * ((copElec - 1.0) + ((copElec - 1.0)^2.0 + 1.0e-8)^0.5)
+  eq eq_ec_csf: copElecSafe = 9.0 - 0.5 * ((9.0 - copElecLo) + ((9.0 - copElecLo)^2.0 + 1.0e-8)^0.5)
+  // 冷负荷平衡：不足部分由电制冷机 C2 非负补足
+  eq eq_ec_need: ecQCoolNetNeed = qCoolLoadSafe - ecQCoolAbsIn
+  eq eq_ec_out: ecQCoolElecOut = 0.5 * (ecQCoolNetNeed + (ecQCoolNetNeed^2.0 + 1.0e-12 * ecQSc^2.0)^0.5)
+  eq eq_ec_sup: ecQCoolSupplied = ecQCoolAbsIn + ecQCoolElecOut
+  eq eq_ec_pel: ecPElecIn = ecQCoolElecOut / copElecSafe
+  eq eq_ec_rej: ecQRejectOut = ecPElecIn + ecQCoolElecOut
+  eq eq_ec_dom: ecDomScore = 0.5 * ((ecQMin - qCoolLoad) / ecQSc + (((ecQMin - qCoolLoad) / ecQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qCoolLoad - ecQMax) / ecQSc + (((qCoolLoad - ecQMax) / ecQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((2.5 - copElec) / 0.1 + (((2.5 - copElec) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copElec - 7.0) / 0.1 + (((copElec - 7.0) / 0.1)^2.0 + 1.0e-10)^0.5)
+}
+
+// 5. 园区 CCHP 综合能效、热力学第一定律闭环与三重 sat30 安全守卫审计器
+
+model CchpHubAuditor (discipline=multi) {
+  doc "园区 CCHP 综合能效与全站热力学第一定律审计器（D23）：核算园区外购电功率、折合一次能源总输入、综合一次能源利用率 PER 与全站总控制体热力学第一定律闭合残差（理论值严格 0 W），输出 gridImportAlarm（外购电超联络线容量 pGridImportMax = 3.0 MW）、coolingSurplusAlarm（吸收制冷超园区冷负荷）与统一 sat30 domainViolationAlarm（覆盖全 5 组件全部声明参数盒、效率 (0, 1) 与联络线/冷平衡耦合边界，无告警可行域全角点 < 1e-6，越界 -> 1.0）。声明适用域：园区电负荷 1.0–6.5 MW、电网参考供电效率 0.28–0.55（严限 (0.15, 0.95)）；联络线外购电 <= 3.0 MW 且吸收制冷 <= 冷负荷。"
+  param pElecLoad : Power [W] = 4.5e6
+  param etaGridRef : Efficiency [1] = 0.40
+  param pGridImportMax : Power [W] = 3.0e6
+  param audPMin : Power [W] = 1.0e6
+  param audPMax : Power [W] = 6.5e6
+  param audPSc : Power [W] = 1.0e5
+  param audAlarmShift : Power [W] = 4.5e4
+  param audAlarmBand : Power [W] = 2.5e3
+  var pElecLoadSafe : Power [W] init 4.5e6
+  var etaGridLo : Efficiency [1] init 0.40
+  var etaGridRefSafe : Efficiency [1] init 0.40
+  var audQFuel : Power [W] init 1.2e7
+  var audPGtElec : Power [W] init 4.08e6
+  var audQGtLoss : Power [W] init 7.2e5
+  var audQStackLoss : Power [W] init 1.296e6
+  var audQHeatSupply : Power [W] init 3.2472e6
+  var audQCoolAbs : Power [W] init 3.321e6
+  var audQCoolElec : Power [W] init 6.79e5
+  var audQCoolSupplied : Power [W] init 4.0e6
+  var audQCoolNetNeed : Power [W] init 6.79e5
+  var audQAbsReject : Power [W] init 5.9778e6
+  var audQElecReject : Power [W] init 8.2989e5
+  var audPChillerElec : Power [W] init 1.5089e5
+  var audDomGt : Fraction [1] init 0.0
+  var audDomHrsg : Fraction [1] init 0.0
+  var audDomAbs : Fraction [1] init 0.0
+  var audDomEc : Fraction [1] init 0.0
+  var pGridImport : Power [W] init 5.7089e5
+  var qPrimaryTotal : Power [W] init 1.3427e7
+  var perIndex : PerformanceCoeff [1] init 0.875
+  var firstLawErr : Power [W] init 0.0
+  var gridImportMargin : Power [W] init 2.43e6
+  var gridImportAlarm : Fraction [1] init 0.0
+  var coolingSurplusAlarm : Fraction [1] init 0.0
+  var domViolScore : Fraction [1] init 0.0
+  var domainViolationAlarm : Fraction [1] init 0.0
+  eq eq_au_psf: pElecLoadSafe = 0.5 * (pElecLoad + (pElecLoad^2.0 + 1.0e-4 * audPSc^2.0)^0.5)
+  eq eq_au_eglo: etaGridLo = 0.15 + 0.5 * ((etaGridRef - 0.15) + ((etaGridRef - 0.15)^2.0 + 1.0e-8)^0.5)
+  eq eq_au_egsf: etaGridRefSafe = 0.95 - 0.5 * ((0.95 - etaGridLo) + ((0.95 - etaGridLo)^2.0 + 1.0e-8)^0.5)
+  // 园区母线电平衡、折合一次能源输入与综合一次能源利用率 PER
+  eq eq_au_grid: pGridImport = pElecLoadSafe + audPChillerElec - audPGtElec
+  eq eq_au_qprm: qPrimaryTotal = audQFuel + pGridImport / etaGridRefSafe
+  eq eq_au_per: perIndex = (pElecLoadSafe + audQHeatSupply + audQCoolSupplied) / (qPrimaryTotal + 1.0e-6 * audPSc)
+  // 全站总控制体热力学第一定律守恒（理论值严格 0 W）
+  eq eq_au_flaw: firstLawErr = (audQFuel + pGridImport + audQCoolAbs + audQCoolElec) - (pElecLoadSafe + audQHeatSupply + audQGtLoss + audQStackLoss + audQAbsReject + audQElecReject)
+  // 三重 sat30 告警
+  eq eq_au_gmarg: gridImportMargin = pGridImportMax - pGridImport
+  eq eq_au_gal: gridImportAlarm = 1.0 / (1.0 + exp(30.0 * ((gridImportMargin + audAlarmShift) / audAlarmBand) / (((gridImportMargin + audAlarmShift) / audAlarmBand)^2.0 + 900.0)^0.5))
+  eq eq_au_csal: coolingSurplusAlarm = 1.0 / (1.0 + exp(30.0 * ((audQCoolNetNeed + audAlarmShift) / audAlarmBand) / (((audQCoolNetNeed + audAlarmShift) / audAlarmBand)^2.0 + 900.0)^0.5))
+  eq eq_au_doms: domViolScore = audDomGt + audDomHrsg + audDomAbs + audDomEc + 0.5 * ((audPMin - pElecLoad) / audPSc + (((audPMin - pElecLoad) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pElecLoad - audPMax) / audPSc + (((pElecLoad - audPMax) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.28 - etaGridRef) / 0.01 + (((0.28 - etaGridRef) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaGridRef - 0.55) / 0.01 + (((etaGridRef - 0.55) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-gridImportMargin) / audPSc + (((-gridImportMargin) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-audQCoolNetNeed) / audPSc + (((-audQCoolNetNeed) / audPSc)^2.0 + 1.0e-10)^0.5)
+  eq eq_au_doma: domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+}
+
+system CchpParkEnergyHub {
+  inst gt : GasTurbineChp
+  inst hrsg : WasteHeatBoiler
+  inst absChiller : DoubleEffectAbsChiller
+  inst elecChiller : ElectricChiller
+  inst audit : CchpHubAuditor
+  // 多能流端口互联：燃机排烟 -> 余热锅炉 -> 吸收式制冷 -> 电制冷补冷
+  connect c_gt_hrsg : gt.gtQExhOut -> hrsg.hrsgQExhIn
+  connect c_hrsg_abs : hrsg.hrsgQAbsGenOut -> absChiller.absQGenIn
+  connect c_abs_ec : absChiller.absQCoolOut -> elecChiller.ecQCoolAbsIn
+  // 全站审计与五组件域守卫信号连接
+  connect c_aud_fuel : gt.gtQFuel -> audit.audQFuel
+  connect c_aud_pgt : gt.gtPElecOut -> audit.audPGtElec
+  connect c_aud_gtl : gt.gtQLoss -> audit.audQGtLoss
+  connect c_aud_stk : hrsg.hrsgQStackLoss -> audit.audQStackLoss
+  connect c_aud_heat : hrsg.hrsgQHeatOut -> audit.audQHeatSupply
+  connect c_aud_ca : absChiller.absQCoolOut -> audit.audQCoolAbs
+  connect c_aud_ce : elecChiller.ecQCoolElecOut -> audit.audQCoolElec
+  connect c_aud_csup : elecChiller.ecQCoolSupplied -> audit.audQCoolSupplied
+  connect c_aud_cneed : elecChiller.ecQCoolNetNeed -> audit.audQCoolNetNeed
+  connect c_aud_ar : absChiller.absQRejectOut -> audit.audQAbsReject
+  connect c_aud_er : elecChiller.ecQRejectOut -> audit.audQElecReject
+  connect c_aud_pe : elecChiller.ecPElecIn -> audit.audPChillerElec
+  connect c_aud_dgt : gt.gtDomScore -> audit.audDomGt
+  connect c_aud_dhr : hrsg.hrsgDomScore -> audit.audDomHrsg
+  connect c_aud_dab : absChiller.absDomScore -> audit.audDomAbs
+  connect c_aud_dec : elecChiller.ecDomScore -> audit.audDomEc
+}
+
+// 工况 1（园区 CCHP 额定设计工况）：PER = 0.8749、外购电 570.9 kW、三重告警全 < 1e-6
+
+task verify_steady : steady (system=CchpParkEnergyHub) {
+  obs gt.gtQFuel
+  obs gt.gtPElecOut
+  obs hrsg.hrsgQRecovered
+  obs hrsg.hrsgQHeatOut
+  obs absChiller.absQCoolOut
+  obs elecChiller.ecQCoolElecOut
+  obs elecChiller.ecPElecIn
+  obs audit.pGridImport
+  obs audit.perIndex
+  obs audit.gridImportAlarm
+  obs audit.coolingSurplusAlarm
+  obs audit.domainViolationAlarm
+  obs audit.firstLawErr
+}
+
+// 工况 2（冬季热优先非设计工况）：降低制冷分流至 0.20、冷负荷 2.0 MW，大幅提升供热输出且三重告警全 < 1e-6
+
+task verify_winter_heat_priority_steady : steady (system=CchpParkEnergyHub) {
+  override hrsg.alphaCoolSplit = 0.20
+  override elecChiller.qCoolLoad = 2.0e6
+  obs hrsg.hrsgQHeatOut
+  obs absChiller.absQCoolOut
+  obs elecChiller.ecQCoolElecOut
+  obs audit.pGridImport
+  obs audit.perIndex
+  obs audit.gridImportAlarm
+  obs audit.coolingSurplusAlarm
+  obs audit.domainViolationAlarm
+  obs audit.firstLawErr
+}
+
+// 工况 3（夏季峰值负荷联络线外购电越限工况）：电负荷 7.5 MW、冷负荷 6.5 MW，外购电突破 3.0 MW 红线，置位 gridImportAlarm = 1.0 与 domainViolationAlarm = 1.0
+
+task verify_peak_grid_import_violation_steady : steady (system=CchpParkEnergyHub) {
+  override audit.pElecLoad = 7.5e6
+  override elecChiller.qCoolLoad = 6.5e6
+  obs elecChiller.ecPElecIn
+  obs audit.pGridImport
+  obs audit.gridImportMargin
+  obs audit.perIndex
+  obs audit.gridImportAlarm
+  obs audit.coolingSurplusAlarm
+  obs audit.domainViolationAlarm
+  obs audit.firstLawErr
+}
+
+// 工况 4（超 1 效率、越界分流比与负燃料越域护栏回归，显式输出护栏替换值）：显式输出各组件护栏替换值并验证排烟余热/烟囱热损非负、全站第一定律闭合且 domainViolationAlarm = 1.0
+
+task verify_invalid_param_guard_steady : steady (system=CchpParkEnergyHub) {
+  override gt.etaElec = 1.20
+  override gt.mGas = -0.10
+  override hrsg.etaHrsg = 1.64
+  override hrsg.alphaCoolSplit = 1.50
+  override elecChiller.copElec = -2.0
+  override audit.etaGridRef = 1.35
+  obs gt.mGasSafe
+  obs gt.etaElecSafe
+  obs gt.gtQExhOut
+  obs hrsg.etaHrsgSafe
+  obs hrsg.alphaSplitSafe
+  obs hrsg.hrsgQStackLoss
+  obs elecChiller.copElecSafe
+  obs audit.etaGridRefSafe
+  obs audit.perIndex
+  obs audit.domainViolationAlarm
+  obs audit.firstLawErr
+}

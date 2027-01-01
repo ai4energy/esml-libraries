@@ -1,0 +1,15 @@
+# 商业加密交付包与构建产物严禁入库
+*.esmlx
+build/
+dist/
+
+# 运行库二进制严禁入库
+*.so
+*.dll
+*.dylib
+
+# Python 与虚拟环境缓存
+__pycache__/
+*.py[cod]
+.venv*/
+.pytest_cache/

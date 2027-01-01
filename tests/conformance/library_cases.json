@@ -1,0 +1,531 @@
+{
+  "schema": "esml.conformance-cases/v1",
+  "esml_version": "3.0.1",
+  "runtime_sha256": "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef",
+  "cases": [
+    {
+      "component_id": "00-core/examples/harness-thermal-conduction-port-loop:CoreThermalCapacitor",
+      "domain": "00-core",
+      "discipline": "core",
+      "task": "verify_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "cap.E_balance_err": 2.9103830456733704e-11,
+        "cap.T_node": 358.5886212786512,
+        "cap.domain_violation_alarm": 5.92794326959023e-08
+      }
+    },
+    {
+      "component_id": "01-power-grid/components/facts-svc-reactive-control:SvcVoltageDroopController",
+      "domain": "01-power-grid",
+      "discipline": "electric",
+      "task": "verify_rated_inductive_load_support_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "svc.alphaDeg": 134.4741331179984,
+        "svc.domainViolationAlarm": 0.0,
+        "svc.qSvc": 40239446.952163756,
+        "svc.vBusPu": 0.9877787363778332
+      }
+    },
+    {
+      "component_id": "01-power-grid/components/three-bus-ac-powerflow:ThreeBusACPowerFlow",
+      "domain": "01-power-grid",
+      "discipline": "electric",
+      "task": "verify_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "grid.domainViolationAlarm": 5.9347620594376235e-08,
+        "grid.pBalanceErrW": -2.6106365530903628e-08,
+        "grid.pLossW": 2772667.296434161,
+        "grid.v3": 0.9870247856551144
+      }
+    },
+    {
+      "component_id": "01-power-grid/dynamics/smib-swing-eac-cct:SMIBSwingGenerator",
+      "domain": "01-power-grid",
+      "discipline": "electric",
+      "task": "verify_fault_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "smib.delta": 0.5555752877599088,
+        "smib.domain_violation_alarm": 5.927928405613266e-08,
+        "smib.eac_energy_margin_pu": 0.8595526765540429,
+        "smib.t_cct_eac": 0.305090830436563
+      }
+    },
+    {
+      "component_id": "02-thermal-power/components/heat-exchanger-cooling-tower:WetCoolingTower",
+      "domain": "02-thermal-power",
+      "discipline": "energy",
+      "task": "verify_design_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "tower.Q_water": 59110395.4549916,
+        "tower.T_w_out": 303.36563089015107,
+        "tower.dT_approach": 5.215630890149045,
+        "tower.domain_violation_alarm": 5.927928388156167e-08
+      }
+    },
+    {
+      "component_id": "02-thermal-power/cycles/brayton:GasTurbine",
+      "domain": "02-thermal-power",
+      "discipline": "energy",
+      "task": "verify_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "turb.W_turb": 566117153.3101755,
+        "turb.s_gen_turb": 73411.79665670286,
+        "turb.turb_out_T": 899.255428869857
+      }
+    },
+    {
+      "component_id": "03-fluid-network/components/centrifugal-pump-darcy-pipe-loop:CentrifugalPumpDarcyLoop",
+      "domain": "03-fluid-network",
+      "discipline": "core",
+      "task": "verify_operating_point",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "loop.H_pump": 32.50322165710982,
+        "loop.Q_tot": 0.10765428324648174,
+        "loop.domain_violation_alarm": 5.927928361010604e-08,
+        "loop.eta_pump": 0.8026436996454024
+      }
+    },
+    {
+      "component_id": "03-fluid-network/components/centrifugal-pump-npsh-cavitation:CentrifugalPumpNpshUnit",
+      "domain": "03-fluid-network",
+      "discipline": "core",
+      "task": "verify_design_bep_20c",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "pump.NPSHa": 10.724091423412467,
+        "pump.domain_violation_alarm": 5.927928359805032e-08,
+        "pump.eta_hyd": 0.820141415726186,
+        "pump.npsh_margin": 6.924091423212467
+      }
+    },
+    {
+      "component_id": "03-fluid-network/components/check-valve:UnidirectionalCheckValve",
+      "domain": "03-fluid-network",
+      "discipline": "core",
+      "task": "verify_forward_design",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "cv.Q_out": 0.0589280056192633,
+        "cv.domain_violation_alarm": 5.9279283347575727e-08,
+        "cv.open_frac": 1.0
+      }
+    },
+    {
+      "component_id": "03-fluid-network/components/fluid-component-control-valve:CompressibleControlValve",
+      "domain": "03-fluid-network",
+      "discipline": "core",
+      "task": "verify_subcritical_design",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "cv.Y_exp": 0.8718028383144742,
+        "cv.domain_violation_alarm": 5.927928345137255e-08,
+        "cv.m_dot_out": 4.5846224999921095
+      }
+    },
+    {
+      "component_id": "03-fluid-network/components/standard-pipe-darcy-hw:StandardPressurePipe",
+      "domain": "03-fluid-network",
+      "discipline": "core",
+      "task": "verify_dn100_darcy_baseline",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "pipe.domain_violation_alarm": 5.927928335769326e-08,
+        "pipe.h_dw": 1.78017922633787,
+        "pipe.v_flow": 1.2732388746413672
+      }
+    },
+    {
+      "component_id": "04-chemical-process/reactors/exothermic-cstr-thermal-runaway:ExothermicCstrJacketReactor",
+      "domain": "04-chemical-process",
+      "discipline": "chemical",
+      "task": "verify_cstr_design_safe_steady_1800s",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "cstr.T_r": 340.5199499262858,
+        "cstr.conv_X_A": 0.8224173631869336,
+        "cstr.domain_violation_alarm": 0.0
+      }
+    },
+    {
+      "component_id": "04-chemical-process/separations/binary-distillation-column-shortcut:BinaryDistillationShortcutColumn",
+      "domain": "04-chemical-process",
+      "discipline": "chemical",
+      "task": "verify_design_benzene_toluene",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "col.N_actual": 23.069205568227474,
+        "col.Q_reb": 2354080.388808753,
+        "col.domain_violation_alarm": 5.9279283449188803e-08,
+        "col.flood_frac": 0.6840513239861093
+      }
+    },
+    {
+      "component_id": "04-chemical-process/separations/binary-flash-separator:BinaryFlashDrum",
+      "domain": "04-chemical-process",
+      "discipline": "chemical",
+      "task": "verify_vle_flash",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "drum.Q_flash": 126769.3190111314,
+        "drum.domain_violation_alarm": 5.927928334604716e-08,
+        "drum.psi": 0.2991904945928214,
+        "drum.y1": 0.7224527009157787
+      }
+    },
+    {
+      "component_id": "05-energy-storage/systems/pumped-hydro-hydraulic-cycle:ReversiblePumpTurbineUnit",
+      "domain": "05-energy-storage",
+      "discipline": "energy",
+      "task": "verify_cycle_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "unit.domainViolationAlarm": 5.9279284263454625e-08,
+        "unit.etaRte": 0.7709443100717359,
+        "unit.pGenElec": 307202442.67706996
+      }
+    },
+    {
+      "component_id": "05-energy-storage/thermal/sensible-thermal-storage:SensibleThermalTank",
+      "domain": "05-energy-storage",
+      "discipline": "energy",
+      "task": "verify_cycle_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "tank.T_tank": 333.1970928627706,
+        "tank.domain_violation_alarm": 5.927940283090294e-08,
+        "tank.overtemp_margin": 29.95285040509674,
+        "tank.soc": 0.40094235100710013
+      }
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/building-5r1c-dynamic-tasks:Building5R1CDynamicHP",
+      "domain": "06-buildings-hvac",
+      "discipline": "hvac",
+      "task": "hvac_warmup_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "zone.domainViolationAlarm": 5.927939894512235e-08,
+        "zone.qHeat": 5506.513613015861,
+        "zone.tAir": 294.19751777217243,
+        "zone.tOp": 293.3889474526097
+      }
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/electric-eir:ElectricEirChiller",
+      "domain": "06-buildings-hvac",
+      "discipline": "hvac",
+      "task": "verify_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "chiller.cap_ft": 1.000136622666169,
+        "chiller.cop_oper": 5.599204361249919,
+        "chiller.domain_violation_alarm": 0.0,
+        "chiller.p_elec": 125016.2653389812,
+        "chiller.q_evap": 699991.6181132046
+      }
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/erv-fresh-air-heat-recovery:EnthalpyRecoveryVentilator",
+      "domain": "06-buildings-hvac",
+      "discipline": "hvac",
+      "task": "verify_summer_hot_humid_recovery_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "erv.co2IndoorPpm": 694.814590177926,
+        "erv.domainViolationAlarm": 5.9279284175515234e-08,
+        "erv.qTotalRec": 90562.43708489755,
+        "erv.tSa": 300.35051452273717
+      }
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/stratified-thermal-storage-tank:StratifiedHotWaterTank",
+      "domain": "06-buildings-hvac",
+      "discipline": "hvac",
+      "task": "verify_charging_stratification_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "tank.domainViolationAlarm": 5.93477228472139e-08,
+        "tank.socThermal": 0.885815654592422,
+        "tank.stratExergyBonus": 784565.5778487027,
+        "tank.t1": 348.00743485211956
+      }
+    },
+    {
+      "component_id": "07-nuclear/systems/pwr-xenon-iodine-transient:PWRXenonIodineTransient",
+      "domain": "07-nuclear",
+      "discipline": "energy",
+      "task": "verify_load_follow_50pct_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "xe.domainViolationAlarm": 5.9279381403598563e-08,
+        "xe.restartMarginPcm": 4082.26598058328,
+        "xe.rhoXePcm": -3417.73401941672,
+        "xe.xeNorm": 1.2206192926488286
+      }
+    },
+    {
+      "component_id": "08-water-treatment/membranes/ro-membrane-desalination:RoMembraneModule",
+      "domain": "08-water-treatment",
+      "discipline": "water",
+      "task": "ro_design_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "ro.domain_violation_alarm": 5.927928368009529e-08,
+        "ro.recovery": 0.4505443096219742,
+        "ro.sec_net_kwh_m3": 2.691201656297065
+      }
+    },
+    {
+      "component_id": "08-water-treatment/plants/aeration-basin-asm-do:ActivatedSludgeAerationBasin",
+      "domain": "08-water-treatment",
+      "discipline": "water",
+      "task": "aeration_2h_sim",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "basin.P_blower": 90568.91950243151,
+        "basin.S_nh": 0.001177563256447944,
+        "basin.S_o": 0.002109443750914923,
+        "basin.domain_violation_alarm": 5.927928381167582e-08
+      }
+    },
+    {
+      "component_id": "08-water-treatment/plants/chemical-phosphorus-precipitation:ChemicalPhosphorusPrecipitationUnit",
+      "domain": "08-water-treatment",
+      "discipline": "water",
+      "task": "verify_design_grade1a",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "chemP.P_eff": 0.00039879526647484124,
+        "chemP.domain_violation_alarm": 5.92792836529756e-08,
+        "chemP.eta_P": 0.9386468824448023
+      }
+    },
+    {
+      "component_id": "08-water-treatment/plants/secondary-clarifier-takacs:SecondaryClarifierTakacs5Layer",
+      "domain": "08-water-treatment",
+      "discipline": "water",
+      "task": "clarifier_design_6h",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "clar.domain_violation_alarm": 5.927928550695177e-08,
+        "clar.slr_kg_m2_d": 85.88159756259424,
+        "clar.tss_eff_mg_l": 22.2123372393788
+      }
+    },
+    {
+      "component_id": "08-water-treatment/plants/sludge-dewatering-centrifuge:SludgeDewateringCentrifugeUnit",
+      "domain": "08-water-treatment",
+      "discipline": "water",
+      "task": "verify_dewatering_design_nominal",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "dwt.domain_violation_alarm": 1.139496260793571e-06,
+        "dwt.eta_cap": 0.9671243978994535,
+        "dwt.w_cake": 0.2227952369585014
+      }
+    },
+    {
+      "component_id": "08-water-treatment/plants/uv-chlorine-disinfection-ct:UvChlorineDisinfectionUnit",
+      "domain": "08-water-treatment",
+      "discipline": "water",
+      "task": "verify_design_grade1a_disinfection",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "dis.D_uv": 330.5966312380037,
+        "dis.N_coliform_out": 249.55072415649778,
+        "dis.domain_violation_alarm": 5.927928393635638e-08
+      }
+    },
+    {
+      "component_id": "09-control-automation/blocks/feedforward-ratio-controller:FeedforwardRatioControlLoop",
+      "domain": "09-control-automation",
+      "discipline": "core",
+      "task": "verify_ff_ratio_design",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "ctrl.domain_violation_alarm": 5.9279283472626734e-08,
+        "ctrl.iae_comp": 0.18761324406680258,
+        "ctrl.ratio_actual": 0.1505228095161058
+      }
+    },
+    {
+      "component_id": "09-control-automation/blocks/pid-antiwindup-fopdt-loop:PidAntiWindupThermalLoop",
+      "domain": "09-control-automation",
+      "discipline": "core",
+      "task": "pid_coldstart_600s",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "loop.E_balance_err": -3.259629011154175e-09,
+        "loop.T_proc": 360.0092517510846,
+        "loop.domain_violation_alarm": 5.927928353620757e-08,
+        "loop.u_sat": 16997.727712337357
+      }
+    },
+    {
+      "component_id": "09-control-automation/blocks/smith-predictor-deadtime-controller:SmithPredictorDeadtimeUnit",
+      "domain": "09-control-automation",
+      "discipline": "core",
+      "task": "verify_smith_design_setpoint_240s",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "sp.domain_violation_alarm": 0.0,
+        "sp.overshoot_pct": 1.534868789888999,
+        "sp.y_p": 1.0000125370891908
+      }
+    },
+    {
+      "component_id": "09-control-automation/blocks/split-range-override-selector:SplitRangeOverridePressureLoop",
+      "domain": "09-control-automation",
+      "discipline": "core",
+      "task": "verify_split_range_design_nominal_300s",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "ctrl.P_drum": 399992.7173937358,
+        "ctrl.domain_violation_alarm": 5.3734794391857577e-14,
+        "ctrl.u_sel": 0.5363647251129949
+      }
+    },
+    {
+      "component_id": "10-multi-energy/optimization/cchp-tri-generation-hub:CchpHubAuditor",
+      "domain": "10-multi-energy",
+      "discipline": "energy",
+      "task": "verify_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "audit.domainViolationAlarm": 5.927928344693831e-08,
+        "audit.pGridImport": 570888.7675083936,
+        "audit.perIndex": 0.8748793702637133
+      }
+    },
+    {
+      "component_id": "10-multi-energy/renewable/pv-single-diode-kc200gt:SingleDiodePv200WModule",
+      "domain": "10-multi-energy",
+      "discipline": "electric",
+      "task": "verify_stc_mpp",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "pv.domainViolationAlarm": 5.927928365390963e-08,
+        "pv.etaModule": 0.14187114064940412,
+        "pv.pMpp": 200.1447195052352,
+        "pv.vMpp": 26.34900988309349
+      }
+    },
+    {
+      "component_id": "10-multi-energy/renewable/wind-turbine-pitch-cp:WindTurbineAeroRotor",
+      "domain": "10-multi-energy",
+      "discipline": "electric",
+      "task": "verify_mppt_region2_steady",
+      "kind": "steady",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "wt.betaDeg": 0.020739664910630253,
+        "wt.cp": 0.4793388010154638,
+        "wt.domainViolationAlarm": 5.927928363378952e-08,
+        "wt.pElec": 1651986.9713717056
+      }
+    },
+    {
+      "component_id": "11-biopharma/sterilization/sip-thermal-sterilization:SipSterilizationVessel",
+      "domain": "11-biopharma",
+      "discipline": "biopharma",
+      "task": "sip_cycle_35min",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "vessel.F0_min": 23.441142762616106,
+        "vessel.T_cold": 396.0480252705782,
+        "vessel.domain_violation_alarm": 5.92792833303493e-08,
+        "vessel.slr_log10": 15.627428508410738
+      }
+    },
+    {
+      "component_id": "11-biopharma/upstream/fedbatch-fermenter:FedBatchFermenter",
+      "domain": "11-biopharma",
+      "discipline": "biopharma",
+      "task": "fedbatch_design_8h",
+      "kind": "simulate",
+      "rtol": 1e-09,
+      "atol": 1e-12,
+      "observables": {
+        "fermenter.T": 310.10505588605076,
+        "fermenter.X": 8.418449233963743,
+        "fermenter.domain_violation_alarm": 5.927928358855446e-08
+      }
+    }
+  ]
+}

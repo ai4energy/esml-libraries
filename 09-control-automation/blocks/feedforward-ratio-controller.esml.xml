@@ -1,0 +1,514 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：09-control-automation -->
+<!-- 工业过程控制与自动化库（09-control-automation）· 前馈-比值复合控制器与执行器速率限幅标准模块（ISA-5.1） -->
+<!-- 机理说明：面向化工/水务加药与在线配比混流工艺，耦合零初值偏移状态（使 C_init 真实驱动 C_mix(0) 与 -->
+<!-- 加药组分质量守恒）、全输入 C2 正定与配比/增益有界护栏、野流股（Wild Stream）平滑阶跃扰动、前馈比值增益（可一键 -->
+<!-- 开关对比）、抗积分饱和反馈微调 PI 控制器（全局无溢出 C2 代数硬限幅）、C2 光滑执行器开关速率限幅（|du/dt| <= r_max）、 -->
+<!-- 在线混流釜组分动态响应、积分绝对误差（IAE）性能指标、速率饱和/配比超差/阀位饱和/超安全时长告警、统一 -->
+<!-- dom_viol_score + sat30 域守卫以及加药组分独立质量守恒校核，严格 SI 量纲自洽。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="CtrlFeedforwardRatioSlewLoop" version="3.0.1">
+  <metadata>
+    <description>工业前馈-比值复合控制与执行器速率限幅标准闭环模型（ESML v3.0.1）：耦合初值偏移真实接线、全输入 C2 护栏、野流前馈补偿、抗饱和 PI 微调、速率限幅、统一域守卫、独立质量守恒及四工况验证。</description>
+  </metadata>
+  <types>
+    <type name="SpecificRate" unit="1/s"/>
+  </types>
+  <model name="FeedforwardRatioControlLoop">
+    <description>工业前馈-比值（Feedforward-Ratio）在线配比控制与执行器速率限幅标准组件（遵循 ISA-5.1 仪表控制架构，适用于化工中和加药、燃料-空气比值燃烧与水处理絮凝配比）。设计工况：主路野流股基准 4.0 kg/s 在 t=40 s 发生 +40% 扰动阶跃（升至 5.6 kg/s），目标配比 R_sp=0.15（对应混合质量分数 C_sp=0.130435），加药阀满程 1.40 kg/s，执行器最大行程速率 r_max=0.08 1/s（满行程 12.5 s），开启前馈（K_ff=1.0）+ PI 反馈微调，配比偏差全程控制在 &lt; 0.004 内，160 s 末全部五重告警（ratio_dev_alarm / slew_sat_alarm / valve_sat_alarm / horizon_alarm / domain_violation_alarm）均 &lt; 1e-6。初值偏移真实接线：采用零初值偏移状态 dC_mix_st（C_mix = C_init_safe + dC_mix_st），覆盖 C_init 同步驱动初值轨迹与 M_species_bal_err 精确闭合。全输入 C2 护栏与适用域分层（第 46-49 条）：对 F_wild_0 / F_wild / M_mix / F_add_max / tau_ff / T_i / T_aw / r_max / tau_act 施加 C2 正定护栏（杜绝 F_wild &lt;= 0 除零奇异与阀位限幅指数溢出），对 R_sp / C_init / K_ff 施加有界保护并输出 *_safe 有效值；模型计算有效域为 F_wild_0 in [1.0, 10.0] kg/s、dF_wild in [-0.5, 6.0] kg/s、R_sp in [0.02, 0.40]、C_init in [0.01, 0.50]、M_mix in [20, 500] kg、F_add_max in [0.20, 5.0] kg/s、K_ff in [0.0, 1.5]、tau_ff in [0.5, 30] s、K_p in [0.1, 10.0]、T_i in [5, 200] s、r_max in [0.002, 0.50] 1/s、tau_act in [0.5, 30] s 及固定 200 步安全仿真时长上限 t_safe_max = 400 s（dt &lt;= 2.0 s），全部边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（闭域角点与 400 s 端点均 &lt; 1e-6）；达标无告警控制窗口为前馈投入且满足加药阀容量与执行器速率裕度（abs_err_c &lt; dev_max, |slew_frac| &lt; 0.85, u_act &lt; 0.95）。已知失效模式与不适用情形：前馈失效（K_ff=0）或执行器卡涩（r_max &lt;= 0.008 1/s）触发速率饱和与配比超差告警；本连续时间模型不含离散 PLC 扫描周期与纯滞后管道传输，不替代 SIL 安全仪表联锁认证。</description>
+    <!-- 主路野流扰动、目标配比与混流罐滞留参数（F_wild_0 范围 [1, 10] kg/s；R_sp 范围 [0.02, 0.40]） -->
+    <parameter name="F_wild_0" type="MassFlow" unit="kg/s" value="4.0"/>
+    <parameter name="dF_wild" type="MassFlow" unit="kg/s" value="1.6"/>
+    <parameter name="t_step" type="Time" unit="s" value="40.0"/>
+    <parameter name="t_ramp" type="Time" unit="s" value="4.0"/>
+    <parameter name="R_sp" type="Real" value="0.15"/>
+    <parameter name="M_mix" type="Mass" unit="kg" value="80.0"/>
+    <parameter name="F_add_max" type="MassFlow" unit="kg/s" value="1.40"/>
+    <!-- 前馈增益（1.0 开启 / 0.0 关闭对比）、抗饱和 PI 反馈微调与执行器 C2 速率限幅参数 -->
+    <parameter name="K_ff" type="Real" value="1.0"/>
+    <parameter name="tau_ff" type="Time" unit="s" value="3.0"/>
+    <parameter name="K_p" type="Real" value="1.80"/>
+    <parameter name="T_i" type="Time" unit="s" value="20.0"/>
+    <parameter name="T_aw" type="Time" unit="s" value="8.0"/>
+    <parameter name="r_max" type="SpecificRate" unit="1/s" value="0.08"/>
+    <parameter name="tau_act" type="Time" unit="s" value="2.5"/>
+    <parameter name="u_sat_eps" type="Real" value="0.01"/>
+    <!-- 在线安全与品质告警阈值与安全仿真时长上限（t_safe_max = 400 s） -->
+    <parameter name="dev_max" type="Real" value="0.008"/>
+    <parameter name="dev_alarm_band" type="Real" value="0.0003"/>
+    <parameter name="slew_alarm_lim" type="Real" value="0.85"/>
+    <parameter name="slew_alarm_band" type="Real" value="0.03"/>
+    <parameter name="valve_sat_lim" type="Real" value="0.95"/>
+    <parameter name="valve_sat_band" type="Real" value="0.015"/>
+    <parameter name="eps_iae" type="Real" value="1.0e-5"/>
+    <parameter name="C_init" type="Real" value="0.1304347826"/>
+    <parameter name="t_safe_max" type="Time" unit="s" value="400.0"/>
+    <parameter name="t_alarm_band" type="Time" unit="s" value="10.0"/>
+    <!-- 护栏与声明适用域边界参数 -->
+    <parameter name="Fw_floor" type="MassFlow" unit="kg/s" value="0.10"/>
+    <parameter name="Fw_eps" type="MassFlow" unit="kg/s" value="1.0e-3"/>
+    <parameter name="M_floor" type="Mass" unit="kg" value="5.0"/>
+    <parameter name="M_eps" type="Mass" unit="kg" value="0.05"/>
+    <parameter name="Fadd_floor" type="MassFlow" unit="kg/s" value="0.05"/>
+    <parameter name="tau_floor" type="Time" unit="s" value="0.2"/>
+    <parameter name="tau_eps" type="Time" unit="s" value="0.01"/>
+    <parameter name="rmax_floor" type="SpecificRate" unit="1/s" value="1.0e-4"/>
+    <parameter name="rmax_eps" type="SpecificRate" unit="1/s" value="1.0e-6"/>
+    <parameter name="Fw0_min_dom" type="MassFlow" unit="kg/s" value="1.0"/>
+    <parameter name="Fw0_max_dom" type="MassFlow" unit="kg/s" value="10.0"/>
+    <parameter name="Fw_dom_band" type="MassFlow" unit="kg/s" value="0.05"/>
+    <parameter name="dFw_min_dom" type="MassFlow" unit="kg/s" value="-0.5"/>
+    <parameter name="dFw_max_dom" type="MassFlow" unit="kg/s" value="6.0"/>
+    <parameter name="M_min_dom" type="Mass" unit="kg" value="20.0"/>
+    <parameter name="M_max_dom" type="Mass" unit="kg" value="500.0"/>
+    <parameter name="M_dom_band" type="Mass" unit="kg" value="1.0"/>
+    <parameter name="Fadd_min_dom" type="MassFlow" unit="kg/s" value="0.20"/>
+    <parameter name="Fadd_max_dom" type="MassFlow" unit="kg/s" value="5.0"/>
+    <parameter name="Fadd_dom_band" type="MassFlow" unit="kg/s" value="0.02"/>
+    <parameter name="tff_min_dom" type="Time" unit="s" value="0.5"/>
+    <parameter name="tff_max_dom" type="Time" unit="s" value="30.0"/>
+    <parameter name="tff_dom_band" type="Time" unit="s" value="0.1"/>
+    <parameter name="Ti_min_dom" type="Time" unit="s" value="5.0"/>
+    <parameter name="Ti_max_dom" type="Time" unit="s" value="200.0"/>
+    <parameter name="Ti_dom_band" type="Time" unit="s" value="0.5"/>
+    <parameter name="rmax_min_dom" type="SpecificRate" unit="1/s" value="0.002"/>
+    <parameter name="rmax_max_dom" type="SpecificRate" unit="1/s" value="0.50"/>
+    <parameter name="rmax_dom_band" type="SpecificRate" unit="1/s" value="0.0002"/>
+    <!-- 动态状态变量（时间时钟、前馈滤波状态、PI 积分项、执行器实际开度、零初值偏移混流组分、IAE 性能指标及独立质量守恒累计量） -->
+    <variable name="t_clk" type="Time" role="state" unit="s" initial="0.0"/>
+    <variable name="u_ff" type="Real" role="state" initial="0.4285714"/>
+    <variable name="u_int" type="Real" role="state" initial="0.0"/>
+    <variable name="u_act" type="Real" role="state" initial="0.4285714"/>
+    <variable name="dC_mix_st" type="Real" role="state" initial="0.0"/>
+    <variable name="iae_comp" type="Time" role="state" unit="s" initial="0.0"/>
+    <variable name="M_add_in_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
+    <variable name="M_add_out_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
+    <!-- 护栏有效值、过程流股、控制指令、速率限幅、偏差告警、统一域守卫与独立物种质量守恒监测变量 -->
+    <variable name="F_wild_0_safe" type="MassFlow" unit="kg/s" initial="4.0"/>
+    <variable name="R_sp_lo" type="Real" initial="0.15"/>
+    <variable name="R_sp_safe" type="Real" initial="0.15"/>
+    <variable name="C_init_lo" type="Real" initial="0.1304347826"/>
+    <variable name="C_init_safe" type="Real" initial="0.1304347826"/>
+    <variable name="M_mix_safe" type="Mass" unit="kg" initial="80.0"/>
+    <variable name="F_add_max_safe" type="MassFlow" unit="kg/s" initial="1.40"/>
+    <variable name="K_ff_lo" type="Real" initial="1.0"/>
+    <variable name="K_ff_safe" type="Real" initial="1.0"/>
+    <variable name="tau_ff_safe" type="Time" unit="s" initial="3.0"/>
+    <variable name="K_p_safe" type="Real" initial="1.80"/>
+    <variable name="T_i_safe" type="Time" unit="s" initial="20.0"/>
+    <variable name="T_aw_safe" type="Time" unit="s" initial="8.0"/>
+    <variable name="r_max_safe" type="SpecificRate" unit="1/s" initial="0.08"/>
+    <variable name="tau_act_safe" type="Time" unit="s" initial="2.5"/>
+    <variable name="C_mix" type="Real" initial="0.1304347826"/>
+    <variable name="F_wild_raw" type="MassFlow" unit="kg/s" initial="4.0"/>
+    <variable name="F_wild" type="MassFlow" unit="kg/s" initial="4.0"/>
+    <variable name="C_sp" type="Real" initial="0.1304347826"/>
+    <variable name="u_ff_raw" type="Real" initial="0.4285714"/>
+    <variable name="e_c" type="Real" initial="0.0"/>
+    <variable name="u_cmd_raw" type="Real" initial="0.4285714"/>
+    <variable name="u_cmd_lo" type="Real" initial="0.4285714"/>
+    <variable name="u_cmd_sat" type="Real" initial="0.4285714"/>
+    <variable name="z_slew" type="Real" initial="0.0"/>
+    <variable name="slew_frac" type="Real" initial="0.0"/>
+    <variable name="du_act_dt" type="SpecificRate" unit="1/s" initial="0.0"/>
+    <variable name="F_add" type="MassFlow" unit="kg/s" initial="0.60"/>
+    <variable name="F_tot" type="MassFlow" unit="kg/s" initial="4.60"/>
+    <variable name="ratio_actual" type="Real" initial="0.15"/>
+    <variable name="abs_err_c" type="Real" initial="0.0"/>
+    <variable name="ratio_dev_alarm" type="Real" initial="0.0"/>
+    <variable name="slew_sat_alarm" type="Real" initial="0.0"/>
+    <variable name="valve_sat_alarm" type="Real" initial="0.0"/>
+    <variable name="horizon_alarm" type="Real" initial="0.0"/>
+    <variable name="dom_viol_score" type="Real" initial="0.0"/>
+    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+    <variable name="M_species_bal_err" type="Mass" unit="kg" initial="0.0"/>
+    <!-- 0. 全输入 C2 正定/有界护栏与零初值偏移状态还原 -->
+    <equation name="eq_fw0s">F_wild_0_safe = Fw_floor + 0.5 * ((F_wild_0 - Fw_floor) + sqrt((F_wild_0 - Fw_floor) * (F_wild_0 - Fw_floor) + Fw_eps * Fw_eps))</equation>
+    <equation name="eq_rspl">R_sp_lo = 0.005 + 0.5 * ((R_sp - 0.005) + sqrt((R_sp - 0.005) * (R_sp - 0.005) + 1.0e-8))</equation>
+    <equation name="eq_rsps">R_sp_safe = 0.5 * ((R_sp_lo + 1.0) - sqrt((R_sp_lo - 1.0) * (R_sp_lo - 1.0) + 1.0e-8))</equation>
+    <equation name="eq_cinl">C_init_lo = 0.5 * (C_init + sqrt(C_init * C_init + 1.0e-12))</equation>
+    <equation name="eq_cins">C_init_safe = 0.5 * ((C_init_lo + 0.99) - sqrt((C_init_lo - 0.99) * (C_init_lo - 0.99) + 1.0e-12))</equation>
+    <equation name="eq_mms">M_mix_safe = M_floor + 0.5 * ((M_mix - M_floor) + sqrt((M_mix - M_floor) * (M_mix - M_floor) + M_eps * M_eps))</equation>
+    <equation name="eq_fams">F_add_max_safe = Fadd_floor + 0.5 * ((F_add_max - Fadd_floor) + sqrt((F_add_max - Fadd_floor) * (F_add_max - Fadd_floor) + Fw_eps * Fw_eps))</equation>
+    <equation name="eq_kffl">K_ff_lo = 0.5 * (K_ff + sqrt(K_ff * K_ff + 1.0e-16))</equation>
+    <equation name="eq_kffs">K_ff_safe = 0.5 * ((K_ff_lo + 2.0) - sqrt((K_ff_lo - 2.0) * (K_ff_lo - 2.0) + 1.0e-16))</equation>
+    <equation name="eq_tffs">tau_ff_safe = tau_floor + 0.5 * ((tau_ff - tau_floor) + sqrt((tau_ff - tau_floor) * (tau_ff - tau_floor) + tau_eps * tau_eps))</equation>
+    <equation name="eq_kps">K_p_safe = 0.5 * (K_p + sqrt(K_p * K_p + 1.0e-10))</equation>
+    <equation name="eq_tis">T_i_safe = tau_floor + 0.5 * ((T_i - tau_floor) + sqrt((T_i - tau_floor) * (T_i - tau_floor) + tau_eps * tau_eps))</equation>
+    <equation name="eq_taws">T_aw_safe = tau_floor + 0.5 * ((T_aw - tau_floor) + sqrt((T_aw - tau_floor) * (T_aw - tau_floor) + tau_eps * tau_eps))</equation>
+    <equation name="eq_rmxs">r_max_safe = rmax_floor + 0.5 * ((r_max - rmax_floor) + sqrt((r_max - rmax_floor) * (r_max - rmax_floor) + rmax_eps * rmax_eps))</equation>
+    <equation name="eq_tacs">tau_act_safe = tau_floor + 0.5 * ((tau_act - tau_floor) + sqrt((tau_act - tau_floor) * (tau_act - tau_floor) + tau_eps * tau_eps))</equation>
+    <equation name="eq_cmix_r">C_mix = C_init_safe + dC_mix_st</equation>
+    <!-- 1. 内部时间基准与主路野流股平滑阶跃扰动（带严格正定流率护栏防止除零） -->
+    <equation name="eq_tclk">der(t_clk) = 1.0</equation>
+    <equation name="eq_fwraw">F_wild_raw = F_wild_0_safe + dF_wild / (1.0 + exp(-30.0 * ((t_clk - t_step) / t_ramp) / sqrt(((t_clk - t_step) / t_ramp) * ((t_clk - t_step) / t_ramp) + 900.0)))</equation>
+    <equation name="eq_fwild">F_wild = Fw_floor + 0.5 * ((F_wild_raw - Fw_floor) + sqrt((F_wild_raw - Fw_floor) * (F_wild_raw - Fw_floor) + Fw_eps * Fw_eps))</equation>
+    <equation name="eq_csp">C_sp = R_sp_safe / (1.0 + R_sp_safe)</equation>
+    <!-- 2. 前馈比值通道（一阶惯性平滑）与抗饱和 PI 反馈微调通道（全局无溢出 C2 代数 [0, 1] 限幅） -->
+    <equation name="eq_uffr">u_ff_raw = K_ff_safe * (R_sp_safe * F_wild) / F_add_max_safe</equation>
+    <equation name="eq_uff">der(u_ff) = (u_ff_raw - u_ff) / tau_ff_safe</equation>
+    <equation name="eq_ec">e_c = C_sp - C_mix</equation>
+    <equation name="eq_ucmdr">u_cmd_raw = u_ff + K_p_safe * e_c + u_int</equation>
+    <equation name="eq_ucmdl">u_cmd_lo = 0.5 * (u_cmd_raw + sqrt(u_cmd_raw * u_cmd_raw + u_sat_eps * u_sat_eps))</equation>
+    <equation name="eq_ucmds">u_cmd_sat = 1.0 - 0.5 * ((1.0 - u_cmd_lo) + sqrt((1.0 - u_cmd_lo) * (1.0 - u_cmd_lo) + u_sat_eps * u_sat_eps))</equation>
+    <equation name="eq_uint">der(u_int) = (K_p_safe / T_i_safe) * e_c + (u_cmd_sat - u_cmd_raw) / T_aw_safe</equation>
+    <!-- 3. C2 有理饱和执行器速率限幅（|du_act/dt| <= r_max_safe，全局无指数溢出） -->
+    <equation name="eq_zslew">z_slew = (u_cmd_sat - u_act) / (tau_act_safe * r_max_safe)</equation>
+    <equation name="eq_sfrac">slew_frac = z_slew / sqrt(z_slew * z_slew + 1.0)</equation>
+    <equation name="eq_duact">du_act_dt = r_max_safe * slew_frac</equation>
+    <equation name="eq_uact">der(u_act) = du_act_dt</equation>
+    <!-- 4. 加药流股、混流组分动态质量平衡与独立组分累计积分 -->
+    <equation name="eq_fadd">F_add = F_add_max_safe * u_act</equation>
+    <equation name="eq_ftot">F_tot = F_wild + F_add</equation>
+    <equation name="eq_cmix">der(dC_mix_st) = (F_add - F_tot * C_mix) / M_mix_safe</equation>
+    <equation name="eq_ract">ratio_actual = F_add / F_wild</equation>
+    <equation name="eq_maddin">der(M_add_in_cum) = F_add</equation>
+    <equation name="eq_maddout">der(M_add_out_cum) = F_tot * C_mix</equation>
+    <!-- 5. IAE 性能指标、五重在线告警、统一域守卫与独立加药组分质量守恒残差 -->
+    <equation name="eq_abse">abs_err_c = sqrt(e_c * e_c + eps_iae * eps_iae)</equation>
+    <equation name="eq_iae">der(iae_comp) = abs_err_c</equation>
+    <equation name="eq_dalm">ratio_dev_alarm = 1.0 / (1.0 + exp(30.0 * ((dev_max - abs_err_c) / dev_alarm_band) / sqrt(((dev_max - abs_err_c) / dev_alarm_band) * ((dev_max - abs_err_c) / dev_alarm_band) + 900.0)))</equation>
+    <equation name="eq_salm">slew_sat_alarm = 1.0 / (1.0 + exp(30.0 * ((slew_alarm_lim - sqrt(slew_frac * slew_frac + 1.0e-8)) / slew_alarm_band) / sqrt(((slew_alarm_lim - sqrt(slew_frac * slew_frac + 1.0e-8)) / slew_alarm_band) * ((slew_alarm_lim - sqrt(slew_frac * slew_frac + 1.0e-8)) / slew_alarm_band) + 900.0)))</equation>
+    <equation name="eq_valm">valve_sat_alarm = 1.0 / (1.0 + exp(30.0 * ((valve_sat_lim - u_act) / valve_sat_band) / sqrt(((valve_sat_lim - u_act) / valve_sat_band) * ((valve_sat_lim - u_act) / valve_sat_band) + 900.0)))</equation>
+    <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 18.0 * t_alarm_band) - t_clk) / t_alarm_band))</equation>
+    <equation name="eq_doms">dom_viol_score = 0.5 * ((Fw0_min_dom - F_wild_0) / Fw_dom_band + sqrt(((Fw0_min_dom - F_wild_0) / Fw_dom_band) * ((Fw0_min_dom - F_wild_0) / Fw_dom_band) + 1.0e-10)) + 0.5 * ((F_wild_0 - Fw0_max_dom) / (2.0 * Fw_dom_band) + sqrt(((F_wild_0 - Fw0_max_dom) / (2.0 * Fw_dom_band)) * ((F_wild_0 - Fw0_max_dom) / (2.0 * Fw_dom_band)) + 1.0e-10)) + 0.5 * ((dFw_min_dom - dF_wild) / Fw_dom_band + sqrt(((dFw_min_dom - dF_wild) / Fw_dom_band) * ((dFw_min_dom - dF_wild) / Fw_dom_band) + 1.0e-10)) + 0.5 * ((dF_wild - dFw_max_dom) / (2.0 * Fw_dom_band) + sqrt(((dF_wild - dFw_max_dom) / (2.0 * Fw_dom_band)) * ((dF_wild - dFw_max_dom) / (2.0 * Fw_dom_band)) + 1.0e-10)) + 0.5 * ((0.02 - R_sp) / 0.002 + sqrt(((0.02 - R_sp) / 0.002) * ((0.02 - R_sp) / 0.002) + 1.0e-10)) + 0.5 * ((R_sp - 0.40) / 0.005 + sqrt(((R_sp - 0.40) / 0.005) * ((R_sp - 0.40) / 0.005) + 1.0e-10)) + 0.5 * ((0.01 - C_init) / 0.002 + sqrt(((0.01 - C_init) / 0.002) * ((0.01 - C_init) / 0.002) + 1.0e-10)) + 0.5 * ((C_init - 0.50) / 0.005 + sqrt(((C_init - 0.50) / 0.005) * ((C_init - 0.50) / 0.005) + 1.0e-10)) + 0.5 * ((M_min_dom - M_mix) / M_dom_band + sqrt(((M_min_dom - M_mix) / M_dom_band) * ((M_min_dom - M_mix) / M_dom_band) + 1.0e-10)) + 0.5 * ((M_mix - M_max_dom) / (5.0 * M_dom_band) + sqrt(((M_mix - M_max_dom) / (5.0 * M_dom_band)) * ((M_mix - M_max_dom) / (5.0 * M_dom_band)) + 1.0e-10)) + 0.5 * ((Fadd_min_dom - F_add_max) / Fadd_dom_band + sqrt(((Fadd_min_dom - F_add_max) / Fadd_dom_band) * ((Fadd_min_dom - F_add_max) / Fadd_dom_band) + 1.0e-10)) + 0.5 * ((F_add_max - Fadd_max_dom) / (2.0 * Fadd_dom_band) + sqrt(((F_add_max - Fadd_max_dom) / (2.0 * Fadd_dom_band)) * ((F_add_max - Fadd_max_dom) / (2.0 * Fadd_dom_band)) + 1.0e-10)) + 0.5 * ((-K_ff) / 0.02 + sqrt(((-K_ff) / 0.02) * ((-K_ff) / 0.02) + 1.0e-10)) + 0.5 * ((K_ff - 1.5) / 0.02 + sqrt(((K_ff - 1.5) / 0.02) * ((K_ff - 1.5) / 0.02) + 1.0e-10)) + 0.5 * ((tff_min_dom - tau_ff) / tff_dom_band + sqrt(((tff_min_dom - tau_ff) / tff_dom_band) * ((tff_min_dom - tau_ff) / tff_dom_band) + 1.0e-10)) + 0.5 * ((tau_ff - tff_max_dom) / (4.0 * tff_dom_band) + sqrt(((tau_ff - tff_max_dom) / (4.0 * tff_dom_band)) * ((tau_ff - tff_max_dom) / (4.0 * tff_dom_band)) + 1.0e-10)) + 0.5 * ((0.1 - K_p) / 0.01 + sqrt(((0.1 - K_p) / 0.01) * ((0.1 - K_p) / 0.01) + 1.0e-10)) + 0.5 * ((K_p - 10.0) / 0.1 + sqrt(((K_p - 10.0) / 0.1) * ((K_p - 10.0) / 0.1) + 1.0e-10)) + 0.5 * ((Ti_min_dom - T_i) / Ti_dom_band + sqrt(((Ti_min_dom - T_i) / Ti_dom_band) * ((Ti_min_dom - T_i) / Ti_dom_band) + 1.0e-10)) + 0.5 * ((T_i - Ti_max_dom) / (4.0 * Ti_dom_band) + sqrt(((T_i - Ti_max_dom) / (4.0 * Ti_dom_band)) * ((T_i - Ti_max_dom) / (4.0 * Ti_dom_band)) + 1.0e-10)) + 0.5 * ((rmax_min_dom - r_max) / rmax_dom_band + sqrt(((rmax_min_dom - r_max) / rmax_dom_band) * ((rmax_min_dom - r_max) / rmax_dom_band) + 1.0e-10)) + 0.5 * ((r_max - rmax_max_dom) / (10.0 * rmax_dom_band) + sqrt(((r_max - rmax_max_dom) / (10.0 * rmax_dom_band)) * ((r_max - rmax_max_dom) / (10.0 * rmax_dom_band)) + 1.0e-10)) + 0.5 * ((tff_min_dom - tau_act) / tff_dom_band + sqrt(((tff_min_dom - tau_act) / tff_dom_band) * ((tff_min_dom - tau_act) / tff_dom_band) + 1.0e-10)) + 0.5 * ((tau_act - tff_max_dom) / (4.0 * tff_dom_band) + sqrt(((tau_act - tff_max_dom) / (4.0 * tff_dom_band)) * ((tau_act - tff_max_dom) / (4.0 * tff_dom_band)) + 1.0e-10)) + 0.5 * ((t_clk - t_safe_max) / t_alarm_band + sqrt(((t_clk - t_safe_max) / t_alarm_band) * ((t_clk - t_safe_max) / t_alarm_band) + 1.0e-10))</equation>
+    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+    <equation name="eq_mbal">M_species_bal_err = M_mix_safe * (C_mix - C_init_safe) - (M_add_in_cum - M_add_out_cum)</equation>
+  </model>
+  <system name="RatioControlSkid">
+    <instance name="ctrl" modelRef="FeedforwardRatioControlLoop"/>
+  </system>
+  <!-- 工况 1（前馈-比值额定抗扰工况）：主路 +40% 扰动，前馈+PI 精准稳住配比，IAE 极小且全部五重告警 < 1e-6 -->
+  <task name="verify_ff_ratio_design" kind="simulate" system="RatioControlSkid">
+    <tspan start="0s" end="160s"/>
+    <observable path="ctrl.F_wild"/>
+    <observable path="ctrl.F_add"/>
+    <observable path="ctrl.u_ff"/>
+    <observable path="ctrl.u_int"/>
+    <observable path="ctrl.u_act"/>
+    <observable path="ctrl.du_act_dt"/>
+    <observable path="ctrl.C_sp"/>
+    <observable path="ctrl.C_mix"/>
+    <observable path="ctrl.ratio_actual"/>
+    <observable path="ctrl.abs_err_c"/>
+    <observable path="ctrl.iae_comp"/>
+    <observable path="ctrl.ratio_dev_alarm"/>
+    <observable path="ctrl.slew_sat_alarm"/>
+    <observable path="ctrl.valve_sat_alarm"/>
+    <observable path="ctrl.horizon_alarm"/>
+    <observable path="ctrl.domain_violation_alarm"/>
+    <observable path="ctrl.M_species_bal_err"/>
+  </task>
+  <!-- 工况 2（非设计对照：关闭前馈 K_ff=0，纯 PI 反馈控制）：验证无前馈时扰动偏差与 IAE 显著增大 -->
+  <task name="verify_offdesign_ff_disabled" kind="simulate" system="RatioControlSkid">
+    <tspan start="0s" end="160s"/>
+    <observable path="ctrl.F_wild"/>
+    <observable path="ctrl.F_add"/>
+    <observable path="ctrl.u_act"/>
+    <observable path="ctrl.C_mix"/>
+    <observable path="ctrl.ratio_actual"/>
+    <observable path="ctrl.abs_err_c"/>
+    <observable path="ctrl.iae_comp"/>
+    <observable path="ctrl.ratio_dev_alarm"/>
+    <observable path="ctrl.domain_violation_alarm"/>
+    <observable path="ctrl.M_species_bal_err"/>
+  </task>
+  <!-- 工况 3（非设计越限：执行器卡涩速率限幅 r_max=0.0025 1/s + 主路 +125% 负荷冲击）：验证速率饱和与配比超差双告警激活 -->
+  <task name="verify_offdesign_slew_limited_shock" kind="simulate" system="RatioControlSkid">
+    <tspan start="0s" end="120s"/>
+    <observable path="ctrl.F_wild"/>
+    <observable path="ctrl.F_add"/>
+    <observable path="ctrl.u_cmd_sat"/>
+    <observable path="ctrl.u_act"/>
+    <observable path="ctrl.du_act_dt"/>
+    <observable path="ctrl.C_mix"/>
+    <observable path="ctrl.abs_err_c"/>
+    <observable path="ctrl.iae_comp"/>
+    <observable path="ctrl.ratio_dev_alarm"/>
+    <observable path="ctrl.slew_sat_alarm"/>
+    <observable path="ctrl.valve_sat_alarm"/>
+    <observable path="ctrl.domain_violation_alarm"/>
+    <observable path="ctrl.M_species_bal_err"/>
+  </task>
+  <!-- 工况 4（护栏回归：负野流/负混流质量/负速率限幅与越界配比拦截 + C_init 接线）：验证 *_safe 正定有界护栏、组分质量守恒闭合且拉响 domain_violation_alarm=1 -->
+  <task name="verify_offdesign_domain_param_guard" kind="simulate" system="RatioControlSkid">
+    <tspan start="0s" end="160s"/>
+    <observable path="ctrl.F_wild_0_safe"/>
+    <observable path="ctrl.M_mix_safe"/>
+    <observable path="ctrl.r_max_safe"/>
+    <observable path="ctrl.R_sp_safe"/>
+    <observable path="ctrl.C_init_safe"/>
+    <observable path="ctrl.F_wild"/>
+    <observable path="ctrl.C_mix"/>
+    <observable path="ctrl.domain_violation_alarm"/>
+    <observable path="ctrl.M_species_bal_err"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：09-control-automation
+// 工业过程控制与自动化库（09-control-automation）· 前馈-比值复合控制器与执行器速率限幅标准模块（ISA-5.1）
+// 机理说明：面向化工/水务加药与在线配比混流工艺，耦合零初值偏移状态（使 C_init 真实驱动 C_mix(0) 与
+// 加药组分质量守恒）、全输入 C2 正定与配比/增益有界护栏、野流股（Wild Stream）平滑阶跃扰动、前馈比值增益（可一键
+// 开关对比）、抗积分饱和反馈微调 PI 控制器（全局无溢出 C2 代数硬限幅）、C2 光滑执行器开关速率限幅（|du/dt| <= r_max）、
+// 在线混流釜组分动态响应、积分绝对误差（IAE）性能指标、速率饱和/配比超差/阀位饱和/超安全时长告警、统一
+// dom_viol_score + sat30 域守卫以及加药组分独立质量守恒校核，严格 SI 量纲自洽。
+esml CtrlFeedforwardRatioSlewLoop version "3.0.1"
+
+meta {
+  description "工业前馈-比值复合控制与执行器速率限幅标准闭环模型（ESML v3.0.1）：耦合初值偏移真实接线、全输入 C2 护栏、野流前馈补偿、抗饱和 PI 微调、速率限幅、统一域守卫、独立质量守恒及四工况验证。"
+}
+
+types {
+  type SpecificRate [1/s]
+}
+
+model FeedforwardRatioControlLoop {
+  doc "工业前馈-比值（Feedforward-Ratio）在线配比控制与执行器速率限幅标准组件（遵循 ISA-5.1 仪表控制架构，适用于化工中和加药、燃料-空气比值燃烧与水处理絮凝配比）。设计工况：主路野流股基准 4.0 kg/s 在 t=40 s 发生 +40% 扰动阶跃（升至 5.6 kg/s），目标配比 R_sp=0.15（对应混合质量分数 C_sp=0.130435），加药阀满程 1.40 kg/s，执行器最大行程速率 r_max=0.08 1/s（满行程 12.5 s），开启前馈（K_ff=1.0）+ PI 反馈微调，配比偏差全程控制在 < 0.004 内，160 s 末全部五重告警（ratio_dev_alarm / slew_sat_alarm / valve_sat_alarm / horizon_alarm / domain_violation_alarm）均 < 1e-6。初值偏移真实接线：采用零初值偏移状态 dC_mix_st（C_mix = C_init_safe + dC_mix_st），覆盖 C_init 同步驱动初值轨迹与 M_species_bal_err 精确闭合。全输入 C2 护栏与适用域分层（第 46-49 条）：对 F_wild_0 / F_wild / M_mix / F_add_max / tau_ff / T_i / T_aw / r_max / tau_act 施加 C2 正定护栏（杜绝 F_wild <= 0 除零奇异与阀位限幅指数溢出），对 R_sp / C_init / K_ff 施加有界保护并输出 *_safe 有效值；模型计算有效域为 F_wild_0 in [1.0, 10.0] kg/s、dF_wild in [-0.5, 6.0] kg/s、R_sp in [0.02, 0.40]、C_init in [0.01, 0.50]、M_mix in [20, 500] kg、F_add_max in [0.20, 5.0] kg/s、K_ff in [0.0, 1.5]、tau_ff in [0.5, 30] s、K_p in [0.1, 10.0]、T_i in [5, 200] s、r_max in [0.002, 0.50] 1/s、tau_act in [0.5, 30] s 及固定 200 步安全仿真时长上限 t_safe_max = 400 s（dt <= 2.0 s），全部边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（闭域角点与 400 s 端点均 < 1e-6）；达标无告警控制窗口为前馈投入且满足加药阀容量与执行器速率裕度（abs_err_c < dev_max, |slew_frac| < 0.85, u_act < 0.95）。已知失效模式与不适用情形：前馈失效（K_ff=0）或执行器卡涩（r_max <= 0.008 1/s）触发速率饱和与配比超差告警；本连续时间模型不含离散 PLC 扫描周期与纯滞后管道传输，不替代 SIL 安全仪表联锁认证。"
+  // 主路野流扰动、目标配比与混流罐滞留参数（F_wild_0 范围 [1, 10] kg/s；R_sp 范围 [0.02, 0.40]）
+  param F_wild_0 : MassFlow [kg/s] = 4.0
+  param dF_wild : MassFlow [kg/s] = 1.6
+  param t_step : Time [s] = 40.0
+  param t_ramp : Time [s] = 4.0
+  param R_sp : Real = 0.15
+  param M_mix : Mass [kg] = 80.0
+  param F_add_max : MassFlow [kg/s] = 1.40
+  // 前馈增益（1.0 开启 / 0.0 关闭对比）、抗饱和 PI 反馈微调与执行器 C2 速率限幅参数
+  param K_ff : Real = 1.0
+  param tau_ff : Time [s] = 3.0
+  param K_p : Real = 1.80
+  param T_i : Time [s] = 20.0
+  param T_aw : Time [s] = 8.0
+  param r_max : SpecificRate [1/s] = 0.08
+  param tau_act : Time [s] = 2.5
+  param u_sat_eps : Real = 0.01
+  // 在线安全与品质告警阈值与安全仿真时长上限（t_safe_max = 400 s）
+  param dev_max : Real = 0.008
+  param dev_alarm_band : Real = 0.0003
+  param slew_alarm_lim : Real = 0.85
+  param slew_alarm_band : Real = 0.03
+  param valve_sat_lim : Real = 0.95
+  param valve_sat_band : Real = 0.015
+  param eps_iae : Real = 1.0e-5
+  param C_init : Real = 0.1304347826
+  param t_safe_max : Time [s] = 400.0
+  param t_alarm_band : Time [s] = 10.0
+  // 护栏与声明适用域边界参数
+  param Fw_floor : MassFlow [kg/s] = 0.10
+  param Fw_eps : MassFlow [kg/s] = 1.0e-3
+  param M_floor : Mass [kg] = 5.0
+  param M_eps : Mass [kg] = 0.05
+  param Fadd_floor : MassFlow [kg/s] = 0.05
+  param tau_floor : Time [s] = 0.2
+  param tau_eps : Time [s] = 0.01
+  param rmax_floor : SpecificRate [1/s] = 1.0e-4
+  param rmax_eps : SpecificRate [1/s] = 1.0e-6
+  param Fw0_min_dom : MassFlow [kg/s] = 1.0
+  param Fw0_max_dom : MassFlow [kg/s] = 10.0
+  param Fw_dom_band : MassFlow [kg/s] = 0.05
+  param dFw_min_dom : MassFlow [kg/s] = -0.5
+  param dFw_max_dom : MassFlow [kg/s] = 6.0
+  param M_min_dom : Mass [kg] = 20.0
+  param M_max_dom : Mass [kg] = 500.0
+  param M_dom_band : Mass [kg] = 1.0
+  param Fadd_min_dom : MassFlow [kg/s] = 0.20
+  param Fadd_max_dom : MassFlow [kg/s] = 5.0
+  param Fadd_dom_band : MassFlow [kg/s] = 0.02
+  param tff_min_dom : Time [s] = 0.5
+  param tff_max_dom : Time [s] = 30.0
+  param tff_dom_band : Time [s] = 0.1
+  param Ti_min_dom : Time [s] = 5.0
+  param Ti_max_dom : Time [s] = 200.0
+  param Ti_dom_band : Time [s] = 0.5
+  param rmax_min_dom : SpecificRate [1/s] = 0.002
+  param rmax_max_dom : SpecificRate [1/s] = 0.50
+  param rmax_dom_band : SpecificRate [1/s] = 0.0002
+  // 动态状态变量（时间时钟、前馈滤波状态、PI 积分项、执行器实际开度、零初值偏移混流组分、IAE 性能指标及独立质量守恒累计量）
+  state var t_clk : Time [s] init 0.0
+  state var u_ff : Real init 0.4285714
+  state var u_int : Real init 0.0
+  state var u_act : Real init 0.4285714
+  state var dC_mix_st : Real init 0.0
+  state var iae_comp : Time [s] init 0.0
+  state var M_add_in_cum : Mass [kg] init 0.0
+  state var M_add_out_cum : Mass [kg] init 0.0
+  // 护栏有效值、过程流股、控制指令、速率限幅、偏差告警、统一域守卫与独立物种质量守恒监测变量
+  var F_wild_0_safe : MassFlow [kg/s] init 4.0
+  var R_sp_lo : Real init 0.15
+  var R_sp_safe : Real init 0.15
+  var C_init_lo : Real init 0.1304347826
+  var C_init_safe : Real init 0.1304347826
+  var M_mix_safe : Mass [kg] init 80.0
+  var F_add_max_safe : MassFlow [kg/s] init 1.40
+  var K_ff_lo : Real init 1.0
+  var K_ff_safe : Real init 1.0
+  var tau_ff_safe : Time [s] init 3.0
+  var K_p_safe : Real init 1.80
+  var T_i_safe : Time [s] init 20.0
+  var T_aw_safe : Time [s] init 8.0
+  var r_max_safe : SpecificRate [1/s] init 0.08
+  var tau_act_safe : Time [s] init 2.5
+  var C_mix : Real init 0.1304347826
+  var F_wild_raw : MassFlow [kg/s] init 4.0
+  var F_wild : MassFlow [kg/s] init 4.0
+  var C_sp : Real init 0.1304347826
+  var u_ff_raw : Real init 0.4285714
+  var e_c : Real init 0.0
+  var u_cmd_raw : Real init 0.4285714
+  var u_cmd_lo : Real init 0.4285714
+  var u_cmd_sat : Real init 0.4285714
+  var z_slew : Real init 0.0
+  var slew_frac : Real init 0.0
+  var du_act_dt : SpecificRate [1/s] init 0.0
+  var F_add : MassFlow [kg/s] init 0.60
+  var F_tot : MassFlow [kg/s] init 4.60
+  var ratio_actual : Real init 0.15
+  var abs_err_c : Real init 0.0
+  var ratio_dev_alarm : Real init 0.0
+  var slew_sat_alarm : Real init 0.0
+  var valve_sat_alarm : Real init 0.0
+  var horizon_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var M_species_bal_err : Mass [kg] init 0.0
+  // 0. 全输入 C2 正定/有界护栏与零初值偏移状态还原
+  eq eq_fw0s: F_wild_0_safe = Fw_floor + 0.5 * ((F_wild_0 - Fw_floor) + sqrt((F_wild_0 - Fw_floor) * (F_wild_0 - Fw_floor) + Fw_eps * Fw_eps))
+  eq eq_rspl: R_sp_lo = 0.005 + 0.5 * ((R_sp - 0.005) + sqrt((R_sp - 0.005) * (R_sp - 0.005) + 1.0e-8))
+  eq eq_rsps: R_sp_safe = 0.5 * ((R_sp_lo + 1.0) - sqrt((R_sp_lo - 1.0) * (R_sp_lo - 1.0) + 1.0e-8))
+  eq eq_cinl: C_init_lo = 0.5 * (C_init + sqrt(C_init * C_init + 1.0e-12))
+  eq eq_cins: C_init_safe = 0.5 * ((C_init_lo + 0.99) - sqrt((C_init_lo - 0.99) * (C_init_lo - 0.99) + 1.0e-12))
+  eq eq_mms: M_mix_safe = M_floor + 0.5 * ((M_mix - M_floor) + sqrt((M_mix - M_floor) * (M_mix - M_floor) + M_eps * M_eps))
+  eq eq_fams: F_add_max_safe = Fadd_floor + 0.5 * ((F_add_max - Fadd_floor) + sqrt((F_add_max - Fadd_floor) * (F_add_max - Fadd_floor) + Fw_eps * Fw_eps))
+  eq eq_kffl: K_ff_lo = 0.5 * (K_ff + sqrt(K_ff * K_ff + 1.0e-16))
+  eq eq_kffs: K_ff_safe = 0.5 * ((K_ff_lo + 2.0) - sqrt((K_ff_lo - 2.0) * (K_ff_lo - 2.0) + 1.0e-16))
+  eq eq_tffs: tau_ff_safe = tau_floor + 0.5 * ((tau_ff - tau_floor) + sqrt((tau_ff - tau_floor) * (tau_ff - tau_floor) + tau_eps * tau_eps))
+  eq eq_kps: K_p_safe = 0.5 * (K_p + sqrt(K_p * K_p + 1.0e-10))
+  eq eq_tis: T_i_safe = tau_floor + 0.5 * ((T_i - tau_floor) + sqrt((T_i - tau_floor) * (T_i - tau_floor) + tau_eps * tau_eps))
+  eq eq_taws: T_aw_safe = tau_floor + 0.5 * ((T_aw - tau_floor) + sqrt((T_aw - tau_floor) * (T_aw - tau_floor) + tau_eps * tau_eps))
+  eq eq_rmxs: r_max_safe = rmax_floor + 0.5 * ((r_max - rmax_floor) + sqrt((r_max - rmax_floor) * (r_max - rmax_floor) + rmax_eps * rmax_eps))
+  eq eq_tacs: tau_act_safe = tau_floor + 0.5 * ((tau_act - tau_floor) + sqrt((tau_act - tau_floor) * (tau_act - tau_floor) + tau_eps * tau_eps))
+  eq eq_cmix_r: C_mix = C_init_safe + dC_mix_st
+  // 1. 内部时间基准与主路野流股平滑阶跃扰动（带严格正定流率护栏防止除零）
+  eq eq_tclk: der(t_clk) = 1.0
+  eq eq_fwraw: F_wild_raw = F_wild_0_safe + dF_wild / (1.0 + exp(-30.0 * ((t_clk - t_step) / t_ramp) / sqrt(((t_clk - t_step) / t_ramp) * ((t_clk - t_step) / t_ramp) + 900.0)))
+  eq eq_fwild: F_wild = Fw_floor + 0.5 * ((F_wild_raw - Fw_floor) + sqrt((F_wild_raw - Fw_floor) * (F_wild_raw - Fw_floor) + Fw_eps * Fw_eps))
+  eq eq_csp: C_sp = R_sp_safe / (1.0 + R_sp_safe)
+  // 2. 前馈比值通道（一阶惯性平滑）与抗饱和 PI 反馈微调通道（全局无溢出 C2 代数 [0, 1] 限幅）
+  eq eq_uffr: u_ff_raw = K_ff_safe * (R_sp_safe * F_wild) / F_add_max_safe
+  eq eq_uff: der(u_ff) = (u_ff_raw - u_ff) / tau_ff_safe
+  eq eq_ec: e_c = C_sp - C_mix
+  eq eq_ucmdr: u_cmd_raw = u_ff + K_p_safe * e_c + u_int
+  eq eq_ucmdl: u_cmd_lo = 0.5 * (u_cmd_raw + sqrt(u_cmd_raw * u_cmd_raw + u_sat_eps * u_sat_eps))
+  eq eq_ucmds: u_cmd_sat = 1.0 - 0.5 * ((1.0 - u_cmd_lo) + sqrt((1.0 - u_cmd_lo) * (1.0 - u_cmd_lo) + u_sat_eps * u_sat_eps))
+  eq eq_uint: der(u_int) = (K_p_safe / T_i_safe) * e_c + (u_cmd_sat - u_cmd_raw) / T_aw_safe
+  // 3. C2 有理饱和执行器速率限幅（|du_act/dt| <= r_max_safe，全局无指数溢出）
+  eq eq_zslew: z_slew = (u_cmd_sat - u_act) / (tau_act_safe * r_max_safe)
+  eq eq_sfrac: slew_frac = z_slew / sqrt(z_slew * z_slew + 1.0)
+  eq eq_duact: du_act_dt = r_max_safe * slew_frac
+  eq eq_uact: der(u_act) = du_act_dt
+  // 4. 加药流股、混流组分动态质量平衡与独立组分累计积分
+  eq eq_fadd: F_add = F_add_max_safe * u_act
+  eq eq_ftot: F_tot = F_wild + F_add
+  eq eq_cmix: der(dC_mix_st) = (F_add - F_tot * C_mix) / M_mix_safe
+  eq eq_ract: ratio_actual = F_add / F_wild
+  eq eq_maddin: der(M_add_in_cum) = F_add
+  eq eq_maddout: der(M_add_out_cum) = F_tot * C_mix
+  // 5. IAE 性能指标、五重在线告警、统一域守卫与独立加药组分质量守恒残差
+  eq eq_abse: abs_err_c = sqrt(e_c * e_c + eps_iae * eps_iae)
+  eq eq_iae: der(iae_comp) = abs_err_c
+  eq eq_dalm: ratio_dev_alarm = 1.0 / (1.0 + exp(30.0 * ((dev_max - abs_err_c) / dev_alarm_band) / sqrt(((dev_max - abs_err_c) / dev_alarm_band) * ((dev_max - abs_err_c) / dev_alarm_band) + 900.0)))
+  eq eq_salm: slew_sat_alarm = 1.0 / (1.0 + exp(30.0 * ((slew_alarm_lim - sqrt(slew_frac * slew_frac + 1.0e-8)) / slew_alarm_band) / sqrt(((slew_alarm_lim - sqrt(slew_frac * slew_frac + 1.0e-8)) / slew_alarm_band) * ((slew_alarm_lim - sqrt(slew_frac * slew_frac + 1.0e-8)) / slew_alarm_band) + 900.0)))
+  eq eq_valm: valve_sat_alarm = 1.0 / (1.0 + exp(30.0 * ((valve_sat_lim - u_act) / valve_sat_band) / sqrt(((valve_sat_lim - u_act) / valve_sat_band) * ((valve_sat_lim - u_act) / valve_sat_band) + 900.0)))
+  eq eq_halm: horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 18.0 * t_alarm_band) - t_clk) / t_alarm_band))
+  eq eq_doms: dom_viol_score = 0.5 * ((Fw0_min_dom - F_wild_0) / Fw_dom_band + sqrt(((Fw0_min_dom - F_wild_0) / Fw_dom_band) * ((Fw0_min_dom - F_wild_0) / Fw_dom_band) + 1.0e-10)) + 0.5 * ((F_wild_0 - Fw0_max_dom) / (2.0 * Fw_dom_band) + sqrt(((F_wild_0 - Fw0_max_dom) / (2.0 * Fw_dom_band)) * ((F_wild_0 - Fw0_max_dom) / (2.0 * Fw_dom_band)) + 1.0e-10)) + 0.5 * ((dFw_min_dom - dF_wild) / Fw_dom_band + sqrt(((dFw_min_dom - dF_wild) / Fw_dom_band) * ((dFw_min_dom - dF_wild) / Fw_dom_band) + 1.0e-10)) + 0.5 * ((dF_wild - dFw_max_dom) / (2.0 * Fw_dom_band) + sqrt(((dF_wild - dFw_max_dom) / (2.0 * Fw_dom_band)) * ((dF_wild - dFw_max_dom) / (2.0 * Fw_dom_band)) + 1.0e-10)) + 0.5 * ((0.02 - R_sp) / 0.002 + sqrt(((0.02 - R_sp) / 0.002) * ((0.02 - R_sp) / 0.002) + 1.0e-10)) + 0.5 * ((R_sp - 0.40) / 0.005 + sqrt(((R_sp - 0.40) / 0.005) * ((R_sp - 0.40) / 0.005) + 1.0e-10)) + 0.5 * ((0.01 - C_init) / 0.002 + sqrt(((0.01 - C_init) / 0.002) * ((0.01 - C_init) / 0.002) + 1.0e-10)) + 0.5 * ((C_init - 0.50) / 0.005 + sqrt(((C_init - 0.50) / 0.005) * ((C_init - 0.50) / 0.005) + 1.0e-10)) + 0.5 * ((M_min_dom - M_mix) / M_dom_band + sqrt(((M_min_dom - M_mix) / M_dom_band) * ((M_min_dom - M_mix) / M_dom_band) + 1.0e-10)) + 0.5 * ((M_mix - M_max_dom) / (5.0 * M_dom_band) + sqrt(((M_mix - M_max_dom) / (5.0 * M_dom_band)) * ((M_mix - M_max_dom) / (5.0 * M_dom_band)) + 1.0e-10)) + 0.5 * ((Fadd_min_dom - F_add_max) / Fadd_dom_band + sqrt(((Fadd_min_dom - F_add_max) / Fadd_dom_band) * ((Fadd_min_dom - F_add_max) / Fadd_dom_band) + 1.0e-10)) + 0.5 * ((F_add_max - Fadd_max_dom) / (2.0 * Fadd_dom_band) + sqrt(((F_add_max - Fadd_max_dom) / (2.0 * Fadd_dom_band)) * ((F_add_max - Fadd_max_dom) / (2.0 * Fadd_dom_band)) + 1.0e-10)) + 0.5 * ((-K_ff) / 0.02 + sqrt(((-K_ff) / 0.02) * ((-K_ff) / 0.02) + 1.0e-10)) + 0.5 * ((K_ff - 1.5) / 0.02 + sqrt(((K_ff - 1.5) / 0.02) * ((K_ff - 1.5) / 0.02) + 1.0e-10)) + 0.5 * ((tff_min_dom - tau_ff) / tff_dom_band + sqrt(((tff_min_dom - tau_ff) / tff_dom_band) * ((tff_min_dom - tau_ff) / tff_dom_band) + 1.0e-10)) + 0.5 * ((tau_ff - tff_max_dom) / (4.0 * tff_dom_band) + sqrt(((tau_ff - tff_max_dom) / (4.0 * tff_dom_band)) * ((tau_ff - tff_max_dom) / (4.0 * tff_dom_band)) + 1.0e-10)) + 0.5 * ((0.1 - K_p) / 0.01 + sqrt(((0.1 - K_p) / 0.01) * ((0.1 - K_p) / 0.01) + 1.0e-10)) + 0.5 * ((K_p - 10.0) / 0.1 + sqrt(((K_p - 10.0) / 0.1) * ((K_p - 10.0) / 0.1) + 1.0e-10)) + 0.5 * ((Ti_min_dom - T_i) / Ti_dom_band + sqrt(((Ti_min_dom - T_i) / Ti_dom_band) * ((Ti_min_dom - T_i) / Ti_dom_band) + 1.0e-10)) + 0.5 * ((T_i - Ti_max_dom) / (4.0 * Ti_dom_band) + sqrt(((T_i - Ti_max_dom) / (4.0 * Ti_dom_band)) * ((T_i - Ti_max_dom) / (4.0 * Ti_dom_band)) + 1.0e-10)) + 0.5 * ((rmax_min_dom - r_max) / rmax_dom_band + sqrt(((rmax_min_dom - r_max) / rmax_dom_band) * ((rmax_min_dom - r_max) / rmax_dom_band) + 1.0e-10)) + 0.5 * ((r_max - rmax_max_dom) / (10.0 * rmax_dom_band) + sqrt(((r_max - rmax_max_dom) / (10.0 * rmax_dom_band)) * ((r_max - rmax_max_dom) / (10.0 * rmax_dom_band)) + 1.0e-10)) + 0.5 * ((tff_min_dom - tau_act) / tff_dom_band + sqrt(((tff_min_dom - tau_act) / tff_dom_band) * ((tff_min_dom - tau_act) / tff_dom_band) + 1.0e-10)) + 0.5 * ((tau_act - tff_max_dom) / (4.0 * tff_dom_band) + sqrt(((tau_act - tff_max_dom) / (4.0 * tff_dom_band)) * ((tau_act - tff_max_dom) / (4.0 * tff_dom_band)) + 1.0e-10)) + 0.5 * ((t_clk - t_safe_max) / t_alarm_band + sqrt(((t_clk - t_safe_max) / t_alarm_band) * ((t_clk - t_safe_max) / t_alarm_band) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  eq eq_mbal: M_species_bal_err = M_mix_safe * (C_mix - C_init_safe) - (M_add_in_cum - M_add_out_cum)
+}
+
+system RatioControlSkid {
+  inst ctrl : FeedforwardRatioControlLoop
+}
+
+// 工况 1（前馈-比值额定抗扰工况）：主路 +40% 扰动，前馈+PI 精准稳住配比，IAE 极小且全部五重告警 < 1e-6
+
+task verify_ff_ratio_design : simulate (system=RatioControlSkid) {
+  tspan 0s .. 160s
+  obs ctrl.F_wild
+  obs ctrl.F_add
+  obs ctrl.u_ff
+  obs ctrl.u_int
+  obs ctrl.u_act
+  obs ctrl.du_act_dt
+  obs ctrl.C_sp
+  obs ctrl.C_mix
+  obs ctrl.ratio_actual
+  obs ctrl.abs_err_c
+  obs ctrl.iae_comp
+  obs ctrl.ratio_dev_alarm
+  obs ctrl.slew_sat_alarm
+  obs ctrl.valve_sat_alarm
+  obs ctrl.horizon_alarm
+  obs ctrl.domain_violation_alarm
+  obs ctrl.M_species_bal_err
+}
+
+// 工况 2（非设计对照：关闭前馈 K_ff=0，纯 PI 反馈控制）：验证无前馈时扰动偏差与 IAE 显著增大
+
+task verify_offdesign_ff_disabled : simulate (system=RatioControlSkid) {
+  tspan 0s .. 160s
+  override ctrl.K_ff = 0.0
+  obs ctrl.F_wild
+  obs ctrl.F_add
+  obs ctrl.u_act
+  obs ctrl.C_mix
+  obs ctrl.ratio_actual
+  obs ctrl.abs_err_c
+  obs ctrl.iae_comp
+  obs ctrl.ratio_dev_alarm
+  obs ctrl.domain_violation_alarm
+  obs ctrl.M_species_bal_err
+}
+
+// 工况 3（非设计越限：执行器卡涩速率限幅 r_max=0.0025 1/s + 主路 +125% 负荷冲击）：验证速率饱和与配比超差双告警激活
+
+task verify_offdesign_slew_limited_shock : simulate (system=RatioControlSkid) {
+  tspan 0s .. 120s
+  override ctrl.dF_wild = 5.0
+  override ctrl.r_max = 0.0025
+  obs ctrl.F_wild
+  obs ctrl.F_add
+  obs ctrl.u_cmd_sat
+  obs ctrl.u_act
+  obs ctrl.du_act_dt
+  obs ctrl.C_mix
+  obs ctrl.abs_err_c
+  obs ctrl.iae_comp
+  obs ctrl.ratio_dev_alarm
+  obs ctrl.slew_sat_alarm
+  obs ctrl.valve_sat_alarm
+  obs ctrl.domain_violation_alarm
+  obs ctrl.M_species_bal_err
+}
+
+// 工况 4（护栏回归：负野流/负混流质量/负速率限幅与越界配比拦截 + C_init 接线）：验证 *_safe 正定有界护栏、组分质量守恒闭合且拉响 domain_violation_alarm=1
+
+task verify_offdesign_domain_param_guard : simulate (system=RatioControlSkid) {
+  tspan 0s .. 160s
+  override ctrl.F_wild_0 = -2.0
+  override ctrl.M_mix = -30.0
+  override ctrl.r_max = -0.05
+  override ctrl.R_sp = 1.50
+  override ctrl.C_init = 0.10
+  obs ctrl.F_wild_0_safe
+  obs ctrl.M_mix_safe
+  obs ctrl.r_max_safe
+  obs ctrl.R_sp_safe
+  obs ctrl.C_init_safe
+  obs ctrl.F_wild
+  obs ctrl.C_mix
+  obs ctrl.domain_violation_alarm
+  obs ctrl.M_species_bal_err
+}
+?>
+</esml>

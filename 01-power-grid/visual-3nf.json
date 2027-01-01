@@ -1,0 +1,395 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "01-power-grid",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "01-power-grid/components/facts-svc-reactive-control:SvcVoltageDroopController",
+      "display_name": "110 kV 输电断面 IEEE 1031 静止无功补偿器（SVC）",
+      "short_desc": "静止无功补偿调压",
+      "tag_prefix": "SVC",
+      "icon_key": "GridTie",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "corridor_in",
+          "label": "电源戴维南电压",
+          "kind": "signal_in",
+          "esml_ref": "vThPu",
+          "medium": "electric",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "bus_out",
+          "label": "受端母线电压",
+          "kind": "signal_out",
+          "esml_ref": "vBusPu",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "tcr_ctrl",
+          "label": "电压整定参考",
+          "kind": "signal_in",
+          "esml_ref": "vRefPu",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "vBusPu",
+          "label": "母线电压标幺",
+          "unit": "1",
+          "format": ".4f",
+          "display_unit": "pu"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "qSvc",
+          "label": "SVC无功出力",
+          "unit": "V*A",
+          "format": ".0f",
+          "display_unit": "Mvar"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "alphaDeg",
+          "label": "TCR触发角",
+          "unit": "1",
+          "format": ".1f",
+          "display_unit": "deg"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "vThPu",
+          "label": "戴维南源电压",
+          "short_label": "电源电压",
+          "unit": "1",
+          "min": 0.82,
+          "max": 1.2,
+          "step": 0.01,
+          "hint": "系统等效源电压标幺值，降低时受端母线电压跌落并迫使 SVC 增发容性无功（常见 0.95~1.05 pu）",
+          "basis": "IEEE Std 1031 静止无功补偿器（TCR+FC）交流非线性潮流与电压-无功下垂控制特性",
+          "display_unit": "pu"
+        },
+        {
+          "esml_ref": "pLoad",
+          "label": "受端有功负荷",
+          "short_label": "有功负荷",
+          "unit": "W",
+          "min": 0.0,
+          "max": 250000000.0,
+          "step": 5000000.0,
+          "hint": "受端母线有功负荷，增大导致走廊压降加剧，过载时易触发低电压告警（常见 20~150 MW）",
+          "basis": "IEEE Std 1031 静止无功补偿器（TCR+FC）交流非线性潮流与电压-无功下垂控制特性",
+          "display_unit": "MW"
+        },
+        {
+          "esml_ref": "vRefPu",
+          "label": "SVC电压整定值",
+          "short_label": "电压整定",
+          "unit": "1",
+          "min": 0.92,
+          "max": 1.08,
+          "step": 0.01,
+          "hint": "IEEE 1031 电压控制参考点，调高促使 SVC 输出更多容性无功支撑母线电压（常见 0.98~1.02 pu）",
+          "basis": "IEEE Std 1031 静止无功补偿器（TCR+FC）交流非线性潮流与电压-无功下垂控制特性",
+          "display_unit": "pu"
+        },
+        {
+          "esml_ref": "xSlopePu",
+          "label": "下垂控制斜率",
+          "short_label": "下垂斜率",
+          "unit": "1",
+          "min": 0.01,
+          "max": 0.1,
+          "step": 0.005,
+          "hint": "电压-无功下垂斜率，增大放宽电压静差但降低无功出力对电压波动的敏感度（常见 0.02~0.05 pu）",
+          "basis": "IEEE Std 1031 静止无功补偿器（TCR+FC）交流非线性潮流与电压-无功下垂控制特性",
+          "display_unit": "pu"
+        }
+      ]
+    },
+    {
+      "component_id": "01-power-grid/components/three-bus-ac-powerflow:ThreeBusACPowerFlow",
+      "display_name": "三节点交流潮流基准电网单元",
+      "short_desc": "三母线交流潮流",
+      "tag_prefix": "PF",
+      "icon_key": "GridTie",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "bus_slack",
+          "label": "平衡节点电压",
+          "kind": "signal_in",
+          "esml_ref": "v1",
+          "medium": "electric",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "bus_pv",
+          "label": "PV节点出力",
+          "kind": "signal_in",
+          "esml_ref": "pGen2",
+          "medium": "electric",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "bus_pq",
+          "label": "PQ节点电压",
+          "kind": "signal_out",
+          "esml_ref": "v3",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "v3",
+          "label": "负荷电压",
+          "unit": "1",
+          "format": ".3f",
+          "display_unit": "pu"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "pLossW",
+          "label": "网损功率",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "pBalanceErrW",
+          "label": "有功残差",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "sBase",
+          "label": "系统基准容量",
+          "short_label": "基准容量",
+          "unit": "V*A",
+          "min": 10000000.0,
+          "max": 500000000.0,
+          "step": 10000000.0,
+          "hint": "三母线交流潮流基准视在功率，按比例缩放全网有名值功率与损耗（常见 50~200 MVA）",
+          "basis": "极坐标节点功率方程与基尔霍夫交流潮流守恒（电力系统分析经典教材）",
+          "display_unit": "MVA"
+        },
+        {
+          "esml_ref": "v1",
+          "label": "平衡母线电压",
+          "short_label": "平衡电压",
+          "unit": "1",
+          "min": 0.95,
+          "max": 1.05,
+          "step": 0.005,
+          "hint": "平衡节点母线 1 电压幅值，调高抬升全网电压水平并略微降低线路电流损耗（常见 1.00~1.05 pu）",
+          "basis": "极坐标节点功率方程与基尔霍夫交流潮流守恒（电力系统分析经典教材）",
+          "display_unit": "pu"
+        },
+        {
+          "esml_ref": "pGen2",
+          "label": "PV节点有功出力",
+          "short_label": "PV出力",
+          "unit": "1",
+          "min": 0.0,
+          "max": 1.5,
+          "step": 0.05,
+          "hint": "母线 2 发电机有功出力标幺值，增大减少平衡节点供电并改变线路功角分布（常见 0.4~1.2 pu）",
+          "basis": "极坐标节点功率方程与基尔霍夫交流潮流守恒（电力系统分析经典教材）",
+          "display_unit": "pu"
+        },
+        {
+          "esml_ref": "pLoad3",
+          "label": "PQ节点有功负荷",
+          "short_label": "有功负荷",
+          "unit": "1",
+          "min": 0.1,
+          "max": 1.6,
+          "step": 0.05,
+          "hint": "母线 3 有功负荷标幺值，过重会导致母线电压跌破 0.95 pu 触发低电压告警（常见 0.6~1.4 pu）",
+          "basis": "极坐标节点功率方程与基尔霍夫交流潮流守恒（电力系统分析经典教材）",
+          "display_unit": "pu"
+        }
+      ]
+    },
+    {
+      "component_id": "01-power-grid/dynamics/smib-swing-eac-cct:SMIBSwingGenerator",
+      "display_name": "单机无穷大暂态摇摆与临界切除时间基准",
+      "short_desc": "单机无穷大暂态摇摆",
+      "tag_prefix": "SG",
+      "icon_key": "MicroTurbine",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "mech_in",
+          "label": "机械功率输入",
+          "kind": "signal_in",
+          "esml_ref": "Pm_pu",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "grid_bus",
+          "label": "电磁输出功率",
+          "kind": "signal_out",
+          "esml_ref": "Pe_W",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "fault_ctrl",
+          "label": "故障切除时间",
+          "kind": "signal_in",
+          "esml_ref": "t_clear",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "delta",
+          "label": "转子功角",
+          "unit": "rad",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "t_cct_eac",
+          "label": "临界切除时间",
+          "unit": "s",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "eac_energy_margin_pu",
+          "label": "暂态能量裕度",
+          "unit": "1",
+          "format": ".3f",
+          "display_unit": "pu"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "H_inertia",
+          "label": "机组惯性常数",
+          "short_label": "惯性常数",
+          "unit": "s",
+          "min": 1.5,
+          "max": 10.0,
+          "step": 0.25,
+          "hint": "转子惯性时间常数 H，增大可减缓故障加速并延长临界切除时间 CCT（常见 2.5~6.0 s）",
+          "basis": "单机无穷大母线二阶经典摇摆方程、等面积定则（EAC）与势能边界面（PEBS）暂态稳定分析方法"
+        },
+        {
+          "esml_ref": "Pm_pu",
+          "label": "机械输入功率",
+          "short_label": "机械功率",
+          "unit": "1",
+          "min": 0.2,
+          "max": 1.2,
+          "step": 0.05,
+          "hint": "原动机机械功率标幺值，增大使初始功角抬高、暂态稳定裕度减小（常见 0.5~0.9 pu）",
+          "basis": "单机无穷大母线二阶经典摇摆方程、等面积定则（EAC）与势能边界面（PEBS）暂态稳定分析方法",
+          "display_unit": "pu"
+        },
+        {
+          "esml_ref": "t_clear",
+          "label": "故障切除时刻",
+          "short_label": "切除时刻",
+          "unit": "s",
+          "min": 0.15,
+          "max": 0.6,
+          "step": 0.01,
+          "hint": "短路故障切除时刻，超过临界切除时间将导致转子失步摇摆（常见 0.18~0.35 s）",
+          "basis": "单机无穷大母线二阶经典摇摆方程、等面积定则（EAC）与势能边界面（PEBS）暂态稳定分析方法"
+        },
+        {
+          "esml_ref": "D_damp",
+          "label": "转子阻尼系数",
+          "short_label": "阻尼系数",
+          "unit": "1",
+          "min": 0.0,
+          "max": 10.0,
+          "step": 0.5,
+          "hint": "机电振荡阻尼系数，增大加快故障切除后的功角摇摆衰减速度（常见 1.0~5.0）",
+          "basis": "单机无穷大母线二阶经典摇摆方程、等面积定则（EAC）与势能边界面（PEBS）暂态稳定分析方法"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,645 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac -->
+<!-- 物理契约：C2 解析光滑 · 通用三曲线水冷离心式冷水机组（CapFT + EIRFT + EIRFPLR） · 真实冷凝出水温度反馈耦合（杜绝低冷却水量违背第二定律） · 真实可用冷量限幅与超载出水升温/未满足冷量保护 · 联合适用域守卫 domain_violation_alarm · 独立水侧熵产第二定律校核 · 纯 SI 量纲 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ElectricEirChiller" version="3.0.1">
+  <metadata>
+    <description>700 kW（约 200 RT）水冷离心式电制冷冷水机组通用三曲线方案估算组件：采用 DOE-2 通用双二次 CapFT(T_chw_out, T_cw_eff)、EIRFT(T_chw_out, T_cw_eff) 与二次 EIRFPLR(PLR) 归一化典型回归形式（注：18 项系数为通用离心机组方案估算典型样本，非 AHRI 550/590 规定系数）；将实际冷却水出水温度 T_cw_out 经等效进水温 T_cw_eff = T_cw_out - dT_cw_nom 闭环反馈至 CapFT/EIRFT 并叠加第二定律卡诺功下界保护，确保冷却水流量下降导致冷凝温升时制冷量真实衰减、COP 真实下降且全工况严守 eta_second_law &lt; 1；引入可用冷量 C2 上限钳制（Q_evap &lt;= Q_evap_avail）与联合参数域守卫 domain_violation_alarm，附额定、高温部分负荷、低温重置、超载越限、冷却水减半变流量及极低冷却水量越域六工况验证。</description>
+  </metadata>
+  <types>
+    <!-- 无量纲系数、部分负荷率 PLR、能效比 COP 与告警标志 [1] -->
+    <type name="Dimensionless" unit="1"/>
+    <!-- 比定压热容 [J/(kg*K)] -->
+    <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
+    <!-- 熵产率 [W/K] -->
+    <type name="EntropyRate" unit="W/K"/>
+  </types>
+  <!-- 1. 水冷离心式电制冷冷水机组规范本体组件（实际冷凝水温闭环 + 超载限幅 + 第二定律与联合适用域守卫） -->
+  <model name="ElectricEirChiller" discipline="multi">
+    <description>700 kW 级水冷离心式电制冷冷水机组通用三曲线稳态估算组件。【工程用途与非替代声明】本模型采用建筑能耗仿真领域通用的双二次 CapFT/EIRFT 与二次 EIRFPLR 归一化回归形式（在标准参考点：冷冻水供/回水 6.7 / 12.2 degC、冷却水进/出水 29.4 / 34.4 degC、冷却水额定温升 dT_cw_nom = 5.0 K、额定冷量 700 kW、额定 COP = 5.60 处严格归一化为 CapFT = 1.000、EIRFT = 1.000、EIRFPLR = 1.000）；所列 18 项系数为典型水冷离心式冷水机组的通用方案估算样本，并非 AHRI 550/590 标准强制系数，仅用于系统方案比选与能耗趋势估算，不替代制造厂型式试验标定曲线与正式工程设备选型。真实冷凝水温闭环耦合：针对旧版仅以冷却水进水温度 T_cw_in 查曲线、冷却水减流时冷凝温度飙升却 COP 冻结甚至在低流量区出现 eta_second_law &gt; 1 违背热力学第二定律的缺陷，本版改用实际冷却水出水温度推算等效进水温 T_cw_eff = T_cw_out - dT_cw_nom（额定 5 K 温升下与 T_cw_in 逐位等价；冷却水减流导致 T_cw_out 升高时，T_cw_eff 同步升高并经稳态联立迭代实时衰减 CapFT、推升 EIRFT 与压机电耗），同时对 CapFT 施加 C2 正定下限（&gt;= 0.25）并对压缩机电功率施加物理卡诺不可逆功下界（对应最大实际第二定律效率 eta_carnot_cap = 0.80），从数学与物理上杜绝全工况及越域探针中出现负功率、负冷量或 eta_second_law &gt;= 1。热力学口径说明：s_gen_water 为冷/热双侧水侧真实流态熵产 m_cw*cp*ln(T_cw_out/T_cw_in) + m_chw*cp*ln(T_chw_out_actual/T_chw_in)（独立检验热力学第二定律方向，全工况严格 &gt; 0）；cop_carnot = T_chw_out_actual/(T_cw_out - T_chw_out_actual) 与 eta_second_law 采用水侧进出口端温作为保守外部卡诺基准（未计蒸发器/冷凝器端差）；first_law_err 为内部代数公式一致性校验残差。联合适用域与域外行为：独立范围与联合可行域同时受 domain_violation_alarm（声明边界外偏 15 倍带宽防端点误报）监测——冷冻水设定出水温度 T_chw_out in [4.5, 12.0] degC（防冻红线 4.0 degC）、冷冻水回水温升满足 T_chw_in &gt;= T_chw_out + 1.0 K（消除 T_chw_in &lt; T_chw_out 逆温无冷量区）、冷却水进水温度 T_cw_in in [18.0, 35.0] degC 且 T_cw_in &gt;= T_chw_out + 5.0 K、冷却水出水温度 T_cw_out &lt;= 45.0 degC、冷冻水流量 m_chw in [15.0, 100.0] kg/s、冷却水流量 m_cw in [15.0, 120.0] kg/s、PLR in [0.15, 1.00]；非超载联合条件为需冷量 q_evap_demand &lt;= q_evap_avail(T_chw_out, T_cw_eff)（在 T_cw_in = 35 degC 或 T_chw_out = 4.5 degC 边界，若维持满负荷回水温差则需冷量超出高温降额后的可用冷量，此时超载保护合法激活、出水温度抬升且 overload_alarm -&gt; 1.0）。不适用：变流量水泵水力压差控制、制冷剂两相管内沸腾瞬态与喘振防喘阀动态。</description>
+    <!-- 机组铭牌额定参数（SI 单位） -->
+    <!-- 参考点额定满载制冷量 [1.0e5, 1.0e7] W，额定 700 kW -->
+    <parameter name="q_evap_nom" type="Power" unit="W" value="7.0e5"/>
+    <!-- 参考点额定满载能效比 COP [4.5, 7.2]，额定 5.60 -->
+    <parameter name="cop_nom" type="Dimensionless" unit="1" value="5.6"/>
+    <!-- 冷冻水与冷却水质量流量：联合适用域 m_chw [15.0, 100.0] kg/s、m_cw [15.0, 120.0] kg/s，额定 30.404 / 39.42 kg/s -->
+    <parameter name="m_chw" type="MassFlow" unit="kg/s" value="30.404"/>
+    <parameter name="m_cw" type="MassFlow" unit="kg/s" value="39.42"/>
+    <!-- 水比定压热容 [4180, 4190] J/(kg*K)，额定 4186.0 J/(kg*K) -->
+    <parameter name="cp_water" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4186.0"/>
+    <!-- 冷冻水回水（进水）温度与设定供水（出水）温度（联合约束 T_chw_in >= T_chw_out + 1.0 K，T_chw_out in [277.65, 285.15] K） -->
+    <parameter name="T_chw_in" type="Temperature" unit="K" value="285.35"/>
+    <parameter name="T_chw_out" type="Temperature" unit="K" value="279.85"/>
+    <!-- 冷却水进水温度 [291.15, 308.15] K（18.0–35.0 degC），额定 302.55 K (29.4 degC) -->
+    <parameter name="T_cw_in" type="Temperature" unit="K" value="302.55"/>
+    <!-- 额定工况冷却水温升基准（用于将实际冷凝出水温度 T_cw_out 折算为三曲线等效进水温 T_cw_eff）[K] -->
+    <parameter name="dT_cw_nom" type="Temperature" unit="K" value="5.0"/>
+    <!-- 摄氏零度基准与单位温差无量纲化尺度 [273.15 K / 1.0 K] -->
+    <parameter name="T_zero_c" type="Temperature" unit="K" value="273.15"/>
+    <parameter name="dT_unit" type="Temperature" unit="K" value="1.0"/>
+    <!-- 曲线 1：通用离心机典型制冷量温度双二次修正系数 CapFT(te, tc)（6.7 / 29.4 degC 处为 1.0000，方案估算样本） -->
+    <parameter name="a0_cap" type="Dimensionless" unit="1" value="0.9993463"/>
+    <parameter name="a1_cap" type="Dimensionless" unit="1" value="0.032"/>
+    <parameter name="a2_cap" type="Dimensionless" unit="1" value="0.00025"/>
+    <parameter name="a3_cap" type="Dimensionless" unit="1" value="-0.0038"/>
+    <parameter name="a4_cap" type="Dimensionless" unit="1" value="-0.00009"/>
+    <parameter name="a5_cap" type="Dimensionless" unit="1" value="-0.00018"/>
+    <!-- 曲线 2：通用离心机典型能效比温差双二次修正系数 EIRFT(te, tc)（6.7 / 29.4 degC 处为 1.0000，方案估算样本） -->
+    <parameter name="b0_eir" type="Dimensionless" unit="1" value="0.5254313"/>
+    <parameter name="b1_eir" type="Dimensionless" unit="1" value="-0.0185"/>
+    <parameter name="b2_eir" type="Dimensionless" unit="1" value="0.00055"/>
+    <parameter name="b3_eir" type="Dimensionless" unit="1" value="0.0125"/>
+    <parameter name="b4_eir" type="Dimensionless" unit="1" value="0.00038"/>
+    <parameter name="b5_eir" type="Dimensionless" unit="1" value="-0.00062"/>
+    <!-- 曲线 3：通用离心机典型部分负荷功率比修正系数 EIRFPLR(PLR)（PLR = 1.0 处为 1.0000，方案估算样本） -->
+    <parameter name="c0_plr" type="Dimensionless" unit="1" value="0.16"/>
+    <parameter name="c1_plr" type="Dimensionless" unit="1" value="0.58"/>
+    <parameter name="c2_plr" type="Dimensionless" unit="1" value="0.26"/>
+    <!-- 第二定律极限卡诺效率上限与曲线下限（物理硬护栏，防止极端越域工况出现 eta_second_law >= 1 或负容量） -->
+    <parameter name="eta_carnot_cap" type="Dimensionless" unit="1" value="0.80"/>
+    <parameter name="cap_ft_floor" type="Dimensionless" unit="1" value="0.25"/>
+    <parameter name="eir_ft_floor" type="Dimensionless" unit="1" value="0.35"/>
+    <!-- 工业安全边界红线与联合适用域边界 -->
+    <parameter name="T_freeze_limit" type="Temperature" unit="K" value="277.15"/>
+    <parameter name="T_chw_out_min" type="Temperature" unit="K" value="277.65"/>
+    <parameter name="T_chw_out_max" type="Temperature" unit="K" value="285.15"/>
+    <parameter name="T_cw_in_min" type="Temperature" unit="K" value="291.15"/>
+    <parameter name="T_cw_in_max" type="Temperature" unit="K" value="308.15"/>
+    <parameter name="T_cw_out_max" type="Temperature" unit="K" value="318.15"/>
+    <parameter name="dT_chw_min" type="Temperature" unit="K" value="1.0"/>
+    <parameter name="dT_lift_min" type="Temperature" unit="K" value="5.0"/>
+    <parameter name="m_chw_min" type="MassFlow" unit="kg/s" value="15.0"/>
+    <parameter name="m_chw_max" type="MassFlow" unit="kg/s" value="100.0"/>
+    <parameter name="m_cw_min" type="MassFlow" unit="kg/s" value="15.0"/>
+    <parameter name="m_cw_max" type="MassFlow" unit="kg/s" value="120.0"/>
+    <parameter name="plr_min" type="Dimensionless" unit="1" value="0.15"/>
+    <!-- C2 限幅与告警平滑尺度 -->
+    <parameter name="m_flow_floor" type="MassFlow" unit="kg/s" value="5.0"/>
+    <parameter name="dT_lift_floor" type="Temperature" unit="K" value="1.0"/>
+    <parameter name="eps_q" type="Power" unit="W" value="10.0"/>
+    <parameter name="eps_m" type="MassFlow" unit="kg/s" value="0.05"/>
+    <parameter name="eps_dT" type="Temperature" unit="K" value="0.1"/>
+    <parameter name="eps_curve" type="Dimensionless" unit="1" value="0.02"/>
+    <parameter name="eps_p_carnot" type="Power" unit="W" value="500.0"/>
+    <parameter name="q_overload_tol" type="Power" unit="W" value="7.5e3"/>
+    <parameter name="dQ_alarm" type="Power" unit="W" value="500.0"/>
+    <parameter name="dT_dom_band" type="Temperature" unit="K" value="0.10"/>
+    <parameter name="dM_dom_band" type="MassFlow" unit="kg/s" value="0.10"/>
+    <!-- 内部热力、实际冷凝水温闭环、三曲线修正、限幅后实际供冷/出水温度、独立守恒与安全边界观测量 -->
+    <variable name="m_chw_safe" type="MassFlow" unit="kg/s" initial="30.404"/>
+    <variable name="m_cw_safe" type="MassFlow" unit="kg/s" initial="39.42"/>
+    <variable name="T_cw_eff" type="Temperature" unit="K" initial="302.55"/>
+    <variable name="te_c" type="Dimensionless" unit="1" initial="6.7"/>
+    <variable name="tc_c" type="Dimensionless" unit="1" initial="29.4"/>
+    <variable name="cap_ft_raw" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="cap_ft" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="eir_ft_raw" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="eir_ft" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="q_evap_avail" type="Power" unit="W" initial="7.0e5"/>
+    <variable name="q_demand_raw" type="Power" unit="W" initial="7.0e5"/>
+    <variable name="q_evap_demand" type="Power" unit="W" initial="7.0e5"/>
+    <variable name="q_evap" type="Power" unit="W" initial="7.0e5"/>
+    <variable name="q_unmet" type="Power" unit="W" initial="0.0"/>
+    <variable name="T_chw_out_actual" type="Temperature" unit="K" initial="279.85"/>
+    <variable name="plr_demand" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="plr" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="eir_fplr" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="p_elec_curve" type="Power" unit="W" initial="1.25e5"/>
+    <variable name="dT_lift_eff" type="Temperature" unit="K" initial="27.7"/>
+    <variable name="p_elec_carnot_min" type="Power" unit="W" initial="8.6e4"/>
+    <variable name="p_elec" type="Power" unit="W" initial="1.25e5"/>
+    <variable name="q_cond" type="Power" unit="W" initial="8.25e5"/>
+    <variable name="T_cw_out" type="Temperature" unit="K" initial="307.55"/>
+    <variable name="q_chw_water" type="Power" unit="W" initial="7.0e5"/>
+    <variable name="q_cdw_water" type="Power" unit="W" initial="8.25e5"/>
+    <variable name="s_gen_water" type="EntropyRate" unit="W/K" initial="182.0"/>
+    <variable name="cop_oper" type="Dimensionless" unit="1" initial="5.6"/>
+    <variable name="cop_carnot" type="Dimensionless" unit="1" initial="10.1"/>
+    <variable name="eta_second_law" type="Dimensionless" unit="1" initial="0.554"/>
+    <variable name="first_law_err" type="Power" unit="W" initial="0.0"/>
+    <variable name="freeze_margin" type="Temperature" unit="K" initial="2.7"/>
+    <variable name="cond_temp_margin" type="Temperature" unit="K" initial="5.6"/>
+    <variable name="capacity_margin" type="Power" unit="W" initial="0.0"/>
+    <variable name="overload_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="surge_plr_margin" type="Dimensionless" unit="1" initial="0.85"/>
+    <variable name="ok_dom_tchw" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="ok_dom_tcw" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="ok_dom_flow" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="ok_dom_joint" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="domain_violation_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- 0. 流量 C2 正定保护（防越域零/负流量除零） -->
+    <equation name="eq_mchw_s">m_chw_safe = m_flow_floor + 0.5 * ((m_chw - m_flow_floor) + ((m_chw - m_flow_floor)^2.0 + eps_m^2.0)^0.5)</equation>
+    <equation name="eq_mcw_s">m_cw_safe = m_flow_floor + 0.5 * ((m_cw - m_flow_floor) + ((m_cw - m_flow_floor)^2.0 + eps_m^2.0)^0.5)</equation>
+    <!-- 1. 蒸发器设定出水与冷凝器实际出水折算等效温标（T_cw_eff = T_cw_out - dT_cw_nom，额定温升 5 K 时精确等于 T_cw_in） -->
+    <equation name="eq_tcweff">T_cw_eff = T_cw_out - dT_cw_nom</equation>
+    <equation name="eq_tec">te_c = (T_chw_out - T_zero_c) / dT_unit</equation>
+    <equation name="eq_tcc">tc_c = (T_cw_eff - T_zero_c) / dT_unit</equation>
+    <!-- 2. 通用三曲线：制冷量与能效比温差双二次修正（含 C2 正定下限防止极端高冷凝温下多项式翻负） -->
+    <equation name="eq_capft_r">cap_ft_raw = a0_cap + a1_cap * te_c + a2_cap * te_c^2.0 + a3_cap * tc_c + a4_cap * tc_c^2.0 + a5_cap * te_c * tc_c</equation>
+    <equation name="eq_capft">cap_ft = cap_ft_floor + 0.5 * ((cap_ft_raw - cap_ft_floor) + ((cap_ft_raw - cap_ft_floor)^2.0 + eps_curve^2.0)^0.5)</equation>
+    <equation name="eq_eirft_r">eir_ft_raw = b0_eir + b1_eir * te_c + b2_eir * te_c^2.0 + b3_eir * tc_c + b4_eir * tc_c^2.0 + b5_eir * te_c * tc_c</equation>
+    <equation name="eq_eirft">eir_ft = eir_ft_floor + 0.5 * ((eir_ft_raw - eir_ft_floor) + ((eir_ft_raw - eir_ft_floor)^2.0 + eps_curve^2.0)^0.5)</equation>
+    <!-- 3. 当前冷凝温况可用制冷量、冷冻水侧需冷量与 C2 严格上限钳制（禁止超载外推，输出未满足冷量与实际出水温度） -->
+    <equation name="eq_qavail">q_evap_avail = q_evap_nom * cap_ft</equation>
+    <equation name="eq_qdraw">q_demand_raw = m_chw_safe * cp_water * (T_chw_in - T_chw_out)</equation>
+    <equation name="eq_qdem">q_evap_demand = 0.5 * (q_demand_raw + (q_demand_raw^2.0 + eps_q^2.0)^0.5)</equation>
+    <equation name="eq_qevap">q_evap = 0.5 * (q_evap_demand + q_evap_avail - ((q_evap_demand - q_evap_avail)^2.0 + eps_q^2.0)^0.5)</equation>
+    <equation name="eq_qunmet">q_unmet = q_evap_demand - q_evap</equation>
+    <equation name="eq_tchw_act">T_chw_out_actual = T_chw_in - q_evap / (m_chw_safe * cp_water)</equation>
+    <equation name="eq_plr_dem">plr_demand = q_evap_demand / q_evap_avail</equation>
+    <equation name="eq_plr">plr = q_evap / q_evap_avail</equation>
+    <!-- 4. 受限部分负荷修正 EIRFPLR（PLR <= 1.0）、热力学第二定律卡诺功下界保护、冷凝排热与实际冷却水出口温度闭环 -->
+    <equation name="eq_eirplr">eir_fplr = c0_plr + c1_plr * plr + c2_plr * plr^2.0</equation>
+    <equation name="eq_pelec_c">p_elec_curve = (q_evap_avail / cop_nom) * eir_ft * eir_fplr</equation>
+    <equation name="eq_dtlift">dT_lift_eff = dT_lift_floor + 0.5 * (((T_cw_out - T_chw_out_actual) - dT_lift_floor) + (((T_cw_out - T_chw_out_actual) - dT_lift_floor)^2.0 + eps_dT^2.0)^0.5)</equation>
+    <equation name="eq_pcarnot">p_elec_carnot_min = q_evap * dT_lift_eff / (eta_carnot_cap * T_chw_out_actual)</equation>
+    <equation name="eq_pelec">p_elec = 0.5 * (p_elec_curve + p_elec_carnot_min + ((p_elec_curve - p_elec_carnot_min)^2.0 + eps_p_carnot^2.0)^0.5)</equation>
+    <equation name="eq_qcond">q_cond = q_evap + p_elec</equation>
+    <equation name="eq_tcwout">T_cw_out = T_cw_in + q_cond / (m_cw_safe * cp_water)</equation>
+    <!-- 5. 水侧能量公式一致性校验与真实独立水侧熵产第二定律核验（全工况 s_gen_water > 0 且 eta_second_law < 1） -->
+    <equation name="eq_qchw_w">q_chw_water = m_chw_safe * cp_water * (T_chw_in - T_chw_out_actual)</equation>
+    <equation name="eq_qcdw_w">q_cdw_water = m_cw_safe * cp_water * (T_cw_out - T_cw_in)</equation>
+    <equation name="eq_fbal">first_law_err = q_cdw_water - q_chw_water - p_elec</equation>
+    <equation name="eq_sgen">s_gen_water = m_cw_safe * cp_water * ln(T_cw_out / T_cw_in) + m_chw_safe * cp_water * ln(T_chw_out_actual / T_chw_in)</equation>
+    <equation name="eq_cop">cop_oper = q_chw_water / p_elec</equation>
+    <equation name="eq_carnot">cop_carnot = T_chw_out_actual / dT_lift_eff</equation>
+    <equation name="eq_eta2">eta_second_law = cop_oper / cop_carnot</equation>
+    <!-- 6. 四重运行安全边界裕度、超载告警与联合参数域守卫 domain_violation_alarm（外偏 15 倍带宽确保声明边界零尾数误报） -->
+    <equation name="eq_frz">freeze_margin = T_chw_out_actual - T_freeze_limit</equation>
+    <equation name="eq_ctm">cond_temp_margin = T_cw_in_max - T_cw_in</equation>
+    <equation name="eq_capm">capacity_margin = q_evap_avail - q_evap_demand</equation>
+    <equation name="eq_ov_alm">overload_alarm = 1.0 / (1.0 + exp((capacity_margin + q_overload_tol) / dQ_alarm))</equation>
+    <equation name="eq_srg">surge_plr_margin = plr - plr_min</equation>
+    <equation name="eq_dom_tchw">ok_dom_tchw = (1.0 / (1.0 + exp(-((T_chw_out - T_chw_out_min) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-((T_chw_out_max - T_chw_out) + 15.0 * dT_dom_band) / dT_dom_band)))</equation>
+    <equation name="eq_dom_tcw">ok_dom_tcw = (1.0 / (1.0 + exp(-((T_cw_in - T_cw_in_min) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-((T_cw_in_max - T_cw_in) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-((T_cw_out_max - T_cw_out) + 15.0 * dT_dom_band) / dT_dom_band)))</equation>
+    <equation name="eq_dom_flow">ok_dom_flow = (1.0 / (1.0 + exp(-((m_chw - m_chw_min) + 15.0 * dM_dom_band) / dM_dom_band))) * (1.0 / (1.0 + exp(-((m_chw_max - m_chw) + 15.0 * dM_dom_band) / dM_dom_band))) * (1.0 / (1.0 + exp(-((m_cw - m_cw_min) + 15.0 * dM_dom_band) / dM_dom_band))) * (1.0 / (1.0 + exp(-((m_cw_max - m_cw) + 15.0 * dM_dom_band) / dM_dom_band)))</equation>
+    <equation name="eq_dom_jnt">ok_dom_joint = (1.0 / (1.0 + exp(-(((T_chw_in - T_chw_out) - dT_chw_min) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-(((T_cw_in - T_chw_out) - dT_lift_min) + 15.0 * dT_dom_band) / dT_dom_band)))</equation>
+    <equation name="eq_dom_alm">domain_violation_alarm = 1.0 - ok_dom_tchw * ok_dom_tcw * ok_dom_flow * ok_dom_joint</equation>
+  </model>
+  <system name="ElectricEirChillerPlant">
+    <instance name="chiller" modelRef="ElectricEirChiller"/>
+  </system>
+  <!-- 工况 1（参考额定满载点）：6.7 degC 冷冻水设定出水 / 29.4 degC 冷却水进水 / 34.4 degC 冷却水出水 / 100% 满载，COP 精确 5.60、domain_violation_alarm ~ 0 -->
+  <task name="verify_steady" kind="steady" system="ElectricEirChillerPlant">
+    <observable path="chiller.T_cw_eff"/>
+    <observable path="chiller.cap_ft"/>
+    <observable path="chiller.eir_ft"/>
+    <observable path="chiller.eir_fplr"/>
+    <observable path="chiller.q_evap_avail"/>
+    <observable path="chiller.q_evap_demand"/>
+    <observable path="chiller.q_evap"/>
+    <observable path="chiller.q_unmet"/>
+    <observable path="chiller.T_chw_out_actual"/>
+    <observable path="chiller.plr"/>
+    <observable path="chiller.p_elec"/>
+    <observable path="chiller.q_cond"/>
+    <observable path="chiller.T_cw_out"/>
+    <observable path="chiller.s_gen_water"/>
+    <observable path="chiller.cop_oper"/>
+    <observable path="chiller.cop_carnot"/>
+    <observable path="chiller.eta_second_law"/>
+    <observable path="chiller.freeze_margin"/>
+    <observable path="chiller.cond_temp_margin"/>
+    <observable path="chiller.capacity_margin"/>
+    <observable path="chiller.overload_alarm"/>
+    <observable path="chiller.surge_plr_margin"/>
+    <observable path="chiller.domain_violation_alarm"/>
+    <observable path="chiller.first_law_err"/>
+  </task>
+  <!-- 工况 2（非设计夏季高温冷凝 + 部分负荷）：冷却水进水升至 35.0 degC、回水 9.8 degC，处于联合适用域内，冷却水温升反馈后 COP 受冷凝温压制且零越域告警 -->
+  <task name="verify_offdesign_hot_partload_steady" kind="steady" system="ElectricEirChillerPlant">
+    <observable path="chiller.T_cw_eff"/>
+    <observable path="chiller.cap_ft"/>
+    <observable path="chiller.eir_ft"/>
+    <observable path="chiller.eir_fplr"/>
+    <observable path="chiller.q_evap_avail"/>
+    <observable path="chiller.q_evap"/>
+    <observable path="chiller.q_unmet"/>
+    <observable path="chiller.T_chw_out_actual"/>
+    <observable path="chiller.plr"/>
+    <observable path="chiller.p_elec"/>
+    <observable path="chiller.q_cond"/>
+    <observable path="chiller.T_cw_out"/>
+    <observable path="chiller.s_gen_water"/>
+    <observable path="chiller.cop_oper"/>
+    <observable path="chiller.eta_second_law"/>
+    <observable path="chiller.cond_temp_margin"/>
+    <observable path="chiller.capacity_margin"/>
+    <observable path="chiller.overload_alarm"/>
+    <observable path="chiller.surge_plr_margin"/>
+    <observable path="chiller.domain_violation_alarm"/>
+    <observable path="chiller.first_law_err"/>
+  </task>
+  <!-- 工况 3（非设计过渡季冷却塔低温重置）：冷却水进水降至 21.0 degC，冷凝水温降低、EIRFT 显著下降，高效部分负荷运行 COP 明显抬升且严守第二定律 -->
+  <task name="verify_offdesign_cool_condenser_steady" kind="steady" system="ElectricEirChillerPlant">
+    <observable path="chiller.T_cw_eff"/>
+    <observable path="chiller.cap_ft"/>
+    <observable path="chiller.eir_ft"/>
+    <observable path="chiller.eir_fplr"/>
+    <observable path="chiller.q_evap"/>
+    <observable path="chiller.T_chw_out_actual"/>
+    <observable path="chiller.plr"/>
+    <observable path="chiller.p_elec"/>
+    <observable path="chiller.T_cw_out"/>
+    <observable path="chiller.s_gen_water"/>
+    <observable path="chiller.cop_oper"/>
+    <observable path="chiller.eta_second_law"/>
+    <observable path="chiller.cond_temp_margin"/>
+    <observable path="chiller.overload_alarm"/>
+    <observable path="chiller.domain_violation_alarm"/>
+    <observable path="chiller.first_law_err"/>
+  </task>
+  <!-- 工况 4（超载越限守卫工况探针）：冷却水 35.0 degC、冷冻水回水 18.0 degC，需冷量远超可用冷量，实际冷量受钳制、PLR 封顶 1.0、出水温度抬升并触发 overload_alarm = 1.0 -->
+  <task name="verify_overload_violation_steady" kind="steady" system="ElectricEirChillerPlant">
+    <observable path="chiller.T_cw_eff"/>
+    <observable path="chiller.q_evap_avail"/>
+    <observable path="chiller.q_evap_demand"/>
+    <observable path="chiller.q_evap"/>
+    <observable path="chiller.q_unmet"/>
+    <observable path="chiller.T_chw_out_actual"/>
+    <observable path="chiller.plr_demand"/>
+    <observable path="chiller.plr"/>
+    <observable path="chiller.eir_fplr"/>
+    <observable path="chiller.p_elec"/>
+    <observable path="chiller.T_cw_out"/>
+    <observable path="chiller.cop_oper"/>
+    <observable path="chiller.eta_second_law"/>
+    <observable path="chiller.s_gen_water"/>
+    <observable path="chiller.capacity_margin"/>
+    <observable path="chiller.overload_alarm"/>
+    <observable path="chiller.domain_violation_alarm"/>
+    <observable path="chiller.first_law_err"/>
+  </task>
+  <!-- 工况 5（冷却水变流量减半回归r13）：m_cw 降至 20.0 kg/s（声明适用域内），T_cw_out 显著升高并反馈压低 CapFT 与 COP、抬升电耗，严守 eta_second_law < 1 且零越域告警 -->
+  <task name="verify_low_condenser_flow_derating_steady" kind="steady" system="ElectricEirChillerPlant">
+    <observable path="chiller.T_cw_eff"/>
+    <observable path="chiller.cap_ft"/>
+    <observable path="chiller.eir_ft"/>
+    <observable path="chiller.q_evap_avail"/>
+    <observable path="chiller.q_evap"/>
+    <observable path="chiller.q_unmet"/>
+    <observable path="chiller.p_elec"/>
+    <observable path="chiller.T_cw_out"/>
+    <observable path="chiller.cop_oper"/>
+    <observable path="chiller.cop_carnot"/>
+    <observable path="chiller.eta_second_law"/>
+    <observable path="chiller.s_gen_water"/>
+    <observable path="chiller.overload_alarm"/>
+    <observable path="chiller.domain_violation_alarm"/>
+    <observable path="chiller.first_law_err"/>
+  </task>
+  <!-- 工况 6（极低冷却水量越域与第二定律护栏探针）：m_cw = 5.0 kg/s（低于 15.0 kg/s 下限），触发 domain_violation_alarm = 1.0 且经实际冷凝温反馈与卡诺功下界保护严守 eta_second_law < 0.85 < 1.0 -->
+  <task name="verify_extreme_low_cw_domain_violation_steady" kind="steady" system="ElectricEirChillerPlant">
+    <observable path="chiller.T_cw_eff"/>
+    <observable path="chiller.cap_ft"/>
+    <observable path="chiller.eir_ft"/>
+    <observable path="chiller.q_evap_avail"/>
+    <observable path="chiller.q_evap"/>
+    <observable path="chiller.q_unmet"/>
+    <observable path="chiller.p_elec"/>
+    <observable path="chiller.T_cw_out"/>
+    <observable path="chiller.cop_oper"/>
+    <observable path="chiller.cop_carnot"/>
+    <observable path="chiller.eta_second_law"/>
+    <observable path="chiller.s_gen_water"/>
+    <observable path="chiller.overload_alarm"/>
+    <observable path="chiller.domain_violation_alarm"/>
+    <observable path="chiller.first_law_err"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac
+// 物理契约：C2 解析光滑 · 通用三曲线水冷离心式冷水机组（CapFT + EIRFT + EIRFPLR） · 真实冷凝出水温度反馈耦合（杜绝低冷却水量违背第二定律） · 真实可用冷量限幅与超载出水升温/未满足冷量保护 · 联合适用域守卫 domain_violation_alarm · 独立水侧熵产第二定律校核 · 纯 SI 量纲
+esml ElectricEirChiller version "3.0.1"
+
+meta {
+  description "700 kW（约 200 RT）水冷离心式电制冷冷水机组通用三曲线方案估算组件：采用 DOE-2 通用双二次 CapFT(T_chw_out, T_cw_eff)、EIRFT(T_chw_out, T_cw_eff) 与二次 EIRFPLR(PLR) 归一化典型回归形式（注：18 项系数为通用离心机组方案估算典型样本，非 AHRI 550/590 规定系数）；将实际冷却水出水温度 T_cw_out 经等效进水温 T_cw_eff = T_cw_out - dT_cw_nom 闭环反馈至 CapFT/EIRFT 并叠加第二定律卡诺功下界保护，确保冷却水流量下降导致冷凝温升时制冷量真实衰减、COP 真实下降且全工况严守 eta_second_law < 1；引入可用冷量 C2 上限钳制（Q_evap <= Q_evap_avail）与联合参数域守卫 domain_violation_alarm，附额定、高温部分负荷、低温重置、超载越限、冷却水减半变流量及极低冷却水量越域六工况验证。"
+}
+
+types {
+  // 无量纲系数、部分负荷率 PLR、能效比 COP 与告警标志 [1]
+  type Dimensionless [1]
+  // 比定压热容 [J/(kg*K)]
+  type SpecificHeatCapacity [J/(kg*K)]
+  // 熵产率 [W/K]
+  type EntropyRate [W/K]
+}
+
+// 1. 水冷离心式电制冷冷水机组规范本体组件（实际冷凝水温闭环 + 超载限幅 + 第二定律与联合适用域守卫）
+
+model ElectricEirChiller (discipline=multi) {
+  doc "700 kW 级水冷离心式电制冷冷水机组通用三曲线稳态估算组件。【工程用途与非替代声明】本模型采用建筑能耗仿真领域通用的双二次 CapFT/EIRFT 与二次 EIRFPLR 归一化回归形式（在标准参考点：冷冻水供/回水 6.7 / 12.2 degC、冷却水进/出水 29.4 / 34.4 degC、冷却水额定温升 dT_cw_nom = 5.0 K、额定冷量 700 kW、额定 COP = 5.60 处严格归一化为 CapFT = 1.000、EIRFT = 1.000、EIRFPLR = 1.000）；所列 18 项系数为典型水冷离心式冷水机组的通用方案估算样本，并非 AHRI 550/590 标准强制系数，仅用于系统方案比选与能耗趋势估算，不替代制造厂型式试验标定曲线与正式工程设备选型。真实冷凝水温闭环耦合：针对旧版仅以冷却水进水温度 T_cw_in 查曲线、冷却水减流时冷凝温度飙升却 COP 冻结甚至在低流量区出现 eta_second_law > 1 违背热力学第二定律的缺陷，本版改用实际冷却水出水温度推算等效进水温 T_cw_eff = T_cw_out - dT_cw_nom（额定 5 K 温升下与 T_cw_in 逐位等价；冷却水减流导致 T_cw_out 升高时，T_cw_eff 同步升高并经稳态联立迭代实时衰减 CapFT、推升 EIRFT 与压机电耗），同时对 CapFT 施加 C2 正定下限（>= 0.25）并对压缩机电功率施加物理卡诺不可逆功下界（对应最大实际第二定律效率 eta_carnot_cap = 0.80），从数学与物理上杜绝全工况及越域探针中出现负功率、负冷量或 eta_second_law >= 1。热力学口径说明：s_gen_water 为冷/热双侧水侧真实流态熵产 m_cw*cp*ln(T_cw_out/T_cw_in) + m_chw*cp*ln(T_chw_out_actual/T_chw_in)（独立检验热力学第二定律方向，全工况严格 > 0）；cop_carnot = T_chw_out_actual/(T_cw_out - T_chw_out_actual) 与 eta_second_law 采用水侧进出口端温作为保守外部卡诺基准（未计蒸发器/冷凝器端差）；first_law_err 为内部代数公式一致性校验残差。联合适用域与域外行为：独立范围与联合可行域同时受 domain_violation_alarm（声明边界外偏 15 倍带宽防端点误报）监测——冷冻水设定出水温度 T_chw_out in [4.5, 12.0] degC（防冻红线 4.0 degC）、冷冻水回水温升满足 T_chw_in >= T_chw_out + 1.0 K（消除 T_chw_in < T_chw_out 逆温无冷量区）、冷却水进水温度 T_cw_in in [18.0, 35.0] degC 且 T_cw_in >= T_chw_out + 5.0 K、冷却水出水温度 T_cw_out <= 45.0 degC、冷冻水流量 m_chw in [15.0, 100.0] kg/s、冷却水流量 m_cw in [15.0, 120.0] kg/s、PLR in [0.15, 1.00]；非超载联合条件为需冷量 q_evap_demand <= q_evap_avail(T_chw_out, T_cw_eff)（在 T_cw_in = 35 degC 或 T_chw_out = 4.5 degC 边界，若维持满负荷回水温差则需冷量超出高温降额后的可用冷量，此时超载保护合法激活、出水温度抬升且 overload_alarm -> 1.0）。不适用：变流量水泵水力压差控制、制冷剂两相管内沸腾瞬态与喘振防喘阀动态。"
+  // 机组铭牌额定参数（SI 单位）
+  // 参考点额定满载制冷量 [1.0e5, 1.0e7] W，额定 700 kW
+  param q_evap_nom : Power [W] = 7.0e5
+  // 参考点额定满载能效比 COP [4.5, 7.2]，额定 5.60
+  param cop_nom : Dimensionless [1] = 5.6
+  // 冷冻水与冷却水质量流量：联合适用域 m_chw [15.0, 100.0] kg/s、m_cw [15.0, 120.0] kg/s，额定 30.404 / 39.42 kg/s
+  param m_chw : MassFlow [kg/s] = 30.404
+  param m_cw : MassFlow [kg/s] = 39.42
+  // 水比定压热容 [4180, 4190] J/(kg*K)，额定 4186.0 J/(kg*K)
+  param cp_water : SpecificHeatCapacity [J/(kg*K)] = 4186.0
+  // 冷冻水回水（进水）温度与设定供水（出水）温度（联合约束 T_chw_in >= T_chw_out + 1.0 K，T_chw_out in [277.65, 285.15] K）
+  param T_chw_in : Temperature [K] = 285.35
+  param T_chw_out : Temperature [K] = 279.85
+  // 冷却水进水温度 [291.15, 308.15] K（18.0–35.0 degC），额定 302.55 K (29.4 degC)
+  param T_cw_in : Temperature [K] = 302.55
+  // 额定工况冷却水温升基准（用于将实际冷凝出水温度 T_cw_out 折算为三曲线等效进水温 T_cw_eff）[K]
+  param dT_cw_nom : Temperature [K] = 5.0
+  // 摄氏零度基准与单位温差无量纲化尺度 [273.15 K / 1.0 K]
+  param T_zero_c : Temperature [K] = 273.15
+  param dT_unit : Temperature [K] = 1.0
+  // 曲线 1：通用离心机典型制冷量温度双二次修正系数 CapFT(te, tc)（6.7 / 29.4 degC 处为 1.0000，方案估算样本）
+  param a0_cap : Dimensionless [1] = 0.9993463
+  param a1_cap : Dimensionless [1] = 0.032
+  param a2_cap : Dimensionless [1] = 0.00025
+  param a3_cap : Dimensionless [1] = -0.0038
+  param a4_cap : Dimensionless [1] = -0.00009
+  param a5_cap : Dimensionless [1] = -0.00018
+  // 曲线 2：通用离心机典型能效比温差双二次修正系数 EIRFT(te, tc)（6.7 / 29.4 degC 处为 1.0000，方案估算样本）
+  param b0_eir : Dimensionless [1] = 0.5254313
+  param b1_eir : Dimensionless [1] = -0.0185
+  param b2_eir : Dimensionless [1] = 0.00055
+  param b3_eir : Dimensionless [1] = 0.0125
+  param b4_eir : Dimensionless [1] = 0.00038
+  param b5_eir : Dimensionless [1] = -0.00062
+  // 曲线 3：通用离心机典型部分负荷功率比修正系数 EIRFPLR(PLR)（PLR = 1.0 处为 1.0000，方案估算样本）
+  param c0_plr : Dimensionless [1] = 0.16
+  param c1_plr : Dimensionless [1] = 0.58
+  param c2_plr : Dimensionless [1] = 0.26
+  // 第二定律极限卡诺效率上限与曲线下限（物理硬护栏，防止极端越域工况出现 eta_second_law >= 1 或负容量）
+  param eta_carnot_cap : Dimensionless [1] = 0.80
+  param cap_ft_floor : Dimensionless [1] = 0.25
+  param eir_ft_floor : Dimensionless [1] = 0.35
+  // 工业安全边界红线与联合适用域边界
+  param T_freeze_limit : Temperature [K] = 277.15
+  param T_chw_out_min : Temperature [K] = 277.65
+  param T_chw_out_max : Temperature [K] = 285.15
+  param T_cw_in_min : Temperature [K] = 291.15
+  param T_cw_in_max : Temperature [K] = 308.15
+  param T_cw_out_max : Temperature [K] = 318.15
+  param dT_chw_min : Temperature [K] = 1.0
+  param dT_lift_min : Temperature [K] = 5.0
+  param m_chw_min : MassFlow [kg/s] = 15.0
+  param m_chw_max : MassFlow [kg/s] = 100.0
+  param m_cw_min : MassFlow [kg/s] = 15.0
+  param m_cw_max : MassFlow [kg/s] = 120.0
+  param plr_min : Dimensionless [1] = 0.15
+  // C2 限幅与告警平滑尺度
+  param m_flow_floor : MassFlow [kg/s] = 5.0
+  param dT_lift_floor : Temperature [K] = 1.0
+  param eps_q : Power [W] = 10.0
+  param eps_m : MassFlow [kg/s] = 0.05
+  param eps_dT : Temperature [K] = 0.1
+  param eps_curve : Dimensionless [1] = 0.02
+  param eps_p_carnot : Power [W] = 500.0
+  param q_overload_tol : Power [W] = 7.5e3
+  param dQ_alarm : Power [W] = 500.0
+  param dT_dom_band : Temperature [K] = 0.10
+  param dM_dom_band : MassFlow [kg/s] = 0.10
+  // 内部热力、实际冷凝水温闭环、三曲线修正、限幅后实际供冷/出水温度、独立守恒与安全边界观测量
+  var m_chw_safe : MassFlow [kg/s] init 30.404
+  var m_cw_safe : MassFlow [kg/s] init 39.42
+  var T_cw_eff : Temperature [K] init 302.55
+  var te_c : Dimensionless [1] init 6.7
+  var tc_c : Dimensionless [1] init 29.4
+  var cap_ft_raw : Dimensionless [1] init 1.0
+  var cap_ft : Dimensionless [1] init 1.0
+  var eir_ft_raw : Dimensionless [1] init 1.0
+  var eir_ft : Dimensionless [1] init 1.0
+  var q_evap_avail : Power [W] init 7.0e5
+  var q_demand_raw : Power [W] init 7.0e5
+  var q_evap_demand : Power [W] init 7.0e5
+  var q_evap : Power [W] init 7.0e5
+  var q_unmet : Power [W] init 0.0
+  var T_chw_out_actual : Temperature [K] init 279.85
+  var plr_demand : Dimensionless [1] init 1.0
+  var plr : Dimensionless [1] init 1.0
+  var eir_fplr : Dimensionless [1] init 1.0
+  var p_elec_curve : Power [W] init 1.25e5
+  var dT_lift_eff : Temperature [K] init 27.7
+  var p_elec_carnot_min : Power [W] init 8.6e4
+  var p_elec : Power [W] init 1.25e5
+  var q_cond : Power [W] init 8.25e5
+  var T_cw_out : Temperature [K] init 307.55
+  var q_chw_water : Power [W] init 7.0e5
+  var q_cdw_water : Power [W] init 8.25e5
+  var s_gen_water : EntropyRate [W/K] init 182.0
+  var cop_oper : Dimensionless [1] init 5.6
+  var cop_carnot : Dimensionless [1] init 10.1
+  var eta_second_law : Dimensionless [1] init 0.554
+  var first_law_err : Power [W] init 0.0
+  var freeze_margin : Temperature [K] init 2.7
+  var cond_temp_margin : Temperature [K] init 5.6
+  var capacity_margin : Power [W] init 0.0
+  var overload_alarm : Dimensionless [1] init 0.0
+  var surge_plr_margin : Dimensionless [1] init 0.85
+  var ok_dom_tchw : Dimensionless [1] init 1.0
+  var ok_dom_tcw : Dimensionless [1] init 1.0
+  var ok_dom_flow : Dimensionless [1] init 1.0
+  var ok_dom_joint : Dimensionless [1] init 1.0
+  var domain_violation_alarm : Dimensionless [1] init 0.0
+  // 0. 流量 C2 正定保护（防越域零/负流量除零）
+  eq eq_mchw_s: m_chw_safe = m_flow_floor + 0.5 * ((m_chw - m_flow_floor) + ((m_chw - m_flow_floor)^2.0 + eps_m^2.0)^0.5)
+  eq eq_mcw_s: m_cw_safe = m_flow_floor + 0.5 * ((m_cw - m_flow_floor) + ((m_cw - m_flow_floor)^2.0 + eps_m^2.0)^0.5)
+  // 1. 蒸发器设定出水与冷凝器实际出水折算等效温标（T_cw_eff = T_cw_out - dT_cw_nom，额定温升 5 K 时精确等于 T_cw_in）
+  eq eq_tcweff: T_cw_eff = T_cw_out - dT_cw_nom
+  eq eq_tec: te_c = (T_chw_out - T_zero_c) / dT_unit
+  eq eq_tcc: tc_c = (T_cw_eff - T_zero_c) / dT_unit
+  // 2. 通用三曲线：制冷量与能效比温差双二次修正（含 C2 正定下限防止极端高冷凝温下多项式翻负）
+  eq eq_capft_r: cap_ft_raw = a0_cap + a1_cap * te_c + a2_cap * te_c^2.0 + a3_cap * tc_c + a4_cap * tc_c^2.0 + a5_cap * te_c * tc_c
+  eq eq_capft: cap_ft = cap_ft_floor + 0.5 * ((cap_ft_raw - cap_ft_floor) + ((cap_ft_raw - cap_ft_floor)^2.0 + eps_curve^2.0)^0.5)
+  eq eq_eirft_r: eir_ft_raw = b0_eir + b1_eir * te_c + b2_eir * te_c^2.0 + b3_eir * tc_c + b4_eir * tc_c^2.0 + b5_eir * te_c * tc_c
+  eq eq_eirft: eir_ft = eir_ft_floor + 0.5 * ((eir_ft_raw - eir_ft_floor) + ((eir_ft_raw - eir_ft_floor)^2.0 + eps_curve^2.0)^0.5)
+  // 3. 当前冷凝温况可用制冷量、冷冻水侧需冷量与 C2 严格上限钳制（禁止超载外推，输出未满足冷量与实际出水温度）
+  eq eq_qavail: q_evap_avail = q_evap_nom * cap_ft
+  eq eq_qdraw: q_demand_raw = m_chw_safe * cp_water * (T_chw_in - T_chw_out)
+  eq eq_qdem: q_evap_demand = 0.5 * (q_demand_raw + (q_demand_raw^2.0 + eps_q^2.0)^0.5)
+  eq eq_qevap: q_evap = 0.5 * (q_evap_demand + q_evap_avail - ((q_evap_demand - q_evap_avail)^2.0 + eps_q^2.0)^0.5)
+  eq eq_qunmet: q_unmet = q_evap_demand - q_evap
+  eq eq_tchw_act: T_chw_out_actual = T_chw_in - q_evap / (m_chw_safe * cp_water)
+  eq eq_plr_dem: plr_demand = q_evap_demand / q_evap_avail
+  eq eq_plr: plr = q_evap / q_evap_avail
+  // 4. 受限部分负荷修正 EIRFPLR（PLR <= 1.0）、热力学第二定律卡诺功下界保护、冷凝排热与实际冷却水出口温度闭环
+  eq eq_eirplr: eir_fplr = c0_plr + c1_plr * plr + c2_plr * plr^2.0
+  eq eq_pelec_c: p_elec_curve = (q_evap_avail / cop_nom) * eir_ft * eir_fplr
+  eq eq_dtlift: dT_lift_eff = dT_lift_floor + 0.5 * (((T_cw_out - T_chw_out_actual) - dT_lift_floor) + (((T_cw_out - T_chw_out_actual) - dT_lift_floor)^2.0 + eps_dT^2.0)^0.5)
+  eq eq_pcarnot: p_elec_carnot_min = q_evap * dT_lift_eff / (eta_carnot_cap * T_chw_out_actual)
+  eq eq_pelec: p_elec = 0.5 * (p_elec_curve + p_elec_carnot_min + ((p_elec_curve - p_elec_carnot_min)^2.0 + eps_p_carnot^2.0)^0.5)
+  eq eq_qcond: q_cond = q_evap + p_elec
+  eq eq_tcwout: T_cw_out = T_cw_in + q_cond / (m_cw_safe * cp_water)
+  // 5. 水侧能量公式一致性校验与真实独立水侧熵产第二定律核验（全工况 s_gen_water > 0 且 eta_second_law < 1）
+  eq eq_qchw_w: q_chw_water = m_chw_safe * cp_water * (T_chw_in - T_chw_out_actual)
+  eq eq_qcdw_w: q_cdw_water = m_cw_safe * cp_water * (T_cw_out - T_cw_in)
+  eq eq_fbal: first_law_err = q_cdw_water - q_chw_water - p_elec
+  eq eq_sgen: s_gen_water = m_cw_safe * cp_water * ln(T_cw_out / T_cw_in) + m_chw_safe * cp_water * ln(T_chw_out_actual / T_chw_in)
+  eq eq_cop: cop_oper = q_chw_water / p_elec
+  eq eq_carnot: cop_carnot = T_chw_out_actual / dT_lift_eff
+  eq eq_eta2: eta_second_law = cop_oper / cop_carnot
+  // 6. 四重运行安全边界裕度、超载告警与联合参数域守卫 domain_violation_alarm（外偏 15 倍带宽确保声明边界零尾数误报）
+  eq eq_frz: freeze_margin = T_chw_out_actual - T_freeze_limit
+  eq eq_ctm: cond_temp_margin = T_cw_in_max - T_cw_in
+  eq eq_capm: capacity_margin = q_evap_avail - q_evap_demand
+  eq eq_ov_alm: overload_alarm = 1.0 / (1.0 + exp((capacity_margin + q_overload_tol) / dQ_alarm))
+  eq eq_srg: surge_plr_margin = plr - plr_min
+  eq eq_dom_tchw: ok_dom_tchw = (1.0 / (1.0 + exp(-((T_chw_out - T_chw_out_min) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-((T_chw_out_max - T_chw_out) + 15.0 * dT_dom_band) / dT_dom_band)))
+  eq eq_dom_tcw: ok_dom_tcw = (1.0 / (1.0 + exp(-((T_cw_in - T_cw_in_min) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-((T_cw_in_max - T_cw_in) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-((T_cw_out_max - T_cw_out) + 15.0 * dT_dom_band) / dT_dom_band)))
+  eq eq_dom_flow: ok_dom_flow = (1.0 / (1.0 + exp(-((m_chw - m_chw_min) + 15.0 * dM_dom_band) / dM_dom_band))) * (1.0 / (1.0 + exp(-((m_chw_max - m_chw) + 15.0 * dM_dom_band) / dM_dom_band))) * (1.0 / (1.0 + exp(-((m_cw - m_cw_min) + 15.0 * dM_dom_band) / dM_dom_band))) * (1.0 / (1.0 + exp(-((m_cw_max - m_cw) + 15.0 * dM_dom_band) / dM_dom_band)))
+  eq eq_dom_jnt: ok_dom_joint = (1.0 / (1.0 + exp(-(((T_chw_in - T_chw_out) - dT_chw_min) + 15.0 * dT_dom_band) / dT_dom_band))) * (1.0 / (1.0 + exp(-(((T_cw_in - T_chw_out) - dT_lift_min) + 15.0 * dT_dom_band) / dT_dom_band)))
+  eq eq_dom_alm: domain_violation_alarm = 1.0 - ok_dom_tchw * ok_dom_tcw * ok_dom_flow * ok_dom_joint
+}
+
+system ElectricEirChillerPlant {
+  inst chiller : ElectricEirChiller
+}
+
+// 工况 1（参考额定满载点）：6.7 degC 冷冻水设定出水 / 29.4 degC 冷却水进水 / 34.4 degC 冷却水出水 / 100% 满载，COP 精确 5.60、domain_violation_alarm ~ 0
+
+task verify_steady : steady (system=ElectricEirChillerPlant) {
+  obs chiller.T_cw_eff
+  obs chiller.cap_ft
+  obs chiller.eir_ft
+  obs chiller.eir_fplr
+  obs chiller.q_evap_avail
+  obs chiller.q_evap_demand
+  obs chiller.q_evap
+  obs chiller.q_unmet
+  obs chiller.T_chw_out_actual
+  obs chiller.plr
+  obs chiller.p_elec
+  obs chiller.q_cond
+  obs chiller.T_cw_out
+  obs chiller.s_gen_water
+  obs chiller.cop_oper
+  obs chiller.cop_carnot
+  obs chiller.eta_second_law
+  obs chiller.freeze_margin
+  obs chiller.cond_temp_margin
+  obs chiller.capacity_margin
+  obs chiller.overload_alarm
+  obs chiller.surge_plr_margin
+  obs chiller.domain_violation_alarm
+  obs chiller.first_law_err
+}
+
+// 工况 2（非设计夏季高温冷凝 + 部分负荷）：冷却水进水升至 35.0 degC、回水 9.8 degC，处于联合适用域内，冷却水温升反馈后 COP 受冷凝温压制且零越域告警
+
+task verify_offdesign_hot_partload_steady : steady (system=ElectricEirChillerPlant) {
+  override chiller.T_cw_in = 308.15
+  override chiller.T_chw_in = 282.95
+  obs chiller.T_cw_eff
+  obs chiller.cap_ft
+  obs chiller.eir_ft
+  obs chiller.eir_fplr
+  obs chiller.q_evap_avail
+  obs chiller.q_evap
+  obs chiller.q_unmet
+  obs chiller.T_chw_out_actual
+  obs chiller.plr
+  obs chiller.p_elec
+  obs chiller.q_cond
+  obs chiller.T_cw_out
+  obs chiller.s_gen_water
+  obs chiller.cop_oper
+  obs chiller.eta_second_law
+  obs chiller.cond_temp_margin
+  obs chiller.capacity_margin
+  obs chiller.overload_alarm
+  obs chiller.surge_plr_margin
+  obs chiller.domain_violation_alarm
+  obs chiller.first_law_err
+}
+
+// 工况 3（非设计过渡季冷却塔低温重置）：冷却水进水降至 21.0 degC，冷凝水温降低、EIRFT 显著下降，高效部分负荷运行 COP 明显抬升且严守第二定律
+
+task verify_offdesign_cool_condenser_steady : steady (system=ElectricEirChillerPlant) {
+  override chiller.T_cw_in = 294.15
+  override chiller.T_chw_in = 283.65
+  obs chiller.T_cw_eff
+  obs chiller.cap_ft
+  obs chiller.eir_ft
+  obs chiller.eir_fplr
+  obs chiller.q_evap
+  obs chiller.T_chw_out_actual
+  obs chiller.plr
+  obs chiller.p_elec
+  obs chiller.T_cw_out
+  obs chiller.s_gen_water
+  obs chiller.cop_oper
+  obs chiller.eta_second_law
+  obs chiller.cond_temp_margin
+  obs chiller.overload_alarm
+  obs chiller.domain_violation_alarm
+  obs chiller.first_law_err
+}
+
+// 工况 4（超载越限守卫工况探针）：冷却水 35.0 degC、冷冻水回水 18.0 degC，需冷量远超可用冷量，实际冷量受钳制、PLR 封顶 1.0、出水温度抬升并触发 overload_alarm = 1.0
+
+task verify_overload_violation_steady : steady (system=ElectricEirChillerPlant) {
+  override chiller.T_cw_in = 308.15
+  override chiller.T_chw_in = 291.15
+  obs chiller.T_cw_eff
+  obs chiller.q_evap_avail
+  obs chiller.q_evap_demand
+  obs chiller.q_evap
+  obs chiller.q_unmet
+  obs chiller.T_chw_out_actual
+  obs chiller.plr_demand
+  obs chiller.plr
+  obs chiller.eir_fplr
+  obs chiller.p_elec
+  obs chiller.T_cw_out
+  obs chiller.cop_oper
+  obs chiller.eta_second_law
+  obs chiller.s_gen_water
+  obs chiller.capacity_margin
+  obs chiller.overload_alarm
+  obs chiller.domain_violation_alarm
+  obs chiller.first_law_err
+}
+
+// 工况 5（冷却水变流量减半回归r13）：m_cw 降至 20.0 kg/s（声明适用域内），T_cw_out 显著升高并反馈压低 CapFT 与 COP、抬升电耗，严守 eta_second_law < 1 且零越域告警
+
+task verify_low_condenser_flow_derating_steady : steady (system=ElectricEirChillerPlant) {
+  override chiller.m_cw = 20.0
+  obs chiller.T_cw_eff
+  obs chiller.cap_ft
+  obs chiller.eir_ft
+  obs chiller.q_evap_avail
+  obs chiller.q_evap
+  obs chiller.q_unmet
+  obs chiller.p_elec
+  obs chiller.T_cw_out
+  obs chiller.cop_oper
+  obs chiller.cop_carnot
+  obs chiller.eta_second_law
+  obs chiller.s_gen_water
+  obs chiller.overload_alarm
+  obs chiller.domain_violation_alarm
+  obs chiller.first_law_err
+}
+
+// 工况 6（极低冷却水量越域与第二定律护栏探针）：m_cw = 5.0 kg/s（低于 15.0 kg/s 下限），触发 domain_violation_alarm = 1.0 且经实际冷凝温反馈与卡诺功下界保护严守 eta_second_law < 0.85 < 1.0
+
+task verify_extreme_low_cw_domain_violation_steady : steady (system=ElectricEirChillerPlant) {
+  override chiller.m_cw = 5.0
+  obs chiller.T_cw_eff
+  obs chiller.cap_ft
+  obs chiller.eir_ft
+  obs chiller.q_evap_avail
+  obs chiller.q_evap
+  obs chiller.q_unmet
+  obs chiller.p_elec
+  obs chiller.T_cw_out
+  obs chiller.cop_oper
+  obs chiller.cop_carnot
+  obs chiller.eta_second_law
+  obs chiller.s_gen_water
+  obs chiller.overload_alarm
+  obs chiller.domain_violation_alarm
+  obs chiller.first_law_err
+}
+?>
+</esml>

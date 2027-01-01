@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.ai4energy.cn/esml/v3/schemas/domain-manifest.v4.schema.json",
+  "title": "Ai4Energy 域清单契约 v4（3NF）",
+  "description": "仅存储不可从 ESML 源码推导的物理、商业分级、学科归属与溯源事实；文件路径、XML 路径、模型名、任务列表与变量数全部由 component_id 与源文件自动推导。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "domain",
+    "display_name",
+    "default_discipline",
+    "esml_version",
+    "components"
+  ],
+  "properties": {
+    "schema": {
+      "const": "esml.domain-manifest/v4"
+    },
+    "domain": {
+      "type": "string",
+      "pattern": "^[0-9]{2}-[a-z0-9-]+$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "[\\u4e00-\\u9fff]"
+    },
+    "default_discipline": {
+      "$ref": "#/$defs/discipline"
+    },
+    "license_sku": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]+$",
+      "description": "商业授权 SKU；私仓必填，社区导出时由导出器剥离。"
+    },
+    "esml_version": {
+      "const": "3.0.1"
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/component"
+      }
+    }
+  },
+  "$defs": {
+    "discipline": {
+      "type": "string",
+      "enum": [
+        "energy",
+        "electric",
+        "chemical",
+        "biopharma",
+        "water",
+        "hvac",
+        "core"
+      ]
+    },
+    "component_id": {
+      "type": "string",
+      "pattern": "^[0-9]{2}-[a-z0-9-]+/([a-z0-9-]+/)*[a-z0-9-]+:[A-Z][A-Za-z0-9_]*$"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basis", "references"],
+      "properties": {
+        "basis": {
+          "type": "string",
+          "minLength": 1,
+          "description": "模型物理方程与工程方法依据（标准号、经典教材或机理方法，不编造 DOI）。"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "经核实的公开标准号或文献条目列表。"
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id",
+        "tier",
+        "discipline",
+        "smoothness",
+        "conservation",
+        "provenance",
+        "disclaimer",
+        "replaces"
+      ],
+      "properties": {
+        "component_id": {
+          "$ref": "#/$defs/component_id"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["community", "pro"]
+        },
+        "discipline": {
+          "$ref": "#/$defs/discipline"
+        },
+        "smoothness": {
+          "type": "string",
+          "enum": ["C2_ANALYTIC", "C1_PIECEWISE", "HYBRID_EVENT"]
+        },
+        "conservation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "disclaimer": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1, "pattern": "[\\u4e00-\\u9fff]" }
+          ]
+        },
+        "replaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/component_id"
+          }
+        }
+      }
+    }
+  }
+}

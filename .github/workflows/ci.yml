@@ -1,0 +1,46 @@
+name: ESML v3.0.1 Community Library CI
+
+on:
+  push:
+    branches: ["main", "release/**"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # 官方分发地址（运行库位于 <ESML_DIST_URL>/runtime/）；文件名统一采用“版本-日期”标签
+      ESML_DIST_URL: "https://www.ai4energy.cn/esml/v3"
+      ESML_RUNTIME_TAG: "v3.0.1-runtime"
+      ESML_RUNTIME_ASSET: "libesml-3.0.1-20261231-linux-x86_64.so"
+      ESML_PUBLIC_SHA256: "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef"
+    steps:
+      - name: Checkout esml-libraries
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python validation dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install jsonschema
+          python3 -m pip install "git+https://github.com/ai4energy/pylura.git"
+
+      - name: Download and verify pinned ESML community runtime
+        run: |
+          set -euo pipefail
+          dest="${RUNNER_TEMP}/esml-runtime/${ESML_RUNTIME_ASSET}"
+          mkdir -p "$(dirname "${dest}")"
+          curl -fsSL --retry 3 "${ESML_DIST_URL}/runtime/${ESML_RUNTIME_ASSET}" -o "${dest}" \
+            || curl -fsSL --retry 3 "https://github.com/ai4energy/esml/releases/download/${ESML_RUNTIME_TAG}/${ESML_RUNTIME_ASSET}" -o "${dest}"
+          echo "${ESML_PUBLIC_SHA256}  ${dest}" | sha256sum -c -
+          echo "ESML_PUBLIC_LIB=${dest}" >> "${GITHUB_ENV}"
+
+      - name: Run community models check, fmt roundtrip, tasks and conformance
+        run: python3 tools/run_all.py
+
+      - name: Validate 3NF visual bindings (v2)
+        run: python3 tools/validate_visual.py

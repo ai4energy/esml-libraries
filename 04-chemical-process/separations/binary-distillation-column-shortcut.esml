@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：04-chemical-process
+// 化工过程与氢能合成模型库（04-chemical-process）· 二元连续筛板精馏塔（FUG 简捷 + 能量衡算 + Souders-Brown 泛塔边界）
+// 机理说明：参考 Fenske 最小理论板数、Underwood 饱和液进料精确最小回流比、Molokanov (1972) 解析 Gilliland 关联式、
+// 恒摩尔溢流（CMO）全塔物料/组分/冷凝器与再沸器热力学第一定律能量衡算，以及 Souders-Brown 气速泛塔安全边界
+// 与最小回流夹点告警，严格 SI 量纲自洽。
+esml ChemBinaryDistillationColumn version "3.0.1"
+
+meta {
+  description "二元连续精馏塔（苯-甲苯基准）简捷设计与水力学边界稳态模型（ESML v3.0.1）：耦合 Fenske-Underwood-Gilliland、全塔物料/能量守恒、Souders-Brown 泛塔与三工况验证。"
+}
+
+types {
+  type MolarFlow [mol/s]
+  type MolarEnergy [J/mol]
+  type MolarHeatCapacity [J/(mol*K)]
+  type Area [m^2]
+  type VolumeFlow [m^3/s]
+  type MolarGasConstant [J/(mol*K)]
+}
+
+model BinaryDistillationShortcutColumn {
+  doc "参考 Fenske-Underwood-Gilliland (Molokanov 1972 解析形式) 与 Souders-Brown 塔板水力学方法构建的二元连续筛板精馏塔标准组件（苯-甲苯基准分离体系，进料 50 mol/s 饱和/微过冷液相，轻组分进料摩尔分率 z_F=0.50，塔顶馏出纯度 x_D=0.98，塔底残液轻组分 x_B=0.02，塔径 1.80 m）。设计工况：操作压力 101.325 kPa、相对挥发度 alpha=2.45、操作回流比 R=1.90（约为 R_min=1.284 的 1.48 倍），理论板数 16.6 块（实际板数 23.1 块）、泛塔分数 0.684 < 0.80，冷凝器负荷 2.29 MW、再沸器负荷 2.35 MW，全部运行与域告警均 < 1e-6。适用域与效率 (0, 1) 统一汇总域守卫：近理想二元体系（alpha_rel in [1.3, 5.0]），进料流率 F_feed in [5, 200] mol/s，进料组成 z_F in [0.10, 0.90] 且严格满足 x_B + 0.02 <= z_F <= x_D - 0.02（x_D in [0.55, 0.999]、x_B in [0.001, 0.45]），常压至中压 P_col in [0.05, 2.0] MPa，塔板效率 eta_tray in [0.30, 0.98]（C2 严限 (0, 1) 并输出护栏值 eta_tray_safe）；全维边界统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（= spec_invalid_alarm，声明闭域端点 < 1e-6）。规范方法与偏差说明：采用恒摩尔溢流（CMO）与 Molokanov 拟合（相对原始 Gilliland 图表偏差 < 2%），Souders-Brown 系数 C_sb=0.085 m/s 对应常规 0.45 m 板间距筛板；不含非理想活度系数（NRTL/UNIQUAC）、共沸体系与逐板液相效率分布。已知失效模式与不适用情形：回流比逼近或低于 R_min 触发 pinch_reflux_alarm；高进料或高回流引发气速超 80% 泛塔上限触发 flooding_alarm 与 reboiler_overload_alarm；本模型仅用于化工方案级分离估算与教学分析，严禁替代严格逐板模拟与压力容器法定设计。"
+  // 进料与分离纯度规格参数（F_feed 范围 [5, 200] mol/s；z_F 范围 [0.1, 0.9]；苯-甲苯基准 alpha=2.45）
+  param F_feed : MolarFlow [mol/s] = 50.0
+  param z_F : Real = 0.50
+  param x_D : Real = 0.98
+  param x_B : Real = 0.02
+  param alpha_rel : Real = 2.45
+  param R_op : Real = 1.90
+  param eta_tray : Real = 0.72
+  // 组分摩尔质量、操作压力、饱和温度与平均潜热/显热物性参数（苯 78.11 g/mol，甲苯 92.14 g/mol）
+  param M_lk : MolarMass [kg/mol] = 0.07811
+  param M_hk : MolarMass [kg/mol] = 0.09214
+  param P_col : Pressure [Pa] = 1.01325e5
+  param R_gas : MolarGasConstant [J/(mol*K)] = 8.3144626
+  param T_feed : Temperature [K] = 360.15
+  param T_bubble_feed : Temperature [K] = 365.15
+  param T_top : Temperature [K] = 353.65
+  param T_bot : Temperature [K] = 383.25
+  param dH_vap : MolarEnergy [J/mol] = 3.16e4
+  param Cp_liq : MolarHeatCapacity [J/(mol*K)] = 152.0
+  // 筛板塔几何、Souders-Brown 泛塔系数、再沸器额定能力与安全边界参数
+  param D_col : Length [m] = 1.80
+  param f_active_area : Real = 0.82
+  param rho_L : Density [kg/m^3] = 815.0
+  param C_sb : Velocity [m/s] = 0.085
+  param flood_limit : Real = 0.80
+  param flood_alarm_band : Real = 0.006
+  param Q_reb_max : Power [W] = 3.5e6
+  param Q_alarm_band : Power [W] = 6.0e4
+  param X_min_floor : Real = 0.01
+  param X_smooth : Real = 0.005
+  param F_min_dom : MolarFlow [mol/s] = 5.0
+  param F_max_dom : MolarFlow [mol/s] = 200.0
+  param F_dom_band : MolarFlow [mol/s] = 0.5
+  param alpha_min_lim : Real = 1.30
+  param alpha_max_lim : Real = 5.0
+  param alpha_band : Real = 0.02
+  param P_min_lim : Pressure [Pa] = 5.0e4
+  param P_max_lim : Pressure [Pa] = 2.0e6
+  param P_band_lo : Pressure [Pa] = 2.0e3
+  param P_band_hi : Pressure [Pa] = 5.0e4
+  param flow_eps : MolarFlow [mol/s] = 1.0e-5
+  param P_floor : Pressure [Pa] = 1.0e4
+  param P_pos_eps : Pressure [Pa] = 500.0
+  param D_floor : Length [m] = 0.10
+  param D_pos_eps : Length [m] = 1.0e-4
+  param Q_reb_eps : Power [W] = 1.0
+  param pi_quarter : Real = 0.7853981633974483
+  // 规格合法性守卫、护栏安全变量、全塔流股、FUG 理论/实际板数、热负荷、水力学泛塔、安全边界与独立守恒核验变量
+  var F_feed_pos : MolarFlow [mol/s] init 50.0
+  var P_col_pos : Pressure [Pa] init 1.01325e5
+  var D_col_pos : Length [m] init 1.80
+  var R_op_pos : Real init 1.90
+  var eta_tray_lo : Real init 0.72
+  var eta_tray_safe : Real init 0.72
+  var z_F_lo : Real init 0.50
+  var z_F_safe : Real init 0.50
+  var x_D_lo : Real init 0.98
+  var x_D_safe : Real init 0.98
+  var x_B_lo : Real init 0.02
+  var x_B_safe : Real init 0.02
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var spec_valid_gate : Real init 1.0
+  var spec_invalid_alarm : Real init 0.0
+  var alpha_safe : Real init 2.45
+  var dx_spec_safe : Real init 0.96
+  var D_raw : MolarFlow [mol/s] init 25.0
+  var D_pos : MolarFlow [mol/s] init 25.0
+  var D_dist : MolarFlow [mol/s] init 25.0
+  var B_bot : MolarFlow [mol/s] init 25.0
+  var L_reflux : MolarFlow [mol/s] init 47.5
+  var V_boilup : MolarFlow [mol/s] init 72.5
+  var N_min_raw : Real init 8.7
+  var N_min : Real init 8.7
+  var R_min_raw : Real init 1.284
+  var R_min : Real init 1.284
+  var X_gill_raw : Real init 0.21
+  var X_gill : Real init 0.21
+  var Y_gill : Real init 0.44
+  var N_theo : Real init 16.6
+  var N_actual : Real init 23.1
+  var Q_cond : Power [W] init 2.29e6
+  var Q_subcool : Power [W] init 3.8e4
+  var Q_reb_raw : Power [W] init 2.35e6
+  var Q_reb : Power [W] init 2.35e6
+  var H_feed_rel : Power [W] init 0.0
+  var H_dist_rel : Power [W] init 0.0
+  var H_bot_rel : Power [W] init 0.0
+  var m_feed : MassFlow [kg/s] init 4.25
+  var m_dist : MassFlow [kg/s] init 1.96
+  var m_bot : MassFlow [kg/s] init 2.29
+  var M_top : MolarMass [kg/mol] init 0.0784
+  var rho_V : Density [kg/m^3] init 2.70
+  var Q_vap_vol : VolumeFlow [m^3/s] init 2.10
+  var A_active : Area [m^2] init 2.09
+  var u_vap : Velocity [m/s] init 1.00
+  var u_flood : Velocity [m/s] init 1.47
+  var flood_frac : Real init 0.68
+  var flood_margin : Real init 0.12
+  var flooding_alarm : Real init 0.0
+  var reflux_margin : Real init 0.55
+  var pinch_reflux_alarm : Real init 0.0
+  var reboiler_margin : Power [W] init 1.15e6
+  var reboiler_overload_alarm : Real init 0.0
+  var lk_molar_bal_err : MolarFlow [mol/s] init 0.0
+  var hk_molar_bal_err : MolarFlow [mol/s] init 0.0
+  var mass_bal_err : MassFlow [kg/s] init 0.0
+  var energy_bal_err : Power [W] init 0.0
+  // 0. 统一汇总规格与适用域守卫（dom_viol_score + sat30）及 C2 正定/效率 (0, 1) 护栏
+  eq eq_fpos: F_feed_pos = 0.5 * (F_feed + sqrt(F_feed * F_feed + flow_eps * flow_eps))
+  eq eq_ppos: P_col_pos = P_floor + 0.5 * ((P_col - P_floor) + sqrt((P_col - P_floor) * (P_col - P_floor) + P_pos_eps * P_pos_eps))
+  eq eq_dpos_c: D_col_pos = D_floor + 0.5 * ((D_col - D_floor) + sqrt((D_col - D_floor) * (D_col - D_floor) + D_pos_eps * D_pos_eps))
+  eq eq_ropp: R_op_pos = 0.05 + 0.5 * ((R_op - 0.05) + sqrt((R_op - 0.05) * (R_op - 0.05) + 1.0e-6))
+  eq eq_etlo: eta_tray_lo = 0.15 + 0.5 * ((eta_tray - 0.15) + sqrt((eta_tray - 0.15) * (eta_tray - 0.15) + 1.0e-6))
+  eq eq_etsf: eta_tray_safe = 0.5 * ((eta_tray_lo + 0.99) - sqrt((eta_tray_lo - 0.99) * (eta_tray_lo - 0.99) + 1.0e-6))
+  eq eq_zflo: z_F_lo = 0.02 + 0.5 * ((z_F - 0.02) + sqrt((z_F - 0.02) * (z_F - 0.02) + 1.0e-8))
+  eq eq_zfsf: z_F_safe = 0.5 * ((z_F_lo + 0.98) - sqrt((z_F_lo - 0.98) * (z_F_lo - 0.98) + 1.0e-8))
+  eq eq_xdlo: x_D_lo = 0.51 + 0.5 * ((x_D - 0.51) + sqrt((x_D - 0.51) * (x_D - 0.51) + 1.0e-8))
+  eq eq_xdsf: x_D_safe = 0.5 * ((x_D_lo + 0.9995) - sqrt((x_D_lo - 0.9995) * (x_D_lo - 0.9995) + 1.0e-8))
+  eq eq_xblo: x_B_lo = 0.0005 + 0.5 * ((x_B - 0.0005) + sqrt((x_B - 0.0005) * (x_B - 0.0005) + 1.0e-10))
+  eq eq_xbsf: x_B_safe = 0.5 * ((x_B_lo + 0.49) - sqrt((x_B_lo - 0.49) * (x_B_lo - 0.49) + 1.0e-8))
+  eq eq_doms: dom_viol_score = 0.5 * ((F_min_dom - F_feed) / F_dom_band + sqrt(((F_min_dom - F_feed) / F_dom_band) * ((F_min_dom - F_feed) / F_dom_band) + 1.0e-10)) + 0.5 * ((F_feed - F_max_dom) / (10.0 * F_dom_band) + sqrt(((F_feed - F_max_dom) / (10.0 * F_dom_band)) * ((F_feed - F_max_dom) / (10.0 * F_dom_band)) + 1.0e-10)) + 0.5 * ((0.10 - z_F) / 0.01 + sqrt(((0.10 - z_F) / 0.01) * ((0.10 - z_F) / 0.01) + 1.0e-10)) + 0.5 * ((z_F - 0.90) / 0.01 + sqrt(((z_F - 0.90) / 0.01) * ((z_F - 0.90) / 0.01) + 1.0e-10)) + 0.5 * ((0.55 - x_D) / 0.01 + sqrt(((0.55 - x_D) / 0.01) * ((0.55 - x_D) / 0.01) + 1.0e-10)) + 0.5 * ((x_D - 0.999) / 0.0005 + sqrt(((x_D - 0.999) / 0.0005) * ((x_D - 0.999) / 0.0005) + 1.0e-10)) + 0.5 * ((0.001 - x_B) / 0.0005 + sqrt(((0.001 - x_B) / 0.0005) * ((0.001 - x_B) / 0.0005) + 1.0e-10)) + 0.5 * ((x_B - 0.45) / 0.01 + sqrt(((x_B - 0.45) / 0.01) * ((x_B - 0.45) / 0.01) + 1.0e-10)) + 0.5 * ((z_F + 0.02 - x_D) / 0.005 + sqrt(((z_F + 0.02 - x_D) / 0.005) * ((z_F + 0.02 - x_D) / 0.005) + 1.0e-10)) + 0.5 * ((x_B + 0.02 - z_F) / 0.005 + sqrt(((x_B + 0.02 - z_F) / 0.005) * ((x_B + 0.02 - z_F) / 0.005) + 1.0e-10)) + 0.5 * ((alpha_min_lim - alpha_rel) / alpha_band + sqrt(((alpha_min_lim - alpha_rel) / alpha_band) * ((alpha_min_lim - alpha_rel) / alpha_band) + 1.0e-10)) + 0.5 * ((alpha_rel - alpha_max_lim) / (5.0 * alpha_band) + sqrt(((alpha_rel - alpha_max_lim) / (5.0 * alpha_band)) * ((alpha_rel - alpha_max_lim) / (5.0 * alpha_band)) + 1.0e-10)) + 0.5 * ((P_min_lim - P_col) / P_band_lo + sqrt(((P_min_lim - P_col) / P_band_lo) * ((P_min_lim - P_col) / P_band_lo) + 1.0e-10)) + 0.5 * ((P_col - P_max_lim) / P_band_hi + sqrt(((P_col - P_max_lim) / P_band_hi) * ((P_col - P_max_lim) / P_band_hi) + 1.0e-10)) + 0.5 * ((0.30 - eta_tray) / 0.02 + sqrt(((0.30 - eta_tray) / 0.02) * ((0.30 - eta_tray) / 0.02) + 1.0e-10)) + 0.5 * ((eta_tray - 0.98) / 0.01 + sqrt(((eta_tray - 0.98) / 0.01) * ((eta_tray - 0.98) / 0.01) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  eq eq_sinv: spec_invalid_alarm = domain_violation_alarm
+  eq eq_svld: spec_valid_gate = 1.0 - domain_violation_alarm
+  eq eq_asaf: alpha_safe = 1.05 + 0.5 * ((alpha_rel - 1.05) + sqrt((alpha_rel - 1.05) * (alpha_rel - 1.05) + 1.0e-8))
+  eq eq_dxsf: dx_spec_safe = 0.01 + 0.5 * ((x_D_safe - x_B_safe - 0.01) + sqrt((x_D_safe - x_B_safe - 0.01) * (x_D_safe - x_B_safe - 0.01) + 1.0e-8))
+  // 1. 全塔物料平衡（带非负光滑投影，杜绝规格越界时负 D_dist / B_bot）与恒摩尔溢流内部气液流股
+  eq eq_draw: D_raw = F_feed_pos * (z_F_safe - x_B_safe) / dx_spec_safe
+  eq eq_dpos: D_pos = 0.5 * (D_raw + sqrt(D_raw * D_raw + flow_eps * flow_eps))
+  eq eq_dist: D_dist = F_feed_pos - 0.5 * ((F_feed_pos - D_pos) + sqrt((F_feed_pos - D_pos) * (F_feed_pos - D_pos) + flow_eps * flow_eps))
+  eq eq_bot: B_bot = F_feed_pos - D_dist
+  eq eq_lref: L_reflux = R_op_pos * D_dist
+  eq eq_vboil: V_boilup = (R_op_pos + 1.0) * D_dist
+  // 2. Fenske 最小理论板数、Underwood 饱和液进料精确最小回流比与 Molokanov 解析 Gilliland 理论/实际板数
+  eq eq_nminr: N_min_raw = ln((x_D_safe / (1.0 - x_D_safe)) * ((1.0 - x_B_safe) / x_B_safe)) / ln(alpha_safe)
+  eq eq_nmin: N_min = 0.05 + 0.5 * ((N_min_raw - 0.05) + sqrt((N_min_raw - 0.05) * (N_min_raw - 0.05) + 1.0e-6))
+  eq eq_rminr: R_min_raw = (1.0 / (alpha_safe - 1.0)) * (x_D_safe / z_F_safe - alpha_safe * (1.0 - x_D_safe) / (1.0 - z_F_safe))
+  eq eq_rmin: R_min = 0.01 + 0.5 * ((R_min_raw - 0.01) + sqrt((R_min_raw - 0.01) * (R_min_raw - 0.01) + 1.0e-6))
+  eq eq_xraw: X_gill_raw = (R_op_pos - R_min) / (R_op_pos + 1.0)
+  eq eq_xgill: X_gill = 0.5 * (X_gill_raw + X_min_floor + sqrt((X_gill_raw - X_min_floor) * (X_gill_raw - X_min_floor) + X_smooth * X_smooth))
+  eq eq_ygill: Y_gill = 1.0 - exp(((1.0 + 54.4 * X_gill) / (11.0 + 117.2 * X_gill)) * ((X_gill - 1.0) / sqrt(X_gill)))
+  eq eq_ntheo: N_theo = (N_min + Y_gill) / (1.0 - Y_gill)
+  eq eq_nact: N_actual = N_theo / eta_tray_safe
+  // 3. 冷凝器与再沸器热负荷及全塔外包焓流第一定律守恒（以泡点进料温度 T_bubble_feed 为零焓基准，防负再沸器负荷）
+  eq eq_qcond: Q_cond = V_boilup * dH_vap
+  eq eq_qsub: Q_subcool = F_feed_pos * Cp_liq * (T_bubble_feed - T_feed)
+  eq eq_hfeed: H_feed_rel = F_feed_pos * Cp_liq * (T_feed - T_bubble_feed)
+  eq eq_hdist: H_dist_rel = D_dist * Cp_liq * (T_top - T_bubble_feed)
+  eq eq_hbot: H_bot_rel = B_bot * Cp_liq * (T_bot - T_bubble_feed)
+  eq eq_qrebr: Q_reb_raw = Q_cond + H_dist_rel + H_bot_rel - H_feed_rel
+  eq eq_qreb: Q_reb = 0.5 * (Q_reb_raw + sqrt(Q_reb_raw * Q_reb_raw + Q_reb_eps * Q_reb_eps))
+  // 4. 塔顶气相密度与 Souders-Brown 筛板泛塔水力学校核
+  eq eq_mtop: M_top = x_D_safe * M_lk + (1.0 - x_D_safe) * M_hk
+  eq eq_rhov: rho_V = P_col_pos * M_top / (R_gas * T_top)
+  eq eq_qvv: Q_vap_vol = V_boilup * R_gas * T_top / P_col_pos
+  eq eq_aact: A_active = f_active_area * pi_quarter * D_col_pos * D_col_pos
+  eq eq_uvap: u_vap = Q_vap_vol / A_active
+  eq eq_ufld: u_flood = C_sb * sqrt((rho_L - rho_V) / rho_V)
+  eq eq_ffrc: flood_frac = u_vap / u_flood
+  // 5. 泛塔、最小回流夹点、再沸器负荷与规格越界四重安全边界告警
+  eq eq_fmarg: flood_margin = flood_limit - flood_frac
+  eq eq_falm: flooding_alarm = 1.0 / (1.0 + exp(flood_margin / flood_alarm_band))
+  eq eq_rmarg: reflux_margin = R_op_pos - 1.05 * R_min
+  eq eq_ralm: pinch_reflux_alarm = 1.0 / (1.0 + exp(reflux_margin / 0.03))
+  eq eq_qmarg: reboiler_margin = Q_reb_max - Q_reb
+  eq eq_qalm: reboiler_overload_alarm = 1.0 / (1.0 + exp(reboiler_margin / Q_alarm_band))
+  // 6. 独立轻/重组分摩尔守恒、总质量守恒与全塔总能量平衡核验
+  eq eq_mfeed: m_feed = F_feed_pos * (z_F_safe * M_lk + (1.0 - z_F_safe) * M_hk)
+  eq eq_mdist: m_dist = D_dist * (x_D_safe * M_lk + (1.0 - x_D_safe) * M_hk)
+  eq eq_mbot: m_bot = B_bot * (x_B_safe * M_lk + (1.0 - x_B_safe) * M_hk)
+  eq eq_lkerr: lk_molar_bal_err = F_feed_pos * z_F_safe - (D_dist * x_D_safe + B_bot * x_B_safe)
+  eq eq_hkerr: hk_molar_bal_err = F_feed_pos * (1.0 - z_F_safe) - (D_dist * (1.0 - x_D_safe) + B_bot * (1.0 - x_B_safe))
+  eq eq_merr: mass_bal_err = m_feed - (m_dist + m_bot)
+  eq eq_eerr: energy_bal_err = (H_feed_rel + Q_reb) - (H_dist_rel + H_bot_rel + Q_cond)
+}
+
+system DistillationPlant {
+  inst col : BinaryDistillationShortcutColumn
+}
+
+// 工况 1（苯-甲苯设计分离工况）：F=50 mol/s，R=1.90（1.48*R_min），泛塔率 0.684 < 0.80，四项告警均为 0
+
+task verify_design_benzene_toluene : steady (system=DistillationPlant) {
+  obs col.D_dist
+  obs col.B_bot
+  obs col.V_boilup
+  obs col.N_min
+  obs col.R_min
+  obs col.N_theo
+  obs col.N_actual
+  obs col.Q_cond
+  obs col.Q_reb
+  obs col.rho_V
+  obs col.u_vap
+  obs col.u_flood
+  obs col.flood_frac
+  obs col.flood_margin
+  obs col.flooding_alarm
+  obs col.reflux_margin
+  obs col.pinch_reflux_alarm
+  obs col.reboiler_margin
+  obs col.reboiler_overload_alarm
+  obs col.spec_invalid_alarm
+  obs col.domain_violation_alarm
+  obs col.lk_molar_bal_err
+  obs col.hk_molar_bal_err
+  obs col.mass_bal_err
+  obs col.energy_bal_err
+}
+
+// 工况 2（非设计低回流夹点越限工况）：R_op=1.20 < R_min=1.284，理论板数陡增并触发回流夹点告警
+
+task verify_offdesign_low_reflux_pinch : steady (system=DistillationPlant) {
+  override col.R_op = 1.20
+  obs col.R_min
+  obs col.N_theo
+  obs col.N_actual
+  obs col.reflux_margin
+  obs col.pinch_reflux_alarm
+  obs col.flood_frac
+  obs col.lk_molar_bal_err
+  obs col.mass_bal_err
+  obs col.energy_bal_err
+}
+
+// 工况 3（非设计进料过载 + 高回流泛塔越限工况）：F=85 mol/s、R_op=2.50，触发泛塔与再沸器过载双告警
+
+task verify_offdesign_feed_overload_flooding : steady (system=DistillationPlant) {
+  override col.F_feed = 85.0
+  override col.R_op = 2.50
+  obs col.V_boilup
+  obs col.Q_cond
+  obs col.Q_reb
+  obs col.u_vap
+  obs col.u_flood
+  obs col.flood_frac
+  obs col.flood_margin
+  obs col.flooding_alarm
+  obs col.reboiler_margin
+  obs col.reboiler_overload_alarm
+  obs col.mass_bal_err
+  obs col.energy_bal_err
+}
+
+// 工况 4（PH-40 越界规格合法性守卫工况）：z_F = 0.99 > x_D = 0.98，确保 D_dist/B_bot/Q_reb 严格非负并触发 spec_invalid_alarm
+
+task verify_offdesign_invalid_spec_guard : steady (system=DistillationPlant) {
+  override col.z_F = 0.99
+  obs col.D_dist
+  obs col.B_bot
+  obs col.Q_reb
+  obs col.flood_frac
+  obs col.spec_invalid_alarm
+  obs col.domain_violation_alarm
+  obs col.mass_bal_err
+  obs col.energy_bal_err
+}
+
+// 工况 5（塔板效率超 1 越域护栏回归）：输入 eta_tray = 1.65 时严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0
+
+task verify_offdesign_eta_over_unity_guard : steady (system=DistillationPlant) {
+  override col.eta_tray = 1.65
+  obs col.eta_tray_safe
+  obs col.N_theo
+  obs col.N_actual
+  obs col.domain_violation_alarm
+  obs col.mass_bal_err
+  obs col.energy_bal_err
+}

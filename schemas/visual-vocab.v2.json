@@ -1,0 +1,277 @@
+{
+  "schema": "ai4e-visual-vocab/v2",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "media": {
+    "water": {
+      "label": "水",
+      "color": "#2E6FB8",
+      "studio_medium": "water",
+      "aliases": ["water"]
+    },
+    "steam": {
+      "label": "蒸汽",
+      "color": "#5B7FA6",
+      "studio_medium": "water",
+      "aliases": ["steam"]
+    },
+    "air": {
+      "label": "空气 / 湿空气",
+      "color": "#52606D",
+      "studio_medium": "process",
+      "aliases": ["air"]
+    },
+    "flue_gas": {
+      "label": "烟气",
+      "color": "#6B5B4B",
+      "studio_medium": "process",
+      "aliases": ["flue_gas"]
+    },
+    "natural_gas": {
+      "label": "天然气 / 燃气",
+      "color": "#B7791F",
+      "studio_medium": "process",
+      "aliases": ["natural_gas", "gas"]
+    },
+    "h2": {
+      "label": "氢气",
+      "color": "#0F766E",
+      "studio_medium": "chemical",
+      "aliases": ["h2"]
+    },
+    "co2": {
+      "label": "二氧化碳（含超临界）",
+      "color": "#0E7490",
+      "studio_medium": "co2",
+      "aliases": ["co2", "sco2"]
+    },
+    "refrigerant": {
+      "label": "制冷剂",
+      "color": "#7C3AED",
+      "studio_medium": "co2",
+      "aliases": ["refrigerant"]
+    },
+    "oil": {
+      "label": "油 / 导热油",
+      "color": "#92400E",
+      "studio_medium": "chemical",
+      "aliases": ["oil"]
+    },
+    "process": {
+      "label": "工艺物料",
+      "color": "#5B52A3",
+      "studio_medium": "chemical",
+      "aliases": ["process", "chemical", "liquid"]
+    },
+    "slurry": {
+      "label": "泥水 / 污泥",
+      "color": "#78716C",
+      "studio_medium": "water",
+      "aliases": ["slurry"]
+    },
+    "broth": {
+      "label": "发酵液 / 生物料液",
+      "color": "#2B7A62",
+      "studio_medium": "bio",
+      "aliases": ["broth", "bio"]
+    },
+    "electric": {
+      "label": "电能",
+      "color": "#8A6430",
+      "studio_medium": "electric",
+      "aliases": ["electric"]
+    },
+    "thermal": {
+      "label": "热流",
+      "color": "#C2410C",
+      "studio_medium": "process",
+      "aliases": ["thermal"]
+    },
+    "signal": {
+      "label": "控制 / 测量信号",
+      "color": "#64748B",
+      "studio_medium": "process",
+      "aliases": ["signal", "control"]
+    }
+  },
+  "disciplines": {
+    "energy": {
+      "label": "能源与动力工程",
+      "short": "能动",
+      "studio_category": "power",
+      "aliases": ["power"]
+    },
+    "electric": {
+      "label": "电气工程（电力）",
+      "short": "电力",
+      "studio_category": "grid",
+      "aliases": ["grid"]
+    },
+    "chemical": {
+      "label": "化学工程与工艺",
+      "short": "化工",
+      "studio_category": "chemical",
+      "aliases": ["chemical", "reactors"]
+    },
+    "biopharma": {
+      "label": "生物制药工程",
+      "short": "生物",
+      "studio_category": "biopharma",
+      "aliases": ["biopharma", "upstream", "downstream"]
+    },
+    "water": {
+      "label": "水处理工程",
+      "short": "水务",
+      "studio_category": "water",
+      "aliases": ["water", "wastewater"]
+    },
+    "hvac": {
+      "label": "暖通空调",
+      "short": "暖通",
+      "studio_category": "heatpump",
+      "aliases": ["heatpump"]
+    },
+    "core": {
+      "label": "跨学科底座",
+      "short": "底座",
+      "studio_category": "power",
+      "aliases": ["core", "blocks", "fluid"]
+    }
+  },
+  "badge_slots": ["primary", "secondary", "kpi", "alarm"],
+  "port_kinds": ["acausal", "signal_in", "signal_out"],
+  "symbols_25d": [
+    "ai4e-pipe",
+    "ai4e-valve-gate",
+    "ai4e-valve-globe",
+    "ai4e-valve-ball",
+    "ai4e-valve-butterfly",
+    "ai4e-valve-control",
+    "ai4e-valve-check",
+    "ai4e-valve-psv",
+    "ai4e-actuator-handwheel",
+    "ai4e-actuator-pneumatic",
+    "ai4e-actuator-electric",
+    "ai4e-actuator-hydraulic",
+    "ai4e-pump-centrifugal",
+    "ai4e-compressor",
+    "ai4e-turbine",
+    "ai4e-hx-shell-tube",
+    "ai4e-vessel-separator",
+    "ai4e-inst-pt",
+    "ai4e-inst-tt",
+    "ai4e-inst-ft",
+    "ai4e-inst-lt",
+    "ai4e-inst-pic"
+  ],
+  "icon_keys": {
+    "Pump": { "label": "离心泵", "source": "studio", "symbol_25d": "ai4e-pump-centrifugal" },
+    "Boiler": { "label": "锅炉 / 蒸汽发生器", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Turbine": { "label": "汽轮机 / 透平", "source": "studio", "symbol_25d": "ai4e-turbine" },
+    "Condenser": { "label": "凝汽器 / 冷凝器", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Compressor": { "label": "压缩机", "source": "studio", "symbol_25d": "ai4e-compressor" },
+    "GasCooler": { "label": "气体冷却器", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "ExpansionValve": { "label": "节流 / 膨胀阀", "source": "studio", "symbol_25d": "ai4e-valve-control" },
+    "Evaporator": { "label": "蒸发器", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "PVArray": { "label": "光伏阵列", "source": "studio", "symbol_25d": null },
+    "GridTie": { "label": "电网联络 / 输电线路", "source": "studio", "symbol_25d": null },
+    "MicroTurbine": { "label": "燃气轮机 / 发电机组", "source": "studio", "symbol_25d": "ai4e-turbine" },
+    "Battery": { "label": "电化学储能电池", "source": "studio", "symbol_25d": null },
+    "Inverter": { "label": "变流器 / 电力电子", "source": "studio", "symbol_25d": null },
+    "ElectricLoad": { "label": "电力负荷 / 保护装置", "source": "studio", "symbol_25d": null },
+    "Mixer": { "label": "静态混合器", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "CSTR": { "label": "连续搅拌反应器", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "HeatExchanger": { "label": "管壳式换热器", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Distillation": { "label": "精馏塔", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "FeedPump": { "label": "卫生级补料泵", "source": "studio", "symbol_25d": "ai4e-pump-centrifugal" },
+    "Bioreactor": { "label": "生物反应器 / 发酵罐", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "AerationValve": { "label": "曝气 / 超滤分离单元", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "BoosterPump": { "label": "高压增压泵", "source": "studio", "symbol_25d": "ai4e-pump-centrifugal" },
+    "ROMembrane": { "label": "反渗透 / 膜分离组件", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "Clarifier": { "label": "澄清池 / 二沉池", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "WindTurbine": { "label": "风力发电机组", "source": "studio", "symbol_25d": "ai4e-turbine" },
+    "AirMixer": { "label": "混风箱", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "CoolingCoil": { "label": "表冷器 / 冷水机组", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Fan": { "label": "通风机", "source": "studio", "symbol_25d": "ai4e-compressor" },
+    "HeatRecoveryUnit": { "label": "全热回收 / 建筑热工单元", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Blower": { "label": "鼓风机", "source": "studio", "symbol_25d": "ai4e-compressor" },
+    "ReheatCoil": { "label": "再热盘管", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "StripperColumn": { "label": "汽提再生塔", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "AbsorptionColumn": { "label": "吸收塔", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "CoolingTower": { "label": "湿式冷却塔", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Electrolyzer": { "label": "水电解制氢电堆", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "StorageTank": { "label": "储罐 / 缓冲容器", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "ControlValve": { "label": "调节阀 / 控制执行器", "source": "studio", "symbol_25d": "ai4e-valve-control" },
+    "ThermalStorage": { "label": "储热罐 / 热容单元", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "SolarCollector": { "label": "太阳能集热器", "source": "studio", "symbol_25d": "ai4e-hx-shell-tube" },
+    "Separator": { "label": "气液分离器 / 闪蒸罐", "source": "studio", "symbol_25d": "ai4e-vessel-separator" },
+    "Pipe": { "label": "工业管段 / 管网", "source": "studio_t7_pending", "symbol_25d": "ai4e-pipe" },
+    "Vessel": { "label": "工艺容器 / 压力容器", "source": "studio_t7_pending", "symbol_25d": "ai4e-vessel-separator" }
+  },
+  "display_units": {
+    "W": {
+      "kW": { "scale": 1e-3, "offset": 0.0, "label": "kW" },
+      "MW": { "scale": 1e-6, "offset": 0.0, "label": "MW" }
+    },
+    "K": {
+      "degC": { "scale": 1.0, "offset": -273.15, "label": "℃" }
+    },
+    "Pa": {
+      "kPa": { "scale": 1e-3, "offset": 0.0, "label": "kPa" },
+      "MPa": { "scale": 1e-6, "offset": 0.0, "label": "MPa" },
+      "bar": { "scale": 1e-5, "offset": 0.0, "label": "bar" }
+    },
+    "kg/s": {
+      "t/h": { "scale": 3.6, "offset": 0.0, "label": "t/h" },
+      "kg/h": { "scale": 3600.0, "offset": 0.0, "label": "kg/h" }
+    },
+    "m^3/s": {
+      "m^3/h": { "scale": 3600.0, "offset": 0.0, "label": "m³/h" },
+      "m^3/d": { "scale": 86400.0, "offset": 0.0, "label": "m³/d" },
+      "L/min": { "scale": 60000.0, "offset": 0.0, "label": "L/min" }
+    },
+    "J/kg": {
+      "kJ/kg": { "scale": 1e-3, "offset": 0.0, "label": "kJ/kg" }
+    },
+    "J": {
+      "kJ": { "scale": 1e-3, "offset": 0.0, "label": "kJ" },
+      "MJ": { "scale": 1e-6, "offset": 0.0, "label": "MJ" },
+      "kWh": { "scale": 2.777777777777778e-7, "offset": 0.0, "label": "kWh" }
+    },
+    "s": {
+      "min": { "scale": 0.016666666666666666, "offset": 0.0, "label": "min" },
+      "h": { "scale": 0.0002777777777777778, "offset": 0.0, "label": "h" }
+    },
+    "m": {
+      "mm": { "scale": 1e3, "offset": 0.0, "label": "mm" },
+      "km": { "scale": 1e-3, "offset": 0.0, "label": "km" }
+    },
+    "V": {
+      "kV": { "scale": 1e-3, "offset": 0.0, "label": "kV" }
+    },
+    "V*A": {
+      "kVA": { "scale": 1e-3, "offset": 0.0, "label": "kVA" },
+      "MVA": { "scale": 1e-6, "offset": 0.0, "label": "MVA" },
+      "Mvar": { "scale": 1e-6, "offset": 0.0, "label": "Mvar" }
+    },
+    "kg/m^3": {
+      "mg/L": { "scale": 1e3, "offset": 0.0, "label": "mg/L" },
+      "g/L": { "scale": 1.0, "offset": 0.0, "label": "g/L" }
+    },
+    "m/s": {
+      "LMH": { "scale": 3.6e6, "offset": 0.0, "label": "LMH" }
+    },
+    "1": {
+      "%": { "scale": 100.0, "offset": 0.0, "label": "%" },
+      "pu": { "scale": 1.0, "offset": 0.0, "label": "pu" },
+      "deg": { "scale": 1.0, "offset": 0.0, "label": "°" }
+    },
+    "rad": {
+      "deg": { "scale": 57.29577951308232, "offset": 0.0, "label": "°" }
+    },
+    "S/m": {
+      "uS/cm": { "scale": 1e4, "offset": 0.0, "label": "μS/cm" }
+    }
+  }
+}

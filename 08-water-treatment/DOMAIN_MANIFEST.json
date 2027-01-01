@@ -1,0 +1,103 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "08-water-treatment",
+  "display_name": "水处理与膜分离动力学库",
+  "default_discipline": "water",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "08-water-treatment/membranes/ro-membrane-desalination:RoMembraneModule",
+      "tier": "community",
+      "discipline": "water",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "solution_diffusion_nonnegative_ndp_water_and_salt_balance",
+      "provenance": {
+        "basis": "反渗透（RO）膜溶解-扩散传质方程、水温修正系数（TCF）、浓差极化与最小分离功热力学第二定律校核",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "08-wastewater/membranes/ro-membrane-desalination:RoMembraneModule"
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/aeration-basin-asm-do:ActivatedSludgeAerationBasin",
+      "tier": "community",
+      "discipline": "water",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "asm1_cod_nh4_dissolved_oxygen_dynamic_balance",
+      "provenance": {
+        "basis": "IWA ASM1 活性污泥好氧 COD 降解与氨氮硝化动力学及溶解氧（DO）闭环曝气控制",
+        "references": [
+          "IWA ASM1"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": [
+        "08-wastewater/plants/aeration-basin-asm-do:ActivatedSludgeAerationBasin"
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/chemical-phosphorus-precipitation:ChemicalPhosphorusPrecipitationUnit",
+      "tier": "community",
+      "discipline": "water",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "fecl3_phosphorus_iron_sludge_and_alkalinity_triple_balance",
+      "provenance": {
+        "basis": "三氯化铁（FeCl3）化学除磷化学计量、3 eq/mol 碱度衡算与化学污泥产率稳态模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "08-wastewater/plants/chemical-phosphorus-precipitation:ChemicalPhosphorusPrecipitationUnit"
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/secondary-clarifier-takacs:SecondaryClarifierTakacs5Layer",
+      "tier": "community",
+      "discipline": "water",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "takacs_5layer_telescoping_solids_flux_mass_balance",
+      "provenance": {
+        "basis": "IWA BSM1 口径 Takacs 双指数沉降通量 5 层二沉池固体质量守恒动力学模型",
+        "references": [
+          "IWA BSM1"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": [
+        "08-wastewater/plants/secondary-clarifier-takacs:SecondaryClarifierTakacs5Layer"
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/sludge-dewatering-centrifuge:SludgeDewateringCentrifugeUnit",
+      "tier": "community",
+      "discipline": "water",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "wet_sludge_and_dry_solids_split_balance",
+      "provenance": {
+        "basis": "卧螺离心机 Ambler Sigma 沉降因子、PAM 絮凝固体回收与湿泥/干固质量双守恒模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "08-wastewater/plants/sludge-dewatering-centrifuge:SludgeDewateringCentrifugeUnit"
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/uv-chlorine-disinfection-ct:UvChlorineDisinfectionUnit",
+      "tier": "community",
+      "discipline": "water",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "active_chlorine_mass_balance_and_dual_barrier_lrv_superposition",
+      "provenance": {
+        "basis": "紫外 UV-C 剂量响应与次氯酸钠折点加氯/氯胺 CT 双屏障消毒对数灭活率（LRV）及副产物控制模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "08-wastewater/plants/uv-chlorine-disinfection-ct:UvChlorineDisinfectionUnit"
+      ]
+    }
+  ]
+}

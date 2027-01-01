@@ -1,0 +1,747 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "08-water-treatment",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "08-water-treatment/membranes/ro-membrane-desalination:RoMembraneModule",
+      "display_name": "反渗透（RO）脱盐与浓差极化压力容器",
+      "short_desc": "卷式反渗透脱盐膜壳",
+      "tag_prefix": "RO",
+      "icon_key": "ROMembrane",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "反渗透进水流量",
+          "kind": "signal_in",
+          "esml_ref": "Q_f",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "产水透过流量",
+          "kind": "signal_out",
+          "esml_ref": "Q_p",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.35,
+          "dir": "out"
+        },
+        {
+          "id": "brine_out",
+          "label": "浓水排放流量",
+          "kind": "signal_out",
+          "esml_ref": "Q_c",
+          "medium": "slurry",
+          "side": "right",
+          "offset": 0.7,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "recovery",
+          "label": "产水回收率",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "sec_net_kwh_m3",
+          "label": "比电耗",
+          "unit": "",
+          "format": ".2f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "Q_f",
+          "label": "反渗透进水流量",
+          "short_label": "进水流量",
+          "unit": "m^3/s",
+          "min": 0.001,
+          "max": 0.006,
+          "step": 0.0002,
+          "hint": "压力容器海水进水流量，增大提高膜面错流速度、减弱浓差极化但降低回收率（常见 0.002~0.004 m³/s）",
+          "basis": "反渗透（RO）膜溶解-扩散传质方程、水温修正系数（TCF）、浓差极化与最小分离功热力学第二定律校核",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "C_f",
+          "label": "进水含盐浓度",
+          "short_label": "进水盐度",
+          "unit": "kg/m^3",
+          "min": 5.0,
+          "max": 50.0,
+          "step": 1.0,
+          "hint": "进水 NaCl 盐度，升高按范特霍夫律线性推高渗透压并压缩净驱动压（常见 15~40 kg/m³）",
+          "basis": "反渗透（RO）膜溶解-扩散传质方程、水温修正系数（TCF）、浓差极化与最小分离功热力学第二定律校核",
+          "display_unit": "g/L"
+        },
+        {
+          "esml_ref": "P_f",
+          "label": "高压泵操作压力",
+          "short_label": "操作压力",
+          "unit": "Pa",
+          "min": 1500000.0,
+          "max": 8300000.0,
+          "step": 200000.0,
+          "hint": "RO 进水操作压力，升高提高水通量与回收率，超 8.3 MPa 触发膜压密超压告警（常见 4.5~7.5 MPa）",
+          "basis": "反渗透（RO）膜溶解-扩散传质方程、水温修正系数（TCF）、浓差极化与最小分离功热力学第二定律校核",
+          "display_unit": "MPa"
+        },
+        {
+          "esml_ref": "T_op",
+          "label": "反渗透进水水温",
+          "short_label": "进水水温",
+          "unit": "K",
+          "min": 278.15,
+          "max": 313.15,
+          "step": 1.0,
+          "hint": "运行水温，低温使水渗透系数显著衰减并抬高单位产水比电耗（常见 283~303 K）",
+          "basis": "反渗透（RO）膜溶解-扩散传质方程、水温修正系数（TCF）、浓差极化与最小分离功热力学第二定律校核",
+          "display_unit": "degC"
+        }
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/aeration-basin-asm-do:ActivatedSludgeAerationBasin",
+      "display_name": "好氧活性污泥曝气池（IWA ASM1 脱碳硝化）",
+      "short_desc": "好氧活性污泥曝气池",
+      "tag_prefix": "AB",
+      "icon_key": "Bioreactor",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "进水体积流量",
+          "kind": "signal_in",
+          "esml_ref": "Q_in",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "出水易降解COD",
+          "kind": "signal_out",
+          "esml_ref": "S_s",
+          "medium": "slurry",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "air_in",
+          "label": "溶解氧控制设定",
+          "kind": "signal_in",
+          "esml_ref": "S_o_set",
+          "medium": "air",
+          "side": "bottom",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "S_o",
+          "label": "溶解氧 DO",
+          "unit": "kg/m^3",
+          "format": ".4f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "S_nh",
+          "label": "氨氮浓度",
+          "unit": "kg/m^3",
+          "format": ".4f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "P_blower",
+          "label": "鼓风机功率",
+          "unit": "W",
+          "format": ".3e"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "Q_in",
+          "label": "曝气池进水流量",
+          "short_label": "进水流量",
+          "unit": "m^3/s",
+          "min": 0.02,
+          "max": 0.8,
+          "step": 0.02,
+          "hint": "进入好氧曝气池的污水流量，增大缩短停留时间并推高 COD 与氨氮出水负荷（常见 0.1~0.4 m³/s）",
+          "basis": "IWA ASM1 活性污泥好氧 COD 降解与氨氮硝化动力学及溶解氧（DO）闭环曝气控制",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "S_s_in",
+          "label": "进水易降解COD",
+          "short_label": "进水COD",
+          "unit": "kg/m^3",
+          "min": 0.05,
+          "max": 0.8,
+          "step": 0.02,
+          "hint": "进水易生物降解有机底物浓度，冲击升高会剧烈增大需氧量并压低 DO（常见 0.15~0.45 kg/m³）",
+          "basis": "IWA ASM1 活性污泥好氧 COD 降解与氨氮硝化动力学及溶解氧（DO）闭环曝气控制",
+          "display_unit": "mg/L"
+        },
+        {
+          "esml_ref": "S_nh_in",
+          "label": "进水氨氮浓度",
+          "short_label": "进水氨氮",
+          "unit": "kg/m^3",
+          "min": 0.01,
+          "max": 0.08,
+          "step": 0.002,
+          "hint": "进水 NH4-N 浓度，升高加重自养硝化耗氧与出水氨氮达标压力（常见 0.02~0.05 kg/m³）",
+          "basis": "IWA ASM1 活性污泥好氧 COD 降解与氨氮硝化动力学及溶解氧（DO）闭环曝气控制",
+          "display_unit": "mg/L"
+        },
+        {
+          "esml_ref": "S_o_set",
+          "label": "溶解氧DO设定值",
+          "short_label": "DO设定",
+          "unit": "kg/m^3",
+          "min": 0.0005,
+          "max": 0.006,
+          "step": 0.0002,
+          "hint": "曝气比例控制器 DO 目标值，调高促进硝化但显著推高鼓风机能耗（常见 0.0015~0.003 kg/m³）",
+          "basis": "IWA ASM1 活性污泥好氧 COD 降解与氨氮硝化动力学及溶解氧（DO）闭环曝气控制",
+          "display_unit": "mg/L"
+        }
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/chemical-phosphorus-precipitation:ChemicalPhosphorusPrecipitationUnit",
+      "display_name": "FeCl3 化学除磷与硝化碱度边界单元",
+      "short_desc": "三氯化铁化学除磷",
+      "tag_prefix": "CP",
+      "icon_key": "Mixer",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "污水进水流量",
+          "kind": "signal_in",
+          "esml_ref": "Q_ww",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "出水总磷浓度",
+          "kind": "signal_out",
+          "esml_ref": "P_eff",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.4,
+          "dir": "out"
+        },
+        {
+          "id": "dosing",
+          "label": "铁磷摩尔投加比",
+          "kind": "signal_in",
+          "esml_ref": "beta_FeP",
+          "medium": "process",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "P_eff",
+          "label": "出水总磷",
+          "unit": "kg/m^3",
+          "format": ".5f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "eta_P",
+          "label": "除磷率",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "Q_ww",
+          "label": "污水进水流量",
+          "short_label": "污水流量",
+          "unit": "m^3/s",
+          "min": 0.01,
+          "max": 5.0,
+          "step": 0.05,
+          "hint": "化学除磷单元处理水量，按比例缩放铁盐液药投加量与化学污泥产量（常见 0.1~1.0 m³/s）",
+          "basis": "三氯化铁（FeCl3）化学除磷化学计量、3 eq/mol 碱度衡算与化学污泥产率稳态模型",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "P_in",
+          "label": "进水总磷浓度",
+          "short_label": "进水总磷",
+          "unit": "kg/m^3",
+          "min": 0.001,
+          "max": 0.025,
+          "step": 0.0005,
+          "hint": "进水总磷质量浓度，升高需按摩尔比增投铁盐并加剧碱度消耗（常见 0.003~0.010 kg/m³）",
+          "basis": "三氯化铁（FeCl3）化学除磷化学计量、3 eq/mol 碱度衡算与化学污泥产率稳态模型",
+          "display_unit": "mg/L"
+        },
+        {
+          "esml_ref": "Alk_in",
+          "label": "进水碱度浓度",
+          "short_label": "进水碱度",
+          "unit": "kg/m^3",
+          "min": 0.01,
+          "max": 0.8,
+          "step": 0.01,
+          "hint": "以 CaCO3 计进水碱度，过低叠加高投铁易耗尽碱度引发酸化告警（常见 0.10~0.30 kg/m³）",
+          "basis": "三氯化铁（FeCl3）化学除磷化学计量、3 eq/mol 碱度衡算与化学污泥产率稳态模型",
+          "display_unit": "mg/L"
+        },
+        {
+          "esml_ref": "beta_FeP",
+          "label": "铁磷摩尔投加比",
+          "short_label": "铁磷比",
+          "unit": "",
+          "min": 0.5,
+          "max": 5.0,
+          "step": 0.1,
+          "hint": "Fe:P 摩尔投加比，增大提高除磷率但线性增加药耗、碱度消耗与化学产泥（常见 1.5~3.0）",
+          "basis": "三氯化铁（FeCl3）化学除磷化学计量、3 eq/mol 碱度衡算与化学污泥产率稳态模型"
+        }
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/secondary-clarifier-takacs:SecondaryClarifierTakacs5Layer",
+      "display_name": "Takacs 双指数沉降 5 层二沉池与回流浓缩单元",
+      "short_desc": "五层二沉池沉降浓缩",
+      "tag_prefix": "CL",
+      "icon_key": "Clarifier",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "进池混合液流量",
+          "kind": "signal_in",
+          "esml_ref": "Q_in",
+          "medium": "slurry",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "溢流出水流量",
+          "kind": "signal_out",
+          "esml_ref": "Q_eff",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.3,
+          "dir": "out"
+        },
+        {
+          "id": "underflow",
+          "label": "底流浓缩流量",
+          "kind": "signal_out",
+          "esml_ref": "Q_under_cap",
+          "medium": "slurry",
+          "side": "bottom",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "tss_eff_mg_l",
+          "label": "出水 TSS",
+          "unit": "",
+          "format": ".1f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "slr_kg_m2_d",
+          "label": "固体负荷",
+          "unit": "",
+          "format": ".1f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "A_c",
+          "label": "二沉池表面积",
+          "short_label": "池表面积",
+          "unit": "m^2",
+          "min": 200.0,
+          "max": 5000.0,
+          "step": 50.0,
+          "hint": "圆形辐流式二沉池沉淀面积，增大降低表面水力负荷与固体通量负荷（常见 800~2500 m²）",
+          "basis": "IWA BSM1 口径 Takacs 双指数沉降通量 5 层二沉池固体质量守恒动力学模型"
+        },
+        {
+          "esml_ref": "Q_in",
+          "label": "进池混合液流量",
+          "short_label": "进池流量",
+          "unit": "m^3/s",
+          "min": 0.1,
+          "max": 1.2,
+          "step": 0.02,
+          "hint": "进入二沉池的总混合液流量（含回流），暴雨高峰冲击易引发泥层抬升跑泥（常见 0.25~0.70 m³/s）",
+          "basis": "IWA BSM1 口径 Takacs 双指数沉降通量 5 层二沉池固体质量守恒动力学模型",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "Q_ras",
+          "label": "回流污泥流量",
+          "short_label": "回流流量",
+          "unit": "m^3/s",
+          "min": 0.02,
+          "max": 0.8,
+          "step": 0.02,
+          "hint": "底流外回流污泥流量，过小引起泥层积压、过大抬高进池水力负荷（常见 0.10~0.35 m³/s）",
+          "basis": "IWA BSM1 口径 Takacs 双指数沉降通量 5 层二沉池固体质量守恒动力学模型",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "X_in",
+          "label": "进池MLSS浓度",
+          "short_label": "进泥浓度",
+          "unit": "kg/m^3",
+          "min": 1.5,
+          "max": 6.5,
+          "step": 0.2,
+          "hint": "进池活性污泥浓度，升高加重固体通量负荷 SLR 与浓缩压力（常见 2.5~4.5 kg/m³）",
+          "basis": "IWA BSM1 口径 Takacs 双指数沉降通量 5 层二沉池固体质量守恒动力学模型",
+          "display_unit": "g/L"
+        }
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/sludge-dewatering-centrifuge:SludgeDewateringCentrifugeUnit",
+      "display_name": "卧螺离心机 PAM 污泥机械脱水单元",
+      "short_desc": "卧螺离心机污泥脱水",
+      "tag_prefix": "CF",
+      "icon_key": "Separator",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "sludge_in",
+          "label": "待脱水进泥流量",
+          "kind": "signal_in",
+          "esml_ref": "Q_sludge",
+          "medium": "slurry",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "pam_in",
+          "label": "PAM絮凝剂投比",
+          "kind": "signal_in",
+          "esml_ref": "pam_ratio",
+          "medium": "process",
+          "side": "top",
+          "offset": 0.35,
+          "dir": "in"
+        },
+        {
+          "id": "cake_out",
+          "label": "湿泥饼质量流",
+          "kind": "signal_out",
+          "esml_ref": "m_cake_wet",
+          "medium": "slurry",
+          "side": "right",
+          "offset": 0.35,
+          "dir": "out"
+        },
+        {
+          "id": "centrate_out",
+          "label": "泥饼含固率",
+          "kind": "signal_out",
+          "esml_ref": "w_cake",
+          "medium": "water",
+          "side": "bottom",
+          "offset": 0.65,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "eta_cap",
+          "label": "固体回收率",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "w_cake",
+          "label": "泥饼含固率",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "Q_sludge",
+          "label": "离心机进泥流量",
+          "short_label": "进泥流量",
+          "unit": "m^3/s",
+          "min": 0.0014,
+          "max": 0.0125,
+          "step": 0.0005,
+          "hint": "待脱水污泥进料流量，过大缩短转鼓停留时间并压低固体回收率（常见 0.003~0.009 m³/s）",
+          "basis": "卧螺离心机 Ambler Sigma 沉降因子、PAM 絮凝固体回收与湿泥/干固质量双守恒模型",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "C_ds_in",
+          "label": "进泥含固率",
+          "short_label": "进泥含固",
+          "unit": "kg/m^3",
+          "min": 10.0,
+          "max": 65.0,
+          "step": 2.0,
+          "hint": "进泥干固体浓度，升高增加螺旋推泥扭矩与干固体处理负荷（常见 15~40 kg/m³）",
+          "basis": "卧螺离心机 Ambler Sigma 沉降因子、PAM 絮凝固体回收与湿泥/干固质量双守恒模型",
+          "display_unit": "g/L"
+        },
+        {
+          "esml_ref": "pam_ratio",
+          "label": "阳离子PAM药耗",
+          "short_label": "PAM药耗",
+          "unit": "kg/kg",
+          "min": 0.0005,
+          "max": 0.015,
+          "step": 0.0005,
+          "hint": "每千克干泥投加的 PAM 质量比，不足会导致絮凝不良与清液跑泥（常见 0.003~0.010 kg/kg）",
+          "basis": "卧螺离心机 Ambler Sigma 沉降因子、PAM 絮凝固体回收与湿泥/干固质量双守恒模型"
+        },
+        {
+          "esml_ref": "N_bowl_rpm",
+          "label": "转鼓运行转速",
+          "short_label": "转鼓转速",
+          "unit": "",
+          "min": 2000.0,
+          "max": 3600.0,
+          "step": 50.0,
+          "hint": "卧螺转鼓转速，提高增大分离因数 G 与泥饼含固率但增加电耗（常见 2600~3400 rpm）",
+          "basis": "卧螺离心机 Ambler Sigma 沉降因子、PAM 絮凝固体回收与湿泥/干固质量双守恒模型"
+        }
+      ]
+    },
+    {
+      "component_id": "08-water-treatment/plants/uv-chlorine-disinfection-ct:UvChlorineDisinfectionUnit",
+      "display_name": "紫外 UV-C 与次氯酸钠接触池 CT 联合消毒与副产物控制单元",
+      "short_desc": "紫外加氯联合消毒",
+      "tag_prefix": "UV",
+      "icon_key": "Clarifier",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "消毒进水流量",
+          "kind": "signal_in",
+          "esml_ref": "Q_ww",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "出水游离余氯",
+          "kind": "signal_out",
+          "esml_ref": "C_cl_out",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "control",
+          "label": "UV灯管开启数",
+          "kind": "signal_in",
+          "esml_ref": "N_lamps",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "N_coliform_out",
+          "label": "出水菌落",
+          "unit": "",
+          "format": ".1f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "D_uv",
+          "label": "有效 UV 剂量",
+          "unit": "J/m^2",
+          "format": ".1f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "Q_ww",
+          "label": "消毒渠进水流量",
+          "short_label": "进水流量",
+          "unit": "m^3/s",
+          "min": 0.05,
+          "max": 5.0,
+          "step": 0.05,
+          "hint": "二级出水消毒总流量，增大缩短紫外照射与加氯接触停留时间（常见 0.2~1.2 m³/s）",
+          "basis": "紫外 UV-C 剂量响应与次氯酸钠折点加氯/氯胺 CT 双屏障消毒对数灭活率（LRV）及副产物控制模型",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "uvt_1cm",
+          "label": "水样紫外透光率",
+          "short_label": "透光率",
+          "unit": "",
+          "min": 0.35,
+          "max": 0.85,
+          "step": 0.02,
+          "hint": "254 nm 波长 1 cm 光程透光率，暴雨浊度升高会大幅削弱有效紫外剂量（常见 0.55~0.75）",
+          "basis": "紫外 UV-C 剂量响应与次氯酸钠折点加氯/氯胺 CT 双屏障消毒对数灭活率（LRV）及副产物控制模型"
+        },
+        {
+          "esml_ref": "T_water",
+          "label": "消毒进水水温",
+          "short_label": "进水水温",
+          "unit": "K",
+          "min": 278.15,
+          "max": 308.15,
+          "step": 1.0,
+          "hint": "水温升高加快余氯灭活速率但同时加速副产物三卤甲烷生成（常见 283~301 K）",
+          "basis": "紫外 UV-C 剂量响应与次氯酸钠折点加氯/氯胺 CT 双屏障消毒对数灭活率（LRV）及副产物控制模型",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "C_nh3_n",
+          "label": "进水氨氮浓度",
+          "short_label": "进水氨氮",
+          "unit": "kg/m^3",
+          "min": 0.0,
+          "max": 0.005,
+          "step": 0.0002,
+          "hint": "二级出水残留氨氮，升高按折点比例消耗游离氯形成弱活性一氯胺（常见 0~0.002 kg/m³）",
+          "basis": "紫外 UV-C 剂量响应与次氯酸钠折点加氯/氯胺 CT 双屏障消毒对数灭活率（LRV）及副产物控制模型",
+          "display_unit": "mg/L"
+        }
+      ]
+    }
+  ]
+}

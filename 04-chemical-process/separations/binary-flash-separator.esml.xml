@@ -1,0 +1,595 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：04-chemical-process -->
+<!-- 化工过程与氢能合成模型库（04-chemical-process）· 二元汽液相平衡（VLE）闪蒸分离器（含全相态单相守卫与统一域守卫） -->
+<!-- 机理说明：针对甲醇-水理想溶液基准，联立 NIST Antoine 饱和蒸气压、Raoult 定律、泡点/露点全相态判别、 -->
+<!-- C2 光滑投影互补 Rachford-Rice 方程（彻底杜绝过冷液/过热汽单相区负流量与物料不守恒）、全输入 C2 正定与组分 -->
+<!-- (0, 1) 护栏、统一 dom_viol_score + sat30 域守卫、组分摩尔/质量守恒及 Kirchhoff 自洽汽/液相分热容（cp_V / cp_L） -->
+<!-- 独立潜热-显热交叉焓平衡，严格 SI 量纲自洽。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ChemBinaryFlashSeparator" version="3.0.1">
+  <metadata>
+    <description>化工甲醇-水二元恒温闪蒸分离器稳态标准模型（ESML v3.0.1，含统一域与组分护栏）：耦合 Antoine-Raoult 相平衡、泡露点全相态互补守卫、全输入 C2 护栏、独立显热/潜热 Kirchhoff 焓校核及五工况验证。</description>
+  </metadata>
+  <types>
+    <type name="MolarFlow" unit="mol/s"/>
+    <type name="MolarHeatCapacity" unit="J/(mol*K)"/>
+    <type name="MolarEnthalpy" unit="J/mol"/>
+  </types>
+  <model name="BinaryFlashDrum">
+    <description>二元汽液相平衡（VLE）恒温闪蒸罐标准组件（理想 Raoult 基准，含全相态单相守卫与统一域守卫）。设计工况：等摩尔甲醇-水进料 10 mol/s、T_feed=333.15 K（60 degC）、闪蒸温度 T_flash=353.15 K（80 degC）、常压 P_flash=101.325 kPa，全部告警 &lt; 1e-6 且四重守恒残差 &lt; 1e-10。全参数 C2 护栏与适用域分层（第 46-49 条）：对进料流率 F_mol、闪蒸压力 P_flash 施加正定护栏，对进料摩尔分数 z1 施加严格 (0, 1) 钳位 [1e-4, 0.9999]（杜绝 z1 &gt; 1 或 &lt; 0 致负组成与负质量流），对 T_flash / T_feed 施加防 Antoine 极点护栏 [275.15, 450.15] K，并直接输出 *_safe 有效值；模型计算有效域为低压理想/近理想二元体系 F_mol in [0.5, 200] mol/s、z1 in [0.001, 0.999]、T_feed in [275.15, 420.15] K、T_flash in [320.0, 410.0] K、P_flash in [5.0e4, 6.0e5] Pa（完整覆盖过冷液、汽液两相与过热汽三区），全部边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点 &lt; 1e-6）；达标无告警两相分离窗口为 P_dew &lt; P_flash &lt; P_bub 且 P_flash &lt;= 0.50 MPa。域外守卫与已知失效模式：操作点进入过冷液区时自动归零汽相流量（psi -&gt; 0, V_mol -&gt; 0, x1 -&gt; z1_safe）并触发 subcooled_liquid_flag 与 single_phase_alarm；进入过热汽区时自动归零液相流量（psi -&gt; 1, L_mol -&gt; 0, y1 -&gt; z1_safe）并触发 superheated_vapor_flag 与 single_phase_alarm；本模型采用理想 Raoult 定律（非理想共沸体系请选用同域 NRTL 非理想闪蒸组件），不替代压力容器 ASME Sec VIII / GB/T 150 法定设计。</description>
+    <!-- 进料与闪蒸罐操作条件（F_mol 范围 [0.5, 200] mol/s；z1 范围 [0.001, 0.999]；T_flash 范围 [320, 410] K；P_flash 范围 [5e4, 6e5] Pa） -->
+    <parameter name="F_mol" type="MolarFlow" unit="mol/s" value="10.0"/>
+    <parameter name="z1" type="Real" value="0.50"/>
+    <parameter name="T_feed" type="Temperature" unit="K" value="333.15"/>
+    <parameter name="T_flash" type="Temperature" unit="K" value="353.15"/>
+    <parameter name="T_ref" type="Temperature" unit="K" value="298.15"/>
+    <parameter name="P_flash" type="Pressure" unit="Pa" value="1.01325e5"/>
+    <!-- NIST Antoine 蒸气压常数（1=甲醇，2=水；1 mmHg 压力单位对应的 SI 基准 133.322368 Pa） -->
+    <parameter name="P_unit_mmhg" type="Pressure" unit="Pa" value="133.322368"/>
+    <parameter name="T_zeroC" type="Temperature" unit="K" value="273.15"/>
+    <parameter name="ln10" type="Real" value="2.302585092994046"/>
+    <parameter name="A1" type="Real" value="8.08097"/>
+    <parameter name="B1" type="Temperature" unit="K" value="1582.271"/>
+    <parameter name="C1" type="Temperature" unit="K" value="239.726"/>
+    <parameter name="A2" type="Real" value="8.07131"/>
+    <parameter name="B2" type="Temperature" unit="K" value="1730.630"/>
+    <parameter name="C2" type="Temperature" unit="K" value="233.426"/>
+    <!-- 纯组分摩尔质量、液相/汽相定压摩尔热容与 298.15 K 标准汽化焓（Kirchhoff 热力学自洽路径） -->
+    <parameter name="M1" type="MolarMass" unit="kg/mol" value="0.032042"/>
+    <parameter name="M2" type="MolarMass" unit="kg/mol" value="0.018015"/>
+    <parameter name="cp_L1" type="MolarHeatCapacity" unit="J/(mol*K)" value="81.2"/>
+    <parameter name="cp_L2" type="MolarHeatCapacity" unit="J/(mol*K)" value="75.3"/>
+    <parameter name="cp_V1" type="MolarHeatCapacity" unit="J/(mol*K)" value="44.1"/>
+    <parameter name="cp_V2" type="MolarHeatCapacity" unit="J/(mol*K)" value="33.6"/>
+    <parameter name="dH_vap1_ref" type="MolarEnthalpy" unit="J/mol" value="37430.0"/>
+    <parameter name="dH_vap2_ref" type="MolarEnthalpy" unit="J/mol" value="43990.0"/>
+    <!-- 光滑投影互补参数与闪蒸罐承压/温度/相态安全边界阈值（P_rating = 0.60 MPa；T_max = 423.15 K） -->
+    <parameter name="rr_step" type="Real" value="0.25"/>
+    <parameter name="psi_eps" type="Real" value="1.0e-8"/>
+    <parameter name="P_phase_band" type="Pressure" unit="Pa" value="500.0"/>
+    <parameter name="P_rating" type="Pressure" unit="Pa" value="6.0e5"/>
+    <parameter name="T_max" type="Temperature" unit="K" value="423.15"/>
+    <parameter name="P_alarm_band" type="Pressure" unit="Pa" value="5.0e3"/>
+    <!-- 护栏与声明适用域边界参数 -->
+    <parameter name="F_floor" type="MolarFlow" unit="mol/s" value="0.05"/>
+    <parameter name="F_eps" type="MolarFlow" unit="mol/s" value="1.0e-4"/>
+    <parameter name="P_floor" type="Pressure" unit="Pa" value="5000.0"/>
+    <parameter name="P_eps" type="Pressure" unit="Pa" value="100.0"/>
+    <parameter name="T_floor" type="Temperature" unit="K" value="275.15"/>
+    <parameter name="T_ceil" type="Temperature" unit="K" value="450.15"/>
+    <parameter name="T_eps" type="Temperature" unit="K" value="0.05"/>
+    <parameter name="F_min_dom" type="MolarFlow" unit="mol/s" value="0.5"/>
+    <parameter name="F_max_dom" type="MolarFlow" unit="mol/s" value="200.0"/>
+    <parameter name="F_dom_band" type="MolarFlow" unit="mol/s" value="0.05"/>
+    <parameter name="T_feed_min_dom" type="Temperature" unit="K" value="275.15"/>
+    <parameter name="T_feed_max_dom" type="Temperature" unit="K" value="420.15"/>
+    <parameter name="T_fl_min_dom" type="Temperature" unit="K" value="320.0"/>
+    <parameter name="T_fl_max_dom" type="Temperature" unit="K" value="410.0"/>
+    <parameter name="T_dom_band" type="Temperature" unit="K" value="0.5"/>
+    <parameter name="P_min_dom" type="Pressure" unit="Pa" value="5.0e4"/>
+    <parameter name="P_max_dom" type="Pressure" unit="Pa" value="6.0e5"/>
+    <parameter name="P_dom_band" type="Pressure" unit="Pa" value="2500.0"/>
+    <!-- 护栏有效值、相平衡、泡露点判别、汽液相流率与组成、质量流、焓流、安全余量、统一域守卫及独立守恒校核变量 -->
+    <variable name="F_mol_safe" type="MolarFlow" unit="mol/s" initial="10.0"/>
+    <variable name="z1_lo" type="Real" initial="0.50"/>
+    <variable name="z1_safe" type="Real" initial="0.50"/>
+    <variable name="T_feed_lo" type="Temperature" unit="K" initial="333.15"/>
+    <variable name="T_feed_safe" type="Temperature" unit="K" initial="333.15"/>
+    <variable name="T_fl_lo" type="Temperature" unit="K" initial="353.15"/>
+    <variable name="T_flash_safe" type="Temperature" unit="K" initial="353.15"/>
+    <variable name="P_flash_safe" type="Pressure" unit="Pa" initial="1.01325e5"/>
+    <variable name="z2" type="Real" initial="0.50"/>
+    <variable name="P_sat1" type="Pressure" unit="Pa" initial="1.80e5"/>
+    <variable name="P_sat2" type="Pressure" unit="Pa" initial="4.73e4"/>
+    <variable name="P_bub" type="Pressure" unit="Pa" initial="1.13e5"/>
+    <variable name="P_dew" type="Pressure" unit="Pa" initial="7.48e4"/>
+    <variable name="K1" type="Real" initial="1.78"/>
+    <variable name="K2" type="Real" initial="0.467"/>
+    <variable name="alpha_12" type="Real" initial="3.82"/>
+    <variable name="f_rr" type="Real" initial="0.0"/>
+    <variable name="u_proj" type="Real" initial="0.30"/>
+    <variable name="psi_lo" type="Real" initial="0.30"/>
+    <variable name="psi" type="Real" initial="0.30"/>
+    <variable name="V_mol" type="MolarFlow" unit="mol/s" initial="3.0"/>
+    <variable name="L_mol" type="MolarFlow" unit="mol/s" initial="7.0"/>
+    <variable name="x1" type="Real" initial="0.405"/>
+    <variable name="x2" type="Real" initial="0.595"/>
+    <variable name="y1" type="Real" initial="0.722"/>
+    <variable name="y2" type="Real" initial="0.278"/>
+    <variable name="m_F" type="MassFlow" unit="kg/s" initial="0.250"/>
+    <variable name="m_V" type="MassFlow" unit="kg/s" initial="0.084"/>
+    <variable name="m_L" type="MassFlow" unit="kg/s" initial="0.166"/>
+    <variable name="H_F" type="Power" unit="W" initial="2.74e4"/>
+    <variable name="H_L" type="Power" unit="W" initial="2.99e4"/>
+    <variable name="H_V" type="Power" unit="W" initial="1.24e5"/>
+    <variable name="Q_flash" type="Power" unit="W" initial="1.26e5"/>
+    <variable name="dH_vap1_T" type="MolarEnthalpy" unit="J/mol" initial="3.54e4"/>
+    <variable name="dH_vap2_T" type="MolarEnthalpy" unit="J/mol" initial="4.17e4"/>
+    <variable name="Q_sens_feed" type="Power" unit="W" initial="1.56e4"/>
+    <variable name="Q_latent_T" type="Power" unit="W" initial="1.10e5"/>
+    <variable name="subcooled_liquid_flag" type="Real" initial="0.0"/>
+    <variable name="superheated_vapor_flag" type="Real" initial="0.0"/>
+    <variable name="single_phase_alarm" type="Real" initial="0.0"/>
+    <variable name="phase_regime" type="Real" initial="1.0"/>
+    <variable name="overpressure_margin" type="Pressure" unit="Pa" initial="5.0e5"/>
+    <variable name="overpressure_alarm" type="Real" initial="0.0"/>
+    <variable name="temp_margin" type="Temperature" unit="K" initial="70.0"/>
+    <variable name="dom_viol_score" type="Real" initial="0.0"/>
+    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+    <variable name="mol1_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
+    <variable name="mol2_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
+    <variable name="mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+    <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
+    <!-- 0. 全输入 C2 正定与组分严格 (0, 1) 护栏 -->
+    <equation name="eq_fs">F_mol_safe = F_floor + 0.5 * ((F_mol - F_floor) + sqrt((F_mol - F_floor) * (F_mol - F_floor) + F_eps * F_eps))</equation>
+    <equation name="eq_z1l">z1_lo = 1.0e-4 + 0.5 * ((z1 - 1.0e-4) + sqrt((z1 - 1.0e-4) * (z1 - 1.0e-4) + 1.0e-12))</equation>
+    <equation name="eq_z1s">z1_safe = 0.5 * ((z1_lo + 0.9999) - sqrt((z1_lo - 0.9999) * (z1_lo - 0.9999) + 1.0e-12))</equation>
+    <equation name="eq_tfdl">T_feed_lo = T_floor + 0.5 * ((T_feed - T_floor) + sqrt((T_feed - T_floor) * (T_feed - T_floor) + T_eps * T_eps))</equation>
+    <equation name="eq_tfds">T_feed_safe = 0.5 * ((T_feed_lo + T_ceil) - sqrt((T_feed_lo - T_ceil) * (T_feed_lo - T_ceil) + T_eps * T_eps))</equation>
+    <equation name="eq_tfll">T_fl_lo = T_floor + 0.5 * ((T_flash - T_floor) + sqrt((T_flash - T_floor) * (T_flash - T_floor) + T_eps * T_eps))</equation>
+    <equation name="eq_tfls">T_flash_safe = 0.5 * ((T_fl_lo + T_ceil) - sqrt((T_fl_lo - T_ceil) * (T_fl_lo - T_ceil) + T_eps * T_eps))</equation>
+    <equation name="eq_pfls">P_flash_safe = P_floor + 0.5 * ((P_flash - P_floor) + sqrt((P_flash - P_floor) * (P_flash - P_floor) + P_eps * P_eps))</equation>
+    <!-- 1. 组分归一、Antoine 饱和蒸气压、泡点/露点压力与 Raoult 相平衡常数 -->
+    <equation name="eq_z2">z2 = 1.0 - z1_safe</equation>
+    <equation name="eq_psat1">P_sat1 = P_unit_mmhg * exp(ln10 * (A1 - B1 / (T_flash_safe - T_zeroC + C1)))</equation>
+    <equation name="eq_psat2">P_sat2 = P_unit_mmhg * exp(ln10 * (A2 - B2 / (T_flash_safe - T_zeroC + C2)))</equation>
+    <equation name="eq_pbub">P_bub = z1_safe * P_sat1 + z2 * P_sat2</equation>
+    <equation name="eq_pdew">P_dew = 1.0 / (z1_safe / P_sat1 + z2 / P_sat2)</equation>
+    <equation name="eq_k1">K1 = P_sat1 / P_flash_safe</equation>
+    <equation name="eq_k2">K2 = P_sat2 / P_flash_safe</equation>
+    <equation name="eq_alpha">alpha_12 = K1 / K2</equation>
+    <!-- 2. 光滑投影互补 Rachford-Rice 方程（全三区唯一物理根，严格保证 psi in [0, 1] 与全相态精准物料守恒） -->
+    <equation name="eq_frr">f_rr = z1_safe * (K1 - 1.0) / (1.0 + psi * (K1 - 1.0)) + z2 * (K2 - 1.0) / (1.0 + psi * (K2 - 1.0))</equation>
+    <equation name="eq_uproj">u_proj = psi + rr_step * f_rr</equation>
+    <equation name="eq_psilo">psi_lo = 0.5 * (u_proj + sqrt(u_proj * u_proj + psi_eps * psi_eps))</equation>
+    <equation name="eq_psi">psi = 1.0 - 0.5 * ((1.0 - psi_lo) + sqrt((1.0 - psi_lo) * (1.0 - psi_lo) + psi_eps * psi_eps))</equation>
+    <equation name="eq_vmol">V_mol = psi * F_mol_safe</equation>
+    <equation name="eq_lmol">L_mol = (1.0 - psi) * F_mol_safe</equation>
+    <equation name="eq_x1">x1 = z1_safe / (1.0 + psi * (K1 - 1.0))</equation>
+    <equation name="eq_x2">x2 = z2 / (1.0 + psi * (K2 - 1.0))</equation>
+    <equation name="eq_y1">y1 = K1 * x1</equation>
+    <equation name="eq_y2">y2 = K2 * x2</equation>
+    <!-- 3. 进出料总质量流率计算 -->
+    <equation name="eq_mf">m_F = F_mol_safe * (z1_safe * M1 + z2 * M2)</equation>
+    <equation name="eq_mv">m_V = V_mol * (y1 * M1 + y2 * M2)</equation>
+    <equation name="eq_ml">m_L = L_mol * (x1 * M1 + x2 * M2)</equation>
+    <!-- 4. Kirchhoff 自洽总焓流（路径 A：T_ref 基准绝对焓差）与独立路径 B（T_feed->T_flash 显热 + T_flash 等温汽化潜热） -->
+    <equation name="eq_hf">H_F = F_mol_safe * (z1_safe * cp_L1 + z2 * cp_L2) * (T_feed_safe - T_ref)</equation>
+    <equation name="eq_hl">H_L = L_mol * (x1 * cp_L1 + x2 * cp_L2) * (T_flash_safe - T_ref)</equation>
+    <equation name="eq_hv">H_V = V_mol * (y1 * (dH_vap1_ref + cp_V1 * (T_flash_safe - T_ref)) + y2 * (dH_vap2_ref + cp_V2 * (T_flash_safe - T_ref)))</equation>
+    <equation name="eq_qflash">Q_flash = H_V + H_L - H_F</equation>
+    <equation name="eq_dhv1">dH_vap1_T = dH_vap1_ref + (cp_V1 - cp_L1) * (T_flash_safe - T_ref)</equation>
+    <equation name="eq_dhv2">dH_vap2_T = dH_vap2_ref + (cp_V2 - cp_L2) * (T_flash_safe - T_ref)</equation>
+    <equation name="eq_qsens">Q_sens_feed = F_mol_safe * (z1_safe * cp_L1 + z2 * cp_L2) * (T_flash_safe - T_feed_safe)</equation>
+    <equation name="eq_qlat">Q_latent_T = V_mol * (y1 * dH_vap1_T + y2 * dH_vap2_T)</equation>
+    <!-- 5. 相态标识、承压/温限安全边界、统一汇总域守卫及独立组分/质量/双路径 Kirchhoff 焓平衡交叉核验 -->
+    <equation name="eq_subf">subcooled_liquid_flag = 1.0 / (1.0 + exp(30.0 * ((P_bub - P_flash_safe) / P_phase_band) / sqrt(((P_bub - P_flash_safe) / P_phase_band) * ((P_bub - P_flash_safe) / P_phase_band) + 900.0)))</equation>
+    <equation name="eq_supf">superheated_vapor_flag = 1.0 / (1.0 + exp(30.0 * ((P_flash_safe - P_dew) / P_phase_band) / sqrt(((P_flash_safe - P_dew) / P_phase_band) * ((P_flash_safe - P_dew) / P_phase_band) + 900.0)))</equation>
+    <equation name="eq_spalm">single_phase_alarm = subcooled_liquid_flag + superheated_vapor_flag</equation>
+    <equation name="eq_preg">phase_regime = 1.0 - subcooled_liquid_flag + superheated_vapor_flag</equation>
+    <equation name="eq_pmarg">overpressure_margin = P_rating - P_flash_safe</equation>
+    <equation name="eq_palm">overpressure_alarm = 1.0 / (1.0 + exp(30.0 * (overpressure_margin / P_alarm_band) / sqrt((overpressure_margin / P_alarm_band) * (overpressure_margin / P_alarm_band) + 900.0)))</equation>
+    <equation name="eq_tmarg">temp_margin = T_max - T_flash_safe</equation>
+    <equation name="eq_doms">dom_viol_score = 0.5 * ((F_min_dom - F_mol) / F_dom_band + sqrt(((F_min_dom - F_mol) / F_dom_band) * ((F_min_dom - F_mol) / F_dom_band) + 1.0e-10)) + 0.5 * ((F_mol - F_max_dom) / (20.0 * F_dom_band) + sqrt(((F_mol - F_max_dom) / (20.0 * F_dom_band)) * ((F_mol - F_max_dom) / (20.0 * F_dom_band)) + 1.0e-10)) + 0.5 * ((0.001 - z1) / 0.001 + sqrt(((0.001 - z1) / 0.001) * ((0.001 - z1) / 0.001) + 1.0e-10)) + 0.5 * ((z1 - 0.999) / 0.001 + sqrt(((z1 - 0.999) / 0.001) * ((z1 - 0.999) / 0.001) + 1.0e-10)) + 0.5 * ((T_feed_min_dom - T_feed) / T_dom_band + sqrt(((T_feed_min_dom - T_feed) / T_dom_band) * ((T_feed_min_dom - T_feed) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_feed - T_feed_max_dom) / T_dom_band + sqrt(((T_feed - T_feed_max_dom) / T_dom_band) * ((T_feed - T_feed_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_fl_min_dom - T_flash) / T_dom_band + sqrt(((T_fl_min_dom - T_flash) / T_dom_band) * ((T_fl_min_dom - T_flash) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_flash - T_fl_max_dom) / T_dom_band + sqrt(((T_flash - T_fl_max_dom) / T_dom_band) * ((T_flash - T_fl_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_flash) / P_dom_band + sqrt(((P_min_dom - P_flash) / P_dom_band) * ((P_min_dom - P_flash) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_flash - P_max_dom) / (4.0 * P_dom_band) + sqrt(((P_flash - P_max_dom) / (4.0 * P_dom_band)) * ((P_flash - P_max_dom) / (4.0 * P_dom_band)) + 1.0e-10))</equation>
+    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+    <equation name="eq_m1err">mol1_bal_err = F_mol_safe * z1_safe - (V_mol * y1 + L_mol * x1)</equation>
+    <equation name="eq_m2err">mol2_bal_err = F_mol_safe * z2 - (V_mol * y2 + L_mol * x2)</equation>
+    <equation name="eq_merr">mass_bal_err = m_F - (m_V + m_L)</equation>
+    <equation name="eq_eerr">energy_bal_err = Q_flash - (Q_sens_feed + Q_latent_T)</equation>
+  </model>
+  <system name="FlashSeparationUnit">
+    <instance name="drum" modelRef="BinaryFlashDrum"/>
+  </system>
+  <!-- 工况 1（常压 80 degC 两相额定设计工况）：验证气化率、泡露点区间、相对挥发度、全告警 < 1e-6 与独立双路径 Kirchhoff 焓平衡 -->
+  <task name="verify_vle_flash" kind="steady" system="FlashSeparationUnit">
+    <observable path="drum.P_sat1"/>
+    <observable path="drum.P_sat2"/>
+    <observable path="drum.P_bub"/>
+    <observable path="drum.P_dew"/>
+    <observable path="drum.K1"/>
+    <observable path="drum.K2"/>
+    <observable path="drum.alpha_12"/>
+    <observable path="drum.psi"/>
+    <observable path="drum.V_mol"/>
+    <observable path="drum.L_mol"/>
+    <observable path="drum.x1"/>
+    <observable path="drum.x2"/>
+    <observable path="drum.y1"/>
+    <observable path="drum.y2"/>
+    <observable path="drum.m_F"/>
+    <observable path="drum.m_V"/>
+    <observable path="drum.m_L"/>
+    <observable path="drum.Q_flash"/>
+    <observable path="drum.phase_regime"/>
+    <observable path="drum.single_phase_alarm"/>
+    <observable path="drum.overpressure_margin"/>
+    <observable path="drum.overpressure_alarm"/>
+    <observable path="drum.temp_margin"/>
+    <observable path="drum.domain_violation_alarm"/>
+    <observable path="drum.mol1_bal_err"/>
+    <observable path="drum.mol2_bal_err"/>
+    <observable path="drum.mass_bal_err"/>
+    <observable path="drum.energy_bal_err"/>
+  </task>
+  <!-- 工况 2（非设计升压高温两相工况）：0.20 MPa、100 degC（373.15 K），验证升压下相对挥发度衰减与高气化率热负荷 -->
+  <task name="verify_offdesign_elevated_pressure" kind="steady" system="FlashSeparationUnit">
+    <observable path="drum.P_bub"/>
+    <observable path="drum.P_dew"/>
+    <observable path="drum.alpha_12"/>
+    <observable path="drum.psi"/>
+    <observable path="drum.V_mol"/>
+    <observable path="drum.L_mol"/>
+    <observable path="drum.x1"/>
+    <observable path="drum.y1"/>
+    <observable path="drum.Q_flash"/>
+    <observable path="drum.phase_regime"/>
+    <observable path="drum.single_phase_alarm"/>
+    <observable path="drum.overpressure_margin"/>
+    <observable path="drum.domain_violation_alarm"/>
+    <observable path="drum.mol1_bal_err"/>
+    <observable path="drum.mass_bal_err"/>
+    <observable path="drum.energy_bal_err"/>
+  </task>
+  <!-- 工况 3（过冷液单相守卫探针）：z1 = 0.01、80 degC、常压（P_flash > P_bub），验证 psi -> 0、V_mol -> 0、精确物料与能量守恒 -->
+  <task name="verify_offdesign_subcooled_liquid_guard" kind="steady" system="FlashSeparationUnit">
+    <observable path="drum.P_bub"/>
+    <observable path="drum.P_dew"/>
+    <observable path="drum.psi"/>
+    <observable path="drum.V_mol"/>
+    <observable path="drum.L_mol"/>
+    <observable path="drum.x1"/>
+    <observable path="drum.x2"/>
+    <observable path="drum.Q_flash"/>
+    <observable path="drum.phase_regime"/>
+    <observable path="drum.subcooled_liquid_flag"/>
+    <observable path="drum.single_phase_alarm"/>
+    <observable path="drum.domain_violation_alarm"/>
+    <observable path="drum.mol1_bal_err"/>
+    <observable path="drum.mol2_bal_err"/>
+    <observable path="drum.mass_bal_err"/>
+    <observable path="drum.energy_bal_err"/>
+  </task>
+  <!-- 工况 4（过热汽单相守卫探针）：z1 = 0.99、80 degC、常压（P_flash < P_dew），验证 psi -> 1、L_mol -> 0、精确物料与能量守恒 -->
+  <task name="verify_offdesign_superheated_vapor_guard" kind="steady" system="FlashSeparationUnit">
+    <observable path="drum.P_bub"/>
+    <observable path="drum.P_dew"/>
+    <observable path="drum.psi"/>
+    <observable path="drum.V_mol"/>
+    <observable path="drum.L_mol"/>
+    <observable path="drum.y1"/>
+    <observable path="drum.y2"/>
+    <observable path="drum.Q_flash"/>
+    <observable path="drum.phase_regime"/>
+    <observable path="drum.superheated_vapor_flag"/>
+    <observable path="drum.single_phase_alarm"/>
+    <observable path="drum.domain_violation_alarm"/>
+    <observable path="drum.mol1_bal_err"/>
+    <observable path="drum.mol2_bal_err"/>
+    <observable path="drum.mass_bal_err"/>
+    <observable path="drum.energy_bal_err"/>
+  </task>
+  <!-- 工况 5（护栏回归：越域组分 > 1 / 负流率 / 超压越域护栏）：覆盖 z1=1.40、F_mol=-5.0、P_flash=9.0e5，验证 z1_safe < 1.0、F_mol_safe > 0、domain_violation_alarm=1 与精确守恒 -->
+  <task name="verify_offdesign_domain_comp_guard" kind="steady" system="FlashSeparationUnit">
+    <observable path="drum.F_mol_safe"/>
+    <observable path="drum.z1_safe"/>
+    <observable path="drum.P_flash_safe"/>
+    <observable path="drum.psi"/>
+    <observable path="drum.V_mol"/>
+    <observable path="drum.L_mol"/>
+    <observable path="drum.overpressure_alarm"/>
+    <observable path="drum.domain_violation_alarm"/>
+    <observable path="drum.mol1_bal_err"/>
+    <observable path="drum.mol2_bal_err"/>
+    <observable path="drum.mass_bal_err"/>
+    <observable path="drum.energy_bal_err"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：04-chemical-process
+// 化工过程与氢能合成模型库（04-chemical-process）· 二元汽液相平衡（VLE）闪蒸分离器（含全相态单相守卫与统一域守卫）
+// 机理说明：针对甲醇-水理想溶液基准，联立 NIST Antoine 饱和蒸气压、Raoult 定律、泡点/露点全相态判别、
+// C2 光滑投影互补 Rachford-Rice 方程（彻底杜绝过冷液/过热汽单相区负流量与物料不守恒）、全输入 C2 正定与组分
+// (0, 1) 护栏、统一 dom_viol_score + sat30 域守卫、组分摩尔/质量守恒及 Kirchhoff 自洽汽/液相分热容（cp_V / cp_L）
+// 独立潜热-显热交叉焓平衡，严格 SI 量纲自洽。
+esml ChemBinaryFlashSeparator version "3.0.1"
+
+meta {
+  description "化工甲醇-水二元恒温闪蒸分离器稳态标准模型（ESML v3.0.1，含统一域与组分护栏）：耦合 Antoine-Raoult 相平衡、泡露点全相态互补守卫、全输入 C2 护栏、独立显热/潜热 Kirchhoff 焓校核及五工况验证。"
+}
+
+types {
+  type MolarFlow [mol/s]
+  type MolarHeatCapacity [J/(mol*K)]
+  type MolarEnthalpy [J/mol]
+}
+
+model BinaryFlashDrum {
+  doc "二元汽液相平衡（VLE）恒温闪蒸罐标准组件（理想 Raoult 基准，含全相态单相守卫与统一域守卫）。设计工况：等摩尔甲醇-水进料 10 mol/s、T_feed=333.15 K（60 degC）、闪蒸温度 T_flash=353.15 K（80 degC）、常压 P_flash=101.325 kPa，全部告警 < 1e-6 且四重守恒残差 < 1e-10。全参数 C2 护栏与适用域分层（第 46-49 条）：对进料流率 F_mol、闪蒸压力 P_flash 施加正定护栏，对进料摩尔分数 z1 施加严格 (0, 1) 钳位 [1e-4, 0.9999]（杜绝 z1 > 1 或 < 0 致负组成与负质量流），对 T_flash / T_feed 施加防 Antoine 极点护栏 [275.15, 450.15] K，并直接输出 *_safe 有效值；模型计算有效域为低压理想/近理想二元体系 F_mol in [0.5, 200] mol/s、z1 in [0.001, 0.999]、T_feed in [275.15, 420.15] K、T_flash in [320.0, 410.0] K、P_flash in [5.0e4, 6.0e5] Pa（完整覆盖过冷液、汽液两相与过热汽三区），全部边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点 < 1e-6）；达标无告警两相分离窗口为 P_dew < P_flash < P_bub 且 P_flash <= 0.50 MPa。域外守卫与已知失效模式：操作点进入过冷液区时自动归零汽相流量（psi -> 0, V_mol -> 0, x1 -> z1_safe）并触发 subcooled_liquid_flag 与 single_phase_alarm；进入过热汽区时自动归零液相流量（psi -> 1, L_mol -> 0, y1 -> z1_safe）并触发 superheated_vapor_flag 与 single_phase_alarm；本模型采用理想 Raoult 定律（非理想共沸体系请选用同域 NRTL 非理想闪蒸组件），不替代压力容器 ASME Sec VIII / GB/T 150 法定设计。"
+  // 进料与闪蒸罐操作条件（F_mol 范围 [0.5, 200] mol/s；z1 范围 [0.001, 0.999]；T_flash 范围 [320, 410] K；P_flash 范围 [5e4, 6e5] Pa）
+  param F_mol : MolarFlow [mol/s] = 10.0
+  param z1 : Real = 0.50
+  param T_feed : Temperature [K] = 333.15
+  param T_flash : Temperature [K] = 353.15
+  param T_ref : Temperature [K] = 298.15
+  param P_flash : Pressure [Pa] = 1.01325e5
+  // NIST Antoine 蒸气压常数（1=甲醇，2=水；1 mmHg 压力单位对应的 SI 基准 133.322368 Pa）
+  param P_unit_mmhg : Pressure [Pa] = 133.322368
+  param T_zeroC : Temperature [K] = 273.15
+  param ln10 : Real = 2.302585092994046
+  param A1 : Real = 8.08097
+  param B1 : Temperature [K] = 1582.271
+  param C1 : Temperature [K] = 239.726
+  param A2 : Real = 8.07131
+  param B2 : Temperature [K] = 1730.630
+  param C2 : Temperature [K] = 233.426
+  // 纯组分摩尔质量、液相/汽相定压摩尔热容与 298.15 K 标准汽化焓（Kirchhoff 热力学自洽路径）
+  param M1 : MolarMass [kg/mol] = 0.032042
+  param M2 : MolarMass [kg/mol] = 0.018015
+  param cp_L1 : MolarHeatCapacity [J/(mol*K)] = 81.2
+  param cp_L2 : MolarHeatCapacity [J/(mol*K)] = 75.3
+  param cp_V1 : MolarHeatCapacity [J/(mol*K)] = 44.1
+  param cp_V2 : MolarHeatCapacity [J/(mol*K)] = 33.6
+  param dH_vap1_ref : MolarEnthalpy [J/mol] = 37430.0
+  param dH_vap2_ref : MolarEnthalpy [J/mol] = 43990.0
+  // 光滑投影互补参数与闪蒸罐承压/温度/相态安全边界阈值（P_rating = 0.60 MPa；T_max = 423.15 K）
+  param rr_step : Real = 0.25
+  param psi_eps : Real = 1.0e-8
+  param P_phase_band : Pressure [Pa] = 500.0
+  param P_rating : Pressure [Pa] = 6.0e5
+  param T_max : Temperature [K] = 423.15
+  param P_alarm_band : Pressure [Pa] = 5.0e3
+  // 护栏与声明适用域边界参数
+  param F_floor : MolarFlow [mol/s] = 0.05
+  param F_eps : MolarFlow [mol/s] = 1.0e-4
+  param P_floor : Pressure [Pa] = 5000.0
+  param P_eps : Pressure [Pa] = 100.0
+  param T_floor : Temperature [K] = 275.15
+  param T_ceil : Temperature [K] = 450.15
+  param T_eps : Temperature [K] = 0.05
+  param F_min_dom : MolarFlow [mol/s] = 0.5
+  param F_max_dom : MolarFlow [mol/s] = 200.0
+  param F_dom_band : MolarFlow [mol/s] = 0.05
+  param T_feed_min_dom : Temperature [K] = 275.15
+  param T_feed_max_dom : Temperature [K] = 420.15
+  param T_fl_min_dom : Temperature [K] = 320.0
+  param T_fl_max_dom : Temperature [K] = 410.0
+  param T_dom_band : Temperature [K] = 0.5
+  param P_min_dom : Pressure [Pa] = 5.0e4
+  param P_max_dom : Pressure [Pa] = 6.0e5
+  param P_dom_band : Pressure [Pa] = 2500.0
+  // 护栏有效值、相平衡、泡露点判别、汽液相流率与组成、质量流、焓流、安全余量、统一域守卫及独立守恒校核变量
+  var F_mol_safe : MolarFlow [mol/s] init 10.0
+  var z1_lo : Real init 0.50
+  var z1_safe : Real init 0.50
+  var T_feed_lo : Temperature [K] init 333.15
+  var T_feed_safe : Temperature [K] init 333.15
+  var T_fl_lo : Temperature [K] init 353.15
+  var T_flash_safe : Temperature [K] init 353.15
+  var P_flash_safe : Pressure [Pa] init 1.01325e5
+  var z2 : Real init 0.50
+  var P_sat1 : Pressure [Pa] init 1.80e5
+  var P_sat2 : Pressure [Pa] init 4.73e4
+  var P_bub : Pressure [Pa] init 1.13e5
+  var P_dew : Pressure [Pa] init 7.48e4
+  var K1 : Real init 1.78
+  var K2 : Real init 0.467
+  var alpha_12 : Real init 3.82
+  var f_rr : Real init 0.0
+  var u_proj : Real init 0.30
+  var psi_lo : Real init 0.30
+  var psi : Real init 0.30
+  var V_mol : MolarFlow [mol/s] init 3.0
+  var L_mol : MolarFlow [mol/s] init 7.0
+  var x1 : Real init 0.405
+  var x2 : Real init 0.595
+  var y1 : Real init 0.722
+  var y2 : Real init 0.278
+  var m_F : MassFlow [kg/s] init 0.250
+  var m_V : MassFlow [kg/s] init 0.084
+  var m_L : MassFlow [kg/s] init 0.166
+  var H_F : Power [W] init 2.74e4
+  var H_L : Power [W] init 2.99e4
+  var H_V : Power [W] init 1.24e5
+  var Q_flash : Power [W] init 1.26e5
+  var dH_vap1_T : MolarEnthalpy [J/mol] init 3.54e4
+  var dH_vap2_T : MolarEnthalpy [J/mol] init 4.17e4
+  var Q_sens_feed : Power [W] init 1.56e4
+  var Q_latent_T : Power [W] init 1.10e5
+  var subcooled_liquid_flag : Real init 0.0
+  var superheated_vapor_flag : Real init 0.0
+  var single_phase_alarm : Real init 0.0
+  var phase_regime : Real init 1.0
+  var overpressure_margin : Pressure [Pa] init 5.0e5
+  var overpressure_alarm : Real init 0.0
+  var temp_margin : Temperature [K] init 70.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var mol1_bal_err : MolarFlow [mol/s] init 0.0
+  var mol2_bal_err : MolarFlow [mol/s] init 0.0
+  var mass_bal_err : MassFlow [kg/s] init 0.0
+  var energy_bal_err : Power [W] init 0.0
+  // 0. 全输入 C2 正定与组分严格 (0, 1) 护栏
+  eq eq_fs: F_mol_safe = F_floor + 0.5 * ((F_mol - F_floor) + sqrt((F_mol - F_floor) * (F_mol - F_floor) + F_eps * F_eps))
+  eq eq_z1l: z1_lo = 1.0e-4 + 0.5 * ((z1 - 1.0e-4) + sqrt((z1 - 1.0e-4) * (z1 - 1.0e-4) + 1.0e-12))
+  eq eq_z1s: z1_safe = 0.5 * ((z1_lo + 0.9999) - sqrt((z1_lo - 0.9999) * (z1_lo - 0.9999) + 1.0e-12))
+  eq eq_tfdl: T_feed_lo = T_floor + 0.5 * ((T_feed - T_floor) + sqrt((T_feed - T_floor) * (T_feed - T_floor) + T_eps * T_eps))
+  eq eq_tfds: T_feed_safe = 0.5 * ((T_feed_lo + T_ceil) - sqrt((T_feed_lo - T_ceil) * (T_feed_lo - T_ceil) + T_eps * T_eps))
+  eq eq_tfll: T_fl_lo = T_floor + 0.5 * ((T_flash - T_floor) + sqrt((T_flash - T_floor) * (T_flash - T_floor) + T_eps * T_eps))
+  eq eq_tfls: T_flash_safe = 0.5 * ((T_fl_lo + T_ceil) - sqrt((T_fl_lo - T_ceil) * (T_fl_lo - T_ceil) + T_eps * T_eps))
+  eq eq_pfls: P_flash_safe = P_floor + 0.5 * ((P_flash - P_floor) + sqrt((P_flash - P_floor) * (P_flash - P_floor) + P_eps * P_eps))
+  // 1. 组分归一、Antoine 饱和蒸气压、泡点/露点压力与 Raoult 相平衡常数
+  eq eq_z2: z2 = 1.0 - z1_safe
+  eq eq_psat1: P_sat1 = P_unit_mmhg * exp(ln10 * (A1 - B1 / (T_flash_safe - T_zeroC + C1)))
+  eq eq_psat2: P_sat2 = P_unit_mmhg * exp(ln10 * (A2 - B2 / (T_flash_safe - T_zeroC + C2)))
+  eq eq_pbub: P_bub = z1_safe * P_sat1 + z2 * P_sat2
+  eq eq_pdew: P_dew = 1.0 / (z1_safe / P_sat1 + z2 / P_sat2)
+  eq eq_k1: K1 = P_sat1 / P_flash_safe
+  eq eq_k2: K2 = P_sat2 / P_flash_safe
+  eq eq_alpha: alpha_12 = K1 / K2
+  // 2. 光滑投影互补 Rachford-Rice 方程（全三区唯一物理根，严格保证 psi in [0, 1] 与全相态精准物料守恒）
+  eq eq_frr: f_rr = z1_safe * (K1 - 1.0) / (1.0 + psi * (K1 - 1.0)) + z2 * (K2 - 1.0) / (1.0 + psi * (K2 - 1.0))
+  eq eq_uproj: u_proj = psi + rr_step * f_rr
+  eq eq_psilo: psi_lo = 0.5 * (u_proj + sqrt(u_proj * u_proj + psi_eps * psi_eps))
+  eq eq_psi: psi = 1.0 - 0.5 * ((1.0 - psi_lo) + sqrt((1.0 - psi_lo) * (1.0 - psi_lo) + psi_eps * psi_eps))
+  eq eq_vmol: V_mol = psi * F_mol_safe
+  eq eq_lmol: L_mol = (1.0 - psi) * F_mol_safe
+  eq eq_x1: x1 = z1_safe / (1.0 + psi * (K1 - 1.0))
+  eq eq_x2: x2 = z2 / (1.0 + psi * (K2 - 1.0))
+  eq eq_y1: y1 = K1 * x1
+  eq eq_y2: y2 = K2 * x2
+  // 3. 进出料总质量流率计算
+  eq eq_mf: m_F = F_mol_safe * (z1_safe * M1 + z2 * M2)
+  eq eq_mv: m_V = V_mol * (y1 * M1 + y2 * M2)
+  eq eq_ml: m_L = L_mol * (x1 * M1 + x2 * M2)
+  // 4. Kirchhoff 自洽总焓流（路径 A：T_ref 基准绝对焓差）与独立路径 B（T_feed->T_flash 显热 + T_flash 等温汽化潜热）
+  eq eq_hf: H_F = F_mol_safe * (z1_safe * cp_L1 + z2 * cp_L2) * (T_feed_safe - T_ref)
+  eq eq_hl: H_L = L_mol * (x1 * cp_L1 + x2 * cp_L2) * (T_flash_safe - T_ref)
+  eq eq_hv: H_V = V_mol * (y1 * (dH_vap1_ref + cp_V1 * (T_flash_safe - T_ref)) + y2 * (dH_vap2_ref + cp_V2 * (T_flash_safe - T_ref)))
+  eq eq_qflash: Q_flash = H_V + H_L - H_F
+  eq eq_dhv1: dH_vap1_T = dH_vap1_ref + (cp_V1 - cp_L1) * (T_flash_safe - T_ref)
+  eq eq_dhv2: dH_vap2_T = dH_vap2_ref + (cp_V2 - cp_L2) * (T_flash_safe - T_ref)
+  eq eq_qsens: Q_sens_feed = F_mol_safe * (z1_safe * cp_L1 + z2 * cp_L2) * (T_flash_safe - T_feed_safe)
+  eq eq_qlat: Q_latent_T = V_mol * (y1 * dH_vap1_T + y2 * dH_vap2_T)
+  // 5. 相态标识、承压/温限安全边界、统一汇总域守卫及独立组分/质量/双路径 Kirchhoff 焓平衡交叉核验
+  eq eq_subf: subcooled_liquid_flag = 1.0 / (1.0 + exp(30.0 * ((P_bub - P_flash_safe) / P_phase_band) / sqrt(((P_bub - P_flash_safe) / P_phase_band) * ((P_bub - P_flash_safe) / P_phase_band) + 900.0)))
+  eq eq_supf: superheated_vapor_flag = 1.0 / (1.0 + exp(30.0 * ((P_flash_safe - P_dew) / P_phase_band) / sqrt(((P_flash_safe - P_dew) / P_phase_band) * ((P_flash_safe - P_dew) / P_phase_band) + 900.0)))
+  eq eq_spalm: single_phase_alarm = subcooled_liquid_flag + superheated_vapor_flag
+  eq eq_preg: phase_regime = 1.0 - subcooled_liquid_flag + superheated_vapor_flag
+  eq eq_pmarg: overpressure_margin = P_rating - P_flash_safe
+  eq eq_palm: overpressure_alarm = 1.0 / (1.0 + exp(30.0 * (overpressure_margin / P_alarm_band) / sqrt((overpressure_margin / P_alarm_band) * (overpressure_margin / P_alarm_band) + 900.0)))
+  eq eq_tmarg: temp_margin = T_max - T_flash_safe
+  eq eq_doms: dom_viol_score = 0.5 * ((F_min_dom - F_mol) / F_dom_band + sqrt(((F_min_dom - F_mol) / F_dom_band) * ((F_min_dom - F_mol) / F_dom_band) + 1.0e-10)) + 0.5 * ((F_mol - F_max_dom) / (20.0 * F_dom_band) + sqrt(((F_mol - F_max_dom) / (20.0 * F_dom_band)) * ((F_mol - F_max_dom) / (20.0 * F_dom_band)) + 1.0e-10)) + 0.5 * ((0.001 - z1) / 0.001 + sqrt(((0.001 - z1) / 0.001) * ((0.001 - z1) / 0.001) + 1.0e-10)) + 0.5 * ((z1 - 0.999) / 0.001 + sqrt(((z1 - 0.999) / 0.001) * ((z1 - 0.999) / 0.001) + 1.0e-10)) + 0.5 * ((T_feed_min_dom - T_feed) / T_dom_band + sqrt(((T_feed_min_dom - T_feed) / T_dom_band) * ((T_feed_min_dom - T_feed) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_feed - T_feed_max_dom) / T_dom_band + sqrt(((T_feed - T_feed_max_dom) / T_dom_band) * ((T_feed - T_feed_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_fl_min_dom - T_flash) / T_dom_band + sqrt(((T_fl_min_dom - T_flash) / T_dom_band) * ((T_fl_min_dom - T_flash) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_flash - T_fl_max_dom) / T_dom_band + sqrt(((T_flash - T_fl_max_dom) / T_dom_band) * ((T_flash - T_fl_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_flash) / P_dom_band + sqrt(((P_min_dom - P_flash) / P_dom_band) * ((P_min_dom - P_flash) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_flash - P_max_dom) / (4.0 * P_dom_band) + sqrt(((P_flash - P_max_dom) / (4.0 * P_dom_band)) * ((P_flash - P_max_dom) / (4.0 * P_dom_band)) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  eq eq_m1err: mol1_bal_err = F_mol_safe * z1_safe - (V_mol * y1 + L_mol * x1)
+  eq eq_m2err: mol2_bal_err = F_mol_safe * z2 - (V_mol * y2 + L_mol * x2)
+  eq eq_merr: mass_bal_err = m_F - (m_V + m_L)
+  eq eq_eerr: energy_bal_err = Q_flash - (Q_sens_feed + Q_latent_T)
+}
+
+system FlashSeparationUnit {
+  inst drum : BinaryFlashDrum
+}
+
+// 工况 1（常压 80 degC 两相额定设计工况）：验证气化率、泡露点区间、相对挥发度、全告警 < 1e-6 与独立双路径 Kirchhoff 焓平衡
+
+task verify_vle_flash : steady (system=FlashSeparationUnit) {
+  obs drum.P_sat1
+  obs drum.P_sat2
+  obs drum.P_bub
+  obs drum.P_dew
+  obs drum.K1
+  obs drum.K2
+  obs drum.alpha_12
+  obs drum.psi
+  obs drum.V_mol
+  obs drum.L_mol
+  obs drum.x1
+  obs drum.x2
+  obs drum.y1
+  obs drum.y2
+  obs drum.m_F
+  obs drum.m_V
+  obs drum.m_L
+  obs drum.Q_flash
+  obs drum.phase_regime
+  obs drum.single_phase_alarm
+  obs drum.overpressure_margin
+  obs drum.overpressure_alarm
+  obs drum.temp_margin
+  obs drum.domain_violation_alarm
+  obs drum.mol1_bal_err
+  obs drum.mol2_bal_err
+  obs drum.mass_bal_err
+  obs drum.energy_bal_err
+}
+
+// 工况 2（非设计升压高温两相工况）：0.20 MPa、100 degC（373.15 K），验证升压下相对挥发度衰减与高气化率热负荷
+
+task verify_offdesign_elevated_pressure : steady (system=FlashSeparationUnit) {
+  override drum.P_flash = 2.0e5
+  override drum.T_flash = 373.15
+  obs drum.P_bub
+  obs drum.P_dew
+  obs drum.alpha_12
+  obs drum.psi
+  obs drum.V_mol
+  obs drum.L_mol
+  obs drum.x1
+  obs drum.y1
+  obs drum.Q_flash
+  obs drum.phase_regime
+  obs drum.single_phase_alarm
+  obs drum.overpressure_margin
+  obs drum.domain_violation_alarm
+  obs drum.mol1_bal_err
+  obs drum.mass_bal_err
+  obs drum.energy_bal_err
+}
+
+// 工况 3（过冷液单相守卫探针）：z1 = 0.01、80 degC、常压（P_flash > P_bub），验证 psi -> 0、V_mol -> 0、精确物料与能量守恒
+
+task verify_offdesign_subcooled_liquid_guard : steady (system=FlashSeparationUnit) {
+  override drum.z1 = 0.01
+  obs drum.P_bub
+  obs drum.P_dew
+  obs drum.psi
+  obs drum.V_mol
+  obs drum.L_mol
+  obs drum.x1
+  obs drum.x2
+  obs drum.Q_flash
+  obs drum.phase_regime
+  obs drum.subcooled_liquid_flag
+  obs drum.single_phase_alarm
+  obs drum.domain_violation_alarm
+  obs drum.mol1_bal_err
+  obs drum.mol2_bal_err
+  obs drum.mass_bal_err
+  obs drum.energy_bal_err
+}
+
+// 工况 4（过热汽单相守卫探针）：z1 = 0.99、80 degC、常压（P_flash < P_dew），验证 psi -> 1、L_mol -> 0、精确物料与能量守恒
+
+task verify_offdesign_superheated_vapor_guard : steady (system=FlashSeparationUnit) {
+  override drum.z1 = 0.99
+  obs drum.P_bub
+  obs drum.P_dew
+  obs drum.psi
+  obs drum.V_mol
+  obs drum.L_mol
+  obs drum.y1
+  obs drum.y2
+  obs drum.Q_flash
+  obs drum.phase_regime
+  obs drum.superheated_vapor_flag
+  obs drum.single_phase_alarm
+  obs drum.domain_violation_alarm
+  obs drum.mol1_bal_err
+  obs drum.mol2_bal_err
+  obs drum.mass_bal_err
+  obs drum.energy_bal_err
+}
+
+// 工况 5（护栏回归：越域组分 > 1 / 负流率 / 超压越域护栏）：覆盖 z1=1.40、F_mol=-5.0、P_flash=9.0e5，验证 z1_safe < 1.0、F_mol_safe > 0、domain_violation_alarm=1 与精确守恒
+
+task verify_offdesign_domain_comp_guard : steady (system=FlashSeparationUnit) {
+  override drum.z1 = 1.40
+  override drum.F_mol = -5.0
+  override drum.P_flash = 9.0e5
+  obs drum.F_mol_safe
+  obs drum.z1_safe
+  obs drum.P_flash_safe
+  obs drum.psi
+  obs drum.V_mol
+  obs drum.L_mol
+  obs drum.overpressure_alarm
+  obs drum.domain_violation_alarm
+  obs drum.mol1_bal_err
+  obs drum.mol2_bal_err
+  obs drum.mass_bal_err
+  obs drum.energy_bal_err
+}
+?>
+</esml>

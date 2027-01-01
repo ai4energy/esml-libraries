@@ -1,0 +1,427 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：02-thermal-power
+// 物理契约：C2 解析光滑 · 压气机-燃烧室-燃气透平-发电机全端口互联（全 5 子模型符号零撞名闭环 D23） · 统一 ISO 2314 参考温度 T_ref = 288.15 K 分区定平均比热显焓体系与任意环温第一定律严格闭合 · 真实叶轮机械第二定律熵产 s_gen_turbomachinery > 0 · 全 5 组件效率 (0,1) C2 保护与统一 sat30 domain_violation_alarm / TIT 超温告警 · 纯 SI 量纲
+esml BraytonSimpleCycle version "3.0.1"
+
+meta {
+  description "F 级重型燃气轮机简单布雷顿循环标准基准模型（与 4shells D23 五子模型符号零撞名）：耦合轴流压气机、环形定压燃烧室、燃气透平、同步发电机与热力安全审计器；全循环统一 ISO 2314 基准温度 T_ref = 288.15 K（15 degC）分区定平均比热显焓口径（冷端空气 cp_air = 1005 J/(kg*K)、热端燃气 cp_gas = 1150 J/(kg*K)，且进气显焓 h_in = cp_air*(T_amb - T_ref) 随环境温度真实计入，确保任意环温第一定律能量严格闭合），新增压气机/透平真实第二定律不可逆熵产核算（s_gen_turbomachinery > 0）、全参数与效率严格 (0, 1) C2 物理保护以及 tit_overtemp_alarm、exhaust_overtemp_alarm、domain_violation_alarm 三重 sat30 告警；附 ISO 15 degC 额定、40 degC 夏季热环境、过燃 TIT 超温越限及超 1 效率/负流量越域护栏四工况验证。"
+}
+
+types {
+  // 无量纲效率、压比、比热比与告警标志 [1]
+  type Dimensionless [1]
+  // 比定压热容 [J/(kg*K)]
+  type SpecificHeatCapacity [J/(kg*K)]
+  // 熵产率 [W/K]
+  type EntropyRate [W/K]
+}
+
+// 1. 多级轴流压气机组件：统一 ISO 2314 T_ref = 288.15 K 显焓基准、等熵压缩、真实熵产与全参数保护
+
+model AxialCompressor (discipline=thermal) {
+  doc "重型燃机多级轴流压气机标准组件（D23）：采用 ISO 2314 统一基准温度 comp_T_ref = 288.15 K 定义空气显焓 comp_in_h = cp_air*(T_amb - comp_T_ref) 与 comp_out_h = cp_air*(comp_out_T - comp_T_ref)，无论环境温度是否偏离 15 degC 均严格满足轴功 W_comp = m_air*(comp_out_h - comp_in_h) 并同步输出进气显热流 Q_air_in；实时核算真实绝热压缩不可逆熵产 s_gen_comp > 0。声明适用域：空气流量 200–1200 kg/s、大气压 70–110 kPa、环温 233.15–323.15 K、压比 8.0–30.0、等熵效率 0.78–0.92、比热比 1.35–1.42、定压比热 990–1060 J/(kg*K)。"
+  // 进气质量流量 [200, 1200] kg/s，额定 640.0 kg/s
+  param m_air : MassFlow [kg/s] = 640.0
+  // 环境大气压力 [70000, 110000] Pa，ISO 额定 101325.0 Pa
+  param p_amb : Pressure [Pa] = 101325.0
+  // 环境进气温度 [233.15, 323.15] K，ISO 额定 288.15 K (15 degC)
+  param T_amb : Temperature [K] = 288.15
+  // 压气机总压比 [8.0, 30.0]，F 级额定 18.0
+  param pi_c : Dimensionless [1] = 18.0
+  // 压气机等熵效率 [0.78, 0.92]（物理严限 < 1.0），额定 0.88
+  param eta_c : Dimensionless [1] = 0.88
+  // 冷端空气比热比 [1.35, 1.42]，额定 1.40
+  param gamma_air : Dimensionless [1] = 1.4
+  // 冷端空气定压平均比热 [990, 1060] J/(kg*K)，额定 1005.0
+  param cp_air : SpecificHeatCapacity [J/(kg*K)] = 1005.0
+  // 统一 ISO 2314 显焓参考温度 [288.15] K
+  param comp_T_ref : Temperature [K] = 288.15
+  // 适用域边界与保护常量
+  param m_min_lim : MassFlow [kg/s] = 200.0
+  param m_max_lim : MassFlow [kg/s] = 1200.0
+  param p_min_lim : Pressure [Pa] = 70000.0
+  param p_max_lim : Pressure [Pa] = 110000.0
+  param T_min_lim : Temperature [K] = 233.15
+  param T_max_lim : Temperature [K] = 323.15
+  param comp_cp_min_lim : SpecificHeatCapacity [J/(kg*K)] = 990.0
+  param comp_cp_max_lim : SpecificHeatCapacity [J/(kg*K)] = 1060.0
+  param m_scale : MassFlow [kg/s] = 10.0
+  param comp_p_scale : Pressure [Pa] = 1000.0
+  param comp_T_scale : Temperature [K] = 1.0
+  param comp_cp_scale : SpecificHeatCapacity [J/(kg*K)] = 5.0
+  var m_safe : MassFlow [kg/s] init 640.0
+  var p_amb_safe : Pressure [Pa] init 101325.0
+  var T_amb_safe : Temperature [K] init 288.15
+  var pi_c_safe : Dimensionless [1] init 18.0
+  var eta_c_lo : Dimensionless [1] init 0.88
+  var eta_c_safe : Dimensionless [1] init 0.88
+  var comp_gam_lo : Dimensionless [1] init 1.4
+  var comp_gam_safe : Dimensionless [1] init 1.4
+  var comp_cp_safe : SpecificHeatCapacity [J/(kg*K)] init 1005.0
+  var r_air : SpecificHeatCapacity [J/(kg*K)] init 287.14
+  var comp_out_m : MassFlow [kg/s] init 640.0
+  var comp_out_p : Pressure [Pa] init 1.82385e6
+  var T_2s : Temperature [K] init 658.0
+  var comp_out_T : Temperature [K] init 709.0
+  var comp_in_h : SpecificEnthalpy [J/kg] init 0.0
+  var comp_out_h : SpecificEnthalpy [J/kg] init 4.23e5
+  var Q_air_in : Power [W] init 0.0
+  var W_comp : Power [W] init 2.70e8
+  var s_gen_comp : EntropyRate [W/K] init 3.7e4
+  var comp_dom_score : Dimensionless [1] init 0.0
+  // C2 物理保护变量（严防负流量、压比 < 1 或效率 >= 1）
+  eq eq_m_sf: m_safe = 1.0 * m_scale + 0.5 * ((m_air - 1.0 * m_scale) + ((m_air - 1.0 * m_scale)^2.0 + 1.0e-4 * m_scale^2.0)^0.5)
+  eq eq_p_sf: p_amb_safe = 20.0 * comp_p_scale + 0.5 * ((p_amb - 20.0 * comp_p_scale) + ((p_amb - 20.0 * comp_p_scale)^2.0 + 1.0e-4 * comp_p_scale^2.0)^0.5)
+  eq eq_T_sf: T_amb_safe = 200.0 * comp_T_scale + 0.5 * ((T_amb - 200.0 * comp_T_scale) + ((T_amb - 200.0 * comp_T_scale)^2.0 + 1.0e-4 * comp_T_scale^2.0)^0.5)
+  eq eq_pi_sf: pi_c_safe = 1.1 + 0.5 * ((pi_c - 1.1) + ((pi_c - 1.1)^2.0 + 1.0e-6)^0.5)
+  eq eq_et_lo: eta_c_lo = 0.25 + 0.5 * ((eta_c - 0.25) + ((eta_c - 0.25)^2.0 + 1.0e-8)^0.5)
+  eq eq_et_sf: eta_c_safe = 0.96 - 0.5 * ((0.96 - eta_c_lo) + ((0.96 - eta_c_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_ga_lo: comp_gam_lo = 1.15 + 0.5 * ((gamma_air - 1.15) + ((gamma_air - 1.15)^2.0 + 1.0e-8)^0.5)
+  eq eq_ga_sf: comp_gam_safe = 1.67 - 0.5 * ((1.67 - comp_gam_lo) + ((1.67 - comp_gam_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_cp_sf: comp_cp_safe = 40.0 * comp_cp_scale + 0.5 * ((cp_air - 40.0 * comp_cp_scale) + ((cp_air - 40.0 * comp_cp_scale)^2.0 + 1.0e-4 * comp_cp_scale^2.0)^0.5)
+  eq eq_rair: r_air = comp_cp_safe * (comp_gam_safe - 1.0) / comp_gam_safe
+  // 空气质量守恒与出口压升
+  eq eq_m_out: comp_out_m = m_safe
+  eq eq_p_out: comp_out_p = pi_c_safe * p_amb_safe
+  // 等熵压缩终点温度与实际出口温度
+  eq eq_T2s: T_2s = T_amb_safe * pi_c_safe^((comp_gam_safe - 1.0) / comp_gam_safe)
+  eq eq_T_out: comp_out_T = T_amb_safe + (T_2s - T_amb_safe) / eta_c_safe
+  // 统一 ISO 2314 参考温度 comp_T_ref = 288.15 K 显比焓与压气机耗功
+  eq eq_h_in: comp_in_h = comp_cp_safe * (T_amb_safe - comp_T_ref)
+  eq eq_h_out: comp_out_h = comp_cp_safe * (comp_out_T - comp_T_ref)
+  eq eq_q_in: Q_air_in = comp_out_m * comp_in_h
+  eq eq_W_comp: W_comp = comp_out_m * (comp_out_h - comp_in_h)
+  // 压气机真实热力学第二定律不可逆熵产率（严格 > 0）
+  eq eq_sgen: s_gen_comp = comp_out_m * (comp_cp_safe * ln(comp_out_T / T_amb_safe) - r_air * ln(pi_c_safe))
+  // 声明域偏离度汇总
+  eq eq_dom: comp_dom_score = 0.5 * ((m_min_lim - m_air) / m_scale + (((m_min_lim - m_air) / m_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_air - m_max_lim) / m_scale + (((m_air - m_max_lim) / m_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_min_lim - p_amb) / comp_p_scale + (((p_min_lim - p_amb) / comp_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_amb - p_max_lim) / comp_p_scale + (((p_amb - p_max_lim) / comp_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min_lim - T_amb) / comp_T_scale + (((T_min_lim - T_amb) / comp_T_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb - T_max_lim) / comp_T_scale + (((T_amb - T_max_lim) / comp_T_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((8.0 - pi_c) / 0.5 + (((8.0 - pi_c) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pi_c - 30.0) / 0.5 + (((pi_c - 30.0) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.78 - eta_c) / 0.02 + (((0.78 - eta_c) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_c - 0.92) / 0.02 + (((eta_c - 0.92) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.35 - gamma_air) / 0.01 + (((1.35 - gamma_air) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gamma_air - 1.42) / 0.01 + (((gamma_air - 1.42) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comp_cp_min_lim - cp_air) / comp_cp_scale + (((comp_cp_min_lim - cp_air) / comp_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_air - comp_cp_max_lim) / comp_cp_scale + (((cp_air - comp_cp_max_lim) / comp_cp_scale)^2.0 + 1.0e-10)^0.5)
+}
+
+// 2. 燃气轮机环形燃烧室组件：统一 T_ref 显焓能量闭合、总压损失与透平前初温求解
+
+model CombustionChamber (discipline=thermal) {
+  doc "燃气轮机环形燃烧室标准组件（D23）：按 ISO 2314 统一参考温度 comb_T_ref = 288.15 K 执行控制体能量平衡 comb_out_m*comb_out_h = comb_in_m*comb_in_h + eta_comb*m_fuel*lhv_gas，再由高温燃气自 comb_T_ref 至 TIT 的平均比热 comb_cp_gas = 1150 J/(kg*K) 反算透平前初温 comb_out_T = comb_T_ref + comb_out_h/comb_cp_safe。声明适用域：燃料流量 4.0–30.0 kg/s、低位热值 35–55 MJ/kg、燃烧效率 0.96–0.999、相对压损 0.01–0.08、燃气比热 1080–1260 J/(kg*K)。"
+  // 天然气燃料流量 [4.0, 30.0] kg/s，额定 15.2 kg/s
+  param m_fuel : MassFlow [kg/s] = 15.2
+  // 天然气低位发热量 [3.5e7, 5.5e7] J/kg（以 comb_T_ref = 288.15 K 为基准），额定 50.0 MJ/kg
+  param lhv_gas : SpecificEnthalpy [J/kg] = 5.0e7
+  // 燃烧室燃烧效率 [0.96, 0.999]（物理严限 < 1.0），额定 0.995
+  param eta_comb : Dimensionless [1] = 0.995
+  // 燃烧室相对总压损失系数 [0.01, 0.08]，额定 0.03
+  param dp_rel : Dimensionless [1] = 0.03
+  // 统一 ISO 2314 显焓参考温度 [288.15] K
+  param comb_T_ref : Temperature [K] = 288.15
+  // 高温燃气自 T_ref 至 TIT 的定压平均比热 [1080, 1260] J/(kg*K)，额定 1150.0
+  param comb_cp_gas : SpecificHeatCapacity [J/(kg*K)] = 1150.0
+  param mf_min_lim : MassFlow [kg/s] = 4.0
+  param mf_max_lim : MassFlow [kg/s] = 30.0
+  param lhv_min_lim : SpecificEnthalpy [J/kg] = 3.5e7
+  param lhv_max_lim : SpecificEnthalpy [J/kg] = 5.5e7
+  param comb_cp_min_lim : SpecificHeatCapacity [J/(kg*K)] = 1080.0
+  param comb_cp_max_lim : SpecificHeatCapacity [J/(kg*K)] = 1260.0
+  param mf_scale : MassFlow [kg/s] = 0.5
+  param lhv_scale : SpecificEnthalpy [J/kg] = 5.0e5
+  param comb_cp_scale : SpecificHeatCapacity [J/(kg*K)] = 5.0
+  var mf_safe : MassFlow [kg/s] init 15.2
+  var lhv_safe : SpecificEnthalpy [J/kg] init 5.0e7
+  var comb_eta_lo : Dimensionless [1] init 0.995
+  var comb_eta_safe : Dimensionless [1] init 0.995
+  var dp_lo : Dimensionless [1] init 0.03
+  var dp_safe : Dimensionless [1] init 0.03
+  var comb_cp_safe : SpecificHeatCapacity [J/(kg*K)] init 1150.0
+  var comb_in_m : MassFlow [kg/s] init 640.0
+  var comb_in_p : Pressure [Pa] init 1.82385e6
+  var comb_in_h : SpecificEnthalpy [J/kg] init 4.23e5
+  var comb_out_m : MassFlow [kg/s] init 655.2
+  var comb_out_p : Pressure [Pa] init 1.769e6
+  var comb_out_h : SpecificEnthalpy [J/kg] init 1.567e6
+  var comb_out_T : Temperature [K] init 1650.0
+  var Q_fuel : Power [W] init 7.6e8
+  var Q_comb : Power [W] init 7.562e8
+  var Q_comb_loss : Power [W] init 3.8e6
+  var comb_dom_score : Dimensionless [1] init 0.0
+  eq eq_mf_sf: mf_safe = 0.1 * mf_scale + 0.5 * ((m_fuel - 0.1 * mf_scale) + ((m_fuel - 0.1 * mf_scale)^2.0 + 1.0e-4 * mf_scale^2.0)^0.5)
+  eq eq_lhv_sf: lhv_safe = 2.0 * lhv_scale + 0.5 * ((lhv_gas - 2.0 * lhv_scale) + ((lhv_gas - 2.0 * lhv_scale)^2.0 + 1.0e-4 * lhv_scale^2.0)^0.5)
+  eq eq_ec_lo: comb_eta_lo = 0.50 + 0.5 * ((eta_comb - 0.50) + ((eta_comb - 0.50)^2.0 + 1.0e-8)^0.5)
+  eq eq_ec_sf: comb_eta_safe = 0.9995 - 0.5 * ((0.9995 - comb_eta_lo) + ((0.9995 - comb_eta_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_dp_lo: dp_lo = 0.5 * (dp_rel + (dp_rel^2.0 + 1.0e-8)^0.5)
+  eq eq_dp_sf: dp_safe = 0.30 - 0.5 * ((0.30 - dp_lo) + ((0.30 - dp_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_cp_sf: comb_cp_safe = 40.0 * comb_cp_scale + 0.5 * ((comb_cp_gas - 40.0 * comb_cp_scale) + ((comb_cp_gas - 40.0 * comb_cp_scale)^2.0 + 1.0e-4 * comb_cp_scale^2.0)^0.5)
+  // 空气与燃料质量守恒及燃烧室总压损失
+  eq eq_m_out: comb_out_m = comb_in_m + mf_safe
+  eq eq_p_out: comb_out_p = (1.0 - dp_safe) * comb_in_p
+  // 燃料输入热功率、有效燃烧释热与散热/不完全燃烧损失
+  eq eq_Q_fuel: Q_fuel = mf_safe * lhv_safe
+  eq eq_Q_comb: Q_comb = comb_eta_safe * Q_fuel
+  eq eq_Q_loss: Q_comb_loss = (1.0 - comb_eta_safe) * Q_fuel
+  // 燃烧室控制体严格能量守恒与透平入口温度（TIT）
+  eq eq_h_out: comb_out_m * comb_out_h = comb_in_m * comb_in_h + Q_comb
+  eq eq_T_out: comb_out_T = comb_T_ref + comb_out_h / comb_cp_safe
+  eq eq_dom: comb_dom_score = 0.5 * ((mf_min_lim - m_fuel) / mf_scale + (((mf_min_lim - m_fuel) / mf_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_fuel - mf_max_lim) / mf_scale + (((m_fuel - mf_max_lim) / mf_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhv_min_lim - lhv_gas) / lhv_scale + (((lhv_min_lim - lhv_gas) / lhv_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhv_gas - lhv_max_lim) / lhv_scale + (((lhv_gas - lhv_max_lim) / lhv_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.96 - eta_comb) / 0.005 + (((0.96 - eta_comb) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_comb - 0.999) / 0.005 + (((eta_comb - 0.999) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.01 - dp_rel) / 0.005 + (((0.01 - dp_rel) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dp_rel - 0.08) / 0.005 + (((dp_rel - 0.08) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comb_cp_min_lim - comb_cp_gas) / comb_cp_scale + (((comb_cp_min_lim - comb_cp_gas) / comb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comb_cp_gas - comb_cp_max_lim) / comb_cp_scale + (((comb_cp_gas - comb_cp_max_lim) / comb_cp_scale)^2.0 + 1.0e-10)^0.5)
+}
+
+// 3. 燃气透平组件：高温燃气绝热膨胀做功、真实第二定律熵产与排气显焓输出
+
+model GasTurbine (discipline=thermal) {
+  doc "重型燃机燃气透平标准组件（D23）：按统一参考温度 turb_T_ref = 288.15 K 计算膨胀轴功与排气显热，严限等熵效率位于 [0.25, 0.97]，实时输出透平绝热膨胀不可逆熵产率 s_gen_turb > 0。声明适用域：排气背压 75–120 kPa、等熵效率 0.82–0.94、燃气比热比 1.28–1.38、燃气比热 1080–1260 J/(kg*K)。"
+  // 燃气透平排气背压 [75000, 120000] Pa，额定 103325.0 Pa
+  param p_exhaust : Pressure [Pa] = 103325.0
+  // 燃气透平等熵效率 [0.82, 0.94]（物理严限 < 1.0），额定 0.90
+  param eta_t : Dimensionless [1] = 0.9
+  // 高温燃气比热比 [1.28, 1.38]，额定 1.33
+  param gamma_gas : Dimensionless [1] = 1.33
+  // 统一 ISO 2314 显焓参考温度 [288.15] K
+  param turb_T_ref : Temperature [K] = 288.15
+  // 高温燃气定压平均比热 [1080, 1260] J/(kg*K)，额定 1150.0
+  param turb_cp_gas : SpecificHeatCapacity [J/(kg*K)] = 1150.0
+  param pe_min_lim : Pressure [Pa] = 75000.0
+  param pe_max_lim : Pressure [Pa] = 120000.0
+  param turb_cp_min_lim : SpecificHeatCapacity [J/(kg*K)] = 1080.0
+  param turb_cp_max_lim : SpecificHeatCapacity [J/(kg*K)] = 1260.0
+  param turb_p_scale : Pressure [Pa] = 1000.0
+  param turb_cp_scale : SpecificHeatCapacity [J/(kg*K)] = 5.0
+  param turb_T_scale : Temperature [K] = 1.0
+  var pe_lo : Pressure [Pa] init 103325.0
+  var pe_safe : Pressure [Pa] init 103325.0
+  var turb_eta_lo : Dimensionless [1] init 0.9
+  var turb_eta_safe : Dimensionless [1] init 0.9
+  var turb_gam_lo : Dimensionless [1] init 1.33
+  var turb_gam_safe : Dimensionless [1] init 1.33
+  var turb_cp_safe : SpecificHeatCapacity [J/(kg*K)] init 1150.0
+  var r_gas : SpecificHeatCapacity [J/(kg*K)] init 285.34
+  var turb_in_m : MassFlow [kg/s] init 655.2
+  var turb_in_p : Pressure [Pa] init 1.769e6
+  var turb_in_T : Temperature [K] init 1650.0
+  var turb_in_h : SpecificEnthalpy [J/kg] init 1.567e6
+  var in_T_safe : Temperature [K] init 1650.0
+  var turb_out_m : MassFlow [kg/s] init 655.2
+  var turb_out_p : Pressure [Pa] init 103325.0
+  var T_4s : Temperature [K] init 815.0
+  var turb_out_T : Temperature [K] init 899.0
+  var turb_out_h : SpecificEnthalpy [J/kg] init 7.02e5
+  var W_turb : Power [W] init 5.66e8
+  var Q_exhaust : Power [W] init 4.60e8
+  var s_gen_turb : EntropyRate [W/K] init 7.2e4
+  var turb_dom_score : Dimensionless [1] init 0.0
+  eq eq_pe_lo: pe_lo = 20.0 * turb_p_scale + 0.5 * ((p_exhaust - 20.0 * turb_p_scale) + ((p_exhaust - 20.0 * turb_p_scale)^2.0 + 1.0e-4 * turb_p_scale^2.0)^0.5)
+  eq eq_pe_sf: pe_safe = (0.95 * turb_in_p) - 0.5 * (((0.95 * turb_in_p) - pe_lo) + (((0.95 * turb_in_p) - pe_lo)^2.0 + 1.0e-4 * turb_p_scale^2.0)^0.5)
+  eq eq_et_lo: turb_eta_lo = 0.25 + 0.5 * ((eta_t - 0.25) + ((eta_t - 0.25)^2.0 + 1.0e-8)^0.5)
+  eq eq_et_sf: turb_eta_safe = 0.97 - 0.5 * ((0.97 - turb_eta_lo) + ((0.97 - turb_eta_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_ga_lo: turb_gam_lo = 1.15 + 0.5 * ((gamma_gas - 1.15) + ((gamma_gas - 1.15)^2.0 + 1.0e-8)^0.5)
+  eq eq_ga_sf: turb_gam_safe = 1.60 - 0.5 * ((1.60 - turb_gam_lo) + ((1.60 - turb_gam_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_cp_sf: turb_cp_safe = 40.0 * turb_cp_scale + 0.5 * ((turb_cp_gas - 40.0 * turb_cp_scale) + ((turb_cp_gas - 40.0 * turb_cp_scale)^2.0 + 1.0e-4 * turb_cp_scale^2.0)^0.5)
+  eq eq_rgas: r_gas = turb_cp_safe * (turb_gam_safe - 1.0) / turb_gam_safe
+  eq eq_t_sf: in_T_safe = 300.0 * turb_T_scale + 0.5 * ((turb_in_T - 300.0 * turb_T_scale) + ((turb_in_T - 300.0 * turb_T_scale)^2.0 + 1.0e-4 * turb_T_scale^2.0)^0.5)
+  // 质量守恒与排汽背压设定
+  eq eq_m_out: turb_out_m = turb_in_m
+  eq eq_p_out: turb_out_p = pe_safe
+  // 等熵膨胀终点温度与实际排气温度
+  eq eq_T4s: T_4s = in_T_safe * (turb_out_p / turb_in_p)^((turb_gam_safe - 1.0) / turb_gam_safe)
+  eq eq_T_out: turb_out_T = in_T_safe - turb_eta_safe * (in_T_safe - T_4s)
+  // 排气参考显比焓、透平膨胀轴功与排烟带走显热
+  eq eq_h_out: turb_out_h = turb_cp_safe * (turb_out_T - turb_T_ref)
+  eq eq_W_turb: W_turb = turb_out_m * (turb_in_h - turb_out_h)
+  eq eq_Q_exh: Q_exhaust = turb_out_m * turb_out_h
+  // 透平真实热力学第二定律不可逆熵产率（严格 > 0）
+  eq eq_sgen: s_gen_turb = turb_out_m * (turb_cp_safe * ln(turb_out_T / in_T_safe) - r_gas * ln(turb_out_p / turb_in_p))
+  eq eq_dom: turb_dom_score = 0.5 * ((pe_min_lim - p_exhaust) / turb_p_scale + (((pe_min_lim - p_exhaust) / turb_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_exhaust - pe_max_lim) / turb_p_scale + (((p_exhaust - pe_max_lim) / turb_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.82 - eta_t) / 0.02 + (((0.82 - eta_t) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_t - 0.94) / 0.02 + (((eta_t - 0.94) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.28 - gamma_gas) / 0.01 + (((1.28 - gamma_gas) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gamma_gas - 1.38) / 0.01 + (((gamma_gas - 1.38) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((turb_cp_min_lim - turb_cp_gas) / turb_cp_scale + (((turb_cp_min_lim - turb_cp_gas) / turb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((turb_cp_gas - turb_cp_max_lim) / turb_cp_scale + (((turb_cp_gas - turb_cp_max_lim) / turb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_exhaust - 0.95 * turb_in_p) / turb_p_scale + (((p_exhaust - 0.95 * turb_in_p) / turb_p_scale)^2.0 + 1.0e-10)^0.5)
+}
+
+// 4. 同轴同步发电机组件：净轴功发电输出、机电损耗与效率 (0,1) 护栏
+
+model SynchronousGenerator (discipline=electrical) {
+  doc "单轴燃气轮机同步发电机标准组件（D23）：发电综合效率严限 [0.50, 0.998]，声明适用域 [0.96, 0.995]。"
+  // 发电机机械与电气综合效率 [0.96, 0.995]（物理严限 < 1.0），额定 0.985
+  param eta_gen : Dimensionless [1] = 0.985
+  var gen_eta_lo : Dimensionless [1] init 0.985
+  var gen_eta_safe : Dimensionless [1] init 0.985
+  var gen_W_turb_in : Power [W] init 5.66e8
+  var gen_W_comp_in : Power [W] init 2.70e8
+  var W_shaft_net : Power [W] init 2.96e8
+  var P_elec : Power [W] init 2.915e8
+  var Q_gen_loss : Power [W] init 4.44e6
+  var gen_dom_score : Dimensionless [1] init 0.0
+  eq eq_eg_lo: gen_eta_lo = 0.50 + 0.5 * ((eta_gen - 0.50) + ((eta_gen - 0.50)^2.0 + 1.0e-8)^0.5)
+  eq eq_eg_sf: gen_eta_safe = 0.998 - 0.5 * ((0.998 - gen_eta_lo) + ((0.998 - gen_eta_lo)^2.0 + 1.0e-8)^0.5)
+  // 单轴净机械功率、发电机有功电功率与机电损耗
+  eq eq_W_net: W_shaft_net = gen_W_turb_in - gen_W_comp_in
+  eq eq_P_elec: P_elec = gen_eta_safe * W_shaft_net
+  eq eq_Q_loss: Q_gen_loss = (1.0 - gen_eta_safe) * W_shaft_net
+  eq eq_dom: gen_dom_score = 0.5 * ((0.96 - eta_gen) / 0.005 + (((0.96 - eta_gen) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_gen - 0.995) / 0.005 + (((eta_gen - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5)
+}
+
+// 5. 布雷顿循环性能、热力学第一/第二定律闭环与全参数 sat30 守卫审计器
+
+model BraytonCycleAuditor (discipline=thermal) {
+  doc "重型燃气轮机简单布雷顿循环热力性能、能量守恒审计与安全/适用域守卫审计器（D23）：包含任意环境温度进气显热流 aud_Q_air_in 的全机第一定律代数闭合审计残差 first_law_err = (aud_Q_fuel_in + aud_Q_air_in) - (aud_W_shaft_net_in + aud_Q_exhaust_in + aud_Q_comb_loss_in)（理论值严格 0 W），输出真实叶轮机械不可逆总熵产率 s_gen_turbomachinery > 0（非恒等式），并输出三项 sat30 安全告警：tit_overtemp_alarm（透平前初温 > 1723.15 K = 1450 degC）、exhaust_overtemp_alarm（排烟温度 > 950.0 K）及覆盖全 5 组件全部声明参数、效率 (0,1) 红线、正净功与 TIT 红线的 domain_violation_alarm（闭域全角点 < 1e-6，越界 -> 1.0）。"
+  // F 级燃机透平前初温（TIT）与排烟温度安全红线
+  param T_tit_max : Temperature [K] = 1723.15
+  param T_exh_max : Temperature [K] = 950.0
+  param T_alarm_shift : Temperature [K] = 0.9
+  param T_alarm_band : Temperature [K] = 0.05
+  param T_dom_scale : Temperature [K] = 2.0
+  param W_dom_scale : Power [W] = 1.0e6
+  param s_dom_scale : EntropyRate [W/K] = 100.0
+  var aud_Q_fuel_in : Power [W] init 7.6e8
+  var aud_Q_air_in : Power [W] init 0.0
+  var aud_Q_comb_loss_in : Power [W] init 3.8e6
+  var aud_Q_exhaust_in : Power [W] init 4.60e8
+  var aud_W_turb_in : Power [W] init 5.66e8
+  var aud_W_comp_in : Power [W] init 2.70e8
+  var aud_W_shaft_net_in : Power [W] init 2.96e8
+  var aud_P_elec_in : Power [W] init 2.915e8
+  var aud_T_amb_in : Temperature [K] init 288.15
+  var T_tit : Temperature [K] init 1650.0
+  var T_exh : Temperature [K] init 899.0
+  var aud_s_gen_comp_in : EntropyRate [W/K] init 3.7e4
+  var aud_s_gen_turb_in : EntropyRate [W/K] init 7.2e4
+  var dom_comp : Dimensionless [1] init 0.0
+  var dom_comb : Dimensionless [1] init 0.0
+  var dom_turb : Dimensionless [1] init 0.0
+  var dom_gen : Dimensionless [1] init 0.0
+  var bwr : Dimensionless [1] init 0.478
+  var eta_cycle : Dimensionless [1] init 0.389
+  var eta_elec : Dimensionless [1] init 0.384
+  var eta_carnot : Dimensionless [1] init 0.825
+  var s_gen_turbomachinery : EntropyRate [W/K] init 1.09e5
+  var first_law_err : Power [W] init 0.0
+  var tit_margin : Temperature [K] init 73.0
+  var exhaust_margin : Temperature [K] init 51.0
+  var tit_overtemp_alarm : Dimensionless [1] init 0.0
+  var exhaust_overtemp_alarm : Dimensionless [1] init 0.0
+  var dom_viol_score : Dimensionless [1] init 0.0
+  var domain_violation_alarm : Dimensionless [1] init 0.0
+  // 压气机耗功比（回功比）、循环热效率、机组发电净效率与卡诺上限
+  eq eq_bwr: bwr = aud_W_comp_in / (aud_W_turb_in + 1.0e-6 * W_dom_scale)
+  eq eq_eta_cyc: eta_cycle = aud_W_shaft_net_in / (aud_Q_fuel_in + 1.0e-6 * W_dom_scale)
+  eq eq_eta_el: eta_elec = aud_P_elec_in / (aud_Q_fuel_in + 1.0e-6 * W_dom_scale)
+  eq eq_carnot: eta_carnot = 1.0 - aud_T_amb_in / (T_tit + 1.0e-3 * T_dom_scale)
+  // 真实叶轮机械不可逆总熵产率（严格 > 0，非恒等式）
+  eq eq_sgen_tot: s_gen_turbomachinery = aud_s_gen_comp_in + aud_s_gen_turb_in
+  // 全机热力学第一定律能量守恒代数闭合审计残差（含任意环温进气显热流 aud_Q_air_in，理论值严格为 0.0 W）
+  eq eq_first_law: first_law_err = (aud_Q_fuel_in + aud_Q_air_in) - (aud_W_shaft_net_in + aud_Q_exhaust_in + aud_Q_comb_loss_in)
+  // 安全裕度与三项 sat30 告警
+  eq eq_tit_m: tit_margin = T_tit_max - T_tit
+  eq eq_exh_m: exhaust_margin = T_exh_max - T_exh
+  eq eq_tit_a: tit_overtemp_alarm = 1.0 / (1.0 + exp(30.0 * ((tit_margin + T_alarm_shift) / T_alarm_band) / (((tit_margin + T_alarm_shift) / T_alarm_band)^2.0 + 900.0)^0.5))
+  eq eq_exh_a: exhaust_overtemp_alarm = 1.0 / (1.0 + exp(30.0 * ((exhaust_margin + T_alarm_shift) / T_alarm_band) / (((exhaust_margin + T_alarm_shift) / T_alarm_band)^2.0 + 900.0)^0.5))
+  eq eq_dom_s: dom_viol_score = dom_comp + dom_comb + dom_turb + dom_gen + 0.5 * ((-tit_margin) / T_dom_scale + (((-tit_margin) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-exhaust_margin) / T_dom_scale + (((-exhaust_margin) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-aud_W_shaft_net_in) / W_dom_scale + (((-aud_W_shaft_net_in) / W_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-s_gen_turbomachinery) / s_dom_scale + (((-s_gen_turbomachinery) / s_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_cycle - eta_carnot) / 0.01 + (((eta_cycle - eta_carnot) / 0.01)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_a: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+}
+
+system BraytonSimpleCyclePlant {
+  inst comp : AxialCompressor
+  inst comb : CombustionChamber
+  inst turb : GasTurbine
+  inst gen : SynchronousGenerator
+  inst audit : BraytonCycleAuditor
+  // 压气机 -> 燃烧室 -> 燃气透平工质流耦合
+  connect c_comp_comb_m : comp.comp_out_m -> comb.comb_in_m
+  connect c_comp_comb_p : comp.comp_out_p -> comb.comb_in_p
+  connect c_comp_comb_h : comp.comp_out_h -> comb.comb_in_h
+  connect c_comb_turb_m : comb.comb_out_m -> turb.turb_in_m
+  connect c_comb_turb_p : comb.comb_out_p -> turb.turb_in_p
+  connect c_comb_turb_T : comb.comb_out_T -> turb.turb_in_T
+  connect c_comb_turb_h : comb.comb_out_h -> turb.turb_in_h
+  // 轴系功率耦合：燃气透平 + 压气机 -> 发电机
+  connect c_turb_gen_w : turb.W_turb -> gen.gen_W_turb_in
+  connect c_comp_gen_w : comp.W_comp -> gen.gen_W_comp_in
+  // 全厂热力性能、第一/第二定律与全组件域守卫汇总连接
+  connect c_aud_qf : comb.Q_fuel -> audit.aud_Q_fuel_in
+  connect c_aud_qin : comp.Q_air_in -> audit.aud_Q_air_in
+  connect c_aud_ql : comb.Q_comb_loss -> audit.aud_Q_comb_loss_in
+  connect c_aud_qe : turb.Q_exhaust -> audit.aud_Q_exhaust_in
+  connect c_aud_wt : turb.W_turb -> audit.aud_W_turb_in
+  connect c_aud_wc : comp.W_comp -> audit.aud_W_comp_in
+  connect c_aud_wn : gen.W_shaft_net -> audit.aud_W_shaft_net_in
+  connect c_aud_pe : gen.P_elec -> audit.aud_P_elec_in
+  connect c_aud_ta : comp.T_amb_safe -> audit.aud_T_amb_in
+  connect c_aud_tit : comb.comb_out_T -> audit.T_tit
+  connect c_aud_tex : turb.turb_out_T -> audit.T_exh
+  connect c_aud_sgc : comp.s_gen_comp -> audit.aud_s_gen_comp_in
+  connect c_aud_sgt : turb.s_gen_turb -> audit.aud_s_gen_turb_in
+  connect c_aud_dc : comp.comp_dom_score -> audit.dom_comp
+  connect c_aud_db : comb.comb_dom_score -> audit.dom_comb
+  connect c_aud_dt : turb.turb_dom_score -> audit.dom_turb
+  connect c_aud_dg : gen.gen_dom_score -> audit.dom_gen
+}
+
+// 工况 1（ISO 15 degC 额定设计工况）：净发电 291.3 MW、净效率 38.33%、叶轮机械熵产 > 0、三项告警全 < 1e-6
+
+task verify_steady : steady (system=BraytonSimpleCyclePlant) {
+  obs comp.comp_out_T
+  obs comp.W_comp
+  obs comp.s_gen_comp
+  obs comb.comb_out_T
+  obs comb.Q_fuel
+  obs turb.turb_out_T
+  obs turb.W_turb
+  obs turb.Q_exhaust
+  obs turb.s_gen_turb
+  obs gen.W_shaft_net
+  obs gen.P_elec
+  obs audit.bwr
+  obs audit.eta_cycle
+  obs audit.eta_elec
+  obs audit.eta_carnot
+  obs audit.s_gen_turbomachinery
+  obs audit.tit_overtemp_alarm
+  obs audit.exhaust_overtemp_alarm
+  obs audit.domain_violation_alarm
+  obs audit.first_law_err
+}
+
+// 工况 2（40 degC 夏季热环境非设计工况，任意环温第一定律闭合）：T_amb = 313.15 K，进气显热流 Q_air_in 精确计入，first_law_err = 0 W、告警全 < 1e-6
+
+task verify_hot_ambient_offdesign_steady : steady (system=BraytonSimpleCyclePlant) {
+  override comp.T_amb = 313.15
+  obs comp.Q_air_in
+  obs comp.comp_out_T
+  obs comp.W_comp
+  obs comb.comb_out_T
+  obs turb.turb_out_T
+  obs gen.P_elec
+  obs audit.eta_elec
+  obs audit.s_gen_turbomachinery
+  obs audit.tit_overtemp_alarm
+  obs audit.exhaust_overtemp_alarm
+  obs audit.domain_violation_alarm
+  obs audit.first_law_err
+}
+
+// 工况 3（过燃 TIT 超温越限工况）：燃料量增至 17.5 kg/s，透平前初温突破 1723.15 K 红线，置位 tit_overtemp_alarm = 1.0 与 domain_violation_alarm = 1.0
+
+task verify_overfiring_tit_violation_steady : steady (system=BraytonSimpleCyclePlant) {
+  override comb.m_fuel = 17.5
+  obs comb.comb_out_T
+  obs turb.turb_out_T
+  obs gen.P_elec
+  obs audit.tit_margin
+  obs audit.exhaust_margin
+  obs audit.tit_overtemp_alarm
+  obs audit.exhaust_overtemp_alarm
+  obs audit.domain_violation_alarm
+  obs audit.first_law_err
+}
+
+// 工况 4（超 1 效率与负流量越域护栏回归）：eta_c = 1.76 / eta_t = 1.80 / m_air = -100 / pi_c = 0.5，显式输出全部 *_safe 护栏值，验证效率严守 (0, 1)、熵产 > 0、闭合残差 = 0 且 domain_violation_alarm = 1.0
+
+task verify_invalid_param_guard_steady : steady (system=BraytonSimpleCyclePlant) {
+  override comp.eta_c = 1.76
+  override turb.eta_t = 1.80
+  override comp.m_air = -100.0
+  override comp.pi_c = 0.5
+  obs comp.eta_c_safe
+  obs comp.m_safe
+  obs comp.pi_c_safe
+  obs turb.turb_eta_safe
+  obs comp.W_comp
+  obs turb.W_turb
+  obs gen.W_shaft_net
+  obs audit.eta_cycle
+  obs audit.eta_carnot
+  obs audit.s_gen_turbomachinery
+  obs audit.domain_violation_alarm
+  obs audit.first_law_err
+}

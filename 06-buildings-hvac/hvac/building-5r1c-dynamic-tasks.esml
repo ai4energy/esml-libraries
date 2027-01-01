@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac
+// 物理契约：C2 解析光滑 · 严格 ISO 13790:2008 完整 5R1C 建筑热网络（5 热导 + 1 热容 + 操感温度） · 分层声明可维持室温无告警域 [-10, +25] degC 与可计算满载欠温区 [-25, -10) degC · 增量状态接线 tMassInit · 全参数 C2 物理保护与适用域守卫 domainViolationAlarm · 室外温度相关热泵经验 COP 与低温制热能力衰减曲线 · 独立多支路积分能量一致性审计 · 安全仿真步长申报 · 纯 SI 量纲
+esml Building5r1cDynamicTasks version "3.0.1"
+
+meta {
+  description "严格 ISO 13790:2008 完整 5R1C 建筑热网络与空气源热泵 PI 闭环供暖动态基准模型：完整构建 5 个热阻与 1 个集中热容真实拓扑，解析求解内表面与室内空气双代数节点及 ISO 13790 操感温度，通过增量状态 dTMass 真实接线初始蓄热体温度 tMassInit；耦合经验室外温度相关热泵变工况 COP 与低温可用制热量衰减曲线（7 degC 额定 12 kW，经验衰减 1.5%/K，-10 degC 约 8.94 kW，-25 degC 约 6.29 kW，须以制造厂样本核对）及 C2 双侧出力限幅；严格区分可维持 21 degC 设定室温的无告警正常适用域（默认 12 kW 热泵为室外 -10 至 +25 degC，端点 overloadAlarm 与 domainViolationAlarm 均 < 1e-6，并给出热泵按负荷选配判别式）与可计算但供暖能力受限区（-25 至 -10 degC，显式置位满载与域告警）；全参数 C2 物理正定护栏并显式输出护栏替换后的实际计算值（tOutSafe / hVeSafe / cMassSafe / tMassInitSafe），附冬季标准、严寒满载欠温告警、温和过渡季关停及负参/极寒越域护栏回归四工况验证。"
+}
+
+types {
+  // 建筑蓄热体集总热容 [J/K]
+  type HeatCapacity [J/K]
+  // 围护传热与通风热导 [W/K]
+  type ThermalConductance [W/K]
+  // 无量纲能效比、分摊系数与告警量 [1]
+  type Ratio [1]
+  // 热泵 COP 随室外温度变化系数 [1/K]
+  type InvTemperature [1/K]
+}
+
+// 严格 ISO 13790:2008 5R1C 建筑热网络与空气源热泵 PI 供暖闭环模型
+
+model Building5R1CDynamicHP (discipline=thermal) {
+  doc "严格遵循 ISO 13790:2008 附录 C 的完整 5R1C 建筑热网络模型（5 个传热/通风热导 H_ve / H_tr_w / H_tr_is / H_tr_ms / H_tr_em + 1 个蓄热体热容 C_m）。室内空气节点（tAir）与内表面节点（tSup）满足无热容实时代数热平衡，输出室内操感温度 tOp = 0.3*tAir + 0.7*tSup，并耦合空气源热泵 PI 室温控制、室外温度相关变工况 COP 曲线与低温可用制热量衰减曲线（注：kCapTemp = 0.015 1/K 与 kCopTemp = 0.025 1/K 为空气源热泵工程经验拟合取值，未对照 EN 14511 具体样本表格，实际工程选型须以制造厂低温性能样本曲线核对填写：7 degC 额定 12 kW，0 degC 约 10.74 kW，-10 degC 约 8.94 kW，-25 degC 约 6.29 kW 约占额定 52%，平滑下限保护 50%）。适用范围分层与热泵选配判别式（第 47–49 条）：（1）可维持设定室温的无告警正常适用域（默认 200 m^2 围护 + 12 kW 热泵）：室外温度 tOut 263.15–298.15 K（-10 至 +25 degC，在 -10 degC 闭域下端点 4 h 末室温维持 21.03 degC、overloadAlarm < 1e-6、domainViolationAlarm < 1e-6）、室内设定温度 tSet 288.15–298.15 K、内部得热 0–5000 W、太阳得热 0–8000 W、蓄热体热容 1.0e7–4.0e7 J/K、初始热质温度 tMassInit 285.15–295.15 K、五热导位于铭牌合理区间、热泵额定出力 6–25 kW、额定 COP 2.8–4.5、时长 <= 8 h；若需在更低室外温度下维持室温，热泵选型须满足稳态热负荷判别式 qHeatAvail(tOut) >= H_eff * (tSet - tOut) - (phiInt + phiSol)，其中围护总等效传热系数 H_eff = hVe + hTrW + (hTrEm * hTrMs) / (hTrEm + hTrMs)（默认约 346.6 W/K）；（2）可计算但供暖能力受限/欠温告警区：默认 12 kW 热泵在室外温度 248.15–263.15 K（-25 至 -10 degC）区间内，5R1C 传热方程与能量守恒仍精确可解，但热泵满载输出不足以维持 21 degC（例如 -15 degC 室温 18.9 degC、-25 degC 室温 13.4 degC），模型显式触发 overloadAlarm = 1.0 与 domainViolationAlarm = 1.0，提醒使用者该点已超出默认机组的正常供暖保障能力。初值接线与物理保护：采用增量状态 state var dTMass init 0.0 与 tMass = tMassInitSafe + dTMass 真实接线初始蓄热体温度 tMassInit，任意覆写初温均真实驱动 5R1C 全节点动态响应且同方程组多支路 ODE 积分一致性校验残差 energyBalErr 保持 < 1e-4 J（注：energyBalErr 为内部积分一致性审计量）；对热容、五热导、热泵额定容量/COP、PI 参数及气象输入全量施加 C2 物理正定护栏，并在越域回归任务中显式输出替换后的计算输入 tOutSafe / hVeSafe / cMassSafe / tMassInitSafe。动态步长与安全仿真时长声明：系统最快动态时间常数为 PI 积分器时间常数 tau_min = tiRoom = 900 s（建筑热质时间常数 tau_mass ~ 53500 s）；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限为 tHorizonMax = 28800 s（8 h，dt <= 144 s <= 0.16*tau_min，sat30 外偏 18 倍带宽，8 h 端点 horizonExceededAlarm < 1e-6，超限时显式置位 -> 1.0）。不适用：多区气流耦合、除霜循环瞬态、建筑结露潜热与夏季制冷除湿工况（夏季除湿请选用 moist-air-dehumidification-ahu.esml）。"
+  // 外部气象与室温设定边界参数（支持原生 task override 切换多工况）
+  // 室外环境干球温度：默认 12 kW 热泵可维持室温无告警域 [263.15, 298.15] K（-10 至 +25 degC），可计算满载告警区 [248.15, 263.15) K（-25 至 -10 degC）；冬季标准工况 273.15 K (0 degC)
+  param tOut : Temperature [K] = 273.15
+  // 室内空气目标设定温度 [288.15, 298.15] K，额定 294.15 K (21 degC)
+  param tSet : Temperature [K] = 294.15
+  // 室内总内部得热（人员/照明/设备）[0.0, 5000.0] W，额定 1200.0 W
+  param phiInt : Power [W] = 1200.0
+  // 透射进入室内的太阳辐射总得热 [0.0, 8000.0] W，冬季晴天典型取 1500.0 W
+  param phiSol : Power [W] = 1500.0
+  // ISO 13790 5R1C 围护结构与蓄热体铭牌参数（典型 200 m^2 节能办公/住宅区，严格 SI 单位）
+  // 1C：建筑结构有效热质热容 C_m [1.0e7, 4.0e7] J/K，额定 1.8e7 J/K
+  param cMass : HeatCapacity [J/K] = 1.8e7
+  // 热质节点初始温度 [285.15, 295.15] K（已通过 dTMass 真实接线至状态初值），额定 290.15 K (17 degC)
+  param tMassInit : Temperature [K] = 290.15
+  // 5R 之 1：通风与新风渗透热导 H_ve [60.0, 300.0] W/K，额定 120.0 W/K
+  param hVe : ThermalConductance [W/K] = 120.0
+  // 5R 之 2：外窗与透明围护传热热导 H_tr_w [40.0, 200.0] W/K，额定 95.0 W/K
+  param hTrW : ThermalConductance [W/K] = 95.0
+  // 5R 之 3：室内空气与内表面对流辐射耦合热导 H_tr_is = 3.45 * A_tot [1500.0, 4500.0] W/K，额定 3100.0 W/K
+  param hTrIs : ThermalConductance [W/K] = 3100.0
+  // 5R 之 4：内表面与蓄热体有效质量面耦合热导 H_tr_ms = 9.1 * A_m [1200.0, 4000.0] W/K，额定 2200.0 W/K
+  param hTrMs : ThermalConductance [W/K] = 2200.0
+  // 5R 之 5：蓄热体至室外不透明围护传热热导 H_tr_em [60.0, 260.0] W/K，额定 140.0 W/K
+  param hTrEm : ThermalConductance [W/K] = 140.0
+  // ISO 13790 得热节点分摊系数（空气 0.5*phiInt；表面与热质按 A_m/A_tot = 0.556 分摊）
+  param fIntAir : Ratio [1] = 0.50
+  param fMassRatio : Ratio [1] = 0.556
+  // 空气源热泵铭牌、变工况 COP、低温制热量衰减与 PI 控制器参数
+  // 热泵额定工况（7 degC 室外）最大制热出力 [6000.0, 25000.0] W，额定 12000.0 W (12 kW)
+  param qHeatMax : Power [W] = 12000.0
+  // 热泵额定工况（7 degC 室外）制热 COP [2.8, 4.5]，额定 3.80
+  param copRated : Ratio [1] = 3.80
+  param tOutRated : Temperature [K] = 280.15
+  // 室外温度每变化 1 K 的 COP 线性衰减斜率 [0.015, 0.035] 1/K，额定 0.025 1/K
+  param kCopTemp : InvTemperature [1/K] = 0.025
+  param copMin : Ratio [1] = 1.50
+  // 室外温度每变化 1 K 的可用制热量经验衰减斜率 [0.010, 0.022] 1/K（工程经验拟合值，须按制造厂低温样本曲线核对，-25 degC 约衰减至 52%）
+  param kCapTemp : InvTemperature [1/K] = 0.015
+  param fCapMin : Ratio [1] = 0.50
+  param fCapMax : Ratio [1] = 1.05
+  // PI 室温控制器比例增益与积分时间常数
+  param kpRoom : ThermalConductance [W/K] = 1800.0
+  param tiRoom : Time [s] = 900.0
+  // 低温欠温舒适度容忍阈值（允许低于设定值 2.0 K）
+  param dTComfortTol : Temperature [K] = 2.0
+  // C2 光滑限幅正则化尺度
+  param qSmoothEps : Power [W] = 20.0
+  param epsCop : Ratio [1] = 0.05
+  param epsCap : Ratio [1] = 0.02
+  // 最大安全仿真时长上限（8 h = 28800 s）与 sat30 告警带宽
+  param tHorizonMax : Time [s] = 28800.0
+  param tHorizonBand : Time [s] = 60.0
+  // 适用域边界与物理保护护栏参数（tOutMinDom = 263.15 K = -10 degC 对应默认 12 kW 热泵可维持室温无告警下限）
+  param tOutMinDom : Temperature [K] = 263.15
+  param tOutMaxDom : Temperature [K] = 298.15
+  param tOutGuardLo : Temperature [K] = 220.0
+  param tOutGuardHi : Temperature [K] = 340.0
+  param tSetMinDom : Temperature [K] = 288.15
+  param tSetMaxDom : Temperature [K] = 298.15
+  param tSetGuardLo : Temperature [K] = 275.0
+  param tSetGuardHi : Temperature [K] = 310.0
+  param phiIntMaxDom : Power [W] = 5000.0
+  param phiSolMaxDom : Power [W] = 8000.0
+  param cMassMinDom : HeatCapacity [J/K] = 1.0e7
+  param cMassMaxDom : HeatCapacity [J/K] = 4.0e7
+  param cMassGuardLo : HeatCapacity [J/K] = 1.0e6
+  param tMassInitMinDom : Temperature [K] = 285.15
+  param tMassInitMaxDom : Temperature [K] = 295.15
+  param tMassGuardLo : Temperature [K] = 260.0
+  param tMassGuardHi : Temperature [K] = 320.0
+  param hVeMinDom : ThermalConductance [W/K] = 60.0
+  param hVeMaxDom : ThermalConductance [W/K] = 300.0
+  param hTrWMinDom : ThermalConductance [W/K] = 40.0
+  param hTrWMaxDom : ThermalConductance [W/K] = 200.0
+  param hTrIsMinDom : ThermalConductance [W/K] = 1500.0
+  param hTrIsMaxDom : ThermalConductance [W/K] = 4500.0
+  param hTrMsMinDom : ThermalConductance [W/K] = 1200.0
+  param hTrMsMaxDom : ThermalConductance [W/K] = 4000.0
+  param hTrEmMinDom : ThermalConductance [W/K] = 60.0
+  param hTrEmMaxDom : ThermalConductance [W/K] = 260.0
+  param qHeatMinDom : Power [W] = 6000.0
+  param qHeatMaxDom : Power [W] = 25000.0
+  param copMinDom : Ratio [1] = 2.80
+  param copMaxDom : Ratio [1] = 4.50
+  param hSmallGuardLo : ThermalConductance [W/K] = 5.0
+  param hBigGuardLo : ThermalConductance [W/K] = 50.0
+  param qMaxGuardLo : Power [W] = 500.0
+  param copGuardLo : Ratio [1] = 1.10
+  param kpGuardLo : ThermalConductance [W/K] = 50.0
+  param tiGuardLo : Time [s] = 60.0
+  param tDomScale : Temperature [K] = 2.0
+  param phiDomScale : Power [W] = 200.0
+  param cMassDomScale : HeatCapacity [J/K] = 1.0e6
+  param hSmallDomScale : ThermalConductance [W/K] = 10.0
+  param hBigDomScale : ThermalConductance [W/K] = 100.0
+  param tGuardEps : Temperature [K] = 0.05
+  param hGuardEps : ThermalConductance [W/K] = 0.1
+  param cGuardEps : HeatCapacity [J/K] = 1.0e3
+  param pGuardEps : Power [W] = 1.0
+  param tiGuardEps : Time [s] = 0.1
+  // 1C 核心热态状态变量（增量状态 dTMass 真实接线 tMassInit）、时钟、PI 积分器及各独立物理能量通量累计积分
+  state var tClk : Time [s] init 0.0
+  state var dTMass : Temperature [K] init 0.0
+  state var qInt : Power [W] init 5000.0
+  state var eHeatCum : Energy [J] init 0.0
+  state var eElecCum : Energy [J] init 0.0
+  state var eGainCum : Energy [J] init 0.0
+  state var eLossVeCum : Energy [J] init 0.0
+  state var eLossTrWCum : Energy [J] init 0.0
+  state var eLossTrEmCum : Energy [J] init 0.0
+  // C2 物理保护中间变量
+  var tOutLo : Temperature [K] init 273.15
+  var tOutSafe : Temperature [K] init 273.15
+  var tSetLo : Temperature [K] init 294.15
+  var tSetSafe : Temperature [K] init 294.15
+  var tMassInitLo : Temperature [K] init 290.15
+  var tMassInitSafe : Temperature [K] init 290.15
+  var phiIntSafe : Power [W] init 1200.0
+  var phiSolSafe : Power [W] init 1500.0
+  var cMassSafe : HeatCapacity [J/K] init 1.8e7
+  var hVeSafe : ThermalConductance [W/K] init 120.0
+  var hTrWSafe : ThermalConductance [W/K] init 95.0
+  var hTrIsSafe : ThermalConductance [W/K] init 3100.0
+  var hTrMsSafe : ThermalConductance [W/K] init 2200.0
+  var hTrEmSafe : ThermalConductance [W/K] init 140.0
+  var qHeatMaxSafe : Power [W] init 12000.0
+  var copRatedSafe : Ratio [1] init 3.80
+  var copMinSafe : Ratio [1] init 1.50
+  var kpRoomSafe : ThermalConductance [W/K] init 1800.0
+  var tiRoomSafe : Time [s] init 900.0
+  var fIntAirLo : Ratio [1] init 0.50
+  var fIntAirSafe : Ratio [1] init 0.50
+  var fMassRatioLo : Ratio [1] init 0.556
+  var fMassRatioSafe : Ratio [1] init 0.556
+  // ISO 13790 5R1C 节点分摊得热、代数节点温度与热泵闭环观测量
+  var tMass : Temperature [K] init 290.15
+  var phiIa : Power [W] init 600.0
+  var phiM : Power [W] init 1167.6
+  var phiSt : Power [W] init 932.4
+  var copRaw : Ratio [1] init 3.135
+  var copHeat : Ratio [1] init 3.135
+  var fCapRaw : Ratio [1] init 0.895
+  var fCapLow : Ratio [1] init 0.895
+  var capDerateRatio : Ratio [1] init 0.895
+  var qHeatAvail : Power [W] init 10740.0
+  // 基于当前状态与等效并联导纳解析求解的 5R1C 代数节点温度（含 PI 比例反馈闭环解析消元，100% 精确显式）
+  var aAir : ThermalConductance [W/K] init 3220.0
+  var aSup : ThermalConductance [W/K] init 5395.0
+  var det5r : Ratio [1] init 1.0
+  var tAirOpen : Temperature [K] init 291.5
+  var uRaw : Power [W] init 9800.0
+  var qPos : Power [W] init 9800.0
+  var qHeat : Power [W] init 9800.0
+  var pElec : Power [W] init 3126.0
+  var tSup : Temperature [K] init 291.8
+  var tAir : Temperature [K] init 292.6
+  var tOp : Temperature [K] init 292.0
+  var errT : Temperature [K] init 1.55
+  // 各边界瞬时热损失、节点代数平衡残差与独立全局能量一致性审计
+  var qLossVe : Power [W] init 2334.0
+  var qLossTrW : Power [W] init 1772.0
+  var qLossTrEm : Power [W] init 2380.0
+  var airNodeBalErr : Power [W] init 0.0
+  var surfNodeBalErr : Power [W] init 0.0
+  var eMassDelta : Energy [J] init 0.0
+  var energyBalErr : Energy [J] init 0.0
+  // 安全与舒适度边界观测量及全参数适用域守卫
+  var heatCapMargin : Power [W] init 2200.0
+  var overloadAlarm : Ratio [1] init 0.0
+  var comfortMargin : Temperature [K] init 0.45
+  var copAvg : Ratio [1] init 3.135
+  var horizonExceededAlarm : Ratio [1] init 0.0
+  var domViolScore : Ratio [1] init 0.0
+  var domParamAlarm : Ratio [1] init 0.0
+  var domainViolationAlarm : Ratio [1] init 0.0
+  // === 0. C2 全参数物理护栏、时钟与安全时长守卫（sat30 外偏 18 倍带宽） ===
+  eq eq_tolo: tOutLo = tOutGuardLo + 0.5 * ((tOut - tOutGuardLo) + ((tOut - tOutGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_tosafe: tOutSafe = 0.5 * ((tOutLo + tOutGuardHi) - ((tOutLo - tOutGuardHi)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_tslo: tSetLo = tSetGuardLo + 0.5 * ((tSet - tSetGuardLo) + ((tSet - tSetGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_tssafe: tSetSafe = 0.5 * ((tSetLo + tSetGuardHi) - ((tSetLo - tSetGuardHi)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_tmlo: tMassInitLo = tMassGuardLo + 0.5 * ((tMassInit - tMassGuardLo) + ((tMassInit - tMassGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_tmsafe: tMassInitSafe = 0.5 * ((tMassInitLo + tMassGuardHi) - ((tMassInitLo - tMassGuardHi)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_pisafe: phiIntSafe = 0.5 * (phiInt + (phiInt^2.0 + pGuardEps^2.0)^0.5)
+  eq eq_pssafe: phiSolSafe = 0.5 * (phiSol + (phiSol^2.0 + pGuardEps^2.0)^0.5)
+  eq eq_cmsafe: cMassSafe = cMassGuardLo + 0.5 * ((cMass - cMassGuardLo) + ((cMass - cMassGuardLo)^2.0 + cGuardEps^2.0)^0.5)
+  eq eq_hvesafe: hVeSafe = hSmallGuardLo + 0.5 * ((hVe - hSmallGuardLo) + ((hVe - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)
+  eq eq_htrwsafe: hTrWSafe = hSmallGuardLo + 0.5 * ((hTrW - hSmallGuardLo) + ((hTrW - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)
+  eq eq_htrissafe: hTrIsSafe = hBigGuardLo + 0.5 * ((hTrIs - hBigGuardLo) + ((hTrIs - hBigGuardLo)^2.0 + hGuardEps^2.0)^0.5)
+  eq eq_htrmssafe: hTrMsSafe = hBigGuardLo + 0.5 * ((hTrMs - hBigGuardLo) + ((hTrMs - hBigGuardLo)^2.0 + hGuardEps^2.0)^0.5)
+  eq eq_htremsafe: hTrEmSafe = hSmallGuardLo + 0.5 * ((hTrEm - hSmallGuardLo) + ((hTrEm - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)
+  eq eq_qhmsafe: qHeatMaxSafe = qMaxGuardLo + 0.5 * ((qHeatMax - qMaxGuardLo) + ((qHeatMax - qMaxGuardLo)^2.0 + pGuardEps^2.0)^0.5)
+  eq eq_coprsafe: copRatedSafe = copGuardLo + 0.5 * ((copRated - copGuardLo) + ((copRated - copGuardLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_copmsafe: copMinSafe = copGuardLo + 0.5 * ((copMin - copGuardLo) + ((copMin - copGuardLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_kpsafe: kpRoomSafe = kpGuardLo + 0.5 * ((kpRoom - kpGuardLo) + ((kpRoom - kpGuardLo)^2.0 + hGuardEps^2.0)^0.5)
+  eq eq_tisafe: tiRoomSafe = tiGuardLo + 0.5 * ((tiRoom - tiGuardLo) + ((tiRoom - tiGuardLo)^2.0 + tiGuardEps^2.0)^0.5)
+  eq eq_fialo: fIntAirLo = 0.05 + 0.5 * ((fIntAir - 0.05) + ((fIntAir - 0.05)^2.0 + 1.0e-8)^0.5)
+  eq eq_fiasafe: fIntAirSafe = 0.5 * ((fIntAirLo + 0.95) - ((fIntAirLo - 0.95)^2.0 + 1.0e-8)^0.5)
+  eq eq_fmlo: fMassRatioLo = 0.05 + 0.5 * ((fMassRatio - 0.05) + ((fMassRatio - 0.05)^2.0 + 1.0e-8)^0.5)
+  eq eq_fmsafe: fMassRatioSafe = 0.5 * ((fMassRatioLo + 0.95) - ((fMassRatioLo - 0.95)^2.0 + 1.0e-8)^0.5)
+  eq eq_clk: der(tClk) = 1.0
+  eq eq_hor_alm: horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))
+  // === 1. 增量状态热质温度重构与 ISO 13790 得热三节点分摊 ===
+  eq eq_tmass_val: tMass = tMassInitSafe + dTMass
+  eq eq_phi_ia: phiIa = fIntAirSafe * phiIntSafe
+  eq eq_phi_m: phiM = fMassRatioSafe * ((1.0 - fIntAirSafe) * phiIntSafe + phiSolSafe)
+  eq eq_phi_st: phiSt = (1.0 - fMassRatioSafe) * ((1.0 - fIntAirSafe) * phiIntSafe + phiSolSafe)
+  // === 2. 室外温度相关热泵变工况 COP 与低温可用制热量衰减曲线（C2 双侧光滑限幅） ===
+  eq eq_cop_raw: copRaw = copRatedSafe * (1.0 + kCopTemp * (tOutSafe - tOutRated))
+  eq eq_cop: copHeat = copMinSafe + 0.5 * ((copRaw - copMinSafe) + ((copRaw - copMinSafe)^2.0 + epsCop^2.0)^0.5)
+  eq eq_fcap_raw: fCapRaw = 1.0 + kCapTemp * (tOutSafe - tOutRated)
+  eq eq_fcap_low: fCapLow = fCapMin + 0.5 * ((fCapRaw - fCapMin) + ((fCapRaw - fCapMin)^2.0 + epsCap^2.0)^0.5)
+  eq eq_fcap_avail: capDerateRatio = 0.5 * (fCapLow + fCapMax - ((fCapLow - fCapMax)^2.0 + epsCap^2.0)^0.5)
+  eq eq_qavail: qHeatAvail = qHeatMaxSafe * capDerateRatio
+  // === 3. 5R1C 空气-内表面双代数节点闭环解析求解 ===
+  eq eq_aair: aAir = hVeSafe + hTrIsSafe
+  eq eq_asup: aSup = hTrIsSafe + hTrWSafe + hTrMsSafe
+  eq eq_det: det5r = (aAir * aSup - hTrIsSafe * hTrIsSafe) / (hTrIsSafe * hTrIsSafe)
+  eq eq_tair_open: tAirOpen = (aSup * (hVeSafe * tOutSafe + phiIa + qInt + kpRoomSafe * tSetSafe) + hTrIsSafe * (hTrWSafe * tOutSafe + hTrMsSafe * tMass + phiSt)) / ((aAir + kpRoomSafe) * aSup - hTrIsSafe * hTrIsSafe)
+  eq eq_uraw: uRaw = kpRoomSafe * (tSetSafe - tAirOpen) + qInt
+  eq eq_qpos: qPos = 0.5 * (uRaw + (uRaw^2.0 + qSmoothEps^2.0)^0.5)
+  eq eq_qheat: qHeat = 0.5 * (qPos + qHeatAvail - ((qPos - qHeatAvail)^2.0 + qSmoothEps^2.0)^0.5)
+  eq eq_pelec: pElec = qHeat / copHeat
+  // === 4. 将实际限幅后供热量 qHeat 代入严格 ISO 13790 5R1C 双代数节点线性方程组求精确 tSup 与 tAir ===
+  eq eq_tsup: tSup = (aAir * (hTrWSafe * tOutSafe + hTrMsSafe * tMass + phiSt) + hTrIsSafe * (hVeSafe * tOutSafe + phiIa + qHeat)) / (aAir * aSup - hTrIsSafe * hTrIsSafe)
+  eq eq_tair: tAir = (hVeSafe * tOutSafe + hTrIsSafe * tSup + phiIa + qHeat) / aAir
+  eq eq_top: tOp = 0.3 * tAir + 0.7 * tSup
+  eq eq_errt: errT = tSetSafe - tAir
+  eq eq_air_bal: airNodeBalErr = hVeSafe * (tOutSafe - tAir) + hTrIsSafe * (tSup - tAir) + qHeat + phiIa
+  eq eq_sup_bal: surfNodeBalErr = hTrIsSafe * (tAir - tSup) + hTrWSafe * (tOutSafe - tSup) + hTrMsSafe * (tMass - tSup) + phiSt
+  // === 5. 1C 蓄热体显式增量微分方程与抗积分饱和 PI 控制器 ===
+  eq eq_mass_ode: der(dTMass) = (hTrMsSafe * (tSup - tMass) + hTrEmSafe * (tOutSafe - tMass) + phiM) / cMassSafe
+  eq eq_pi_int: der(qInt) = (kpRoomSafe / tiRoomSafe) * errT + (qHeat - uRaw) / tiRoomSafe
+  // === 6. 多支路物理通量积分与全局热力学第一定律一致性审计 ===
+  eq eq_qve: qLossVe = hVeSafe * (tAir - tOutSafe)
+  eq eq_qtrw: qLossTrW = hTrWSafe * (tSup - tOutSafe)
+  eq eq_qtrem: qLossTrEm = hTrEmSafe * (tMass - tOutSafe)
+  eq eq_eheat: der(eHeatCum) = qHeat
+  eq eq_eelec: der(eElecCum) = pElec
+  eq eq_egain: der(eGainCum) = phiIa + phiSt + phiM
+  eq eq_eve: der(eLossVeCum) = qLossVe
+  eq eq_etrw: der(eLossTrWCum) = qLossTrW
+  eq eq_etrem: der(eLossTrEmCum) = qLossTrEm
+  eq eq_emass: eMassDelta = cMassSafe * dTMass
+  eq eq_ebal: energyBalErr = (eHeatCum + eGainCum) - (eMassDelta + eLossVeCum + eLossTrWCum + eLossTrEmCum)
+  // === 7. 安全/舒适边界观测量、周期等效 COP 与全参数适用域守卫（sat30 严限 [0, 1]） ===
+  eq eq_capm: heatCapMargin = qHeatAvail - qHeat
+  eq eq_ovalm: overloadAlarm = 1.0 / (1.0 + exp(-30.0 * (6.0 * (uRaw - qHeatAvail) / (10.0 * qSmoothEps)) / ((6.0 * (uRaw - qHeatAvail) / (10.0 * qSmoothEps))^2.0 + 900.0)^0.5))
+  eq eq_comfm: comfortMargin = tAir - (tSetSafe - dTComfortTol)
+  eq eq_copavg: copAvg = (eHeatCum + 1.0e-3 * qHeatMaxSafe * tiRoomSafe) / (eElecCum + 1.0e-3 * qHeatMaxSafe * tiRoomSafe / copHeat)
+  eq eq_dom_s: domViolScore = 0.5 * ((tOutMinDom - tOut) / tDomScale + (((tOutMinDom - tOut) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tOut - tOutMaxDom) / tDomScale + (((tOut - tOutMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tSetMinDom - tSet) / tDomScale + (((tSetMinDom - tSet) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tSet - tSetMaxDom) / tDomScale + (((tSet - tSetMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-phiInt) / phiDomScale + (((-phiInt) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiInt - phiIntMaxDom) / phiDomScale + (((phiInt - phiIntMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-phiSol) / phiDomScale + (((-phiSol) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiSol - phiSolMaxDom) / phiDomScale + (((phiSol - phiSolMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cMassMinDom - cMass) / cMassDomScale + (((cMassMinDom - cMass) / cMassDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cMass - cMassMaxDom) / cMassDomScale + (((cMass - cMassMaxDom) / cMassDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMassInitMinDom - tMassInit) / tDomScale + (((tMassInitMinDom - tMassInit) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMassInit - tMassInitMaxDom) / tDomScale + (((tMassInit - tMassInitMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hVeMinDom - hVe) / hSmallDomScale + (((hVeMinDom - hVe) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hVe - hVeMaxDom) / hSmallDomScale + (((hVe - hVeMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrWMinDom - hTrW) / hSmallDomScale + (((hTrWMinDom - hTrW) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrW - hTrWMaxDom) / hSmallDomScale + (((hTrW - hTrWMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrIsMinDom - hTrIs) / hBigDomScale + (((hTrIsMinDom - hTrIs) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrIs - hTrIsMaxDom) / hBigDomScale + (((hTrIs - hTrIsMaxDom) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrMsMinDom - hTrMs) / hBigDomScale + (((hTrMsMinDom - hTrMs) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrMs - hTrMsMaxDom) / hBigDomScale + (((hTrMs - hTrMsMaxDom) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrEmMinDom - hTrEm) / hSmallDomScale + (((hTrEmMinDom - hTrEm) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrEm - hTrEmMaxDom) / hSmallDomScale + (((hTrEm - hTrEmMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qHeatMinDom - qHeatMax) / phiDomScale + (((qHeatMinDom - qHeatMax) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qHeatMax - qHeatMaxDom) / phiDomScale + (((qHeatMax - qHeatMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copMinDom - copRated) / 0.1 + (((copMinDom - copRated) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copRated - copMaxDom) / 0.1 + (((copRated - copMaxDom) / 0.1)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_p: domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+  eq eq_dom_a: domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)
+}
+
+system BuildingHvacZone {
+  inst zone : Building5R1CDynamicHP
+}
+
+// 任务 1：冬季标准 0 degC 室外 4 小时（14400 s）5R1C 供暖预热闭环与独立能量一致性核验
+
+task hvac_warmup_sim : simulate (system=BuildingHvacZone) {
+  tspan 0s .. 14400s
+  obs zone.tAir
+  obs zone.tSup
+  obs zone.tMass
+  obs zone.tOp
+  obs zone.errT
+  obs zone.copHeat
+  obs zone.capDerateRatio
+  obs zone.qHeatAvail
+  obs zone.qHeat
+  obs zone.pElec
+  obs zone.heatCapMargin
+  obs zone.overloadAlarm
+  obs zone.comfortMargin
+  obs zone.airNodeBalErr
+  obs zone.surfNodeBalErr
+  obs zone.eHeatCum
+  obs zone.eElecCum
+  obs zone.horizonExceededAlarm
+  obs zone.domainViolationAlarm
+  obs zone.energyBalErr
+}
+
+// 任务 2：可计算但供暖能力受限的严寒寒潮告警工况（室外 -25 degC / 加大渗透风与无太阳辐射，处于默认 12 kW 热泵可维持室温域 [-10, +25] degC 之外，验证低温可用出力衰减至 ~6.3 kW 饱和、COP 跌落、欠温且同步触发 overloadAlarm = 1.0 与 domainViolationAlarm = 1.0，同时能量守恒闭合）
+
+task hvac_severe_cold_overload_sim : simulate (system=BuildingHvacZone) {
+  tspan 0s .. 14400s
+  override zone.tOut = 248.15
+  override zone.hVe = 260.0
+  override zone.phiSol = 0.0
+  obs zone.tAir
+  obs zone.tSup
+  obs zone.tMass
+  obs zone.tOp
+  obs zone.copHeat
+  obs zone.capDerateRatio
+  obs zone.qHeatAvail
+  obs zone.qHeat
+  obs zone.pElec
+  obs zone.heatCapMargin
+  obs zone.overloadAlarm
+  obs zone.comfortMargin
+  obs zone.domainViolationAlarm
+  obs zone.energyBalErr
+}
+
+// 任务 3：温和过渡季工况（室外 21.5 degC，验证内热源与太阳得热维持室温、热泵平滑归零不反向制冷）
+
+task hvac_mild_shoulder_sim : simulate (system=BuildingHvacZone) {
+  tspan 0s .. 14400s
+  override zone.tOut = 294.65
+  obs zone.tAir
+  obs zone.tSup
+  obs zone.tMass
+  obs zone.qHeat
+  obs zone.pElec
+  obs zone.comfortMargin
+  obs zone.domainViolationAlarm
+  obs zone.energyBalErr
+}
+
+// 任务 4（越域与初温接线回归）：极寒 -40 degC、负通风热导 hVe = -50 W/K、负热容 cMass = -1e6 J/K 且覆写 tMassInit = 294.15 K，显式输出护栏替换值 tOutSafe / hVeSafe / cMassSafe / tMassInitSafe，验证 C2 护栏维持有界物理状态、积分能量一致性闭合且 domainViolationAlarm = 1.0
+
+task hvac_out_of_domain_guard_sim : simulate (system=BuildingHvacZone) {
+  tspan 0s .. 14400s
+  override zone.tOut = 233.15
+  override zone.hVe = -50.0
+  override zone.cMass = -1.0e6
+  override zone.tMassInit = 294.15
+  obs zone.tOutSafe
+  obs zone.hVeSafe
+  obs zone.cMassSafe
+  obs zone.tMassInitSafe
+  obs zone.tAir
+  obs zone.tMass
+  obs zone.copHeat
+  obs zone.qHeat
+  obs zone.domainViolationAlarm
+  obs zone.energyBalErr
+}

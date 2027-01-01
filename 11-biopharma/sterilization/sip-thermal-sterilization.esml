@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：11-biopharma
+// 生物制药标准库（11-biopharma）· 在位纯蒸汽灭菌罐（SIP Thermal Sterilization & F0 Lethality）
+// 机理说明：参考 PDA TR1 湿热灭菌原理与 IAPWS-IF97 真实饱和纯蒸汽物性（props.tx_water_pressure / enthalpy），
+// 采用零初值偏移状态（dT_wall / dT_cold）真实接线初始罐温参数 T_init，建立 316L 不锈钢罐壁与最冷点
+// （底阀/冷凝水口袋）双热容动态传热模型、真实潜热蒸汽冷凝计量、ODE 离散积分能量一致性审计、
+// 嗜热脂肪地芽孢杆菌等效灭菌时间 F0 / 对数杀灭率 SLR、灭菌失败告警、超压安全余量及 >=18 带宽域外守卫。
+esml BioSipThermalSterilization version "3.0.1"
+
+meta {
+  description "生物制药 1000 L 反应罐在位纯蒸汽灭菌（SIP）动态传热与 F0 微生物致死率验证标准模型（ESML v3.0.1）：IAPWS-IF97 饱和物性、偏移初值接线、MAWP 协调温域、>=18 带宽域守卫及三工况验证。"
+}
+
+types {
+  type HeatCapacity [J/K]
+  type ThermalConductance [W/K]
+}
+
+model SipSterilizationVessel {
+  doc "参考 PDA TR1 湿热灭菌原理构建的 1000 L 316L 不锈钢反应罐在位纯蒸汽灭菌（SIP）标准组件，采用原生 IAPWS-IF97 饱和蒸汽压力与汽化潜热物性（props.tx_water_*）。设计工况：124.0 degC（397.15 K，IAPWS-IF97 饱和绝压 2.252 bar、汽化潜热 2191 kJ/kg）饱和纯蒸汽通入，罐体稳态热平衡理论渐近温度为 123.0 degC（396.14 K），35 min 周期末最冷点温度实跑达到 122.9 degC（396.05 K，冷点口径）、累计冷凝水 18.1 kg、等效灭菌时间 F0 = 23.4 min > 15 min（SLR = 15.6 > 12），饱和蒸汽压严格低于容器最高允许工作压力 MAWP = 3.50 bar（绝压，对应饱和上限 138.86 degC / 412.01 K）。初始罐温参数真实接线：采用零初值偏移状态 dT_wall / dT_cold，使 T_wall = T_init_safe + dT_wall、T_cold = T_init_safe + dT_cold，单独覆写 T_init 即真实改变升温曲线并保持能量审计闭合。适用域、MAWP 协同边界与安全仿真时长上限：承压合法运行域 T_steam in [385.15, 411.15] K（112.0-138.0 degC，IAPWS-IF97 饱和绝压 1.53-3.41 bar <= 3.50 bar MAWP）、环境温度 T_amb in [283.15, 313.15] K、初始罐温 T_init in [278.15, 373.15] K、壁面热容 C_wall >= 6.0e4 J/K、冷点热容 C_cold >= 6.0e3 J/K（与内部数值下限完全对齐，域内零隐式钳位）、传热导纳 UA_steam >= 10.0 W/K、UA_cold >= 1.0 W/K、UA_amb >= 0.0 W/K；最冷点热弛豫最快时间常数 tau_fast ~ 205 s，固定 200 步显式 RK2 下最大安全仿真时长上限 t_safe_max = 180 min（10800 s，dt <= 54 s）；全部边界统一经无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm（全部声明端点及多维组合角点均 < 1e-6）。残差口径：E_balance_err 为 ODE 离散积分能量一致性审计残差（非独立物理守恒）。已知失效模式与不适用情形：底阀/冷口袋积液致 UA_cold 骤降或蒸汽欠温时，F0 低于 15 min 触发 sterility_fail_alarm；蒸汽超温（如 142 degC / 3.82 bar > 3.5 bar MAWP）同时触发 overpressure_alarm 与 domain_violation_alarm；本模型不含不凝性气体分压相平衡、过滤膜完整性测试及冷却阶段负压破空控制，严禁替代 GMP 生物指示剂挑战与 IQ/OQ/PQ 法定放行。"
+  // 灭菌纯蒸汽边界与环境参数（承压合法域 T_steam [385.15, 411.15] K 严守 P_steam <= 3.41 bar < MAWP 3.50 bar）
+  param T_steam : Temperature [K] = 397.15
+  param T_amb : Temperature [K] = 295.15
+  param T_init : Temperature [K] = 298.15
+  param P_mawp : Pressure [Pa] = 3.5e5
+  param P_alarm_band : Pressure [Pa] = 500.0
+  // 罐体 316L 不锈钢与最冷点（排液阀/温度探头冷口袋）双节点热容及传热导纳
+  param C_wall : HeatCapacity [J/K] = 3.25e5
+  param C_cold : HeatCapacity [J/K] = 4.50e4
+  param UA_steam : ThermalConductance [W/K] = 1800.0
+  param UA_cold : ThermalConductance [W/K] = 220.0
+  param UA_amb : ThermalConductance [W/K] = 18.0
+  // 湿热灭菌微生物致死动力学参数（嗜热脂肪地芽孢杆菌，T_ref=121.1 degC，F0 达标线 15.0 min）
+  param T_ref : Temperature [K] = 394.25
+  param z_val : Temperature [K] = 10.0
+  param D_121 : Time [s] = 90.0
+  param F0_req_min : Real = 15.0
+  param F0_alarm_band : Real = 0.4
+  param ln10 : Real = 2.302585092994046
+  param s_per_min : Time [s] = 60.0
+  // 安全仿真时长、正定保护尺度与 >=18 带宽域守卫参数
+  param t_safe_max : Time [s] = 10800.0
+  param t_alarm_band : Time [s] = 60.0
+  param T_stm_min_dom : Temperature [K] = 385.15
+  param T_stm_max_dom : Temperature [K] = 411.15
+  param T_dom_band : Temperature [K] = 0.10
+  param T_amb_min_dom : Temperature [K] = 283.15
+  param T_amb_max_dom : Temperature [K] = 313.15
+  param T_init_min_dom : Temperature [K] = 278.15
+  param T_init_max_dom : Temperature [K] = 373.15
+  param T_if97_lo : Temperature [K] = 373.15
+  param T_if97_hi : Temperature [K] = 500.0
+  param T_init_floor : Temperature [K] = 273.15
+  param C_wall_min_dom : HeatCapacity [J/K] = 6.0e4
+  param C_wall_floor : HeatCapacity [J/K] = 6.0e4
+  param C_wall_dom_band : HeatCapacity [J/K] = 500.0
+  param C_cold_min_dom : HeatCapacity [J/K] = 6.0e3
+  param C_cold_floor : HeatCapacity [J/K] = 6.0e3
+  param C_cold_dom_band : HeatCapacity [J/K] = 100.0
+  param UA_stm_min_dom : ThermalConductance [W/K] = 10.0
+  param UA_stm_dom_band : ThermalConductance [W/K] = 1.0
+  param UA_cold_min_dom : ThermalConductance [W/K] = 1.0
+  param UA_cold_dom_band : ThermalConductance [W/K] = 0.2
+  param UA_amb_min_dom : ThermalConductance [W/K] = 0.0
+  param UA_amb_dom_band : ThermalConductance [W/K] = 0.5
+  param C_pos_eps : HeatCapacity [J/K] = 100.0
+  param UA_pos_eps : ThermalConductance [W/K] = 0.1
+  param T_pos_eps : Temperature [K] = 0.05
+  // 零初值偏移动态状态变量（确保 param T_init 覆写 100% 驱动真实初温）与累计量
+  state var t_sim : Time [s] init 0.0
+  state var dT_wall : Temperature [K] init 0.0
+  state var dT_cold : Temperature [K] init 0.0
+  state var M_cond : Mass [kg] init 0.0
+  state var F0_s : Time [s] init 0.0
+  state var E_steam : Energy [J] init 0.0
+  state var E_loss : Energy [J] init 0.0
+  // 正定与物性保护变量、IAPWS-IF97 饱和蒸汽物性、瞬时传热、致死率、安全告警与能量一致性审计变量
+  var T_steam_lo : Temperature [K] init 397.15
+  var T_steam_safe : Temperature [K] init 397.15
+  var T_init_safe : Temperature [K] init 298.15
+  var C_wall_pos : HeatCapacity [J/K] init 3.25e5
+  var C_cold_pos : HeatCapacity [J/K] init 4.50e4
+  var UA_steam_pos : ThermalConductance [W/K] init 1800.0
+  var UA_cold_pos : ThermalConductance [W/K] init 220.0
+  var UA_amb_pos : ThermalConductance [W/K] init 18.0
+  var T_wall : Temperature [K] init 298.15
+  var T_cold : Temperature [K] init 298.15
+  var P_steam : Pressure [Pa] init 2.25e5
+  var h_vap : SpecificEnthalpy [J/kg] init 2.71e6
+  var h_liq : SpecificEnthalpy [J/kg] init 5.21e5
+  var h_fg : SpecificEnthalpy [J/kg] init 2.19e6
+  var Q_steam : Power [W] init 1.78e5
+  var Q_cold : Power [W] init 0.0
+  var Q_loss : Power [W] init 54.0
+  var m_steam : MassFlow [kg/s] init 0.081
+  var lethal_rate : Real init 0.0
+  var F0_min : Real init 0.0
+  var slr_log10 : Real init 0.0
+  var f0_margin_min : Real init -15.0
+  var sterility_fail_alarm : Real init 1.0
+  var overpressure_margin : Pressure [Pa] init 1.25e5
+  var overpressure_alarm : Real init 0.0
+  var horizon_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var E_stored : Energy [J] init 0.0
+  var E_balance_err : Energy [J] init 0.0
+  // 0. 输入 C2 正定保护、IAPWS-IF97 安全温区钳位与偏移状态真实初温接线
+  eq eq_tsim: der(t_sim) = 1.0
+  eq eq_tslo: T_steam_lo = 0.5 * (T_steam + T_if97_lo + sqrt((T_steam - T_if97_lo) * (T_steam - T_if97_lo) + T_pos_eps * T_pos_eps))
+  eq eq_tssafe: T_steam_safe = 0.5 * (T_steam_lo + T_if97_hi - sqrt((T_steam_lo - T_if97_hi) * (T_steam_lo - T_if97_hi) + T_pos_eps * T_pos_eps))
+  eq eq_tisafe: T_init_safe = 0.5 * (T_init + T_init_floor + sqrt((T_init - T_init_floor) * (T_init - T_init_floor) + T_pos_eps * T_pos_eps))
+  eq eq_cwpos: C_wall_pos = C_wall_floor + 0.5 * ((C_wall - C_wall_floor) + sqrt((C_wall - C_wall_floor) * (C_wall - C_wall_floor) + C_pos_eps * C_pos_eps))
+  eq eq_ccpos: C_cold_pos = C_cold_floor + 0.5 * ((C_cold - C_cold_floor) + sqrt((C_cold - C_cold_floor) * (C_cold - C_cold_floor) + C_pos_eps * C_pos_eps))
+  eq eq_uaspos: UA_steam_pos = 0.5 * (UA_steam + sqrt(UA_steam * UA_steam + UA_pos_eps * UA_pos_eps))
+  eq eq_uacpos: UA_cold_pos = 0.5 * (UA_cold + sqrt(UA_cold * UA_cold + UA_pos_eps * UA_pos_eps))
+  eq eq_uaapos: UA_amb_pos = 0.5 * (UA_amb + sqrt(UA_amb * UA_amb + UA_pos_eps * UA_pos_eps))
+  eq eq_twall_def: T_wall = T_init_safe + dT_wall
+  eq eq_tcold_def: T_cold = T_init_safe + dT_cold
+  // 1. IAPWS-IF97 真实饱和纯蒸汽压力与汽化潜热
+  eq eq_pstm: P_steam = props.tx_water_pressure(T_steam_safe, 1.0)
+  eq eq_hvap: h_vap = props.tx_water_enthalpy(T_steam_safe, 1.0)
+  eq eq_hliq: h_liq = props.tx_water_enthalpy(T_steam_safe, 0.0)
+  eq eq_hfg: h_fg = h_vap - h_liq
+  // 2. 纯蒸汽冷凝传热、冷点导热与洁净室散热方程
+  eq eq_q_steam: Q_steam = UA_steam_pos * (T_steam_safe - T_wall)
+  eq eq_q_cold: Q_cold = UA_cold_pos * (T_wall - T_cold)
+  eq eq_q_loss: Q_loss = UA_amb_pos * (T_wall - T_amb)
+  // 3. 罐壁与最冷点双节点显式偏移能量平衡
+  eq eq_wall: der(dT_wall) = (Q_steam - Q_cold - Q_loss) / C_wall_pos
+  eq eq_cold: der(dT_cold) = Q_cold / C_cold_pos
+  // 4. 纯蒸汽消耗与冷凝水计量
+  eq eq_msteam: m_steam = Q_steam / h_fg
+  eq eq_mcond: der(M_cond) = m_steam
+  // 5. F0 微生物致死率积分、芽孢对数杀灭率、灭菌失败/超压告警与 >=18 带宽域守卫
+  eq eq_lethal: lethal_rate = exp(ln10 * (T_cold - T_ref) / z_val)
+  eq eq_f0: der(F0_s) = lethal_rate
+  eq eq_f0_min: F0_min = F0_s / s_per_min
+  eq eq_slr: slr_log10 = F0_s / D_121
+  eq eq_f0m: f0_margin_min = F0_min - F0_req_min
+  eq eq_sfalm: sterility_fail_alarm = 1.0 / (1.0 + exp(f0_margin_min / F0_alarm_band))
+  eq eq_pmarg: overpressure_margin = P_mawp - P_steam
+  eq eq_palm: overpressure_alarm = 1.0 / (1.0 + exp(overpressure_margin / P_alarm_band))
+  eq eq_hzon: horizon_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) / sqrt(((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) + 900.0)))
+  eq eq_doms: dom_viol_score = 0.5 * ((T_stm_min_dom - T_steam) / T_dom_band + sqrt(((T_stm_min_dom - T_steam) / T_dom_band) * ((T_stm_min_dom - T_steam) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_steam - T_stm_max_dom) / T_dom_band + sqrt(((T_steam - T_stm_max_dom) / T_dom_band) * ((T_steam - T_stm_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_amb_min_dom - T_amb) / T_dom_band + sqrt(((T_amb_min_dom - T_amb) / T_dom_band) * ((T_amb_min_dom - T_amb) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_amb - T_amb_max_dom) / T_dom_band + sqrt(((T_amb - T_amb_max_dom) / T_dom_band) * ((T_amb - T_amb_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_init_min_dom - T_init) / T_dom_band + sqrt(((T_init_min_dom - T_init) / T_dom_band) * ((T_init_min_dom - T_init) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_init - T_init_max_dom) / T_dom_band + sqrt(((T_init - T_init_max_dom) / T_dom_band) * ((T_init - T_init_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((C_wall_min_dom - C_wall) / C_wall_dom_band + sqrt(((C_wall_min_dom - C_wall) / C_wall_dom_band) * ((C_wall_min_dom - C_wall) / C_wall_dom_band) + 1.0e-10)) + 0.5 * ((C_cold_min_dom - C_cold) / C_cold_dom_band + sqrt(((C_cold_min_dom - C_cold) / C_cold_dom_band) * ((C_cold_min_dom - C_cold) / C_cold_dom_band) + 1.0e-10)) + 0.5 * ((UA_stm_min_dom - UA_steam) / UA_stm_dom_band + sqrt(((UA_stm_min_dom - UA_steam) / UA_stm_dom_band) * ((UA_stm_min_dom - UA_steam) / UA_stm_dom_band) + 1.0e-10)) + 0.5 * ((UA_cold_min_dom - UA_cold) / UA_cold_dom_band + sqrt(((UA_cold_min_dom - UA_cold) / UA_cold_dom_band) * ((UA_cold_min_dom - UA_cold) / UA_cold_dom_band) + 1.0e-10)) + 0.5 * ((UA_amb_min_dom - UA_amb) / UA_amb_dom_band + sqrt(((UA_amb_min_dom - UA_amb) / UA_amb_dom_band) * ((UA_amb_min_dom - UA_amb) / UA_amb_dom_band) + 1.0e-10)) + 0.5 * ((t_sim - t_safe_max) / t_alarm_band + sqrt(((t_sim - t_safe_max) / t_alarm_band) * ((t_sim - t_safe_max) / t_alarm_band) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  // 6. ODE 离散积分能量一致性在线审计（非独立物理守恒）
+  eq eq_esteam: der(E_steam) = Q_steam
+  eq eq_eloss: der(E_loss) = Q_loss
+  eq eq_estored: E_stored = C_wall_pos * dT_wall + C_cold_pos * dT_cold
+  eq eq_ebal: E_balance_err = E_steam - E_loss - E_stored
+}
+
+system SipPlant {
+  inst vessel : SipSterilizationVessel
+}
+
+// 工况 1（GMP 设计灭菌周期 35 min）：124 degC 饱和纯蒸汽（2.252 bar），最冷点 122.9 degC，F0 = 23.4 min > 15 min 且全告警安全
+
+task sip_cycle_35min : simulate (system=SipPlant) {
+  tspan 0s .. 2100s
+  obs vessel.P_steam
+  obs vessel.h_fg
+  obs vessel.T_wall
+  obs vessel.T_cold
+  obs vessel.Q_steam
+  obs vessel.m_steam
+  obs vessel.M_cond
+  obs vessel.lethal_rate
+  obs vessel.F0_s
+  obs vessel.F0_min
+  obs vessel.slr_log10
+  obs vessel.f0_margin_min
+  obs vessel.sterility_fail_alarm
+  obs vessel.overpressure_margin
+  obs vessel.overpressure_alarm
+  obs vessel.horizon_alarm
+  obs vessel.domain_violation_alarm
+  obs vessel.E_steam
+  obs vessel.E_loss
+  obs vessel.E_stored
+  obs vessel.E_balance_err
+}
+
+// 工况 2（非设计冷口袋积液 + 欠温蒸汽灭菌失败工况）：T_steam=115 degC 且 UA_cold 降至 45 W/K，触发灭菌失败告警
+
+task sip_offdesign_cold_pocket_fail : simulate (system=SipPlant) {
+  tspan 0s .. 2100s
+  override vessel.T_steam = 388.15
+  override vessel.UA_cold = 45.0
+  obs vessel.P_steam
+  obs vessel.T_wall
+  obs vessel.T_cold
+  obs vessel.F0_min
+  obs vessel.slr_log10
+  obs vessel.f0_margin_min
+  obs vessel.sterility_fail_alarm
+  obs vessel.overpressure_margin
+  obs vessel.overpressure_alarm
+  obs vessel.domain_violation_alarm
+  obs vessel.E_balance_err
+}
+
+// 工况 3（非设计纯蒸汽超压越域工况）：T_steam=142 degC（IAPWS-IF97 3.82 bar > 3.50 bar MAWP 上限），同步触发超压与域越界双告警
+
+task sip_offdesign_overpressure : simulate (system=SipPlant) {
+  tspan 0s .. 2100s
+  override vessel.T_steam = 415.15
+  obs vessel.P_steam
+  obs vessel.h_fg
+  obs vessel.T_wall
+  obs vessel.T_cold
+  obs vessel.F0_min
+  obs vessel.overpressure_margin
+  obs vessel.overpressure_alarm
+  obs vessel.sterility_fail_alarm
+  obs vessel.domain_violation_alarm
+  obs vessel.E_balance_err
+}

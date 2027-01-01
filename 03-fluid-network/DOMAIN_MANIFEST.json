@@ -1,0 +1,81 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "03-fluid-network",
+  "display_name": "流体输配与管网水力模型库",
+  "default_discipline": "core",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "03-fluid-network/components/centrifugal-pump-darcy-pipe-loop:CentrifugalPumpDarcyLoop",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "parallel_branch_flow_and_hydraulic_head_power_balance",
+      "provenance": {
+        "basis": "离心泵水力特性曲线、Haaland 显式摩阻系数与并联管网基尔霍夫水力节点平衡",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "03-fluid-network/components/centrifugal-pump-npsh-cavitation:CentrifugalPumpNpshUnit",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "first_law_shaft_hydraulic_thermal_power_balance_and_iapws_if97_npsh",
+      "provenance": {
+        "basis": "离心泵转速相似律、有效/必需汽蚀余量（NPSHa/NPSHr）校核与 IAPWS-IF97 饱和蒸气压物性",
+        "references": [
+          "IAPWS-IF97"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "03-fluid-network/components/check-valve:UnidirectionalCheckValve",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "unidirectional_orifice_mass_and_head_loss_balance",
+      "provenance": {
+        "basis": "单向止回阀孔口压降-流量方程、开启死区密封与机械耗散平衡",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "03-fluid-network/components/fluid-component-control-valve:CompressibleControlValve",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "iec60534_compressible_choked_mass_and_isenthalpic_balance",
+      "provenance": {
+        "basis": "IEC 60534-2-1 可压缩流体调节阀 Cv/Kv 壅塞流计算方法与 IAPWS-IF97 蒸汽热物性",
+        "references": [
+          "IEC 60534-2-1",
+          "IAPWS-IF97"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "03-fluid-network/components/standard-pipe-darcy-hw:StandardPressurePipe",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "darcy_weisbach_and_hazen_williams_pressure_drop_energy_balance",
+      "provenance": {
+        "basis": "Darcy-Weisbach 沿程摩阻公式、Hazen-Williams 经验水力公式与 IAPWS-IF97 清水密度物性",
+        "references": [
+          "IAPWS-IF97"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

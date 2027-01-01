@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：09-control-automation
+// 工业控制与自动化标准库（09-control-automation）· 分程双阀控制与防超压超驰选择控制回路（Split-Range & Override Selector）
+// 机理说明：面向化工缓冲罐/气液分离罐的经典 DCS 分程与超驰选择控制架构。常规主压力 PI 控制器输出 u_pi 经光滑高选器
+// （Override High-Selector）与独立快速高压超驰比例控制器 u_ovr 竞争，最终指令 u_sel 驱动分程双调节阀（0-0.5 行程开氮封
+// 补气阀，0.5-1.0 行程开放空泄压阀）；主 PI 内置外部反馈跟踪抗饱和（External Reset Anti-Windup），实现超驰介入与退出的
+// 无扰动切换（Bumpless Transfer），并集成罐内理想气体质量平衡、超压越限告警与安全仿真时长上限监测。
+esml ControlSplitRangeOverrideSelector version "3.0.1"
+
+meta {
+  description "工业过程分程双阀（氮封补气/放空泄压）与防超压高选超驰控制回路动态标准模型（ESML v3.0.1）：含无扰动外部反馈抗饱和、超压告警、安全时长上限与三工况验证。"
+}
+
+types {
+  type SpecificGasConst [J/(kg*K)]
+  type ValveConductance [kg/(s*Pa)]
+  type InvPressure [1/Pa]
+  type InvPressureTime [1/(Pa*s)]
+}
+
+model SplitRangeOverridePressureLoop {
+  doc "化工气相缓冲罐（容积 12 m^3，氮气/工艺气 300 K，额定压力设定 400 kPa_a，设计承压上限 520 kPa_a）分程控制与高压超驰选择控制标准回路组件。主压力 PI 控制器（设定 400 kPa_a）与独立高压超驰快速比例控制器（介入点 435 kPa_a，50% 基准输出随压升高）经 C2 光滑高选器 u_sel = smooth_max(u_pi, u_ovr) 竞争，并驱动分程双阀：u_sel in [0, 0.5] 对应氮封补气阀开度 1->0；u_sel in [0.5, 1.0] 对应放空泄压阀开度 0->1。主 PI 配备外部选通信号跟踪抗饱和（tau_track=6 s），防止超驰期间积分饱和并实现平稳无扰动退出。适用域与安全仿真时长上限：计算有效压力适用域 P_drum in [150, 650] kPa_a（越界由 domain_violation_alarm 显式置位），扰动气量 0-1.5 kg/s；阀门一阶执行器与抗饱和跟踪最快时间常数 tau_fast ~ 5.0 s，在固定 200 步显式 RK2 积分下最大安全仿真时长上限为 t_safe_max = 600 s（步长 dt <= 3.0 s；300 s 算例 dt = 1.5 s，双时长同刻一致性误差 < 0.05%，且经高精度 Radau 复算吻合）。残差口径：m_bal_err 为缓冲罐 ODE 固定步长离散积分质量一致性残差（非独立守恒）。已知失效模式与不适用情形：上游工艺气剧烈冲击（0.90 kg/s）且主 PI 切手动时，高压超驰控制器自动接管（override_active_flag -> 1）迅速开大放空阀将压力钳制在 520 kPa_a 安全线内（459.6 kPa_a）；若放空阀同步卡滞降额至 30%，即使超驰满开（override_active_flag -> 1），压力仍冲破 520 kPa_a 安全红线并越出 650 kPa_a 压力适用域（overpressure_alarm = 1 且 domain_violation_alarm = 1）；本标准控制块不含 SIL 独立硬件安全泄放阀（PSV），严禁替代法定承压设备安全附件。"
+  // 缓冲罐几何、气体物性与工艺进出边界参数
+  param V_drum : Volume [m^3] = 12.0
+  param R_gas : SpecificGasConst [J/(kg*K)] = 296.8
+  param T_gas : Temperature [K] = 300.0
+  param P_init : Pressure [Pa] = 4.0e5
+  param P_n2_sup : Pressure [Pa] = 8.0e5
+  param P_flare : Pressure [Pa] = 1.05e5
+  param m_dist_in : MassFlow [kg/s] = 0.18
+  param m_proc_out : MassFlow [kg/s] = 0.12
+  // 分程双调节阀流通导纳、卡滞降额因子与执行器一阶惯性常数
+  param Cv_n2 : ValveConductance [kg/(s*Pa)] = 2.0e-6
+  param Cv_vent : ValveConductance [kg/(s*Pa)] = 2.8e-6
+  param f_vent_avail : Real = 1.0
+  param tau_valve : Time [s] = 5.0
+  // 主压力 PI 控制器、高压超驰高选器与外部反馈抗饱和跟踪参数
+  param P_set : Pressure [Pa] = 4.0e5
+  param K_p_pi : InvPressure [1/Pa] = 3.0e-6
+  param K_i_pi : InvPressureTime [1/(Pa*s)] = 6.0e-8
+  param f_auto_pi : Real = 1.0
+  param tau_track : Time [s] = 6.0
+  param P_ovr_start : Pressure [Pa] = 4.35e5
+  param K_p_ovr : InvPressure [1/Pa] = 1.6e-5
+  param u_eps : Real = 0.002
+  // 超压安全边界（520 kPa_a）、压力适用域（150-650 kPa_a）与最大安全仿真时长（600 s）参数
+  param P_max_safe : Pressure [Pa] = 5.20e5
+  param P_alarm_band : Pressure [Pa] = 5.0e3
+  param P_dom_min : Pressure [Pa] = 1.50e5
+  param P_dom_max : Pressure [Pa] = 6.50e5
+  param P_dom_band : Pressure [Pa] = 8.0e3
+  param dP_eps : Pressure [Pa] = 100.0
+  param t_safe_max : Time [s] = 600.0
+  param t_alarm_band : Time [s] = 15.0
+  // 动态状态变量（罐内气体压力、主 PI 积分项、分程氮封阀开度、分程放空阀开度、仿真时钟及质量收支累计量）
+  state var P_drum : Pressure [Pa] init 4.0e5
+  state var I_pi : Real init 0.56
+  state var v_n2 : Real init 0.0
+  state var v_vent : Real init 0.06
+  state var t_sim : Time [s] init 0.0
+  state var M_in_cum : Mass [kg] init 0.0
+  state var M_out_cum : Mass [kg] init 0.0
+  // 控制器指令、高选超驰、分程阀位目标、气相流量、告警与质量一致性残差变量
+  var e_P : Pressure [Pa] init 0.0
+  var u_pi_raw : Real init 0.56
+  var u_pi_lo : Real init 0.56
+  var u_pi : Real init 0.56
+  var u_ovr_raw : Real init 0.0
+  var u_ovr_lo : Real init 0.0
+  var u_ovr : Real init 0.0
+  var u_sel : Real init 0.56
+  var v_n2_cmd_raw : Real init 0.0
+  var v_n2_cmd : Real init 0.0
+  var v_vent_cmd_raw : Real init 0.12
+  var v_vent_cmd : Real init 0.12
+  var dP_n2 : Pressure [Pa] init 4.0e5
+  var dP_vent : Pressure [Pa] init 2.95e5
+  var m_n2_in : MassFlow [kg/s] init 0.0
+  var m_vent_out : MassFlow [kg/s] init 0.06
+  var override_active_flag : Real init 0.0
+  var p_margin_Pa : Pressure [Pa] init 1.2e5
+  var overpressure_alarm : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var horizon_alarm : Real init 0.0
+  var M_drum_0 : Mass [kg] init 53.9
+  var M_drum_now : Mass [kg] init 53.9
+  var m_bal_err : Mass [kg] init 0.0
+  // 1. 主压力 PI（正作用：压力高则指令增大放空）与独立快速高压超驰比例控制器
+  eq eq_ep: e_P = P_drum - P_set
+  eq eq_upir: u_pi_raw = I_pi + f_auto_pi * K_p_pi * e_P
+  eq eq_upil: u_pi_lo = 0.5 * (u_pi_raw + sqrt(u_pi_raw * u_pi_raw + u_eps * u_eps))
+  eq eq_upi: u_pi = 1.0 - 0.5 * ((1.0 - u_pi_lo) + sqrt((1.0 - u_pi_lo) * (1.0 - u_pi_lo) + u_eps * u_eps))
+  eq eq_uovr_r: u_ovr_raw = 0.50 + K_p_ovr * (P_drum - P_ovr_start)
+  eq eq_uovr_l: u_ovr_lo = 0.5 * (u_ovr_raw + sqrt(u_ovr_raw * u_ovr_raw + u_eps * u_eps))
+  eq eq_uovr: u_ovr = 1.0 - 0.5 * ((1.0 - u_ovr_lo) + sqrt((1.0 - u_ovr_lo) * (1.0 - u_ovr_lo) + u_eps * u_eps))
+  // 2. C2 光滑高选超驰选择器与分程双阀目标映射（0-0.5 -> 氮封阀 1->0；0.5-1.0 -> 放空阀 0->1）
+  eq eq_usel: u_sel = 0.5 * (u_pi + u_ovr + sqrt((u_pi - u_ovr) * (u_pi - u_ovr) + u_eps * u_eps))
+  eq eq_vn2r: v_n2_cmd_raw = 1.0 - 2.0 * u_sel
+  eq eq_vn2c: v_n2_cmd = 0.5 * (v_n2_cmd_raw + sqrt(v_n2_cmd_raw * v_n2_cmd_raw + u_eps * u_eps))
+  eq eq_vvr: v_vent_cmd_raw = 2.0 * u_sel - 1.0
+  eq eq_vvc: v_vent_cmd = 0.5 * (v_vent_cmd_raw + sqrt(v_vent_cmd_raw * v_vent_cmd_raw + u_eps * u_eps))
+  // 3. 氮封补气阀与放空泄压阀气相流量（带非负压差保护与放空阀可用系数）
+  eq eq_dpn2: dP_n2 = 0.5 * ((P_n2_sup - P_drum) + sqrt((P_n2_sup - P_drum) * (P_n2_sup - P_drum) + dP_eps * dP_eps))
+  eq eq_dpv: dP_vent = 0.5 * ((P_drum - P_flare) + sqrt((P_drum - P_flare) * (P_drum - P_flare) + dP_eps * dP_eps))
+  eq eq_mn2: m_n2_in = Cv_n2 * v_n2 * dP_n2
+  eq eq_mv: m_vent_out = Cv_vent * f_vent_avail * v_vent * dP_vent
+  // 4. 缓冲罐等温理想气体压力、外部跟踪抗饱和积分器与双阀执行器一阶动力学
+  eq eq_dpdt: der(P_drum) = (R_gas * T_gas / V_drum) * (m_dist_in + m_n2_in - m_proc_out - m_vent_out)
+  eq eq_dipi: der(I_pi) = f_auto_pi * (K_i_pi * e_P + (u_sel - u_pi_raw) / tau_track)
+  eq eq_dvn2: der(v_n2) = (v_n2_cmd - v_n2) / tau_valve
+  eq eq_dvv: der(v_vent) = (v_vent_cmd - v_vent) / tau_valve
+  eq eq_tsim: der(t_sim) = 1.0
+  eq eq_minc: der(M_in_cum) = m_dist_in + m_n2_in
+  eq eq_moutc: der(M_out_cum) = m_proc_out + m_vent_out
+  // 5. 超驰激活标志、超压/时长安全告警及缓冲罐 ODE 离散积分质量一致性残差
+  eq eq_ovrf: override_active_flag = 1.0 / (1.0 + exp(-(u_ovr - u_pi - 0.02) / 0.015))
+  eq eq_pm: p_margin_Pa = P_max_safe - P_drum
+  eq eq_pa: overpressure_alarm = 1.0 / (1.0 + exp(p_margin_Pa / P_alarm_band))
+  eq eq_dom: domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp((P_dom_min - P_drum) / P_dom_band))) * (1.0 / (1.0 + exp((P_drum - P_dom_max) / P_dom_band)))
+  eq eq_ha: horizon_alarm = 1.0 / (1.0 + exp((t_safe_max - t_sim) / t_alarm_band))
+  eq eq_m0: M_drum_0 = (P_init * V_drum) / (R_gas * T_gas)
+  eq eq_mn: M_drum_now = (P_drum * V_drum) / (R_gas * T_gas)
+  eq eq_merr: m_bal_err = (M_drum_now - M_drum_0) - (M_in_cum - M_out_cum)
+}
+
+system SplitRangeOverrideSystem {
+  inst ctrl : SplitRangeOverridePressureLoop
+}
+
+// 工况 1（常规分程稳压设计工况 300 s）：上游扰动净入 0.06 kg/s，主 PI 将压力精确稳定在 400 kPa_a，氮封阀关闭、放空阀微开，无超驰无超压
+
+task verify_split_range_design_nominal_300s : simulate (system=SplitRangeOverrideSystem) {
+  tspan 0s .. 300s
+  obs ctrl.P_drum
+  obs ctrl.u_pi
+  obs ctrl.u_ovr
+  obs ctrl.u_sel
+  obs ctrl.v_n2
+  obs ctrl.v_vent
+  obs ctrl.m_n2_in
+  obs ctrl.m_vent_out
+  obs ctrl.override_active_flag
+  obs ctrl.p_margin_Pa
+  obs ctrl.overpressure_alarm
+  obs ctrl.domain_violation_alarm
+  obs ctrl.horizon_alarm
+  obs ctrl.m_bal_err
+}
+
+// 工况 2（非设计主控手动/卡滞叠加高压气冲击触发超驰高选介入）：主 PI 切手动维持 0.56 时上游气量暴增至 0.90 kg/s，验证独立高压超驰自动接管（override_active_flag = 1）将压力稳住于 520 kPa_a 安全线内
+
+task verify_split_range_offdesign_surge_override : simulate (system=SplitRangeOverrideSystem) {
+  tspan 0s .. 300s
+  override ctrl.m_dist_in = 0.90
+  override ctrl.f_auto_pi = 0.0
+  obs ctrl.P_drum
+  obs ctrl.u_pi
+  obs ctrl.u_ovr
+  obs ctrl.u_sel
+  obs ctrl.v_vent
+  obs ctrl.m_vent_out
+  obs ctrl.override_active_flag
+  obs ctrl.p_margin_Pa
+  obs ctrl.overpressure_alarm
+  obs ctrl.domain_violation_alarm
+  obs ctrl.m_bal_err
+}
+
+// 工况 3（非设计放空阀卡滞降额 30% + 主控手动叠加气量冲击超压越限工况）：验证超驰全开接管（override_active_flag = 1）后因放空受限导致压力冲破 520 kPa_a 并越出 650 kPa_a 适用域，触发 overpressure_alarm 与 domain_violation_alarm 双告警
+
+task verify_split_range_offdesign_vent_stuck_overpressure : simulate (system=SplitRangeOverrideSystem) {
+  tspan 0s .. 300s
+  override ctrl.m_dist_in = 0.90
+  override ctrl.f_auto_pi = 0.0
+  override ctrl.f_vent_avail = 0.30
+  obs ctrl.P_drum
+  obs ctrl.u_sel
+  obs ctrl.v_vent
+  obs ctrl.m_vent_out
+  obs ctrl.override_active_flag
+  obs ctrl.p_margin_Pa
+  obs ctrl.overpressure_alarm
+  obs ctrl.domain_violation_alarm
+  obs ctrl.m_bal_err
+}

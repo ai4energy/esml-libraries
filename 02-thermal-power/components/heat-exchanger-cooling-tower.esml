@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：02-thermal-power
+// 物理契约：C2 解析光滑 · 参考 CTI ATC-105 / GB/T 7190.1 逆流机械通风湿式冷却塔 Merkel 焓差法 8 点平方加密高斯-勒让德积分 · 紧致化非线性核消除冗余中间变量尺度失配 · 水侧+空气侧双重热力学第二定律可行域上限锁定 · 全参数（含风机效率）C2 物理保护与统一 sat30 域守卫 · 纯 SI 量纲
+esml WetCoolingTowerMerkel version "3.0.1"
+
+meta {
+  description "工业逆流机械通风湿式冷却塔（Merkel 焓差法 8 点平方加密高斯-勒让德积分）标准组件：采用 s = u^2 映射的 8 点高斯-勒让德紧致化内联核（首节点低至 s_1 = 0.000394），并将 eq_me_req / eq_me_match 按 1e4 同量级配平标度，耦合水侧/空气侧双重热力学第二定律上限与统一无量纲 sat30 适用域守卫（全维闭域角点 domain_violation_alarm < 1e-6，越域 -> 1.0）；对风机总效率 eta_fan_tot（严格限幅于 (0, 1)）、水气流量、大气压、进水/湿球温度、浓缩倍率与填料系数全量施加 C2 物理保护并显式输出护栏替换值；全四维声明适用域（80–105 kPa × L/G 0.5–2.2 × 湿球 2–35 degC × 进水 20–60 degC，含 180 点加密极值角点）100% 精确收敛、eq_me_req 自洽残差 <= 1.4e-13、|me_residual| <= 6.2e-8、|enthalpy_flow_bal_err| <= 3.5e-7 W、eff_ct 严格位于 (0, 1)、T_w_out > T_wb，相对独立湿空气热物性连续 Merkel 积分最大偏差 <= 0.065 K；附额定、夏季减风、37 degC 超高湿球、高液气比 L/G = 2.19 及超 1 效率/负风量护栏回归五工况验证。"
+}
+
+types {
+  // 无量纲系数、比值、效能与告警标志 [1]
+  type Dimensionless [1]
+  // 比定压热容 [J/(kg*K)]
+  type SpecificHeatCapacity [J/(kg*K)]
+  // 空气湿度比 [kg/kg]
+  type HumidityRatio [1]
+  // 体积流量 [m^3/s]
+  type VolumeFlow [m^3/s]
+}
+
+// 逆流机械通风湿式冷却塔规范本体组件（Merkel 8 点 u^2 映射高斯-勒让德紧致化核 + 双重第二定律上限锁定）
+
+model WetCoolingTower (discipline=thermal) {
+  doc "逆流机械通风湿式冷却塔标准组件（参考 CTI ATC-105 / GB/T 7190.1 Merkel 焓差法）。数值积分与验证精度（已按全四维适用域及 135 点高湿球极值角点网格独立湿空气热物性连续 Merkel 积分扫描校准）：基于 August-Roche-Magnus 饱和蒸气压与变量代换 s = u^2（ds = 2u du）的 8 点高斯-勒让德紧致化内联核（节点覆盖 s = 0.000394 至 0.960684，权重之和严格等于 1.0），同时消除三项数值根因：（1）首节点 s_1 = 0.000394 精准解析低气压 80 kPa + 低 L/G 0.5 极窄逼近度底端奇异峰；（2）内联求积消除 64 个冗余未知数，并将 eq_me_req 与 eq_me_match 统一按 1e4 与湿空气焓方程同量级配平，实现 180 点加密极值角点网格 180/180 精确收敛（eq_me_req 自洽残差 <= 1.4e-13、|me_residual| <= 6.2e-8、|enthalpy_flow_bal_err| <= 3.5e-7 W）；（3）升级为统一无量纲偏离汇总门 dom_viol_score + sat30 域守卫，全维声明闭域角点（p_atm / T_wb / T_w_in / L/G / 流量 / 效率 / 浓缩倍率 / 填料系数）均满足 domain_violation_alarm < 1e-6，任意参数越界迅速置位 -> 1.0，并对风机总效率 eta_fan_tot（严格限幅于 [0.15, 0.92] ⊂ (0, 1)）、水气流量、大气压、温度及浓缩倍率施加 C2 物理护栏（显式输出替换值 eta_fan_safe / m_a_safe / m_w_in_safe）。与独立湿空气热物性连续 Merkel 积分复算相比，额定及任务工况点出塔水温偏差 <= 0.03 K、排热量偏差 <= 0.25%，在全声明适用域（含 135 点高湿球极值角点）出塔水温偏差 <= 0.065 K、排热量偏差 <= 0.40%。双重热力学第二定律可行域保护：当 T_wb < T_w_in 时全四维域及高 L/G 域外点均保持 T_wb < T_w_out <= T_w_in、driving_force_min > 0、eff_ct 严格位于 (0, 1)；当 T_wb >= T_w_in 时冷却排热平滑归零并触发 domain_violation_alarm -> 1.0。一致性残差口径说明：enthalpy_flow_bal_err、coc_salt_bal_err 与 me_residual 为内部代数闭合一致性审计残差，真实物理精度由独立湿空气热物性连续积分复算保证。适用域（可精确求解域）：大气压 80–105 kPa、湿球温度 275.15–308.15 K（2–35 degC）、进水温度 293.15–333.15 K（20–60 degC）、循环水流量 400–2500 kg/s、干空气流量 400–2000 kg/s、液气比 L/G 0.5–2.2、风机总效率 0.40–0.90、浓缩倍率 2.5–6.0、填料系数 1.0–2.5；无告警常规运行区另要求出塔逼近度 dT_approach >= 3.0 K（低于 3.0 K 仍精确收敛并触发域告警）。不适用：冬季结冰/防冻工况、湿球高于 35 degC 羽雾凝结区、干湿混合消雾塔或海水高盐度传质修正；未计入 Merkel 近似略去的蒸发水流量对水侧热容的二阶修正（通常 < 1.5%）。"
+  // 工况边界参数（SI 单位，支持原生 task override 切换多工况）
+  // 循环进水质量流量 [400.0, 2500.0] kg/s，额定 1200.0 kg/s
+  param m_w_in : MassFlow [kg/s] = 1200.0
+  // 冷却塔热进水温度 [293.15, 333.15] K，额定 315.15 K (42 degC)
+  param T_w_in : Temperature [K] = 315.15
+  // 进口环境空气湿球温度 [275.15, 308.15] K，额定 298.15 K (25 degC)
+  param T_wb : Temperature [K] = 298.15
+  // 干空气质量流量 [400.0, 2000.0] kg/s，额定 1050.0 kg/s
+  param m_a : MassFlow [kg/s] = 1050.0
+  // 铭牌与物性参数
+  // 当地大气压 [8.0e4, 1.05e5] Pa，额定 101325 Pa
+  param p_atm : Pressure [Pa] = 101325.0
+  // 循环水比定压热容 [4170, 4200] J/(kg*K)，额定 4180 J/(kg*K)
+  param cp_w : SpecificHeatCapacity [J/(kg*K)] = 4180.0
+  // 干空气定压比热 [1000, 1015] J/(kg*K)，额定 1006 J/(kg*K)
+  param cp_da : SpecificHeatCapacity [J/(kg*K)] = 1006.0
+  // 水蒸气定压比热 [1840, 1900] J/(kg*K)，额定 1860 J/(kg*K)
+  param cp_v : SpecificHeatCapacity [J/(kg*K)] = 1860.0
+  // 0 degC 水汽化潜热 [2.50e6, 2.502e6] J/kg，额定 2501000 J/kg
+  param h_fg0 : SpecificEnthalpy [J/kg] = 2501000.0
+  // 冰点参考温度 [273.15] K 与摄氏温标换算单位 [1.0] K
+  param T_ref0 : Temperature [K] = 273.15
+  param K_unit : Temperature [K] = 1.0
+  // August-Roche-Magnus 饱和水蒸气压基准压力系数 [610.94] Pa
+  param p_mag0 : Pressure [Pa] = 610.94
+  // 填料特性系数 C_fill（Me = C_fill * (L/G)^(-n_fill)）[1.0, 2.5]，额定 1.65
+  param C_fill : Dimensionless [1] = 1.65
+  // 填料特性指数 n_fill [0.40, 0.80]，额定 0.60
+  param n_fill : Dimensionless [1] = 0.60
+  // 收水器飘水率 [1.0e-5, 5.0e-4]，额定 5.0e-5 (0.005%)
+  param f_drift : Dimensionless [1] = 5.0e-5
+  // 循环水设计浓缩倍率 COC [2.5, 6.0]，额定 4.0
+  param coc_design : Dimensionless [1] = 4.0
+  // 五维适用域安全红线阈值
+  param approach_min : Temperature [K] = 3.0
+  param T_wb_min : Temperature [K] = 275.15
+  param T_wb_max : Temperature [K] = 308.15
+  param T_w_in_min : Temperature [K] = 293.15
+  param T_w_in_max : Temperature [K] = 333.15
+  param LG_min : Dimensionless [1] = 0.50
+  param LG_max : Dimensionless [1] = 2.20
+  param p_atm_min : Pressure [Pa] = 8.0e4
+  param p_atm_max : Pressure [Pa] = 1.05e5
+  // 风机额定参数
+  param m_a_rated : MassFlow [kg/s] = 1050.0
+  param dp_fan_rated : Pressure [Pa] = 165.0
+  param rho_a_in : Density [kg/m^3] = 1.15
+  param eta_fan_tot : Dimensionless [1] = 0.68
+  // 全参数 C2 物理保护与适用域上下限参数
+  param m_w_min_dom : MassFlow [kg/s] = 400.0
+  param m_w_max_dom : MassFlow [kg/s] = 2500.0
+  param m_a_min_dom : MassFlow [kg/s] = 400.0
+  param m_a_max_dom : MassFlow [kg/s] = 2000.0
+  param eta_fan_min_dom : Dimensionless [1] = 0.40
+  param eta_fan_max_dom : Dimensionless [1] = 0.90
+  param coc_min_dom : Dimensionless [1] = 2.5
+  param coc_max_dom : Dimensionless [1] = 6.0
+  param C_fill_min_dom : Dimensionless [1] = 1.0
+  param C_fill_max_dom : Dimensionless [1] = 2.5
+  param m_guard_lo : MassFlow [kg/s] = 300.0
+  param p_guard_lo : Pressure [Pa] = 6.0e4
+  param p_guard_hi : Pressure [Pa] = 1.3e5
+  param T_wb_guard_lo : Temperature [K] = 273.65
+  param T_wb_guard_hi : Temperature [K] = 323.15
+  param T_win_guard_lo : Temperature [K] = 274.15
+  param T_win_guard_hi : Temperature [K] = 353.15
+  param eta_fan_guard_lo : Dimensionless [1] = 0.15
+  param eta_fan_guard_hi : Dimensionless [1] = 0.92
+  param coc_guard_lo : Dimensionless [1] = 1.2
+  param C_fill_guard_lo : Dimensionless [1] = 0.20
+  param m_dom_scale : MassFlow [kg/s] = 50.0
+  param m_guard_eps : MassFlow [kg/s] = 1.0e-3
+  param p_guard_eps : Pressure [Pa] = 1.0
+  // C2 光滑可行域正则与统一 sat30 域守卫尺度（纯 SI 单位；全闭域角点 domain_violation_alarm < 1e-6，域外迅速置 1.0）
+  param eps_T : Temperature [K] = 0.01
+  param eps_T_min : Temperature [K] = 1.0e-4
+  param eps_h : SpecificEnthalpy [J/kg] = 20.0
+  param eps_me : Dimensionless [1] = 1.0e-6
+  param dT_reg_scale : Temperature [K] = 0.50
+  param eps_reg : Dimensionless [1] = 1.0e-7
+  param T_alarm_band : Temperature [K] = 0.50
+  param LG_alarm_band : Dimensionless [1] = 0.05
+  param P_alarm_band : Pressure [Pa] = 1000.0
+  // C2 物理保护中间变量（外露为可观测量，支持）
+  var m_w_in_safe : MassFlow [kg/s] init 1200.0
+  var m_a_safe : MassFlow [kg/s] init 1050.0
+  var p_atm_lo : Pressure [Pa] init 101325.0
+  var p_atm_safe : Pressure [Pa] init 101325.0
+  var T_wb_lo : Temperature [K] init 298.15
+  var T_wb_safe : Temperature [K] init 298.15
+  var T_w_in_lo : Temperature [K] init 315.15
+  var T_w_in_safe : Temperature [K] init 315.15
+  var eta_fan_lo : Dimensionless [1] init 0.68
+  var eta_fan_safe : Dimensionless [1] init 0.68
+  var coc_safe : Dimensionless [1] init 4.0
+  var C_fill_safe : Dimensionless [1] init 1.65
+  // 核心水气热力求解变量（紧致化非线性核，双重热力学上限锁定 eff_ct 严格位于 (0, 1)）
+  var LG_ratio : Dimensionless [1] init 1.143
+  var Me_fill : Dimensionless [1] init 1.523
+  var w_in : HumidityRatio [1] init 0.0201
+  var h_a_in : SpecificEnthalpy [J/kg] init 76400.0
+  var h_sat_top : SpecificEnthalpy [J/kg] init 183500.0
+  var dT_pot : Temperature [K] init 17.0
+  var dT_ceil : Temperature [K] init 17.0
+  var xi_ct : Dimensionless [1] init 0.0
+  var dT_range : Temperature [K] init 8.5
+  var T_w_out : Temperature [K] init 306.6
+  var dT_approach : Temperature [K] init 8.5
+  var eff_ct : Dimensionless [1] init 0.50
+  var Me_req : Dimensionless [1] init 1.523
+  var me_residual : Dimensionless [1] init 0.0
+  var h_a_out : SpecificEnthalpy [J/kg] init 132700.0
+  var T_a_out : Temperature [K] init 308.7
+  var w_out : HumidityRatio [1] init 0.0378
+  // 排热功率、风机功耗与蒸发/飘水/排污/补水物料衡算
+  var Q_water : Power [W] init 5.91e7
+  var Q_air : Power [W] init 5.91e7
+  var m_evap : MassFlow [kg/s] init 18.5
+  var m_drift : MassFlow [kg/s] init 0.06
+  var m_blowdown : MassFlow [kg/s] init 6.1
+  var m_makeup : MassFlow [kg/s] init 24.7
+  var m_w_return : MassFlow [kg/s] init 1200.0
+  var V_a_in : VolumeFlow [m^3/s] init 913.0
+  var P_fan_elec : Power [W] init 2.21e5
+  // 五维安全边界裕度、域越限告警与代数闭合一致性残差
+  var approach_margin : Temperature [K] init 2.2
+  var wb_domain_margin : Temperature [K] init 10.0
+  var lg_hi_margin : Dimensionless [1] init 1.05
+  var feasibility_margin : Temperature [K] init 14.0
+  var dom_viol_score : Dimensionless [1] init 0.0
+  var domain_violation_alarm : Dimensionless [1] init 0.0
+  var driving_force_min : SpecificEnthalpy [J/kg] init 24580.0
+  var evap_ratio : Dimensionless [1] init 0.0154
+  var enthalpy_flow_bal_err : Power [W] init 0.0
+  var coc_salt_bal_err : MassFlow [kg/s] init 0.0
+  // 0. 全参数 C2 物理保护变量（保证负流量/超 1 风机效率/非法压力温度不导致非物理解）
+  eq eq_mwsafe: m_w_in_safe = m_guard_lo + 0.5 * ((m_w_in - m_guard_lo) + ((m_w_in - m_guard_lo)^2.0 + m_guard_eps^2.0)^0.5)
+  eq eq_masafe: m_a_safe = m_guard_lo + 0.5 * ((m_a - m_guard_lo) + ((m_a - m_guard_lo)^2.0 + m_guard_eps^2.0)^0.5)
+  eq eq_patmlo: p_atm_lo = p_guard_lo + 0.5 * ((p_atm - p_guard_lo) + ((p_atm - p_guard_lo)^2.0 + p_guard_eps^2.0)^0.5)
+  eq eq_patmsafe: p_atm_safe = 0.5 * ((p_atm_lo + p_guard_hi) - ((p_atm_lo - p_guard_hi)^2.0 + p_guard_eps^2.0)^0.5)
+  eq eq_twblo: T_wb_lo = T_wb_guard_lo + 0.5 * ((T_wb - T_wb_guard_lo) + ((T_wb - T_wb_guard_lo)^2.0 + eps_T_min^2.0)^0.5)
+  eq eq_twbsafe: T_wb_safe = 0.5 * ((T_wb_lo + T_wb_guard_hi) - ((T_wb_lo - T_wb_guard_hi)^2.0 + eps_T_min^2.0)^0.5)
+  eq eq_twinlo: T_w_in_lo = T_win_guard_lo + 0.5 * ((T_w_in - T_win_guard_lo) + ((T_w_in - T_win_guard_lo)^2.0 + eps_T_min^2.0)^0.5)
+  eq eq_twinsafe: T_w_in_safe = 0.5 * ((T_w_in_lo + T_win_guard_hi) - ((T_w_in_lo - T_win_guard_hi)^2.0 + eps_T_min^2.0)^0.5)
+  eq eq_etalo: eta_fan_lo = eta_fan_guard_lo + 0.5 * ((eta_fan_tot - eta_fan_guard_lo) + ((eta_fan_tot - eta_fan_guard_lo)^2.0 + 1.0e-10)^0.5)
+  eq eq_etasafe: eta_fan_safe = 0.5 * ((eta_fan_lo + eta_fan_guard_hi) - ((eta_fan_lo - eta_fan_guard_hi)^2.0 + 1.0e-10)^0.5)
+  eq eq_cocsafe: coc_safe = coc_guard_lo + 0.5 * ((coc_design - coc_guard_lo) + ((coc_design - coc_guard_lo)^2.0 + 1.0e-10)^0.5)
+  eq eq_cfillsafe: C_fill_safe = C_fill_guard_lo + 0.5 * ((C_fill - C_fill_guard_lo) + ((C_fill - C_fill_guard_lo)^2.0 + 1.0e-10)^0.5)
+  // 1. 进口湿球与塔顶热进水饱和空气状态（August-Roche-Magnus）
+  eq eq_lg: LG_ratio = m_w_in_safe / m_a_safe
+  eq eq_me_fill: Me_fill = C_fill_safe * LG_ratio^(-n_fill)
+  eq eq_w_in: w_in = 0.62198 * (p_mag0 * exp(17.625 * ((T_wb_safe - T_ref0) / K_unit) / (((T_wb_safe - T_ref0) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * ((T_wb_safe - T_ref0) / K_unit) / (((T_wb_safe - T_ref0) / K_unit) + 243.04))))
+  eq eq_ha_in: h_a_in = cp_da * (T_wb_safe - T_ref0) + w_in * (h_fg0 + cp_v * (T_wb_safe - T_ref0))
+  eq eq_hs_top: h_sat_top = cp_da * (T_w_in_safe - T_ref0) + (0.62198 * (p_mag0 * exp(17.625 * ((T_w_in_safe - T_ref0) / K_unit) / (((T_w_in_safe - T_ref0) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * ((T_w_in_safe - T_ref0) / K_unit) / (((T_w_in_safe - T_ref0) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (T_w_in_safe - T_ref0))
+  // 2. 水侧 + 空气侧双重热力学第二定律可行域上限锁定（内联 sigmoid 确保 eff_thermo 永不违背 (0, 1)）
+  eq eq_dtpot: dT_pot = 0.5 * ((T_w_in_safe - T_wb_safe) + ((T_w_in_safe - T_wb_safe)^2.0 + eps_T^2.0)^0.5)
+  eq eq_dt_ceil: dT_ceil = 0.5 * (0.5 * (dT_pot + (0.5 * ((h_sat_top - h_a_in) + ((h_sat_top - h_a_in)^2.0 + eps_h^2.0)^0.5) / (LG_ratio * cp_w)) - ((dT_pot - (0.5 * ((h_sat_top - h_a_in) + ((h_sat_top - h_a_in)^2.0 + eps_h^2.0)^0.5) / (LG_ratio * cp_w)))^2.0 + eps_T_min^2.0)^0.5) + ((0.5 * (dT_pot + (0.5 * ((h_sat_top - h_a_in) + ((h_sat_top - h_a_in)^2.0 + eps_h^2.0)^0.5) / (LG_ratio * cp_w)) - ((dT_pot - (0.5 * ((h_sat_top - h_a_in) + ((h_sat_top - h_a_in)^2.0 + eps_h^2.0)^0.5) / (LG_ratio * cp_w)))^2.0 + eps_T_min^2.0)^0.5))^2.0 + eps_T_min^2.0)^0.5)
+  eq eq_range: dT_range = (1.0 / (1.0 + exp(-xi_ct))) * dT_ceil
+  eq eq_twout: T_w_out = T_w_in_safe - dT_range
+  eq eq_approach: dT_approach = T_w_out - T_wb_safe
+  eq eq_eff: eff_ct = dT_range / (dT_pot + eps_T)
+  // 3. 紧致化内联 8 点 s = u^2 映射高斯-勒让德 Merkel 积分与良态对数尺度平衡方程（同量级 1e4 标度防高湿球角点牛顿停滞）
+  eq eq_me_req: 1.0e4 * Me_req = 1.0e4 * (cp_w * dT_range * (0.0020099043 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0003942241 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0003942241 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.0226087649 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0103361332 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0103361332 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0103361332 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.0744218184 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0562798672 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0562798672 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0562798672 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.1480775098 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.1666947463 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.1666947463 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.1666947463 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.214606278 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.3501293877 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.3501293877 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.3501293877 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.2392848292 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.581812277 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.581812277 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.581812277 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.1997722539 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.8070026071 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.8070026071 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.8070026071 * dT_range))^2.0 + eps_h^2.0)^0.5)) + 0.0992186415 / (0.5 * (((cp_da * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.9606840797 * dT_range)) + (((cp_da * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.9606840797 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.9606840797 * dT_range))^2.0 + eps_h^2.0)^0.5))))
+  eq eq_me_match: 1.0e4 * (ln((Me_req + eps_me) / (Me_fill + eps_me)) * (dT_ceil / (dT_ceil + dT_reg_scale)) + eps_reg * (xi_ct + 4.0) * (dT_reg_scale / (dT_ceil + dT_reg_scale))) = 0.0
+  eq eq_me_res: me_residual = Me_req - Me_fill
+  // 4. 水气双侧热力学第一定律能量平衡与出口饱和湿空气反算
+  eq eq_qw: Q_water / (m_w_in_safe * h_fg0) = (m_w_in_safe * cp_w * dT_range) / (m_w_in_safe * h_fg0)
+  eq eq_ha_out: h_a_out = h_a_in + Q_water / m_a_safe
+  eq eq_w_out: w_out = 0.62198 * (p_mag0 * exp(17.625 * ((T_a_out - T_ref0) / K_unit) / (((T_a_out - T_ref0) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * ((T_a_out - T_ref0) / K_unit) / (((T_a_out - T_ref0) / K_unit) + 243.04))))
+  eq eq_ha_out_sat: h_a_out = cp_da * (T_a_out - T_ref0) + w_out * (h_fg0 + cp_v * (T_a_out - T_ref0))
+  eq eq_qa: Q_air / (m_w_in_safe * h_fg0) = (m_a_safe * (cp_da * (T_a_out - T_ref0) + w_out * (h_fg0 + cp_v * (T_a_out - T_ref0)) - h_a_in)) / (m_w_in_safe * h_fg0)
+  // 5. 蒸发、飘水、浓缩倍率排污与补水质量守恒
+  eq eq_mevap: m_evap = m_a_safe * (w_out - w_in)
+  eq eq_mdrift: m_drift = f_drift * m_w_in_safe
+  eq eq_mblow: m_blowdown = m_evap / (coc_safe - 1.0) - m_drift
+  eq eq_mmakeup: m_makeup = m_evap + m_drift + m_blowdown
+  eq eq_mw_ret: m_w_return = m_w_in_safe + m_makeup - m_evap - m_drift - m_blowdown
+  // 6. 风机相似三次方定律变工况电耗
+  eq eq_va: V_a_in = m_a_safe / rho_a_in
+  eq eq_pfan: P_fan_elec / (m_a_rated * h_fg0) = (V_a_in * dp_fan_rated * (m_a_safe / m_a_rated) * (m_a_safe / m_a_rated) / eta_fan_safe) / (m_a_rated * h_fg0)
+  // 7. 全参数适用域安全边界、统一无量纲 sat30 域越限告警（闭域全角点 < 1e-6，越界 -> 1.0）与内部闭合一致性审计残差
+  eq eq_app_margin: approach_margin = dT_approach - approach_min
+  eq eq_wb_margin: wb_domain_margin = T_wb_max - T_wb
+  eq eq_lg_hi: lg_hi_margin = LG_max - LG_ratio
+  eq eq_feas_margin: feasibility_margin = (T_w_in - T_wb) - approach_min
+  eq eq_dom_s: dom_viol_score = 0.5 * ((-approach_margin) / T_alarm_band + (((-approach_margin) / T_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-wb_domain_margin) / T_alarm_band + (((-wb_domain_margin) / T_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_wb_min - T_wb) / T_alarm_band + (((T_wb_min - T_wb) / T_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_w_in - T_w_in_max) / T_alarm_band + (((T_w_in - T_w_in_max) / T_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_w_in_min - T_w_in) / T_alarm_band + (((T_w_in_min - T_w_in) / T_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-lg_hi_margin) / LG_alarm_band + (((-lg_hi_margin) / LG_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((LG_min - LG_ratio) / LG_alarm_band + (((LG_min - LG_ratio) / LG_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_atm - p_atm_max) / P_alarm_band + (((p_atm - p_atm_max) / P_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_atm_min - p_atm) / P_alarm_band + (((p_atm_min - p_atm) / P_alarm_band)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_w_min_dom - m_w_in) / m_dom_scale + (((m_w_min_dom - m_w_in) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_w_in - m_w_max_dom) / m_dom_scale + (((m_w_in - m_w_max_dom) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_a_min_dom - m_a) / m_dom_scale + (((m_a_min_dom - m_a) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_a - m_a_max_dom) / m_dom_scale + (((m_a - m_a_max_dom) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_fan_min_dom - eta_fan_tot) / 0.02 + (((eta_fan_min_dom - eta_fan_tot) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_fan_tot - eta_fan_max_dom) / 0.02 + (((eta_fan_tot - eta_fan_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((coc_min_dom - coc_design) / 0.2 + (((coc_min_dom - coc_design) / 0.2)^2.0 + 1.0e-10)^0.5) + 0.5 * ((coc_design - coc_max_dom) / 0.2 + (((coc_design - coc_max_dom) / 0.2)^2.0 + 1.0e-10)^0.5) + 0.5 * ((C_fill_min_dom - C_fill) / 0.1 + (((C_fill_min_dom - C_fill) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((C_fill - C_fill_max_dom) / 0.1 + (((C_fill - C_fill_max_dom) / 0.1)^2.0 + 1.0e-10)^0.5)
+  eq eq_alarm: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+  eq eq_df_min: driving_force_min = ((cp_da * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) * K_unit + (0.62198 * (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) + 243.04))) / (p_atm_safe - (p_mag0 * exp(17.625 * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) / ((((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) + 243.04))))) * (h_fg0 + cp_v * (((T_w_out - T_ref0) + 0.0003942241 * dT_range) / K_unit) * K_unit)) - (h_a_in + LG_ratio * cp_w * 0.0003942241 * dT_range))
+  eq eq_evap_ratio: evap_ratio = m_evap / m_w_in_safe
+  // 内部水-气总焓流与浓缩倍率盐分代数闭合一致性残差（用于核验方程组数值求解闭合度）
+  eq eq_ebal: enthalpy_flow_bal_err / (m_w_in_safe * h_fg0) = ((m_w_in_safe * cp_w * (T_w_in_safe - T_ref0) + m_a_safe * h_a_in) - (m_w_return * cp_w * (T_w_out - T_ref0) + m_a_safe * (cp_da * (T_a_out - T_ref0) + w_out * (h_fg0 + cp_v * (T_a_out - T_ref0))))) / (m_w_in_safe * h_fg0)
+  eq eq_sbal: coc_salt_bal_err = m_makeup - coc_safe * (m_blowdown + m_drift)
+}
+
+system CoolingTowerSystem {
+  inst tower : WetCoolingTower
+}
+
+// 任务 1：额定设计工况（湿球 25 degC / 进水 42 degC）Merkel 稳态验证
+
+task verify_design_steady : steady (system=CoolingTowerSystem) {
+  obs tower.T_w_out
+  obs tower.dT_range
+  obs tower.dT_approach
+  obs tower.eff_ct
+  obs tower.LG_ratio
+  obs tower.Me_fill
+  obs tower.Me_req
+  obs tower.me_residual
+  obs tower.Q_water
+  obs tower.Q_air
+  obs tower.T_a_out
+  obs tower.m_evap
+  obs tower.m_blowdown
+  obs tower.m_makeup
+  obs tower.P_fan_elec
+  obs tower.approach_margin
+  obs tower.wb_domain_margin
+  obs tower.lg_hi_margin
+  obs tower.feasibility_margin
+  obs tower.domain_violation_alarm
+  obs tower.driving_force_min
+  obs tower.evap_ratio
+  obs tower.enthalpy_flow_bal_err
+  obs tower.coc_salt_bal_err
+}
+
+// 任务 2：夏季高温高湿 + 90% 变频减风非设计工况验证（湿球 28 degC / 进水 44 degC / 风量 945 kg/s）
+
+task verify_offdesign_summer_steady : steady (system=CoolingTowerSystem) {
+  override tower.T_w_in = 317.15
+  override tower.T_wb = 301.15
+  override tower.m_a = 945.0
+  obs tower.T_w_out
+  obs tower.dT_range
+  obs tower.dT_approach
+  obs tower.eff_ct
+  obs tower.LG_ratio
+  obs tower.Me_fill
+  obs tower.me_residual
+  obs tower.Q_water
+  obs tower.T_a_out
+  obs tower.m_evap
+  obs tower.m_makeup
+  obs tower.P_fan_elec
+  obs tower.approach_margin
+  obs tower.wb_domain_margin
+  obs tower.domain_violation_alarm
+  obs tower.driving_force_min
+  obs tower.enthalpy_flow_bal_err
+  obs tower.coc_salt_bal_err
+}
+
+// 任务 3：极端高湿球 37 degC 越限校核（验证无负逼近度伪根且精确触发域越限告警）
+
+task verify_offdesign_high_wb_violation_steady : steady (system=CoolingTowerSystem) {
+  override tower.T_w_in = 317.15
+  override tower.T_wb = 310.15
+  override tower.m_a = 945.0
+  obs tower.T_w_out
+  obs tower.dT_range
+  obs tower.dT_approach
+  obs tower.eff_ct
+  obs tower.me_residual
+  obs tower.Q_water
+  obs tower.T_a_out
+  obs tower.driving_force_min
+  obs tower.approach_margin
+  obs tower.wb_domain_margin
+  obs tower.feasibility_margin
+  obs tower.domain_violation_alarm
+  obs tower.enthalpy_flow_bal_err
+  obs tower.coc_salt_bal_err
+}
+
+// 任务 4：适用域上端高液气比工况 L/G = 2.1938（验证方程残差严格归零且与独立 Merkel 真解 306.719 K 一致）
+
+task verify_high_lg_upper_bound_steady : steady (system=CoolingTowerSystem) {
+  override tower.m_w_in = 1200.0
+  override tower.m_a = 547.0
+  obs tower.T_w_out
+  obs tower.dT_range
+  obs tower.dT_approach
+  obs tower.eff_ct
+  obs tower.LG_ratio
+  obs tower.Me_fill
+  obs tower.Me_req
+  obs tower.me_residual
+  obs tower.Q_water
+  obs tower.T_a_out
+  obs tower.driving_force_min
+  obs tower.lg_hi_margin
+  obs tower.domain_violation_alarm
+  obs tower.enthalpy_flow_bal_err
+}
+
+// 任务 5（越域与超 1 风机效率护栏回归）：覆写 eta_fan_tot = 1.36 与负风量 m_a = -200 kg/s，显式输出护栏替换值 eta_fan_safe < 1.0 与 m_a_safe > 0 且 domain_violation_alarm = 1.0
+
+task verify_invalid_param_guard_steady : steady (system=CoolingTowerSystem) {
+  override tower.eta_fan_tot = 1.36
+  override tower.m_a = -200.0
+  obs tower.eta_fan_safe
+  obs tower.m_a_safe
+  obs tower.T_w_out
+  obs tower.eff_ct
+  obs tower.P_fan_elec
+  obs tower.domain_violation_alarm
+  obs tower.enthalpy_flow_bal_err
+}

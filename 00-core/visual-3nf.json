@@ -1,0 +1,114 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "00-core",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "00-core/examples/harness-thermal-conduction-port-loop:CoreThermalCapacitor",
+      "display_name": "热传导端口集总热容校验原语",
+      "short_desc": "集总热容传热原语",
+      "tag_prefix": "TC",
+      "icon_key": "ThermalStorage",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "heat_in",
+          "label": "输入导热热流",
+          "kind": "signal_out",
+          "esml_ref": "in_Q_flow",
+          "medium": "thermal",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "temp_out",
+          "label": "节点温度",
+          "kind": "signal_out",
+          "esml_ref": "T_node",
+          "medium": "thermal",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "T_node",
+          "label": "节点温度",
+          "unit": "K",
+          "format": ".2f",
+          "display_unit": "degC"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "in_Q_flow",
+          "label": "导热热流",
+          "unit": "W",
+          "format": ".2f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "E_balance_err",
+          "label": "能量残差",
+          "unit": "J",
+          "format": ".3e"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "m",
+          "label": "集总热容质量",
+          "short_label": "热容质量",
+          "unit": "kg",
+          "min": 0.1,
+          "max": 1000.0,
+          "step": 0.5,
+          "hint": "热容块质量，增大使热惯性时间常数变大、温升响应更平缓（常见 0.5~50 kg）",
+          "basis": "傅里叶导热定律、集中参数热容微分方程与基尔霍夫热流守恒（传热学经典教材）"
+        },
+        {
+          "esml_ref": "cp_ref",
+          "label": "定压比热容",
+          "short_label": "比热容",
+          "unit": "J/(kg*K)",
+          "min": 200.0,
+          "max": 10000.0,
+          "step": 100.0,
+          "hint": "介质定压比热容，增大提升单位温升蓄热量并减缓温度变化速率（常见 400~4200 J/(kg·K)）",
+          "basis": "傅里叶导热定律、集中参数热容微分方程与基尔霍夫热流守恒（传热学经典教材）"
+        },
+        {
+          "esml_ref": "T_init",
+          "label": "节点初始温度",
+          "short_label": "初始温度",
+          "unit": "K",
+          "min": 200.0,
+          "max": 1000.0,
+          "step": 5.0,
+          "hint": "热容节点起始温度，决定初始传热温差驱动方向与瞬态收敛轨迹（常见 273~400 K）",
+          "basis": "傅里叶导热定律、集中参数热容微分方程与基尔霍夫热流守恒（传热学经典教材）",
+          "display_unit": "degC"
+        }
+      ]
+    }
+  ]
+}

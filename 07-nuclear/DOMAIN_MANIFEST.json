@@ -1,0 +1,22 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "07-nuclear",
+  "display_name": "核能热工与二回路模型库",
+  "default_discipline": "energy",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "07-nuclear/systems/pwr-xenon-iodine-transient:PWRXenonIodineTransient",
+      "tier": "community",
+      "discipline": "energy",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "pwr_i135_xe135_bateman_ode_non_identity_closed_form_analytical_cross_check_and_deadtime_latch",
+      "provenance": {
+        "basis": "U-235 热中子裂变 I-135 / Xe-135 Bateman 两态衰变链动力学与停堆后氙毒反应性闭式解析交叉核验（核反应堆物理经典教材）",
+        "references": []
+      },
+      "disclaimer": "非安全级教学与概念分析模型：本模型仅用于核工程教学、机理演示与方案前期评估，不构成经审评认证的核安全级分析软件，严禁直接用于核设施安全许可证申请、安全保护整定或安全审查决策。",
+      "replaces": []
+    }
+  ]
+}

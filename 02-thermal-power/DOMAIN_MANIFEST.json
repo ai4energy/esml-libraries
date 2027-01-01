@@ -1,0 +1,37 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "02-thermal-power",
+  "display_name": "火电与热力系统模型库",
+  "default_discipline": "energy",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "02-thermal-power/components/heat-exchanger-cooling-tower:WetCoolingTower",
+      "tier": "community",
+      "discipline": "energy",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "merkel_4pt_air_water_first_law_and_makeup_mass_balance",
+      "provenance": {
+        "basis": "Merkel 逆流湿式冷却塔焓差积分法（8 点高斯-勒让德求积）与湿空气水侧热质平衡",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "02-thermal-power/cycles/brayton:GasTurbine",
+      "tier": "community",
+      "discipline": "energy",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "brayton_mass_and_first_law_energy_balance",
+      "provenance": {
+        "basis": "ISO 2314 燃气轮机基准状态显焓口径与简单布雷顿循环热力学第一定律平衡",
+        "references": [
+          "ISO 2314"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

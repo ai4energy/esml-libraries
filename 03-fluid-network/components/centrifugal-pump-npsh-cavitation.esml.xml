@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：03-fluid-network -->
+<!-- 流体输配与管网水力模型库（03-fluid-network）· 工业离心泵特性与汽蚀余量校核单元（NPSHa vs NPSHr） -->
+<!-- 机理说明：全面接入原生 IAPWS-IF97 液态水密度与饱和蒸气压物性（props.tp_water_mass_density / props.tx_water_pressure）， -->
+<!-- 联立变速相似律扬程/效率曲线、吸入管路沿程水头损失、有效汽蚀余量 NPSHa 与通用二次经验必需汽蚀余量曲线 NPSHr(Q) -->
+<!-- 安全裕度、零速/越限转速奇异点保护（PH-41）、低流量关死点温升与电机过载校核，并以轴功-水力有效功-流体温升耗散热 -->
+<!-- 实现独立第一定律功率守恒核验，严格 SI 量纲自洽。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="FluidCentrifugalPumpNpshCavitation" version="3.0.1">
+  <metadata>
+    <description>工业离心泵变转速特性与 IAPWS-IF97 汽蚀余量（NPSHa/NPSHr）校核标准模型（ESML v3.0.1）：耦合真实饱和蒸气压、零速防除零守卫、汽蚀/低流量/超速/过载告警与四工况验证。</description>
+  </metadata>
+  <types>
+    <type name="Area" unit="m^2"/>
+    <type name="VolumeFlow" unit="m^3/s"/>
+    <type name="Acceleration" unit="m/s^2"/>
+    <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
+    <type name="PumpHeadCoeff" unit="s^2/m^5"/>
+    <type name="RotationalSpeed" unit="1/s"/>
+  </types>
+  <model name="CentrifugalPumpNpshUnit">
+    <description>工业端吸离心泵特性与汽蚀余量（NPSHa vs NPSHr）稳态校核标准组件（额定转速 1480 rpm / 24.67 rev/s，最佳效率点 BEP 流量 180 m^3/h = 0.050 m^3/s，额定扬程 48 m，最高效率 82%，配套 37 kW 电机）。物性模型：全程采用原生 IAPWS-IF97 液态水密度 props.tp_water_mass_density 与饱和蒸气压 props.tx_water_pressure(T_fluid, 0.0)，精准捕捉高温水饱和压飙升引发的汽蚀失效；NPSHr(Q) 为面向 BEP 标定的通用二次经验曲线参数化（非试验规范规定形式）。设计工况（伯努利全压修正）：20 degC 清水（P_vap=2.34 kPa）、常压水池液位高于泵中心 +2.0 m、DN150 吸入管 12 m，吸入法兰静压严格扣除动压头 P_suc_flange = P_tank + rho_w*g*(z_static - h_loss_suc) - 0.5*rho_w*v_suc^2，得有效汽蚀余量 NPSHa = 10.72 m（远高于 NPSHr = 3.20 m，含 0.60 m 汽蚀安全裕度缓冲后净裕度 +6.92 m）。效率 (0, 1) 护栏与统一汇总域守卫：对额定泵效率 eta_bep（[0.40, 0.95]）与电机效率 eta_motor（[0.50, 0.98]）施加 C2 严格 (0, 1) 钳位保护（杜绝 eta_bep = 1.64 输出 1.64 伪效率），并对水温 T_fluid in [278.15, 370.15] K、流量 Q_flow in [0.002, 0.085] m^3/s、转速比 n_ratio in [0.50, 1.15] 及效率参数统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 &lt; 1e-6，设计 BEP 五项告警均 &lt; 1e-6）；当转速越出 [0.50, 1.15] 或趋近停机零速（N_op=0）时，通过平滑分母保护与停机门控杜绝除零与陈旧值并拉响 speed_out_of_range_alarm。已知失效模式与不适用情形：高温热水（90 degC，P_vap=70.2 kPa）导致 NPSHa &lt; NPSHr + 0.6 m 时触发 cavitation_alarm；流量低于连续最低稳定流量 Q_min_cont 时流体温升剧增并触发 deadhead_alarm；eta_bep &gt; 1 或参数越域触发 domain_violation_alarm = 1.0；power_bal_err 为轴功-水力功-耗散热代数一致性审计残差（非独立守恒）；本模型不含汽蚀发生后的扬程断裂曲线与两相空泡动力学，仅用于方案级泵选型与汽蚀风险校核，不替代制造厂实测汽蚀试验（ISO 9906 / ANSI/HI 9.6.1）与工程签章。</description>
+    <!-- 介质热物性与重力常数（T_fluid 范围 [278.15, 370.15] K，由 IAPWS-IF97 实时计算密度与饱和蒸气压） -->
+    <parameter name="T_fluid" type="Temperature" unit="K" value="293.15"/>
+    <parameter name="cp_water" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4184.0"/>
+    <parameter name="g" type="Acceleration" unit="m/s^2" value="9.80665"/>
+    <!-- 吸入罐液面边界与吸入管段几何参数（P_tank 常压 101.325 kPa；z_static=+2.0 m 倒灌高度；DN150×12 m） -->
+    <parameter name="P_tank" type="Pressure" unit="Pa" value="1.01325e5"/>
+    <parameter name="z_static" type="Length" unit="m" value="2.0"/>
+    <parameter name="L_suc" type="Length" unit="m" value="12.0"/>
+    <parameter name="D_suc" type="Length" unit="m" value="0.15"/>
+    <parameter name="f_suc" type="Real" value="0.020"/>
+    <parameter name="K_suc_minor" type="Real" value="1.8"/>
+    <parameter name="pi_quarter" type="Real" value="0.7853981633974483"/>
+    <!-- 离心泵铭牌水力曲线、相似律与必需汽蚀余量参数（N_rated=24.667 rev/s 对应 1480 rpm） -->
+    <parameter name="N_rated" type="RotationalSpeed" unit="1/s" value="24.6666667"/>
+    <parameter name="N_op" type="RotationalSpeed" unit="1/s" value="24.6666667"/>
+    <parameter name="Q_flow" type="VolumeFlow" unit="m^3/s" value="0.050"/>
+    <parameter name="Q_bep_rated" type="VolumeFlow" unit="m^3/s" value="0.050"/>
+    <parameter name="H_shutoff_rated" type="Length" unit="m" value="58.0"/>
+    <parameter name="c_head" type="PumpHeadCoeff" unit="s^2/m^5" value="4000.0"/>
+    <parameter name="eta_bep" type="Real" value="0.82"/>
+    <parameter name="k_eta_drop" type="Real" value="0.65"/>
+    <parameter name="eta_min_floor" type="Real" value="0.12"/>
+    <parameter name="eta_motor" type="Real" value="0.94"/>
+    <parameter name="NPSHr_base" type="Length" unit="m" value="2.2"/>
+    <parameter name="k_npsh_q" type="PumpHeadCoeff" unit="s^2/m^5" value="400.0"/>
+    <!-- 工程安全边界阈值（ANSI/HI 9.6.1 汽蚀安全缓冲 0.6 m；最小连续稳定流量 0.012 m^3/s；电机额定 37 kW） -->
+    <parameter name="npsh_safety_buf" type="Length" unit="m" value="0.60"/>
+    <parameter name="npsh_alarm_band" type="Length" unit="m" value="0.20"/>
+    <parameter name="Q_min_cont" type="VolumeFlow" unit="m^3/s" value="0.012"/>
+    <parameter name="Q_alarm_band" type="VolumeFlow" unit="m^3/s" value="0.0015"/>
+    <parameter name="P_motor_rated" type="Power" unit="W" value="3.7e4"/>
+    <parameter name="P_alarm_band" type="Power" unit="W" value="350.0"/>
+    <parameter name="eta_smooth" type="Real" value="0.02"/>
+    <parameter name="H_smooth" type="Length" unit="m" value="0.05"/>
+    <parameter name="n_min_lim" type="Real" value="0.50"/>
+    <parameter name="n_max_lim" type="Real" value="1.15"/>
+    <parameter name="n_alarm_band" type="Real" value="0.002"/>
+    <parameter name="Q_bep_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-4"/>
+    <parameter name="n_run_center" type="Real" value="0.10"/>
+    <parameter name="n_run_band" type="Real" value="0.02"/>
+    <parameter name="T_min_dom" type="Temperature" unit="K" value="278.15"/>
+    <parameter name="T_max_dom" type="Temperature" unit="K" value="370.15"/>
+    <parameter name="T_dom_band" type="Temperature" unit="K" value="0.5"/>
+    <parameter name="Q_min_dom" type="VolumeFlow" unit="m^3/s" value="0.002"/>
+    <parameter name="Q_max_dom" type="VolumeFlow" unit="m^3/s" value="0.085"/>
+    <parameter name="Q_dom_band" type="VolumeFlow" unit="m^3/s" value="0.0005"/>
+    <parameter name="T_pos_eps" type="Temperature" unit="K" value="0.05"/>
+    <parameter name="T_safe_lo" type="Temperature" unit="K" value="274.0"/>
+    <parameter name="T_safe_hi" type="Temperature" unit="K" value="372.0"/>
+    <parameter name="Q_pos_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-6"/>
+    <!-- 实时物性、吸入水力、泵扬程/效率/功率、汽蚀裕度、转速域守卫、温升及独立第一定律守恒核验变量 -->
+    <variable name="T_fluid_lo" type="Temperature" unit="K" initial="293.15"/>
+    <variable name="T_fluid_safe" type="Temperature" unit="K" initial="293.15"/>
+    <variable name="Q_flow_pos" type="VolumeFlow" unit="m^3/s" initial="0.050"/>
+    <variable name="eta_bep_lo" type="Real" initial="0.82"/>
+    <variable name="eta_bep_safe" type="Real" initial="0.82"/>
+    <variable name="eta_motor_lo" type="Real" initial="0.94"/>
+    <variable name="eta_motor_safe" type="Real" initial="0.94"/>
+    <variable name="rho_w" type="Density" unit="kg/m^3" initial="998.0"/>
+    <variable name="P_vap" type="Pressure" unit="Pa" initial="2338.0"/>
+    <variable name="A_suc" type="Area" unit="m^2" initial="0.01767"/>
+    <variable name="v_suc" type="Velocity" unit="m/s" initial="2.83"/>
+    <variable name="h_loss_suc" type="Length" unit="m" initial="1.38"/>
+    <variable name="P_suc_flange" type="Pressure" unit="Pa" initial="1.07e5"/>
+    <variable name="NPSHa" type="Length" unit="m" initial="10.72"/>
+    <variable name="n_ratio" type="Real" initial="1.0"/>
+    <variable name="run_gate" type="Real" initial="1.0"/>
+    <variable name="Q_bep_eff" type="VolumeFlow" unit="m^3/s" initial="0.050"/>
+    <variable name="Q_bep_safe" type="VolumeFlow" unit="m^3/s" initial="0.050"/>
+    <variable name="H_pump_raw" type="Length" unit="m" initial="48.0"/>
+    <variable name="H_pump" type="Length" unit="m" initial="48.0"/>
+    <variable name="dP_pump" type="Pressure" unit="Pa" initial="4.7e5"/>
+    <variable name="P_dis_flange" type="Pressure" unit="Pa" initial="5.8e5"/>
+    <variable name="q_rel_err" type="Real" initial="0.0"/>
+    <variable name="eta_raw" type="Real" initial="0.82"/>
+    <variable name="eta_hyd_raw" type="Real" initial="0.82"/>
+    <variable name="eta_hyd" type="Real" initial="0.82"/>
+    <variable name="NPSHr" type="Length" unit="m" initial="3.2"/>
+    <variable name="m_dot" type="MassFlow" unit="kg/s" initial="49.9"/>
+    <variable name="P_hyd" type="Power" unit="W" initial="2.35e4"/>
+    <variable name="P_shaft" type="Power" unit="W" initial="2.86e4"/>
+    <variable name="P_elec" type="Power" unit="W" initial="3.05e4"/>
+    <variable name="Q_diss_th" type="Power" unit="W" initial="5150.0"/>
+    <variable name="dT_pump" type="Temperature" unit="K" initial="0.025"/>
+    <variable name="npsh_margin" type="Length" unit="m" initial="6.92"/>
+    <variable name="cavitation_alarm" type="Real" initial="0.0"/>
+    <variable name="min_flow_margin" type="VolumeFlow" unit="m^3/s" initial="0.038"/>
+    <variable name="deadhead_alarm" type="Real" initial="0.0"/>
+    <variable name="motor_power_margin" type="Power" unit="W" initial="6500.0"/>
+    <variable name="motor_overload_alarm" type="Real" initial="0.0"/>
+    <variable name="speed_lo_alarm" type="Real" initial="0.0"/>
+    <variable name="speed_hi_alarm" type="Real" initial="0.0"/>
+    <variable name="speed_out_of_range_alarm" type="Real" initial="0.0"/>
+    <variable name="dom_viol_score" type="Real" initial="0.0"/>
+    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+    <variable name="power_bal_err" type="Power" unit="W" initial="0.0"/>
+    <!-- 1. 液态水物性安全温区钳位、正流量/效率 (0, 1) 护栏与 IAPWS-IF97 液态水密度/饱和蒸气压 -->
+    <equation name="eq_tflo">T_fluid_lo = 0.5 * (T_fluid + T_safe_lo + sqrt((T_fluid - T_safe_lo) * (T_fluid - T_safe_lo) + T_pos_eps * T_pos_eps))</equation>
+    <equation name="eq_tfsf">T_fluid_safe = 0.5 * (T_fluid_lo + T_safe_hi - sqrt((T_fluid_lo - T_safe_hi) * (T_fluid_lo - T_safe_hi) + T_pos_eps * T_pos_eps))</equation>
+    <equation name="eq_qfp">Q_flow_pos = 0.5 * (Q_flow + sqrt(Q_flow * Q_flow + Q_pos_eps * Q_pos_eps))</equation>
+    <equation name="eq_ebl">eta_bep_lo = 0.15 + 0.5 * ((eta_bep - 0.15) + sqrt((eta_bep - 0.15) * (eta_bep - 0.15) + 1.0e-6))</equation>
+    <equation name="eq_ebs">eta_bep_safe = 0.5 * ((eta_bep_lo + 0.96) - sqrt((eta_bep_lo - 0.96) * (eta_bep_lo - 0.96) + 1.0e-6))</equation>
+    <equation name="eq_eml">eta_motor_lo = 0.20 + 0.5 * ((eta_motor - 0.20) + sqrt((eta_motor - 0.20) * (eta_motor - 0.20) + 1.0e-6))</equation>
+    <equation name="eq_ems">eta_motor_safe = 0.5 * ((eta_motor_lo + 0.985) - sqrt((eta_motor_lo - 0.985) * (eta_motor_lo - 0.985) + 1.0e-6))</equation>
+    <equation name="eq_rho">rho_w = props.tp_water_mass_density(T_fluid_safe, P_tank)</equation>
+    <equation name="eq_pvap">P_vap = props.tx_water_pressure(T_fluid_safe, 0.0)</equation>
+    <!-- 2. 吸入管段水头损失、泵入口法兰真实静压（扣除速度水头）与严格伯努利有效汽蚀余量 NPSHa -->
+    <equation name="eq_asuc">A_suc = pi_quarter * D_suc * D_suc</equation>
+    <equation name="eq_vsuc">v_suc = Q_flow_pos / A_suc</equation>
+    <equation name="eq_hsuc">h_loss_suc = (f_suc * (L_suc / D_suc) + K_suc_minor) * (v_suc * v_suc) / (2.0 * g)</equation>
+    <equation name="eq_psuc">P_suc_flange = P_tank + rho_w * g * (z_static - h_loss_suc) - 0.5 * rho_w * v_suc * v_suc</equation>
+    <equation name="eq_npsha">NPSHa = (P_suc_flange - P_vap) / (rho_w * g) + (v_suc * v_suc) / (2.0 * g)</equation>
+    <!-- 3. 变速相似律扬程曲线、零速防除零守卫、平滑有界水力效率与经验二次必需汽蚀余量 NPSHr -->
+    <equation name="eq_nrat">n_ratio = N_op / N_rated</equation>
+    <equation name="eq_rgate">run_gate = 1.0 / (1.0 + exp(-(n_ratio - n_run_center) / n_run_band))</equation>
+    <equation name="eq_qbep">Q_bep_eff = n_ratio * Q_bep_rated</equation>
+    <equation name="eq_qbsafe">Q_bep_safe = sqrt(Q_bep_eff * Q_bep_eff + Q_bep_eps * Q_bep_eps)</equation>
+    <equation name="eq_hraw">H_pump_raw = n_ratio * n_ratio * H_shutoff_rated - c_head * Q_flow_pos * Q_flow_pos</equation>
+    <equation name="eq_hpump">H_pump = run_gate * 0.5 * (H_pump_raw + sqrt(H_pump_raw * H_pump_raw + H_smooth * H_smooth))</equation>
+    <equation name="eq_dppump">dP_pump = rho_w * g * H_pump</equation>
+    <equation name="eq_pdis">P_dis_flange = P_suc_flange + dP_pump</equation>
+    <equation name="eq_qrel">q_rel_err = (Q_flow_pos - Q_bep_eff) / Q_bep_safe</equation>
+    <equation name="eq_etaraw">eta_raw = eta_bep_safe * (1.0 - k_eta_drop * q_rel_err * q_rel_err)</equation>
+    <equation name="eq_etahydr">eta_hyd_raw = 0.5 * (eta_raw + eta_min_floor + sqrt((eta_raw - eta_min_floor) * (eta_raw - eta_min_floor) + eta_smooth * eta_smooth))</equation>
+    <equation name="eq_etahyd">eta_hyd = eta_min_floor + run_gate * (eta_hyd_raw - eta_min_floor)</equation>
+    <equation name="eq_npshr">NPSHr = NPSHr_base * n_ratio * n_ratio + k_npsh_q * Q_flow_pos * Q_flow_pos</equation>
+    <!-- 4. 轴功率、电机电功率、水力耗散温升与独立第一定律功率守恒校核 -->
+    <equation name="eq_mdot">m_dot = rho_w * Q_flow_pos</equation>
+    <equation name="eq_phyd">P_hyd = m_dot * g * H_pump</equation>
+    <equation name="eq_pshaft">P_shaft = P_hyd / eta_hyd</equation>
+    <equation name="eq_pelec">P_elec = P_shaft / eta_motor_safe</equation>
+    <equation name="eq_qdiss">Q_diss_th = P_shaft * (1.0 - eta_hyd)</equation>
+    <equation name="eq_dtp">dT_pump = Q_diss_th / (m_dot * cp_water)</equation>
+    <equation name="eq_pberr">power_bal_err = P_shaft - (dP_pump * Q_flow_pos + m_dot * cp_water * dT_pump)</equation>
+    <!-- 5. 汽蚀安全裕度、最低连续流量防关死、电机过载、转速越限与 >=18 带宽域外守卫 -->
+    <equation name="eq_nmarg">npsh_margin = NPSHa - (NPSHr + npsh_safety_buf)</equation>
+    <equation name="eq_calm">cavitation_alarm = 1.0 / (1.0 + exp(npsh_margin / npsh_alarm_band))</equation>
+    <equation name="eq_qmarg">min_flow_margin = Q_flow_pos - Q_min_cont</equation>
+    <equation name="eq_dalm">deadhead_alarm = 1.0 / (1.0 + exp(min_flow_margin / Q_alarm_band))</equation>
+    <equation name="eq_pmarg">motor_power_margin = P_motor_rated - P_elec</equation>
+    <equation name="eq_malm">motor_overload_alarm = 1.0 / (1.0 + exp(motor_power_margin / P_alarm_band))</equation>
+    <equation name="eq_slo">speed_lo_alarm = 1.0 / (1.0 + exp((n_ratio - (n_min_lim - 18.0 * n_alarm_band)) / n_alarm_band))</equation>
+    <equation name="eq_shi">speed_hi_alarm = 1.0 / (1.0 + exp(((n_max_lim + 18.0 * n_alarm_band) - n_ratio) / n_alarm_band))</equation>
+    <equation name="eq_salm">speed_out_of_range_alarm = 1.0 - (1.0 - speed_lo_alarm) * (1.0 - speed_hi_alarm)</equation>
+    <equation name="eq_doms">dom_viol_score = 0.5 * ((T_min_dom - T_fluid) / T_dom_band + sqrt(((T_min_dom - T_fluid) / T_dom_band) * ((T_min_dom - T_fluid) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_fluid - T_max_dom) / T_dom_band + sqrt(((T_fluid - T_max_dom) / T_dom_band) * ((T_fluid - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((Q_min_dom - Q_flow) / Q_dom_band + sqrt(((Q_min_dom - Q_flow) / Q_dom_band) * ((Q_min_dom - Q_flow) / Q_dom_band) + 1.0e-10)) + 0.5 * ((Q_flow - Q_max_dom) / Q_dom_band + sqrt(((Q_flow - Q_max_dom) / Q_dom_band) * ((Q_flow - Q_max_dom) / Q_dom_band) + 1.0e-10)) + 0.5 * ((n_min_lim - n_ratio) / 0.02 + sqrt(((n_min_lim - n_ratio) / 0.02) * ((n_min_lim - n_ratio) / 0.02) + 1.0e-10)) + 0.5 * ((n_ratio - n_max_lim) / 0.02 + sqrt(((n_ratio - n_max_lim) / 0.02) * ((n_ratio - n_max_lim) / 0.02) + 1.0e-10)) + 0.5 * ((0.40 - eta_bep) / 0.02 + sqrt(((0.40 - eta_bep) / 0.02) * ((0.40 - eta_bep) / 0.02) + 1.0e-10)) + 0.5 * ((eta_bep - 0.95) / 0.02 + sqrt(((eta_bep - 0.95) / 0.02) * ((eta_bep - 0.95) / 0.02) + 1.0e-10)) + 0.5 * ((0.50 - eta_motor) / 0.02 + sqrt(((0.50 - eta_motor) / 0.02) * ((0.50 - eta_motor) / 0.02) + 1.0e-10)) + 0.5 * ((eta_motor - 0.98) / 0.015 + sqrt(((eta_motor - 0.98) / 0.015) * ((eta_motor - 0.98) / 0.015) + 1.0e-10))</equation>
+    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+  </model>
+  <system name="PumpCavitationBench">
+    <instance name="pump" modelRef="CentrifugalPumpNpshUnit"/>
+  </system>
+  <!-- 工况 1（20 degC 额定 BEP 设计工况）：NPSHa=10.72 m、NPSHr=3.20 m、净汽蚀裕度 +6.92 m，效率 82%，五项告警均为 0 -->
+  <task name="verify_design_bep_20c" kind="steady" system="PumpCavitationBench">
+    <observable path="pump.rho_w"/>
+    <observable path="pump.P_vap"/>
+    <observable path="pump.h_loss_suc"/>
+    <observable path="pump.NPSHa"/>
+    <observable path="pump.NPSHr"/>
+    <observable path="pump.npsh_margin"/>
+    <observable path="pump.cavitation_alarm"/>
+    <observable path="pump.H_pump"/>
+    <observable path="pump.eta_hyd"/>
+    <observable path="pump.P_hyd"/>
+    <observable path="pump.P_shaft"/>
+    <observable path="pump.P_elec"/>
+    <observable path="pump.dT_pump"/>
+    <observable path="pump.deadhead_alarm"/>
+    <observable path="pump.motor_overload_alarm"/>
+    <observable path="pump.speed_out_of_range_alarm"/>
+    <observable path="pump.domain_violation_alarm"/>
+    <observable path="pump.power_bal_err"/>
+  </task>
+  <!-- 工况 2（非设计 90 degC 热水汽蚀越限工况）：IAPWS-IF97 饱和蒸气压升至 70.1 kPa 压垮 NPSHa，精准触发汽蚀告警 -->
+  <task name="verify_offdesign_hot_water_cavitation" kind="steady" system="PumpCavitationBench">
+    <observable path="pump.rho_w"/>
+    <observable path="pump.P_vap"/>
+    <observable path="pump.NPSHa"/>
+    <observable path="pump.NPSHr"/>
+    <observable path="pump.npsh_margin"/>
+    <observable path="pump.cavitation_alarm"/>
+    <observable path="pump.H_pump"/>
+    <observable path="pump.eta_hyd"/>
+    <observable path="pump.P_elec"/>
+    <observable path="pump.motor_overload_alarm"/>
+    <observable path="pump.power_bal_err"/>
+  </task>
+  <!-- 工况 3（非设计出口阀近关死低流量过热工况）：Q=0.004 m^3/s < Q_min_cont，效率暴跌、流体温升陡增并触发低流量告警 -->
+  <task name="verify_offdesign_low_flow_deadhead" kind="steady" system="PumpCavitationBench">
+    <observable path="pump.H_pump"/>
+    <observable path="pump.eta_hyd"/>
+    <observable path="pump.P_shaft"/>
+    <observable path="pump.dT_pump"/>
+    <observable path="pump.min_flow_margin"/>
+    <observable path="pump.deadhead_alarm"/>
+    <observable path="pump.cavitation_alarm"/>
+    <observable path="pump.power_bal_err"/>
+  </task>
+  <!-- 工况 4（PH-41 停机零速奇异点域外守卫工况）：N_op = 0 杜绝除零与陈旧效率，扬程/功率平滑归零并拉响转速越限告警 -->
+  <task name="verify_offdesign_zero_speed_guard" kind="steady" system="PumpCavitationBench">
+    <observable path="pump.n_ratio"/>
+    <observable path="pump.H_pump"/>
+    <observable path="pump.eta_hyd"/>
+    <observable path="pump.P_hyd"/>
+    <observable path="pump.P_shaft"/>
+    <observable path="pump.speed_out_of_range_alarm"/>
+    <observable path="pump.domain_violation_alarm"/>
+    <observable path="pump.power_bal_err"/>
+  </task>
+  <!-- 工况 5（效率超 1 越域护栏回归）：输入 eta_bep = 1.64 时严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0 -->
+  <task name="verify_offdesign_eff_over_unity_guard" kind="steady" system="PumpCavitationBench">
+    <observable path="pump.eta_bep_safe"/>
+    <observable path="pump.eta_hyd"/>
+    <observable path="pump.P_hyd"/>
+    <observable path="pump.P_shaft"/>
+    <observable path="pump.dT_pump"/>
+    <observable path="pump.domain_violation_alarm"/>
+    <observable path="pump.power_bal_err"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：03-fluid-network
+// 流体输配与管网水力模型库（03-fluid-network）· 工业离心泵特性与汽蚀余量校核单元（NPSHa vs NPSHr）
+// 机理说明：全面接入原生 IAPWS-IF97 液态水密度与饱和蒸气压物性（props.tp_water_mass_density / props.tx_water_pressure），
+// 联立变速相似律扬程/效率曲线、吸入管路沿程水头损失、有效汽蚀余量 NPSHa 与通用二次经验必需汽蚀余量曲线 NPSHr(Q)
+// 安全裕度、零速/越限转速奇异点保护（PH-41）、低流量关死点温升与电机过载校核，并以轴功-水力有效功-流体温升耗散热
+// 实现独立第一定律功率守恒核验，严格 SI 量纲自洽。
+esml FluidCentrifugalPumpNpshCavitation version "3.0.1"
+
+meta {
+  description "工业离心泵变转速特性与 IAPWS-IF97 汽蚀余量（NPSHa/NPSHr）校核标准模型（ESML v3.0.1）：耦合真实饱和蒸气压、零速防除零守卫、汽蚀/低流量/超速/过载告警与四工况验证。"
+}
+
+types {
+  type Area [m^2]
+  type VolumeFlow [m^3/s]
+  type Acceleration [m/s^2]
+  type SpecificHeatCapacity [J/(kg*K)]
+  type PumpHeadCoeff [s^2/m^5]
+  type RotationalSpeed [1/s]
+}
+
+model CentrifugalPumpNpshUnit {
+  doc "工业端吸离心泵特性与汽蚀余量（NPSHa vs NPSHr）稳态校核标准组件（额定转速 1480 rpm / 24.67 rev/s，最佳效率点 BEP 流量 180 m^3/h = 0.050 m^3/s，额定扬程 48 m，最高效率 82%，配套 37 kW 电机）。物性模型：全程采用原生 IAPWS-IF97 液态水密度 props.tp_water_mass_density 与饱和蒸气压 props.tx_water_pressure(T_fluid, 0.0)，精准捕捉高温水饱和压飙升引发的汽蚀失效；NPSHr(Q) 为面向 BEP 标定的通用二次经验曲线参数化（非试验规范规定形式）。设计工况（伯努利全压修正）：20 degC 清水（P_vap=2.34 kPa）、常压水池液位高于泵中心 +2.0 m、DN150 吸入管 12 m，吸入法兰静压严格扣除动压头 P_suc_flange = P_tank + rho_w*g*(z_static - h_loss_suc) - 0.5*rho_w*v_suc^2，得有效汽蚀余量 NPSHa = 10.72 m（远高于 NPSHr = 3.20 m，含 0.60 m 汽蚀安全裕度缓冲后净裕度 +6.92 m）。效率 (0, 1) 护栏与统一汇总域守卫：对额定泵效率 eta_bep（[0.40, 0.95]）与电机效率 eta_motor（[0.50, 0.98]）施加 C2 严格 (0, 1) 钳位保护（杜绝 eta_bep = 1.64 输出 1.64 伪效率），并对水温 T_fluid in [278.15, 370.15] K、流量 Q_flow in [0.002, 0.085] m^3/s、转速比 n_ratio in [0.50, 1.15] 及效率参数统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 < 1e-6，设计 BEP 五项告警均 < 1e-6）；当转速越出 [0.50, 1.15] 或趋近停机零速（N_op=0）时，通过平滑分母保护与停机门控杜绝除零与陈旧值并拉响 speed_out_of_range_alarm。已知失效模式与不适用情形：高温热水（90 degC，P_vap=70.2 kPa）导致 NPSHa < NPSHr + 0.6 m 时触发 cavitation_alarm；流量低于连续最低稳定流量 Q_min_cont 时流体温升剧增并触发 deadhead_alarm；eta_bep > 1 或参数越域触发 domain_violation_alarm = 1.0；power_bal_err 为轴功-水力功-耗散热代数一致性审计残差（非独立守恒）；本模型不含汽蚀发生后的扬程断裂曲线与两相空泡动力学，仅用于方案级泵选型与汽蚀风险校核，不替代制造厂实测汽蚀试验（ISO 9906 / ANSI/HI 9.6.1）与工程签章。"
+  // 介质热物性与重力常数（T_fluid 范围 [278.15, 370.15] K，由 IAPWS-IF97 实时计算密度与饱和蒸气压）
+  param T_fluid : Temperature [K] = 293.15
+  param cp_water : SpecificHeatCapacity [J/(kg*K)] = 4184.0
+  param g : Acceleration [m/s^2] = 9.80665
+  // 吸入罐液面边界与吸入管段几何参数（P_tank 常压 101.325 kPa；z_static=+2.0 m 倒灌高度；DN150×12 m）
+  param P_tank : Pressure [Pa] = 1.01325e5
+  param z_static : Length [m] = 2.0
+  param L_suc : Length [m] = 12.0
+  param D_suc : Length [m] = 0.15
+  param f_suc : Real = 0.020
+  param K_suc_minor : Real = 1.8
+  param pi_quarter : Real = 0.7853981633974483
+  // 离心泵铭牌水力曲线、相似律与必需汽蚀余量参数（N_rated=24.667 rev/s 对应 1480 rpm）
+  param N_rated : RotationalSpeed [1/s] = 24.6666667
+  param N_op : RotationalSpeed [1/s] = 24.6666667
+  param Q_flow : VolumeFlow [m^3/s] = 0.050
+  param Q_bep_rated : VolumeFlow [m^3/s] = 0.050
+  param H_shutoff_rated : Length [m] = 58.0
+  param c_head : PumpHeadCoeff [s^2/m^5] = 4000.0
+  param eta_bep : Real = 0.82
+  param k_eta_drop : Real = 0.65
+  param eta_min_floor : Real = 0.12
+  param eta_motor : Real = 0.94
+  param NPSHr_base : Length [m] = 2.2
+  param k_npsh_q : PumpHeadCoeff [s^2/m^5] = 400.0
+  // 工程安全边界阈值（ANSI/HI 9.6.1 汽蚀安全缓冲 0.6 m；最小连续稳定流量 0.012 m^3/s；电机额定 37 kW）
+  param npsh_safety_buf : Length [m] = 0.60
+  param npsh_alarm_band : Length [m] = 0.20
+  param Q_min_cont : VolumeFlow [m^3/s] = 0.012
+  param Q_alarm_band : VolumeFlow [m^3/s] = 0.0015
+  param P_motor_rated : Power [W] = 3.7e4
+  param P_alarm_band : Power [W] = 350.0
+  param eta_smooth : Real = 0.02
+  param H_smooth : Length [m] = 0.05
+  param n_min_lim : Real = 0.50
+  param n_max_lim : Real = 1.15
+  param n_alarm_band : Real = 0.002
+  param Q_bep_eps : VolumeFlow [m^3/s] = 1.0e-4
+  param n_run_center : Real = 0.10
+  param n_run_band : Real = 0.02
+  param T_min_dom : Temperature [K] = 278.15
+  param T_max_dom : Temperature [K] = 370.15
+  param T_dom_band : Temperature [K] = 0.5
+  param Q_min_dom : VolumeFlow [m^3/s] = 0.002
+  param Q_max_dom : VolumeFlow [m^3/s] = 0.085
+  param Q_dom_band : VolumeFlow [m^3/s] = 0.0005
+  param T_pos_eps : Temperature [K] = 0.05
+  param T_safe_lo : Temperature [K] = 274.0
+  param T_safe_hi : Temperature [K] = 372.0
+  param Q_pos_eps : VolumeFlow [m^3/s] = 1.0e-6
+  // 实时物性、吸入水力、泵扬程/效率/功率、汽蚀裕度、转速域守卫、温升及独立第一定律守恒核验变量
+  var T_fluid_lo : Temperature [K] init 293.15
+  var T_fluid_safe : Temperature [K] init 293.15
+  var Q_flow_pos : VolumeFlow [m^3/s] init 0.050
+  var eta_bep_lo : Real init 0.82
+  var eta_bep_safe : Real init 0.82
+  var eta_motor_lo : Real init 0.94
+  var eta_motor_safe : Real init 0.94
+  var rho_w : Density [kg/m^3] init 998.0
+  var P_vap : Pressure [Pa] init 2338.0
+  var A_suc : Area [m^2] init 0.01767
+  var v_suc : Velocity [m/s] init 2.83
+  var h_loss_suc : Length [m] init 1.38
+  var P_suc_flange : Pressure [Pa] init 1.07e5
+  var NPSHa : Length [m] init 10.72
+  var n_ratio : Real init 1.0
+  var run_gate : Real init 1.0
+  var Q_bep_eff : VolumeFlow [m^3/s] init 0.050
+  var Q_bep_safe : VolumeFlow [m^3/s] init 0.050
+  var H_pump_raw : Length [m] init 48.0
+  var H_pump : Length [m] init 48.0
+  var dP_pump : Pressure [Pa] init 4.7e5
+  var P_dis_flange : Pressure [Pa] init 5.8e5
+  var q_rel_err : Real init 0.0
+  var eta_raw : Real init 0.82
+  var eta_hyd_raw : Real init 0.82
+  var eta_hyd : Real init 0.82
+  var NPSHr : Length [m] init 3.2
+  var m_dot : MassFlow [kg/s] init 49.9
+  var P_hyd : Power [W] init 2.35e4
+  var P_shaft : Power [W] init 2.86e4
+  var P_elec : Power [W] init 3.05e4
+  var Q_diss_th : Power [W] init 5150.0
+  var dT_pump : Temperature [K] init 0.025
+  var npsh_margin : Length [m] init 6.92
+  var cavitation_alarm : Real init 0.0
+  var min_flow_margin : VolumeFlow [m^3/s] init 0.038
+  var deadhead_alarm : Real init 0.0
+  var motor_power_margin : Power [W] init 6500.0
+  var motor_overload_alarm : Real init 0.0
+  var speed_lo_alarm : Real init 0.0
+  var speed_hi_alarm : Real init 0.0
+  var speed_out_of_range_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var power_bal_err : Power [W] init 0.0
+  // 1. 液态水物性安全温区钳位、正流量/效率 (0, 1) 护栏与 IAPWS-IF97 液态水密度/饱和蒸气压
+  eq eq_tflo: T_fluid_lo = 0.5 * (T_fluid + T_safe_lo + sqrt((T_fluid - T_safe_lo) * (T_fluid - T_safe_lo) + T_pos_eps * T_pos_eps))
+  eq eq_tfsf: T_fluid_safe = 0.5 * (T_fluid_lo + T_safe_hi - sqrt((T_fluid_lo - T_safe_hi) * (T_fluid_lo - T_safe_hi) + T_pos_eps * T_pos_eps))
+  eq eq_qfp: Q_flow_pos = 0.5 * (Q_flow + sqrt(Q_flow * Q_flow + Q_pos_eps * Q_pos_eps))
+  eq eq_ebl: eta_bep_lo = 0.15 + 0.5 * ((eta_bep - 0.15) + sqrt((eta_bep - 0.15) * (eta_bep - 0.15) + 1.0e-6))
+  eq eq_ebs: eta_bep_safe = 0.5 * ((eta_bep_lo + 0.96) - sqrt((eta_bep_lo - 0.96) * (eta_bep_lo - 0.96) + 1.0e-6))
+  eq eq_eml: eta_motor_lo = 0.20 + 0.5 * ((eta_motor - 0.20) + sqrt((eta_motor - 0.20) * (eta_motor - 0.20) + 1.0e-6))
+  eq eq_ems: eta_motor_safe = 0.5 * ((eta_motor_lo + 0.985) - sqrt((eta_motor_lo - 0.985) * (eta_motor_lo - 0.985) + 1.0e-6))
+  eq eq_rho: rho_w = props.tp_water_mass_density(T_fluid_safe, P_tank)
+  eq eq_pvap: P_vap = props.tx_water_pressure(T_fluid_safe, 0.0)
+  // 2. 吸入管段水头损失、泵入口法兰真实静压（扣除速度水头）与严格伯努利有效汽蚀余量 NPSHa
+  eq eq_asuc: A_suc = pi_quarter * D_suc * D_suc
+  eq eq_vsuc: v_suc = Q_flow_pos / A_suc
+  eq eq_hsuc: h_loss_suc = (f_suc * (L_suc / D_suc) + K_suc_minor) * (v_suc * v_suc) / (2.0 * g)
+  eq eq_psuc: P_suc_flange = P_tank + rho_w * g * (z_static - h_loss_suc) - 0.5 * rho_w * v_suc * v_suc
+  eq eq_npsha: NPSHa = (P_suc_flange - P_vap) / (rho_w * g) + (v_suc * v_suc) / (2.0 * g)
+  // 3. 变速相似律扬程曲线、零速防除零守卫、平滑有界水力效率与经验二次必需汽蚀余量 NPSHr
+  eq eq_nrat: n_ratio = N_op / N_rated
+  eq eq_rgate: run_gate = 1.0 / (1.0 + exp(-(n_ratio - n_run_center) / n_run_band))
+  eq eq_qbep: Q_bep_eff = n_ratio * Q_bep_rated
+  eq eq_qbsafe: Q_bep_safe = sqrt(Q_bep_eff * Q_bep_eff + Q_bep_eps * Q_bep_eps)
+  eq eq_hraw: H_pump_raw = n_ratio * n_ratio * H_shutoff_rated - c_head * Q_flow_pos * Q_flow_pos
+  eq eq_hpump: H_pump = run_gate * 0.5 * (H_pump_raw + sqrt(H_pump_raw * H_pump_raw + H_smooth * H_smooth))
+  eq eq_dppump: dP_pump = rho_w * g * H_pump
+  eq eq_pdis: P_dis_flange = P_suc_flange + dP_pump
+  eq eq_qrel: q_rel_err = (Q_flow_pos - Q_bep_eff) / Q_bep_safe
+  eq eq_etaraw: eta_raw = eta_bep_safe * (1.0 - k_eta_drop * q_rel_err * q_rel_err)
+  eq eq_etahydr: eta_hyd_raw = 0.5 * (eta_raw + eta_min_floor + sqrt((eta_raw - eta_min_floor) * (eta_raw - eta_min_floor) + eta_smooth * eta_smooth))
+  eq eq_etahyd: eta_hyd = eta_min_floor + run_gate * (eta_hyd_raw - eta_min_floor)
+  eq eq_npshr: NPSHr = NPSHr_base * n_ratio * n_ratio + k_npsh_q * Q_flow_pos * Q_flow_pos
+  // 4. 轴功率、电机电功率、水力耗散温升与独立第一定律功率守恒校核
+  eq eq_mdot: m_dot = rho_w * Q_flow_pos
+  eq eq_phyd: P_hyd = m_dot * g * H_pump
+  eq eq_pshaft: P_shaft = P_hyd / eta_hyd
+  eq eq_pelec: P_elec = P_shaft / eta_motor_safe
+  eq eq_qdiss: Q_diss_th = P_shaft * (1.0 - eta_hyd)
+  eq eq_dtp: dT_pump = Q_diss_th / (m_dot * cp_water)
+  eq eq_pberr: power_bal_err = P_shaft - (dP_pump * Q_flow_pos + m_dot * cp_water * dT_pump)
+  // 5. 汽蚀安全裕度、最低连续流量防关死、电机过载、转速越限与 >=18 带宽域外守卫
+  eq eq_nmarg: npsh_margin = NPSHa - (NPSHr + npsh_safety_buf)
+  eq eq_calm: cavitation_alarm = 1.0 / (1.0 + exp(npsh_margin / npsh_alarm_band))
+  eq eq_qmarg: min_flow_margin = Q_flow_pos - Q_min_cont
+  eq eq_dalm: deadhead_alarm = 1.0 / (1.0 + exp(min_flow_margin / Q_alarm_band))
+  eq eq_pmarg: motor_power_margin = P_motor_rated - P_elec
+  eq eq_malm: motor_overload_alarm = 1.0 / (1.0 + exp(motor_power_margin / P_alarm_band))
+  eq eq_slo: speed_lo_alarm = 1.0 / (1.0 + exp((n_ratio - (n_min_lim - 18.0 * n_alarm_band)) / n_alarm_band))
+  eq eq_shi: speed_hi_alarm = 1.0 / (1.0 + exp(((n_max_lim + 18.0 * n_alarm_band) - n_ratio) / n_alarm_band))
+  eq eq_salm: speed_out_of_range_alarm = 1.0 - (1.0 - speed_lo_alarm) * (1.0 - speed_hi_alarm)
+  eq eq_doms: dom_viol_score = 0.5 * ((T_min_dom - T_fluid) / T_dom_band + sqrt(((T_min_dom - T_fluid) / T_dom_band) * ((T_min_dom - T_fluid) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_fluid - T_max_dom) / T_dom_band + sqrt(((T_fluid - T_max_dom) / T_dom_band) * ((T_fluid - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((Q_min_dom - Q_flow) / Q_dom_band + sqrt(((Q_min_dom - Q_flow) / Q_dom_band) * ((Q_min_dom - Q_flow) / Q_dom_band) + 1.0e-10)) + 0.5 * ((Q_flow - Q_max_dom) / Q_dom_band + sqrt(((Q_flow - Q_max_dom) / Q_dom_band) * ((Q_flow - Q_max_dom) / Q_dom_band) + 1.0e-10)) + 0.5 * ((n_min_lim - n_ratio) / 0.02 + sqrt(((n_min_lim - n_ratio) / 0.02) * ((n_min_lim - n_ratio) / 0.02) + 1.0e-10)) + 0.5 * ((n_ratio - n_max_lim) / 0.02 + sqrt(((n_ratio - n_max_lim) / 0.02) * ((n_ratio - n_max_lim) / 0.02) + 1.0e-10)) + 0.5 * ((0.40 - eta_bep) / 0.02 + sqrt(((0.40 - eta_bep) / 0.02) * ((0.40 - eta_bep) / 0.02) + 1.0e-10)) + 0.5 * ((eta_bep - 0.95) / 0.02 + sqrt(((eta_bep - 0.95) / 0.02) * ((eta_bep - 0.95) / 0.02) + 1.0e-10)) + 0.5 * ((0.50 - eta_motor) / 0.02 + sqrt(((0.50 - eta_motor) / 0.02) * ((0.50 - eta_motor) / 0.02) + 1.0e-10)) + 0.5 * ((eta_motor - 0.98) / 0.015 + sqrt(((eta_motor - 0.98) / 0.015) * ((eta_motor - 0.98) / 0.015) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+}
+
+system PumpCavitationBench {
+  inst pump : CentrifugalPumpNpshUnit
+}
+
+// 工况 1（20 degC 额定 BEP 设计工况）：NPSHa=10.72 m、NPSHr=3.20 m、净汽蚀裕度 +6.92 m，效率 82%，五项告警均为 0
+
+task verify_design_bep_20c : steady (system=PumpCavitationBench) {
+  obs pump.rho_w
+  obs pump.P_vap
+  obs pump.h_loss_suc
+  obs pump.NPSHa
+  obs pump.NPSHr
+  obs pump.npsh_margin
+  obs pump.cavitation_alarm
+  obs pump.H_pump
+  obs pump.eta_hyd
+  obs pump.P_hyd
+  obs pump.P_shaft
+  obs pump.P_elec
+  obs pump.dT_pump
+  obs pump.deadhead_alarm
+  obs pump.motor_overload_alarm
+  obs pump.speed_out_of_range_alarm
+  obs pump.domain_violation_alarm
+  obs pump.power_bal_err
+}
+
+// 工况 2（非设计 90 degC 热水汽蚀越限工况）：IAPWS-IF97 饱和蒸气压升至 70.1 kPa 压垮 NPSHa，精准触发汽蚀告警
+
+task verify_offdesign_hot_water_cavitation : steady (system=PumpCavitationBench) {
+  override pump.T_fluid = 363.15
+  override pump.Q_flow = 0.068
+  obs pump.rho_w
+  obs pump.P_vap
+  obs pump.NPSHa
+  obs pump.NPSHr
+  obs pump.npsh_margin
+  obs pump.cavitation_alarm
+  obs pump.H_pump
+  obs pump.eta_hyd
+  obs pump.P_elec
+  obs pump.motor_overload_alarm
+  obs pump.power_bal_err
+}
+
+// 工况 3（非设计出口阀近关死低流量过热工况）：Q=0.004 m^3/s < Q_min_cont，效率暴跌、流体温升陡增并触发低流量告警
+
+task verify_offdesign_low_flow_deadhead : steady (system=PumpCavitationBench) {
+  override pump.Q_flow = 0.004
+  obs pump.H_pump
+  obs pump.eta_hyd
+  obs pump.P_shaft
+  obs pump.dT_pump
+  obs pump.min_flow_margin
+  obs pump.deadhead_alarm
+  obs pump.cavitation_alarm
+  obs pump.power_bal_err
+}
+
+// 工况 4（PH-41 停机零速奇异点域外守卫工况）：N_op = 0 杜绝除零与陈旧效率，扬程/功率平滑归零并拉响转速越限告警
+
+task verify_offdesign_zero_speed_guard : steady (system=PumpCavitationBench) {
+  override pump.N_op = 0.0
+  obs pump.n_ratio
+  obs pump.H_pump
+  obs pump.eta_hyd
+  obs pump.P_hyd
+  obs pump.P_shaft
+  obs pump.speed_out_of_range_alarm
+  obs pump.domain_violation_alarm
+  obs pump.power_bal_err
+}
+
+// 工况 5（效率超 1 越域护栏回归）：输入 eta_bep = 1.64 时严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0
+
+task verify_offdesign_eff_over_unity_guard : steady (system=PumpCavitationBench) {
+  override pump.eta_bep = 1.64
+  obs pump.eta_bep_safe
+  obs pump.eta_hyd
+  obs pump.P_hyd
+  obs pump.P_shaft
+  obs pump.dT_pump
+  obs pump.domain_violation_alarm
+  obs pump.power_bal_err
+}
+?>
+</esml>

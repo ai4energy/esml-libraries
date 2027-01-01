@@ -1,0 +1,672 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：01-power-grid -->
+<!-- 物理契约：C2 解析光滑 · IEEE Std 1031 TCR+FC 静止无功补偿器（SVC）110 kV 交流输电断面非线性潮流与电压下垂控制 · 显式高压支路降维求解杜绝低电压伪支路 · 显式立方根种子+两步牛顿精确反解晶闸管触发角（90–180 deg 全局无奇异）· 复相量回路一致性校验 · 容性/感性顶棚饱和、电压越限、鞍结崩溃与适用域守卫 · 纯 SI 量纲 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="FactsSvcReactiveControl" version="3.0.1">
+  <metadata>
+    <description>110 kV 输电断面 IEEE Std 1031 静止无功补偿器（SVC：晶闸管控制电抗器 TCR + 固定电容器 FC）交流非线性电压-无功下垂控制基准模型：联立戴维南交流输电走廊（R_th + j X_th）非线性复功率方程的唯一物理高压支路解析降维式与 SVC 3% 电压-电流下垂特性（+60 Mvar 容性至 -40 Mvar 感性严格有界 C2 光滑限幅），彻底消除低电压伪支路跳变；采用 C2 非奇异立方根展开种子加两步显式牛顿迭代反解 TCR 晶闸管基波导通触发角 alpha（无负底数奇异性，全工况严守 bSvcPu in [-0.40, +0.60]、alphaDeg in [90, 180]、触发角闭合残差 &lt; 1e-11 且全部告警量 in [0, 1]）；同步输出复相量线路电流 I_line = (V_th - V_bus*e^{j*delta}) / Z_th 反算的母线复功率一致性审计量（pCorridorBalErr / qCorridorBalErr，可行域内 &lt; 1e-8 pu），内置容性/感性饱和、法定电压 [0.95, 1.05] pu、潮流鞍结电压崩溃（P_max = 254.5 MW @ vTh = 1.0 pu）及适用域告警，附重载支撑、轻载费兰蒂吸收、弱网容性饱和、甩负荷感性饱和、240 MW 特重载高压支路收敛及 300 MW 越鞍结电压崩溃守卫六工况验证。</description>
+  </metadata>
+  <types>
+    <!-- 视在功率 [V*A] -->
+    <type name="ApparentPower" unit="V*A"/>
+    <!-- 无功功率 [V*A] -->
+    <type name="ReactivePower" unit="V*A"/>
+    <!-- 电抗与电阻 [V/A] -->
+    <type name="Impedance" unit="V/A"/>
+    <!-- 电纳 [A/V] -->
+    <type name="Susceptance" unit="A/V"/>
+    <!-- 无量纲标幺值、系数与告警标志 [1] -->
+    <type name="Dimensionless" unit="1"/>
+  </types>
+  <!-- 110 kV 输电断面 IEEE Std 1031 TCR+FC 静止无功补偿器（SVC）非线性交流电压下垂控制规范组件 -->
+  <model name="SvcVoltageDroopController" discipline="electrical">
+    <description>110 kV 高压输电断面静止无功补偿器（Static Var Compensator, SVC，TCR 晶闸管控制电抗器 100 Mvar + FC 固定电容器 60 Mvar，参考 IEEE Std 1031-2011 规范）非线性稳态电压-无功下垂控制基准模型。【工程用途声明】本模型适用于 110–500 kV 输电断面正序工频稳态无功规划、下垂斜率定值预估与静稳鞍结裕度校核，不替代电磁暂态谐波滤波仿真、晶闸管阀组散热设计或电网并网认证型式试验。物理机理：① 精确交流潮流唯一高压支路降维：将 Q_net = Q_load - B_svc*V_bus^2 代入戴维南交流潮流幅值方程得到关于 V_bus^2 的严格二次式 A(B)*V^4 + M(B)*V^2 + C = 0，直接显式锁定物理高压运行支路 V^2 = (-M + sqrt(discPos)) / (2*A)（判别式 pfDiscRaw = M^2 - 4*A*C 显式度量距鞍结分岔电压崩溃点的裕度；在默认走廊 R=0.03 pu、X=0.16 pu、vTh=1.00 pu、qLoad=32 Mvar 下，bSvc in [-0.40, +0.60] 时最大可行有功负荷为 P_max = 254.5 MW，超限后无实数潮流平衡点，pfDiscRaw &lt; 0 并触发 voltageCollapseAlarm -&gt; 1.0）；② 无奇异显式高精度 TCR 触发角反解：针对基波电纳关系 (2*u - sin(2*u))/pi = bTcrNorm（u = pi - alphaRad in [0, pi/2]），以正定立方根级数 c = (0.75*pi*bTcrNorm + epsCube)^(1/3) 构造光滑初值并执行两步显式牛顿精化，彻底消除 180 deg 处三重零导数奇异性与负底数数值发散，全局闭合残差 |tcrFiringClosureErr| &lt; 1e-11 且严守 bSvcPu in [-0.40, +0.60]、alphaDeg in [90, 180] 与全部告警量 in [0, 1]；③ 复相量回路一致性审计：由复相量欧姆定律 I_line = (V_th - V_bus*e^{j*delta}) / Z_th 回代核验母线有功/无功平衡（pCorridorBalErr / qCorridorBalErr 为同潮流方程组的代数重构一致性审计量，可行域内 &lt; 1e-8 pu；当负荷越过鞍结崩溃点 pfDiscRaw &lt; 0 时，由于真实交流稳态解不存在，两误差显式非零并伴随 voltageCollapseAlarm = 1.0 示警）。设计工况（65 MW / 32 Mvar，1.00 pu 源压）：SVC 输出 +40.24 Mvar 容性无功（bSvcPu = +0.4124 pu，alpha = 134.47 deg），稳压至 0.9878 pu，零告警；240 MW 特重载工况精确收敛至高压支路 V = 0.7968 pu、bSvcPu = +0.59995 pu、pfDiscRaw = +0.0753 &gt; 0、p/q 误差 &lt; 1e-11 pu；300 MW 越鞍结探针正确置位 voltageCollapseAlarm = 1.0。适用域：源压 vThPu 0.82–1.20 pu、有功负荷 pLoad 0–250 MW（满足鞍结判别式 pfDiscRaw &gt; 0）、无功负荷 qLoad -40 至 +80 Mvar、正阻抗与正下垂斜率；不含特征谐波、直流偏磁与毫秒级电磁暂态。</description>
+    <!-- 输电断面与负荷工况边界参数（支持原生 task override 切换六工况） -->
+    <!-- 额定线电压基准与系统基准容量（110 kV / 100 MVA） -->
+    <parameter name="vBase" type="Voltage" unit="V" value="1.10e5"/>
+    <parameter name="sBase" type="ApparentPower" unit="V*A" value="1.0e8"/>
+    <!-- 系统戴维南等效源电压标幺值 [0.82, 1.20]，额定 1.00 pu -->
+    <parameter name="vThPu" type="Dimensionless" unit="1" value="1.00"/>
+    <!-- 输电走廊等效电阻与电抗 [ohm]（基准阻抗 121 ohm 下的 R = 0.03 pu, X = 0.16 pu，短路容量约 615 MVA） -->
+    <parameter name="rTh" type="Impedance" unit="V/A" value="3.63"/>
+    <parameter name="xTh" type="Impedance" unit="V/A" value="19.36"/>
+    <!-- 受端母线有功负荷 [0, 2.5e8] W 与无功负荷 [-4.0e7, 8.0e7] V*A（> 0 感性负荷，< 0 容性充电无功） -->
+    <parameter name="pLoad" type="Power" unit="W" value="6.5e7"/>
+    <parameter name="qLoad" type="ReactivePower" unit="V*A" value="3.2e7"/>
+    <!-- IEEE Std 1031 SVC 电压整定值与下垂斜率（1.00 pu, 3% 斜率，[0.01, 0.10]） -->
+    <parameter name="vRefPu" type="Dimensionless" unit="1" value="1.00"/>
+    <parameter name="xSlopePu" type="Dimensionless" unit="1" value="0.03"/>
+    <!-- FC 固定电容器与 TCR 电抗器标幺额定电纳（FC = +0.60 pu, TCR_max = 1.00 pu -> 净电纳 [-0.40, +0.60] pu） -->
+    <parameter name="bFcPu" type="Dimensionless" unit="1" value="0.60"/>
+    <parameter name="bTcrMaxPu" type="Dimensionless" unit="1" value="1.00"/>
+    <!-- 法定母线电压安全区间 [0.95, 1.05] pu、源压/负荷适用域与告警带宽 -->
+    <parameter name="vMinLimit" type="Dimensionless" unit="1" value="0.95"/>
+    <parameter name="vMaxLimit" type="Dimensionless" unit="1" value="1.05"/>
+    <parameter name="vThMinLim" type="Dimensionless" unit="1" value="0.82"/>
+    <parameter name="vThMaxLim" type="Dimensionless" unit="1" value="1.20"/>
+    <parameter name="pLoadMinLim" type="Power" unit="W" value="0.0"/>
+    <parameter name="pLoadMaxLim" type="Power" unit="W" value="2.5e8"/>
+    <parameter name="xSlopeMinLim" type="Dimensionless" unit="1" value="0.005"/>
+    <parameter name="satMarginTol" type="Dimensionless" unit="1" value="0.02"/>
+    <parameter name="dBSatBand" type="Dimensionless" unit="1" value="0.002"/>
+    <parameter name="dVAlarmBand" type="Dimensionless" unit="1" value="0.0025"/>
+    <parameter name="dVThDomBand" type="Dimensionless" unit="1" value="0.004"/>
+    <parameter name="dPDomBand" type="Power" unit="W" value="1.0e6"/>
+    <parameter name="dSlopeDomBand" type="Dimensionless" unit="1" value="0.0005"/>
+    <parameter name="dDiscBand" type="Dimensionless" unit="1" value="0.002"/>
+    <!-- C2 光滑限幅尺度、正定立方根正则尺度、数学常数与量纲基准 -->
+    <parameter name="epsB" type="Dimensionless" unit="1" value="0.001"/>
+    <parameter name="bInnerInset" type="Dimensionless" unit="1" value="5.0e-5"/>
+    <parameter name="epsDisc" type="Dimensionless" unit="1" value="1.0e-6"/>
+    <parameter name="epsCube" type="Dimensionless" unit="1" value="1.0e-20"/>
+    <parameter name="epsTcr" type="Dimensionless" unit="1" value="1.0e-6"/>
+    <parameter name="epsDfU" type="Dimensionless" unit="1" value="1.0e-12"/>
+    <parameter name="epsUClamp" type="Dimensionless" unit="1" value="1.0e-7"/>
+    <parameter name="piVal" type="Dimensionless" unit="1" value="3.141592653589793"/>
+    <parameter name="pUnitW" type="Power" unit="W" value="1.0"/>
+    <parameter name="qUnitVar" type="ReactivePower" unit="V*A" value="1.0"/>
+    <!-- 1) 交流非线性潮流（显式高压支路降维）与 SVC 下垂控制观测量 -->
+    <variable name="rThPu" type="Dimensionless" unit="1" initial="0.03"/>
+    <variable name="xThPu" type="Dimensionless" unit="1" initial="0.16"/>
+    <variable name="zTh2Pu" type="Dimensionless" unit="1" initial="0.0265"/>
+    <variable name="pLoadPu" type="Dimensionless" unit="1" initial="0.65"/>
+    <variable name="qLoadPu" type="Dimensionless" unit="1" initial="0.32"/>
+    <variable name="xSlopeSafe" type="Dimensionless" unit="1" initial="0.03"/>
+    <variable name="vBusPu" type="Dimensionless" unit="1" initial="0.988"/>
+    <variable name="vBus" type="Voltage" unit="V" initial="1.087e5"/>
+    <variable name="bSvcRawPu" type="Dimensionless" unit="1" initial="0.41"/>
+    <variable name="bSvcLowClamped" type="Dimensionless" unit="1" initial="0.41"/>
+    <variable name="bSvcPu" type="Dimensionless" unit="1" initial="0.41"/>
+    <variable name="bSvcSi" type="Susceptance" unit="A/V" initial="0.0034"/>
+    <variable name="qQuadA" type="Dimensionless" unit="1" initial="0.87"/>
+    <variable name="qQuadM" type="Dimensionless" unit="1" initial="-0.87"/>
+    <variable name="qQuadC" type="Dimensionless" unit="1" initial="0.014"/>
+    <variable name="pfDiscRaw" type="Dimensionless" unit="1" initial="0.71"/>
+    <variable name="pfDiscPos" type="Dimensionless" unit="1" initial="0.71"/>
+    <variable name="vBus2High" type="Dimensionless" unit="1" initial="0.976"/>
+    <variable name="iSvcPu" type="Dimensionless" unit="1" initial="0.405"/>
+    <variable name="qSvc" type="ReactivePower" unit="V*A" initial="4.0e7"/>
+    <variable name="qNet" type="ReactivePower" unit="V*A" initial="-8.0e6"/>
+    <variable name="qNetPu" type="Dimensionless" unit="1" initial="-0.08"/>
+    <variable name="sinDeltaArg" type="Dimensionless" unit="1" initial="-0.11"/>
+    <variable name="cosDeltaArg" type="Dimensionless" unit="1" initial="0.99"/>
+    <variable name="deltaBus" type="Dimensionless" unit="1" initial="-0.11"/>
+    <!-- 2) TCR 晶闸管基波导通角显式非奇异反解（立方根展开种子 + 两步显式牛顿） -->
+    <variable name="bTcrPu" type="Dimensionless" unit="1" initial="0.19"/>
+    <variable name="bTcrNormRaw" type="Dimensionless" unit="1" initial="0.19"/>
+    <variable name="bTcrNormLo" type="Dimensionless" unit="1" initial="0.19"/>
+    <variable name="bTcrNorm" type="Dimensionless" unit="1" initial="0.19"/>
+    <variable name="uCubeSeed" type="Dimensionless" unit="1" initial="0.76"/>
+    <variable name="uCond0" type="Dimensionless" unit="1" initial="0.79"/>
+    <variable name="uCond1" type="Dimensionless" unit="1" initial="0.79"/>
+    <variable name="uCond2" type="Dimensionless" unit="1" initial="0.79"/>
+    <variable name="uCondPos" type="Dimensionless" unit="1" initial="0.79"/>
+    <variable name="uCondRad" type="Dimensionless" unit="1" initial="0.79"/>
+    <variable name="tcrFiringClosureErr" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="alphaRad" type="Dimensionless" unit="1" initial="2.35"/>
+    <variable name="alphaDeg" type="Dimensionless" unit="1" initial="134.5"/>
+    <!-- 3) 复相量线路电流与母线复功率一致性审计量 -->
+    <variable name="vBusRePu" type="Dimensionless" unit="1" initial="0.98"/>
+    <variable name="vBusImPu" type="Dimensionless" unit="1" initial="-0.11"/>
+    <variable name="dVRePu" type="Dimensionless" unit="1" initial="0.02"/>
+    <variable name="dVImPu" type="Dimensionless" unit="1" initial="0.11"/>
+    <variable name="iLineRePu" type="Dimensionless" unit="1" initial="0.66"/>
+    <variable name="iLineImPu" type="Dimensionless" unit="1" initial="0.01"/>
+    <variable name="iLineMagPu" type="Dimensionless" unit="1" initial="0.66"/>
+    <variable name="pLineLoss" type="Power" unit="W" initial="1.3e6"/>
+    <variable name="pBusDelivered" type="Power" unit="W" initial="6.5e7"/>
+    <variable name="qBusDelivered" type="ReactivePower" unit="V*A" initial="-8.0e6"/>
+    <variable name="pCorridorBalErr" type="Power" unit="W" initial="0.0"/>
+    <variable name="qCorridorBalErr" type="ReactivePower" unit="V*A" initial="0.0"/>
+    <!-- 4) 容性/感性顶棚饱和、法定电压、鞍结崩溃与适用域告警（全部严格有界于 [0, 1]） -->
+    <variable name="bCapMargin" type="Dimensionless" unit="1" initial="0.19"/>
+    <variable name="bIndMargin" type="Dimensionless" unit="1" initial="0.81"/>
+    <variable name="vLowMargin" type="Dimensionless" unit="1" initial="0.038"/>
+    <variable name="vHighMargin" type="Dimensionless" unit="1" initial="0.062"/>
+    <variable name="capSaturationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="indSaturationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="undervoltageAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="overvoltageAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="voltageCollapseAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="okVth" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="okPload" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="okSlope" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="sourceDomainAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="svcViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- === 方程组 === -->
+    <!-- 1. 走廊参数标幺化与 IEEE Std 1031 SVC 下垂电纳严格有界 C2 限幅（严守 bSvcPu in [-0.40, +0.60]） -->
+    <equation name="eq_rpu">rThPu = rTh * (sBase / (vBase * vBase))</equation>
+    <equation name="eq_xpu">xThPu = xTh * (sBase / (vBase * vBase))</equation>
+    <equation name="eq_z2">zTh2Pu = rThPu^2.0 + xThPu^2.0</equation>
+    <equation name="eq_ppu">pLoadPu = (pLoad / pUnitW) / (sBase / qUnitVar)</equation>
+    <equation name="eq_qlpu">qLoadPu = qLoad / sBase</equation>
+    <equation name="eq_xsafe">xSlopeSafe = xSlopeMinLim + 0.5 * ((xSlopePu - xSlopeMinLim) + ((xSlopePu - xSlopeMinLim)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_braw">bSvcRawPu = (vRefPu - vBusPu) / (xSlopeSafe * vBusPu)</equation>
+    <equation name="eq_blo">bSvcLowClamped = 0.5 * ((bSvcRawPu + (bFcPu - bTcrMaxPu + bInnerInset)) + ((bSvcRawPu - (bFcPu - bTcrMaxPu + bInnerInset))^2.0 + epsB^2.0)^0.5)</equation>
+    <equation name="eq_bhi">bSvcPu = 0.5 * ((bSvcLowClamped + (bFcPu - bInnerInset)) - ((bSvcLowClamped - (bFcPu - bInnerInset))^2.0 + epsB^2.0)^0.5)</equation>
+    <equation name="eq_bsi">bSvcSi * (vBase * vBase) / sBase = bSvcPu</equation>
+    <!-- 2. 精确交流潮流唯一物理高压支路解析降维（代入 Q_net = Q_load - B_svc*V^2，杜绝低电压伪支路） -->
+    <equation name="eq_qa">qQuadA = (1.0 - xThPu * bSvcPu)^2.0 + (rThPu * bSvcPu)^2.0</equation>
+    <equation name="eq_qm">qQuadM = 2.0 * (rThPu * pLoadPu + xThPu * qLoadPu - bSvcPu * zTh2Pu * qLoadPu) - vThPu^2.0</equation>
+    <equation name="eq_qc">qQuadC = zTh2Pu * (pLoadPu^2.0 + qLoadPu^2.0)</equation>
+    <equation name="eq_disc">pfDiscRaw = qQuadM^2.0 - 4.0 * qQuadA * qQuadC</equation>
+    <equation name="eq_discp">pfDiscPos = 0.5 * (pfDiscRaw + (pfDiscRaw^2.0 + epsDisc^2.0)^0.5)</equation>
+    <equation name="eq_v2hi">vBus2High = 0.5 * (-qQuadM + (pfDiscPos^0.5)) / qQuadA</equation>
+    <equation name="eq_vpu">vBusPu = (0.5 * (vBus2High + (vBus2High^2.0 + epsDisc^2.0)^0.5))^0.5</equation>
+    <equation name="eq_vbus">vBus / vBase = vBusPu</equation>
+    <equation name="eq_isvc">iSvcPu = bSvcPu * vBusPu</equation>
+    <equation name="eq_qsvc">qSvc / sBase = (vBusPu^2.0) * bSvcPu</equation>
+    <equation name="eq_qnet">qNet / sBase = qLoad / sBase - qSvc / sBase</equation>
+    <equation name="eq_qnpu">qNetPu = qNet / sBase</equation>
+    <!-- 精确母线相角（采用有界正余弦坐标防大负荷超过 90 deg 失真） -->
+    <equation name="eq_sdarg">sinDeltaArg = -(xThPu * pLoadPu - rThPu * qNetPu) / (vThPu * vBusPu)</equation>
+    <equation name="eq_cdarg">cosDeltaArg = (vBusPu^2.0 + rThPu * pLoadPu + xThPu * qNetPu) / (vThPu * vBusPu)</equation>
+    <equation name="eq_delta">sin(deltaBus) * cosDeltaArg - cos(deltaBus) * sinDeltaArg = 0.0</equation>
+    <!-- 3. TCR 晶闸管基波电纳显式非奇异反解触发角 alpha（立方根级数种子 + 两步显式牛顿精化，严守 alphaDeg in [90, 180]） -->
+    <equation name="eq_btcr">bTcrPu = bFcPu - bSvcPu</equation>
+    <equation name="eq_btcr_r">bTcrNormRaw = bTcrPu / bTcrMaxPu</equation>
+    <equation name="eq_btcr_l">bTcrNormLo = 0.5 * (bTcrNormRaw + (bTcrNormRaw^2.0 + epsTcr^2.0)^0.5)</equation>
+    <equation name="eq_btcn">bTcrNorm = 0.5 * ((bTcrNormLo + 1.0) - ((bTcrNormLo - 1.0)^2.0 + epsTcr^2.0)^0.5)</equation>
+    <equation name="eq_ucube">uCubeSeed = (0.75 * piVal * bTcrNorm + epsCube)^(1.0 / 3.0)</equation>
+    <equation name="eq_u0">uCond0 = uCubeSeed * (1.0 + 0.06666666666666667 * (uCubeSeed^2.0) + 0.009523809523809525 * (uCubeSeed^4.0) + 0.0015873015873015873 * (uCubeSeed^6.0))</equation>
+    <equation name="eq_u1">uCond1 = uCond0 - ((2.0 * uCond0 - sin(2.0 * uCond0)) / piVal - bTcrNorm) / ((2.0 - 2.0 * cos(2.0 * uCond0)) / piVal + epsDfU)</equation>
+    <equation name="eq_u2">uCond2 = uCond1 - ((2.0 * uCond1 - sin(2.0 * uCond1)) / piVal - bTcrNorm) / ((2.0 - 2.0 * cos(2.0 * uCond1)) / piVal + epsDfU)</equation>
+    <equation name="eq_upos">uCondPos = 0.5 * (uCond2 + (uCond2^2.0 + epsUClamp^2.0)^0.5)</equation>
+    <equation name="eq_ucond">uCondRad = 0.5 * ((uCondPos + 0.5 * piVal) - ((uCondPos - 0.5 * piVal)^2.0 + epsUClamp^2.0)^0.5)</equation>
+    <equation name="eq_tcr_err">tcrFiringClosureErr = (2.0 * uCondRad - sin(2.0 * uCondRad)) / piVal - bTcrNorm</equation>
+    <equation name="eq_arad">alphaRad = piVal - uCondRad</equation>
+    <equation name="eq_adeg">alphaDeg / 180.0 = alphaRad / piVal</equation>
+    <!-- 4. 复相量线路电流与母线复功率代数重构一致性审计（可行域内严格归零；越鞍结后非零示警） -->
+    <equation name="eq_vre">vBusRePu = vBusPu * cos(deltaBus)</equation>
+    <equation name="eq_vim">vBusImPu = vBusPu * sin(deltaBus)</equation>
+    <equation name="eq_dvre">dVRePu = vThPu - vBusRePu</equation>
+    <equation name="eq_dvim">dVImPu = -vBusImPu</equation>
+    <equation name="eq_ire">iLineRePu = (dVRePu * rThPu + dVImPu * xThPu) / zTh2Pu</equation>
+    <equation name="eq_iim">iLineImPu = (dVImPu * rThPu - dVRePu * xThPu) / zTh2Pu</equation>
+    <equation name="eq_imag">iLineMagPu = (iLineRePu^2.0 + iLineImPu^2.0)^0.5</equation>
+    <equation name="eq_ploss">(pLineLoss / pUnitW) / (sBase / qUnitVar) = (iLineMagPu^2.0) * rThPu</equation>
+    <equation name="eq_pdel">(pBusDelivered / pUnitW) / (sBase / qUnitVar) = vBusRePu * iLineRePu + vBusImPu * iLineImPu</equation>
+    <equation name="eq_qdel">qBusDelivered / sBase = vBusImPu * iLineRePu - vBusRePu * iLineImPu</equation>
+    <equation name="eq_pbal">(pCorridorBalErr / pUnitW) / (sBase / qUnitVar) = ((pBusDelivered - pLoad) / pUnitW) / (sBase / qUnitVar)</equation>
+    <equation name="eq_qbal">qCorridorBalErr / sBase = (qBusDelivered - qNet) / sBase</equation>
+    <!-- 5. 容性/感性顶棚饱和、法定电压 [0.95, 1.05] pu、鞍结崩溃与适用域告警（闭域外偏 15 倍带宽，全部严格 in [0, 1]） -->
+    <equation name="eq_bcm">bCapMargin = bFcPu - bSvcPu</equation>
+    <equation name="eq_bim">bIndMargin = bSvcPu - (bFcPu - bTcrMaxPu)</equation>
+    <equation name="eq_vlm">vLowMargin = vBusPu - vMinLimit</equation>
+    <equation name="eq_vhm">vHighMargin = vMaxLimit - vBusPu</equation>
+    <equation name="eq_csat">capSaturationAlarm = 1.0 / (1.0 + exp((bCapMargin - satMarginTol) / dBSatBand))</equation>
+    <equation name="eq_isat">indSaturationAlarm = 1.0 / (1.0 + exp((bIndMargin - satMarginTol) / dBSatBand))</equation>
+    <equation name="eq_uva">undervoltageAlarm = 1.0 / (1.0 + exp(vLowMargin / dVAlarmBand))</equation>
+    <equation name="eq_ova">overvoltageAlarm = 1.0 / (1.0 + exp(vHighMargin / dVAlarmBand))</equation>
+    <equation name="eq_vca">voltageCollapseAlarm = 1.0 / (1.0 + exp((pfDiscRaw + 4.0 * dDiscBand) / dDiscBand))</equation>
+    <equation name="eq_ok_vth">okVth = (1.0 / (1.0 + exp(-((vThPu - vThMinLim) + 15.0 * dVThDomBand) / dVThDomBand))) * (1.0 / (1.0 + exp(-((vThMaxLim - vThPu) + 15.0 * dVThDomBand) / dVThDomBand)))</equation>
+    <equation name="eq_ok_pl">okPload = (1.0 / (1.0 + exp(-((pLoad - pLoadMinLim) + 15.0 * dPDomBand) / dPDomBand))) * (1.0 / (1.0 + exp(-((pLoadMaxLim - pLoad) + 15.0 * dPDomBand) / dPDomBand)))</equation>
+    <equation name="eq_ok_sl">okSlope = 1.0 / (1.0 + exp(-((xSlopePu - xSlopeMinLim) + 15.0 * dSlopeDomBand) / dSlopeDomBand))</equation>
+    <equation name="eq_sda">sourceDomainAlarm = 1.0 - okVth</equation>
+    <equation name="eq_dda">domainViolationAlarm = 1.0 - okVth * okPload * okSlope</equation>
+    <equation name="eq_sva">svcViolationAlarm = 1.0 - (1.0 - capSaturationAlarm) * (1.0 - indSaturationAlarm) * (1.0 - undervoltageAlarm) * (1.0 - overvoltageAlarm) * (1.0 - voltageCollapseAlarm) * (1.0 - domainViolationAlarm)</equation>
+  </model>
+  <system name="TransmissionBus110kVSvc">
+    <instance name="svc" modelRef="SvcVoltageDroopController"/>
+  </system>
+  <!-- 工况 1（重载感性负荷稳态电压支撑）：65 MW / 32 Mvar 重载，SVC 发容性无功将 110 kV 母线电压稳步托举至 0.9878 pu，零告警 -->
+  <task name="verify_rated_inductive_load_support_steady" kind="steady" system="TransmissionBus110kVSvc">
+    <observable path="svc.vBusPu"/>
+    <observable path="svc.vBus"/>
+    <observable path="svc.deltaBus"/>
+    <observable path="svc.bSvcPu"/>
+    <observable path="svc.bTcrPu"/>
+    <observable path="svc.alphaDeg"/>
+    <observable path="svc.tcrFiringClosureErr"/>
+    <observable path="svc.qSvc"/>
+    <observable path="svc.qNet"/>
+    <observable path="svc.iLineMagPu"/>
+    <observable path="svc.pLineLoss"/>
+    <observable path="svc.pCorridorBalErr"/>
+    <observable path="svc.qCorridorBalErr"/>
+    <observable path="svc.capSaturationAlarm"/>
+    <observable path="svc.indSaturationAlarm"/>
+    <observable path="svc.voltageCollapseAlarm"/>
+    <observable path="svc.sourceDomainAlarm"/>
+    <observable path="svc.domainViolationAlarm"/>
+    <observable path="svc.svcViolationAlarm"/>
+  </task>
+  <!-- 工况 2（轻载长线路费兰蒂效应过电压吸收）：源电压 1.04 pu、15 MW / -12 Mvar 容性充电负荷，SVC 自动吸收感性无功压低过电压 -->
+  <task name="verify_light_load_ferranti_absorption_steady" kind="steady" system="TransmissionBus110kVSvc">
+    <observable path="svc.vBusPu"/>
+    <observable path="svc.vBus"/>
+    <observable path="svc.bSvcPu"/>
+    <observable path="svc.bTcrPu"/>
+    <observable path="svc.alphaDeg"/>
+    <observable path="svc.tcrFiringClosureErr"/>
+    <observable path="svc.qSvc"/>
+    <observable path="svc.qNet"/>
+    <observable path="svc.pCorridorBalErr"/>
+    <observable path="svc.qCorridorBalErr"/>
+    <observable path="svc.capSaturationAlarm"/>
+    <observable path="svc.indSaturationAlarm"/>
+    <observable path="svc.domainViolationAlarm"/>
+    <observable path="svc.svcViolationAlarm"/>
+  </task>
+  <!-- 工况 3（弱网重载容性顶棚饱和欠压越限工况）：源电压跌至 0.88 pu、100 MW / 65 Mvar，SVC 达 +0.60 pu 容性上限饱和且母线欠压 < 0.95 pu -->
+  <task name="verify_cap_ceiling_saturation_violation_steady" kind="steady" system="TransmissionBus110kVSvc">
+    <observable path="svc.vBusPu"/>
+    <observable path="svc.vBus"/>
+    <observable path="svc.bSvcPu"/>
+    <observable path="svc.alphaDeg"/>
+    <observable path="svc.tcrFiringClosureErr"/>
+    <observable path="svc.qSvc"/>
+    <observable path="svc.bCapMargin"/>
+    <observable path="svc.vLowMargin"/>
+    <observable path="svc.capSaturationAlarm"/>
+    <observable path="svc.undervoltageAlarm"/>
+    <observable path="svc.domainViolationAlarm"/>
+    <observable path="svc.svcViolationAlarm"/>
+    <observable path="svc.pCorridorBalErr"/>
+    <observable path="svc.qCorridorBalErr"/>
+  </task>
+  <!-- 工况 4（甩负荷极端过电压感性顶棚饱和越限工况）：源电压 1.15 pu、5 MW / -30 Mvar，SVC 达 -0.40 pu 感性上限饱和且母线过压 > 1.05 pu -->
+  <task name="verify_ind_ceiling_overvoltage_violation_steady" kind="steady" system="TransmissionBus110kVSvc">
+    <observable path="svc.vBusPu"/>
+    <observable path="svc.vBus"/>
+    <observable path="svc.bSvcPu"/>
+    <observable path="svc.alphaDeg"/>
+    <observable path="svc.tcrFiringClosureErr"/>
+    <observable path="svc.qSvc"/>
+    <observable path="svc.bIndMargin"/>
+    <observable path="svc.vHighMargin"/>
+    <observable path="svc.indSaturationAlarm"/>
+    <observable path="svc.overvoltageAlarm"/>
+    <observable path="svc.domainViolationAlarm"/>
+    <observable path="svc.svcViolationAlarm"/>
+    <observable path="svc.pCorridorBalErr"/>
+    <observable path="svc.qCorridorBalErr"/>
+  </task>
+  <!-- 工况 5（240 MW 近鞍结特重载高压支路收敛回归）：距鞍结极限 P_max = 254.5 MW 仅 14.5 MW，验证唯一物理高压支路收敛、无低电压伪支路跳变与复功率误差归零 -->
+  <task name="verify_heavy_240mw_high_voltage_branch_steady" kind="steady" system="TransmissionBus110kVSvc">
+    <observable path="svc.vBusPu"/>
+    <observable path="svc.deltaBus"/>
+    <observable path="svc.bSvcPu"/>
+    <observable path="svc.alphaDeg"/>
+    <observable path="svc.tcrFiringClosureErr"/>
+    <observable path="svc.qSvc"/>
+    <observable path="svc.qNet"/>
+    <observable path="svc.pfDiscRaw"/>
+    <observable path="svc.pCorridorBalErr"/>
+    <observable path="svc.qCorridorBalErr"/>
+    <observable path="svc.capSaturationAlarm"/>
+    <observable path="svc.undervoltageAlarm"/>
+    <observable path="svc.voltageCollapseAlarm"/>
+    <observable path="svc.domainViolationAlarm"/>
+    <observable path="svc.svcViolationAlarm"/>
+  </task>
+  <!-- 工况 6（300 MW 越鞍结分岔电压崩溃守卫探针）：pLoad = 300 MW > P_max = 254.5 MW 无实数交流潮流平衡点，验证 pfDiscRaw < 0、voltageCollapseAlarm = 1.0 与 bSvcPu/alphaDeg 严守物理限幅（非零复功率残差作为不可行实证） -->
+  <task name="verify_saddle_node_collapse_guard_steady" kind="steady" system="TransmissionBus110kVSvc">
+    <observable path="svc.vBusPu"/>
+    <observable path="svc.bSvcPu"/>
+    <observable path="svc.alphaDeg"/>
+    <observable path="svc.tcrFiringClosureErr"/>
+    <observable path="svc.pfDiscRaw"/>
+    <observable path="svc.pCorridorBalErr"/>
+    <observable path="svc.qCorridorBalErr"/>
+    <observable path="svc.capSaturationAlarm"/>
+    <observable path="svc.undervoltageAlarm"/>
+    <observable path="svc.voltageCollapseAlarm"/>
+    <observable path="svc.domainViolationAlarm"/>
+    <observable path="svc.svcViolationAlarm"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：01-power-grid
+// 物理契约：C2 解析光滑 · IEEE Std 1031 TCR+FC 静止无功补偿器（SVC）110 kV 交流输电断面非线性潮流与电压下垂控制 · 显式高压支路降维求解杜绝低电压伪支路 · 显式立方根种子+两步牛顿精确反解晶闸管触发角（90–180 deg 全局无奇异）· 复相量回路一致性校验 · 容性/感性顶棚饱和、电压越限、鞍结崩溃与适用域守卫 · 纯 SI 量纲
+esml FactsSvcReactiveControl version "3.0.1"
+
+meta {
+  description "110 kV 输电断面 IEEE Std 1031 静止无功补偿器（SVC：晶闸管控制电抗器 TCR + 固定电容器 FC）交流非线性电压-无功下垂控制基准模型：联立戴维南交流输电走廊（R_th + j X_th）非线性复功率方程的唯一物理高压支路解析降维式与 SVC 3% 电压-电流下垂特性（+60 Mvar 容性至 -40 Mvar 感性严格有界 C2 光滑限幅），彻底消除低电压伪支路跳变；采用 C2 非奇异立方根展开种子加两步显式牛顿迭代反解 TCR 晶闸管基波导通触发角 alpha（无负底数奇异性，全工况严守 bSvcPu in [-0.40, +0.60]、alphaDeg in [90, 180]、触发角闭合残差 < 1e-11 且全部告警量 in [0, 1]）；同步输出复相量线路电流 I_line = (V_th - V_bus*e^{j*delta}) / Z_th 反算的母线复功率一致性审计量（pCorridorBalErr / qCorridorBalErr，可行域内 < 1e-8 pu），内置容性/感性饱和、法定电压 [0.95, 1.05] pu、潮流鞍结电压崩溃（P_max = 254.5 MW @ vTh = 1.0 pu）及适用域告警，附重载支撑、轻载费兰蒂吸收、弱网容性饱和、甩负荷感性饱和、240 MW 特重载高压支路收敛及 300 MW 越鞍结电压崩溃守卫六工况验证。"
+}
+
+types {
+  // 视在功率 [V*A]
+  type ApparentPower [V*A]
+  // 无功功率 [V*A]
+  type ReactivePower [V*A]
+  // 电抗与电阻 [V/A]
+  type Impedance [V/A]
+  // 电纳 [A/V]
+  type Susceptance [A/V]
+  // 无量纲标幺值、系数与告警标志 [1]
+  type Dimensionless [1]
+}
+
+// 110 kV 输电断面 IEEE Std 1031 TCR+FC 静止无功补偿器（SVC）非线性交流电压下垂控制规范组件
+
+model SvcVoltageDroopController (discipline=electrical) {
+  doc "110 kV 高压输电断面静止无功补偿器（Static Var Compensator, SVC，TCR 晶闸管控制电抗器 100 Mvar + FC 固定电容器 60 Mvar，参考 IEEE Std 1031-2011 规范）非线性稳态电压-无功下垂控制基准模型。【工程用途声明】本模型适用于 110–500 kV 输电断面正序工频稳态无功规划、下垂斜率定值预估与静稳鞍结裕度校核，不替代电磁暂态谐波滤波仿真、晶闸管阀组散热设计或电网并网认证型式试验。物理机理：① 精确交流潮流唯一高压支路降维：将 Q_net = Q_load - B_svc*V_bus^2 代入戴维南交流潮流幅值方程得到关于 V_bus^2 的严格二次式 A(B)*V^4 + M(B)*V^2 + C = 0，直接显式锁定物理高压运行支路 V^2 = (-M + sqrt(discPos)) / (2*A)（判别式 pfDiscRaw = M^2 - 4*A*C 显式度量距鞍结分岔电压崩溃点的裕度；在默认走廊 R=0.03 pu、X=0.16 pu、vTh=1.00 pu、qLoad=32 Mvar 下，bSvc in [-0.40, +0.60] 时最大可行有功负荷为 P_max = 254.5 MW，超限后无实数潮流平衡点，pfDiscRaw < 0 并触发 voltageCollapseAlarm -> 1.0）；② 无奇异显式高精度 TCR 触发角反解：针对基波电纳关系 (2*u - sin(2*u))/pi = bTcrNorm（u = pi - alphaRad in [0, pi/2]），以正定立方根级数 c = (0.75*pi*bTcrNorm + epsCube)^(1/3) 构造光滑初值并执行两步显式牛顿精化，彻底消除 180 deg 处三重零导数奇异性与负底数数值发散，全局闭合残差 |tcrFiringClosureErr| < 1e-11 且严守 bSvcPu in [-0.40, +0.60]、alphaDeg in [90, 180] 与全部告警量 in [0, 1]；③ 复相量回路一致性审计：由复相量欧姆定律 I_line = (V_th - V_bus*e^{j*delta}) / Z_th 回代核验母线有功/无功平衡（pCorridorBalErr / qCorridorBalErr 为同潮流方程组的代数重构一致性审计量，可行域内 < 1e-8 pu；当负荷越过鞍结崩溃点 pfDiscRaw < 0 时，由于真实交流稳态解不存在，两误差显式非零并伴随 voltageCollapseAlarm = 1.0 示警）。设计工况（65 MW / 32 Mvar，1.00 pu 源压）：SVC 输出 +40.24 Mvar 容性无功（bSvcPu = +0.4124 pu，alpha = 134.47 deg），稳压至 0.9878 pu，零告警；240 MW 特重载工况精确收敛至高压支路 V = 0.7968 pu、bSvcPu = +0.59995 pu、pfDiscRaw = +0.0753 > 0、p/q 误差 < 1e-11 pu；300 MW 越鞍结探针正确置位 voltageCollapseAlarm = 1.0。适用域：源压 vThPu 0.82–1.20 pu、有功负荷 pLoad 0–250 MW（满足鞍结判别式 pfDiscRaw > 0）、无功负荷 qLoad -40 至 +80 Mvar、正阻抗与正下垂斜率；不含特征谐波、直流偏磁与毫秒级电磁暂态。"
+  // 输电断面与负荷工况边界参数（支持原生 task override 切换六工况）
+  // 额定线电压基准与系统基准容量（110 kV / 100 MVA）
+  param vBase : Voltage [V] = 1.10e5
+  param sBase : ApparentPower [V*A] = 1.0e8
+  // 系统戴维南等效源电压标幺值 [0.82, 1.20]，额定 1.00 pu
+  param vThPu : Dimensionless [1] = 1.00
+  // 输电走廊等效电阻与电抗 [ohm]（基准阻抗 121 ohm 下的 R = 0.03 pu, X = 0.16 pu，短路容量约 615 MVA）
+  param rTh : Impedance [V/A] = 3.63
+  param xTh : Impedance [V/A] = 19.36
+  // 受端母线有功负荷 [0, 2.5e8] W 与无功负荷 [-4.0e7, 8.0e7] V*A（> 0 感性负荷，< 0 容性充电无功）
+  param pLoad : Power [W] = 6.5e7
+  param qLoad : ReactivePower [V*A] = 3.2e7
+  // IEEE Std 1031 SVC 电压整定值与下垂斜率（1.00 pu, 3% 斜率，[0.01, 0.10]）
+  param vRefPu : Dimensionless [1] = 1.00
+  param xSlopePu : Dimensionless [1] = 0.03
+  // FC 固定电容器与 TCR 电抗器标幺额定电纳（FC = +0.60 pu, TCR_max = 1.00 pu -> 净电纳 [-0.40, +0.60] pu）
+  param bFcPu : Dimensionless [1] = 0.60
+  param bTcrMaxPu : Dimensionless [1] = 1.00
+  // 法定母线电压安全区间 [0.95, 1.05] pu、源压/负荷适用域与告警带宽
+  param vMinLimit : Dimensionless [1] = 0.95
+  param vMaxLimit : Dimensionless [1] = 1.05
+  param vThMinLim : Dimensionless [1] = 0.82
+  param vThMaxLim : Dimensionless [1] = 1.20
+  param pLoadMinLim : Power [W] = 0.0
+  param pLoadMaxLim : Power [W] = 2.5e8
+  param xSlopeMinLim : Dimensionless [1] = 0.005
+  param satMarginTol : Dimensionless [1] = 0.02
+  param dBSatBand : Dimensionless [1] = 0.002
+  param dVAlarmBand : Dimensionless [1] = 0.0025
+  param dVThDomBand : Dimensionless [1] = 0.004
+  param dPDomBand : Power [W] = 1.0e6
+  param dSlopeDomBand : Dimensionless [1] = 0.0005
+  param dDiscBand : Dimensionless [1] = 0.002
+  // C2 光滑限幅尺度、正定立方根正则尺度、数学常数与量纲基准
+  param epsB : Dimensionless [1] = 0.001
+  param bInnerInset : Dimensionless [1] = 5.0e-5
+  param epsDisc : Dimensionless [1] = 1.0e-6
+  param epsCube : Dimensionless [1] = 1.0e-20
+  param epsTcr : Dimensionless [1] = 1.0e-6
+  param epsDfU : Dimensionless [1] = 1.0e-12
+  param epsUClamp : Dimensionless [1] = 1.0e-7
+  param piVal : Dimensionless [1] = 3.141592653589793
+  param pUnitW : Power [W] = 1.0
+  param qUnitVar : ReactivePower [V*A] = 1.0
+  // 1) 交流非线性潮流（显式高压支路降维）与 SVC 下垂控制观测量
+  var rThPu : Dimensionless [1] init 0.03
+  var xThPu : Dimensionless [1] init 0.16
+  var zTh2Pu : Dimensionless [1] init 0.0265
+  var pLoadPu : Dimensionless [1] init 0.65
+  var qLoadPu : Dimensionless [1] init 0.32
+  var xSlopeSafe : Dimensionless [1] init 0.03
+  var vBusPu : Dimensionless [1] init 0.988
+  var vBus : Voltage [V] init 1.087e5
+  var bSvcRawPu : Dimensionless [1] init 0.41
+  var bSvcLowClamped : Dimensionless [1] init 0.41
+  var bSvcPu : Dimensionless [1] init 0.41
+  var bSvcSi : Susceptance [A/V] init 0.0034
+  var qQuadA : Dimensionless [1] init 0.87
+  var qQuadM : Dimensionless [1] init -0.87
+  var qQuadC : Dimensionless [1] init 0.014
+  var pfDiscRaw : Dimensionless [1] init 0.71
+  var pfDiscPos : Dimensionless [1] init 0.71
+  var vBus2High : Dimensionless [1] init 0.976
+  var iSvcPu : Dimensionless [1] init 0.405
+  var qSvc : ReactivePower [V*A] init 4.0e7
+  var qNet : ReactivePower [V*A] init -8.0e6
+  var qNetPu : Dimensionless [1] init -0.08
+  var sinDeltaArg : Dimensionless [1] init -0.11
+  var cosDeltaArg : Dimensionless [1] init 0.99
+  var deltaBus : Dimensionless [1] init -0.11
+  // 2) TCR 晶闸管基波导通角显式非奇异反解（立方根展开种子 + 两步显式牛顿）
+  var bTcrPu : Dimensionless [1] init 0.19
+  var bTcrNormRaw : Dimensionless [1] init 0.19
+  var bTcrNormLo : Dimensionless [1] init 0.19
+  var bTcrNorm : Dimensionless [1] init 0.19
+  var uCubeSeed : Dimensionless [1] init 0.76
+  var uCond0 : Dimensionless [1] init 0.79
+  var uCond1 : Dimensionless [1] init 0.79
+  var uCond2 : Dimensionless [1] init 0.79
+  var uCondPos : Dimensionless [1] init 0.79
+  var uCondRad : Dimensionless [1] init 0.79
+  var tcrFiringClosureErr : Dimensionless [1] init 0.0
+  var alphaRad : Dimensionless [1] init 2.35
+  var alphaDeg : Dimensionless [1] init 134.5
+  // 3) 复相量线路电流与母线复功率一致性审计量
+  var vBusRePu : Dimensionless [1] init 0.98
+  var vBusImPu : Dimensionless [1] init -0.11
+  var dVRePu : Dimensionless [1] init 0.02
+  var dVImPu : Dimensionless [1] init 0.11
+  var iLineRePu : Dimensionless [1] init 0.66
+  var iLineImPu : Dimensionless [1] init 0.01
+  var iLineMagPu : Dimensionless [1] init 0.66
+  var pLineLoss : Power [W] init 1.3e6
+  var pBusDelivered : Power [W] init 6.5e7
+  var qBusDelivered : ReactivePower [V*A] init -8.0e6
+  var pCorridorBalErr : Power [W] init 0.0
+  var qCorridorBalErr : ReactivePower [V*A] init 0.0
+  // 4) 容性/感性顶棚饱和、法定电压、鞍结崩溃与适用域告警（全部严格有界于 [0, 1]）
+  var bCapMargin : Dimensionless [1] init 0.19
+  var bIndMargin : Dimensionless [1] init 0.81
+  var vLowMargin : Dimensionless [1] init 0.038
+  var vHighMargin : Dimensionless [1] init 0.062
+  var capSaturationAlarm : Dimensionless [1] init 0.0
+  var indSaturationAlarm : Dimensionless [1] init 0.0
+  var undervoltageAlarm : Dimensionless [1] init 0.0
+  var overvoltageAlarm : Dimensionless [1] init 0.0
+  var voltageCollapseAlarm : Dimensionless [1] init 0.0
+  var okVth : Dimensionless [1] init 1.0
+  var okPload : Dimensionless [1] init 1.0
+  var okSlope : Dimensionless [1] init 1.0
+  var sourceDomainAlarm : Dimensionless [1] init 0.0
+  var domainViolationAlarm : Dimensionless [1] init 0.0
+  var svcViolationAlarm : Dimensionless [1] init 0.0
+  // === 方程组 ===
+  // 1. 走廊参数标幺化与 IEEE Std 1031 SVC 下垂电纳严格有界 C2 限幅（严守 bSvcPu in [-0.40, +0.60]）
+  eq eq_rpu: rThPu = rTh * (sBase / (vBase * vBase))
+  eq eq_xpu: xThPu = xTh * (sBase / (vBase * vBase))
+  eq eq_z2: zTh2Pu = rThPu^2.0 + xThPu^2.0
+  eq eq_ppu: pLoadPu = (pLoad / pUnitW) / (sBase / qUnitVar)
+  eq eq_qlpu: qLoadPu = qLoad / sBase
+  eq eq_xsafe: xSlopeSafe = xSlopeMinLim + 0.5 * ((xSlopePu - xSlopeMinLim) + ((xSlopePu - xSlopeMinLim)^2.0 + 1.0e-8)^0.5)
+  eq eq_braw: bSvcRawPu = (vRefPu - vBusPu) / (xSlopeSafe * vBusPu)
+  eq eq_blo: bSvcLowClamped = 0.5 * ((bSvcRawPu + (bFcPu - bTcrMaxPu + bInnerInset)) + ((bSvcRawPu - (bFcPu - bTcrMaxPu + bInnerInset))^2.0 + epsB^2.0)^0.5)
+  eq eq_bhi: bSvcPu = 0.5 * ((bSvcLowClamped + (bFcPu - bInnerInset)) - ((bSvcLowClamped - (bFcPu - bInnerInset))^2.0 + epsB^2.0)^0.5)
+  eq eq_bsi: bSvcSi * (vBase * vBase) / sBase = bSvcPu
+  // 2. 精确交流潮流唯一物理高压支路解析降维（代入 Q_net = Q_load - B_svc*V^2，杜绝低电压伪支路）
+  eq eq_qa: qQuadA = (1.0 - xThPu * bSvcPu)^2.0 + (rThPu * bSvcPu)^2.0
+  eq eq_qm: qQuadM = 2.0 * (rThPu * pLoadPu + xThPu * qLoadPu - bSvcPu * zTh2Pu * qLoadPu) - vThPu^2.0
+  eq eq_qc: qQuadC = zTh2Pu * (pLoadPu^2.0 + qLoadPu^2.0)
+  eq eq_disc: pfDiscRaw = qQuadM^2.0 - 4.0 * qQuadA * qQuadC
+  eq eq_discp: pfDiscPos = 0.5 * (pfDiscRaw + (pfDiscRaw^2.0 + epsDisc^2.0)^0.5)
+  eq eq_v2hi: vBus2High = 0.5 * (-qQuadM + (pfDiscPos^0.5)) / qQuadA
+  eq eq_vpu: vBusPu = (0.5 * (vBus2High + (vBus2High^2.0 + epsDisc^2.0)^0.5))^0.5
+  eq eq_vbus: vBus / vBase = vBusPu
+  eq eq_isvc: iSvcPu = bSvcPu * vBusPu
+  eq eq_qsvc: qSvc / sBase = (vBusPu^2.0) * bSvcPu
+  eq eq_qnet: qNet / sBase = qLoad / sBase - qSvc / sBase
+  eq eq_qnpu: qNetPu = qNet / sBase
+  // 精确母线相角（采用有界正余弦坐标防大负荷超过 90 deg 失真）
+  eq eq_sdarg: sinDeltaArg = -(xThPu * pLoadPu - rThPu * qNetPu) / (vThPu * vBusPu)
+  eq eq_cdarg: cosDeltaArg = (vBusPu^2.0 + rThPu * pLoadPu + xThPu * qNetPu) / (vThPu * vBusPu)
+  eq eq_delta: sin(deltaBus) * cosDeltaArg - cos(deltaBus) * sinDeltaArg = 0.0
+  // 3. TCR 晶闸管基波电纳显式非奇异反解触发角 alpha（立方根级数种子 + 两步显式牛顿精化，严守 alphaDeg in [90, 180]）
+  eq eq_btcr: bTcrPu = bFcPu - bSvcPu
+  eq eq_btcr_r: bTcrNormRaw = bTcrPu / bTcrMaxPu
+  eq eq_btcr_l: bTcrNormLo = 0.5 * (bTcrNormRaw + (bTcrNormRaw^2.0 + epsTcr^2.0)^0.5)
+  eq eq_btcn: bTcrNorm = 0.5 * ((bTcrNormLo + 1.0) - ((bTcrNormLo - 1.0)^2.0 + epsTcr^2.0)^0.5)
+  eq eq_ucube: uCubeSeed = (0.75 * piVal * bTcrNorm + epsCube)^(1.0 / 3.0)
+  eq eq_u0: uCond0 = uCubeSeed * (1.0 + 0.06666666666666667 * (uCubeSeed^2.0) + 0.009523809523809525 * (uCubeSeed^4.0) + 0.0015873015873015873 * (uCubeSeed^6.0))
+  eq eq_u1: uCond1 = uCond0 - ((2.0 * uCond0 - sin(2.0 * uCond0)) / piVal - bTcrNorm) / ((2.0 - 2.0 * cos(2.0 * uCond0)) / piVal + epsDfU)
+  eq eq_u2: uCond2 = uCond1 - ((2.0 * uCond1 - sin(2.0 * uCond1)) / piVal - bTcrNorm) / ((2.0 - 2.0 * cos(2.0 * uCond1)) / piVal + epsDfU)
+  eq eq_upos: uCondPos = 0.5 * (uCond2 + (uCond2^2.0 + epsUClamp^2.0)^0.5)
+  eq eq_ucond: uCondRad = 0.5 * ((uCondPos + 0.5 * piVal) - ((uCondPos - 0.5 * piVal)^2.0 + epsUClamp^2.0)^0.5)
+  eq eq_tcr_err: tcrFiringClosureErr = (2.0 * uCondRad - sin(2.0 * uCondRad)) / piVal - bTcrNorm
+  eq eq_arad: alphaRad = piVal - uCondRad
+  eq eq_adeg: alphaDeg / 180.0 = alphaRad / piVal
+  // 4. 复相量线路电流与母线复功率代数重构一致性审计（可行域内严格归零；越鞍结后非零示警）
+  eq eq_vre: vBusRePu = vBusPu * cos(deltaBus)
+  eq eq_vim: vBusImPu = vBusPu * sin(deltaBus)
+  eq eq_dvre: dVRePu = vThPu - vBusRePu
+  eq eq_dvim: dVImPu = -vBusImPu
+  eq eq_ire: iLineRePu = (dVRePu * rThPu + dVImPu * xThPu) / zTh2Pu
+  eq eq_iim: iLineImPu = (dVImPu * rThPu - dVRePu * xThPu) / zTh2Pu
+  eq eq_imag: iLineMagPu = (iLineRePu^2.0 + iLineImPu^2.0)^0.5
+  eq eq_ploss: (pLineLoss / pUnitW) / (sBase / qUnitVar) = (iLineMagPu^2.0) * rThPu
+  eq eq_pdel: (pBusDelivered / pUnitW) / (sBase / qUnitVar) = vBusRePu * iLineRePu + vBusImPu * iLineImPu
+  eq eq_qdel: qBusDelivered / sBase = vBusImPu * iLineRePu - vBusRePu * iLineImPu
+  eq eq_pbal: (pCorridorBalErr / pUnitW) / (sBase / qUnitVar) = ((pBusDelivered - pLoad) / pUnitW) / (sBase / qUnitVar)
+  eq eq_qbal: qCorridorBalErr / sBase = (qBusDelivered - qNet) / sBase
+  // 5. 容性/感性顶棚饱和、法定电压 [0.95, 1.05] pu、鞍结崩溃与适用域告警（闭域外偏 15 倍带宽，全部严格 in [0, 1]）
+  eq eq_bcm: bCapMargin = bFcPu - bSvcPu
+  eq eq_bim: bIndMargin = bSvcPu - (bFcPu - bTcrMaxPu)
+  eq eq_vlm: vLowMargin = vBusPu - vMinLimit
+  eq eq_vhm: vHighMargin = vMaxLimit - vBusPu
+  eq eq_csat: capSaturationAlarm = 1.0 / (1.0 + exp((bCapMargin - satMarginTol) / dBSatBand))
+  eq eq_isat: indSaturationAlarm = 1.0 / (1.0 + exp((bIndMargin - satMarginTol) / dBSatBand))
+  eq eq_uva: undervoltageAlarm = 1.0 / (1.0 + exp(vLowMargin / dVAlarmBand))
+  eq eq_ova: overvoltageAlarm = 1.0 / (1.0 + exp(vHighMargin / dVAlarmBand))
+  eq eq_vca: voltageCollapseAlarm = 1.0 / (1.0 + exp((pfDiscRaw + 4.0 * dDiscBand) / dDiscBand))
+  eq eq_ok_vth: okVth = (1.0 / (1.0 + exp(-((vThPu - vThMinLim) + 15.0 * dVThDomBand) / dVThDomBand))) * (1.0 / (1.0 + exp(-((vThMaxLim - vThPu) + 15.0 * dVThDomBand) / dVThDomBand)))
+  eq eq_ok_pl: okPload = (1.0 / (1.0 + exp(-((pLoad - pLoadMinLim) + 15.0 * dPDomBand) / dPDomBand))) * (1.0 / (1.0 + exp(-((pLoadMaxLim - pLoad) + 15.0 * dPDomBand) / dPDomBand)))
+  eq eq_ok_sl: okSlope = 1.0 / (1.0 + exp(-((xSlopePu - xSlopeMinLim) + 15.0 * dSlopeDomBand) / dSlopeDomBand))
+  eq eq_sda: sourceDomainAlarm = 1.0 - okVth
+  eq eq_dda: domainViolationAlarm = 1.0 - okVth * okPload * okSlope
+  eq eq_sva: svcViolationAlarm = 1.0 - (1.0 - capSaturationAlarm) * (1.0 - indSaturationAlarm) * (1.0 - undervoltageAlarm) * (1.0 - overvoltageAlarm) * (1.0 - voltageCollapseAlarm) * (1.0 - domainViolationAlarm)
+}
+
+system TransmissionBus110kVSvc {
+  inst svc : SvcVoltageDroopController
+}
+
+// 工况 1（重载感性负荷稳态电压支撑）：65 MW / 32 Mvar 重载，SVC 发容性无功将 110 kV 母线电压稳步托举至 0.9878 pu，零告警
+
+task verify_rated_inductive_load_support_steady : steady (system=TransmissionBus110kVSvc) {
+  obs svc.vBusPu
+  obs svc.vBus
+  obs svc.deltaBus
+  obs svc.bSvcPu
+  obs svc.bTcrPu
+  obs svc.alphaDeg
+  obs svc.tcrFiringClosureErr
+  obs svc.qSvc
+  obs svc.qNet
+  obs svc.iLineMagPu
+  obs svc.pLineLoss
+  obs svc.pCorridorBalErr
+  obs svc.qCorridorBalErr
+  obs svc.capSaturationAlarm
+  obs svc.indSaturationAlarm
+  obs svc.voltageCollapseAlarm
+  obs svc.sourceDomainAlarm
+  obs svc.domainViolationAlarm
+  obs svc.svcViolationAlarm
+}
+
+// 工况 2（轻载长线路费兰蒂效应过电压吸收）：源电压 1.04 pu、15 MW / -12 Mvar 容性充电负荷，SVC 自动吸收感性无功压低过电压
+
+task verify_light_load_ferranti_absorption_steady : steady (system=TransmissionBus110kVSvc) {
+  override svc.vThPu = 1.04
+  override svc.pLoad = 1.5e7
+  override svc.qLoad = -1.2e7
+  obs svc.vBusPu
+  obs svc.vBus
+  obs svc.bSvcPu
+  obs svc.bTcrPu
+  obs svc.alphaDeg
+  obs svc.tcrFiringClosureErr
+  obs svc.qSvc
+  obs svc.qNet
+  obs svc.pCorridorBalErr
+  obs svc.qCorridorBalErr
+  obs svc.capSaturationAlarm
+  obs svc.indSaturationAlarm
+  obs svc.domainViolationAlarm
+  obs svc.svcViolationAlarm
+}
+
+// 工况 3（弱网重载容性顶棚饱和欠压越限工况）：源电压跌至 0.88 pu、100 MW / 65 Mvar，SVC 达 +0.60 pu 容性上限饱和且母线欠压 < 0.95 pu
+
+task verify_cap_ceiling_saturation_violation_steady : steady (system=TransmissionBus110kVSvc) {
+  override svc.vThPu = 0.88
+  override svc.pLoad = 1.0e8
+  override svc.qLoad = 6.5e7
+  obs svc.vBusPu
+  obs svc.vBus
+  obs svc.bSvcPu
+  obs svc.alphaDeg
+  obs svc.tcrFiringClosureErr
+  obs svc.qSvc
+  obs svc.bCapMargin
+  obs svc.vLowMargin
+  obs svc.capSaturationAlarm
+  obs svc.undervoltageAlarm
+  obs svc.domainViolationAlarm
+  obs svc.svcViolationAlarm
+  obs svc.pCorridorBalErr
+  obs svc.qCorridorBalErr
+}
+
+// 工况 4（甩负荷极端过电压感性顶棚饱和越限工况）：源电压 1.15 pu、5 MW / -30 Mvar，SVC 达 -0.40 pu 感性上限饱和且母线过压 > 1.05 pu
+
+task verify_ind_ceiling_overvoltage_violation_steady : steady (system=TransmissionBus110kVSvc) {
+  override svc.vThPu = 1.15
+  override svc.pLoad = 5.0e6
+  override svc.qLoad = -3.0e7
+  obs svc.vBusPu
+  obs svc.vBus
+  obs svc.bSvcPu
+  obs svc.alphaDeg
+  obs svc.tcrFiringClosureErr
+  obs svc.qSvc
+  obs svc.bIndMargin
+  obs svc.vHighMargin
+  obs svc.indSaturationAlarm
+  obs svc.overvoltageAlarm
+  obs svc.domainViolationAlarm
+  obs svc.svcViolationAlarm
+  obs svc.pCorridorBalErr
+  obs svc.qCorridorBalErr
+}
+
+// 工况 5（240 MW 近鞍结特重载高压支路收敛回归）：距鞍结极限 P_max = 254.5 MW 仅 14.5 MW，验证唯一物理高压支路收敛、无低电压伪支路跳变与复功率误差归零
+
+task verify_heavy_240mw_high_voltage_branch_steady : steady (system=TransmissionBus110kVSvc) {
+  override svc.vThPu = 1.00
+  override svc.pLoad = 2.4e8
+  override svc.qLoad = 3.2e7
+  obs svc.vBusPu
+  obs svc.deltaBus
+  obs svc.bSvcPu
+  obs svc.alphaDeg
+  obs svc.tcrFiringClosureErr
+  obs svc.qSvc
+  obs svc.qNet
+  obs svc.pfDiscRaw
+  obs svc.pCorridorBalErr
+  obs svc.qCorridorBalErr
+  obs svc.capSaturationAlarm
+  obs svc.undervoltageAlarm
+  obs svc.voltageCollapseAlarm
+  obs svc.domainViolationAlarm
+  obs svc.svcViolationAlarm
+}
+
+// 工况 6（300 MW 越鞍结分岔电压崩溃守卫探针）：pLoad = 300 MW > P_max = 254.5 MW 无实数交流潮流平衡点，验证 pfDiscRaw < 0、voltageCollapseAlarm = 1.0 与 bSvcPu/alphaDeg 严守物理限幅（非零复功率残差作为不可行实证）
+
+task verify_saddle_node_collapse_guard_steady : steady (system=TransmissionBus110kVSvc) {
+  override svc.vThPu = 1.00
+  override svc.pLoad = 3.0e8
+  override svc.qLoad = 3.2e7
+  obs svc.vBusPu
+  obs svc.bSvcPu
+  obs svc.alphaDeg
+  obs svc.tcrFiringClosureErr
+  obs svc.pfDiscRaw
+  obs svc.pCorridorBalErr
+  obs svc.qCorridorBalErr
+  obs svc.capSaturationAlarm
+  obs svc.undervoltageAlarm
+  obs svc.voltageCollapseAlarm
+  obs svc.domainViolationAlarm
+  obs svc.svcViolationAlarm
+}
+?>
+</esml>

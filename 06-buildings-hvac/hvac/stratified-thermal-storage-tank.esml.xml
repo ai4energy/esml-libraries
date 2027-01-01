@@ -1,0 +1,698 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac -->
+<!-- 物理契约：C2 解析光滑 · EN 12977 / ASHRAE 五层温度分层蓄热水箱 · 双向充放热流切换 + 轴向导热 + 浮升倒置对流混合 · 真实热力学第二定律分层㶲增益（非恒等式）与熵产率审计 · 全参数 C2 物理护栏、零尾数告警与 domainViolationAlarm · 纯 SI 量纲 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="StratifiedThermalStorageTank" version="3.0.1">
+  <metadata>
+    <description>建筑暖通与区域供热 10 m^3 五层温度分层蓄热水箱（Stratified Hot-Water Thermal Energy Storage Tank）动态基准模型（参考 EN 12977-3 / ASHRAE 蓄热规范）：沿水箱高度离散为 5 个等质量水平水层（顶层 T1 至底层 T5），完整刻画蓄热充电、供暖放热双向 C2 光滑流向切换、轴向导热、下热上冷热浮升混合及围护散热；独立核算真实热力学第二定律储存㶲 Ex_stored 与同能量完全混合㶲 Ex_mixed 之差（分层㶲增益 stratExergyBonus &gt;= 0，詹森不等式，非恒等式）及瞬时总熵产率 sGenTankRate &gt; 0；新增全参数 C2 物理温度/流量正定护栏（杜绝 ln 越界与超沸点初态无告警）、紧致带宽零尾数放热告警及全参数 domainViolationAlarm，附 4 h 分层蓄热、4 h 削峰放热、12 h 保温衰减、高温过充越限及超沸点/超大流率越域护栏五工况验证。</description>
+  </metadata>
+  <types>
+    <!-- 面积 [m^2] -->
+    <type name="Area" unit="m^2"/>
+    <!-- 比定压热容 [J/(kg*K)] -->
+    <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
+    <!-- 传热热导 UA [W/K] -->
+    <type name="ThermalConductance" unit="W/K"/>
+    <!-- 导热系数 [W/(m*K)] -->
+    <type name="ThermalConductivity" unit="W/(m*K)"/>
+    <!-- 传热系数 U [W/(m^2*K)] -->
+    <type name="HeatTransferCoeff" unit="W/(m^2*K)"/>
+    <!-- 熵产率 [W/K] -->
+    <type name="EntropyRate" unit="W/K"/>
+    <!-- 无量纲系数、效率、荷电率与告警标志 [1] -->
+    <type name="Dimensionless" unit="1"/>
+  </types>
+  <!-- 10 m^3 建筑暖通五层温度分层蓄热水箱规范动态组件（双向充放 + 浮升混合 + 第二定律分层㶲审计 + 全参数域守卫） -->
+  <model name="StratifiedHotWaterTank" discipline="thermal">
+    <description>10 m^3 建筑暖通与热泵耦合五层温度分层蓄热水箱动态基准模型（参考 EN 12977-3 与 ASHRAE HVAC Systems and Equipment 蓄热水箱建模规范）。【工程用途声明】本模型适用于建筑供热/热泵系统蓄热水箱方案级分层效应与削峰填谷动态评估，不替代三维布水器射流卷吸 CFD 仿真或承压容器沸腾两相安全认证。物理机理与独立第二定律热力学定理：圆柱形保温水箱（容积 10.0 m^3、总储水质量 9830 kg、高度 3.50 m、每层质量 1966 kg、保温传热系数 0.35 W/(m^2*K)）沿高度分为 5 层（顶层 T1 至底层 T5）；双向充放流率 C2 平滑分解，层间计入轴向导热与下热上冷浮升对流混合热导。独立第二定律核验（非恒等式）：按死态 tAmbSafe 计算五层总㶲 Ex_stored 与同内能完全混合态㶲 Ex_mixed，由凸函数詹森不等式保证 stratExergyBonus = Ex_stored - Ex_mixed &gt;= 0，同时核算层间混合与壁面散热产生的瞬时总熵产率 sGenTankRate &gt; 0。一致性残差口径：eTankBalErr 为同方程组 ODE 离散积分能量闭合一致性校验残差。动态步长与安全时长声明：单层热容 8.222 MJ/K，额定流率下最快单层时间常数 &gt;= 580 s；24 h（86400 s）安全时长内告警 &lt; 1e-6，超出 90000 s 置位 horizonExceededAlarm -&gt; 1.0。全参数适用域与 C2 护栏：常压/承压液态水蓄热适用域为 |mFlowNet| &lt;= 2.0 kg/s、tHotIn ∈ [313.15, 368.15] K（40–95 degC）、tColdIn ∈ [293.15, 333.15] K（20–60 degC）、tAmb ∈ [278.15, 308.15] K（5–35 degC）、dTInitBoost ∈ [0.0, 40.0] K 且初始水温 tSocMin + dTInitBoost &lt;= 368.15 K（严防超常压沸点初态）、kEffAxial ∈ [0.65, 2.5] W/(m*K)；对极低温度与超大流率施加 C2 物理保护（确保 ln 定义域安全与数值有界），并将紧致告警带宽 dTAlarmBand = 0.12 K 配合 sat30 有界饱和使 4 h 放热合法工况 lowSupplyTempAlarm &lt; 1e-6，初态超 95 degC 或顶层超温同步拉响 overtempAlarm 与 domainViolationAlarm -&gt; 1.0。</description>
+    <!-- 充放运行控制边界参数（支持原生 task override 切换多工况） -->
+    <!-- 净充放水质量流量 [-2.0, +2.0] kg/s：> 0 为顶部充热，< 0 为底部进冷顶出放热，0 为静态保温 -->
+    <parameter name="mFlowNet" type="MassFlow" unit="kg/s" value="0.80"/>
+    <!-- 充电顶部热水入口温度 [313.15, 368.15] K（40–95 degC），额定 348.15 K (75 degC) -->
+    <parameter name="tHotIn" type="Temperature" unit="K" value="348.15"/>
+    <!-- 放热底部低温回水入口温度 [293.15, 333.15] K（20–60 degC），额定 313.15 K (40 degC) -->
+    <parameter name="tColdIn" type="Temperature" unit="K" value="313.15"/>
+    <!-- 机房环境温度 [278.15, 308.15] K（5–35 degC），额定 293.15 K (20 degC) -->
+    <parameter name="tAmb" type="Temperature" unit="K" value="293.15"/>
+    <!-- 五层初始温度偏置（支持满蓄热初态覆写）[0.0, 40.0] K，且需满足 tSocMin + dTInitBoost <= 368.15 K -->
+    <parameter name="dTInitBoost" type="Temperature" unit="K" value="0.0"/>
+    <!-- 水箱几何与热物性参数（10.0 m^3 立式圆柱，高 3.50 m，直径 1.907 m，水密度 983 kg/m^3） -->
+    <parameter name="mLayer" type="Mass" unit="kg" value="1966.0"/>
+    <parameter name="cpWater" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4182.0"/>
+    <parameter name="hLayer" type="Length" unit="m" value="0.70"/>
+    <parameter name="areaCross" type="Area" unit="m^2" value="2.8571"/>
+    <parameter name="areaSideLayer" type="Area" unit="m^2" value="4.1945"/>
+    <parameter name="uWall" type="HeatTransferCoeff" unit="W/(m^2*K)" value="0.35"/>
+    <!-- 水与不锈钢筒壁等效轴向导热系数 [0.65, 2.5] W/(m*K)，取 1.20 W/(m*K) -->
+    <parameter name="kEffAxial" type="ThermalConductivity" unit="W/(m*K)" value="1.20"/>
+    <!-- 下热上冷浮升倒置增强混合最大热导与光滑触发尺度（保证 tau_buoy >= 2000 s） -->
+    <parameter name="gBuoyMax" type="ThermalConductance" unit="W/K" value="3000.0"/>
+    <parameter name="dTBuoyMid" type="Temperature" unit="K" value="0.50"/>
+    <parameter name="dTBuoyBand" type="Temperature" unit="K" value="0.15"/>
+    <!-- 基准荷电温度区间与安全红线参数（沸腾防烫上限 95 degC、供暖最低有效供水温度 50 degC） -->
+    <parameter name="tSocMin" type="Temperature" unit="K" value="313.15"/>
+    <parameter name="tSocMax" type="Temperature" unit="K" value="348.15"/>
+    <parameter name="tMaxSafe" type="Temperature" unit="K" value="368.15"/>
+    <parameter name="tSupplyMin" type="Temperature" unit="K" value="323.15"/>
+    <!-- 紧致告警带宽（0.12 K 配 sat30，使 +2.46 K 放热裕度下 lowSupplyTempAlarm < 1e-6） -->
+    <parameter name="dTAlarmBand" type="Temperature" unit="K" value="0.12"/>
+    <parameter name="epsFlow" type="MassFlow" unit="kg/s" value="1.0e-4"/>
+    <parameter name="mDisGateRef" type="MassFlow" unit="kg/s" value="0.05"/>
+    <!-- 严格量纲化适用域边界与物理护栏参数 -->
+    <parameter name="mFlowAbsMaxDom" type="MassFlow" unit="kg/s" value="2.0"/>
+    <parameter name="mFlowGuardCap" type="MassFlow" unit="kg/s" value="15.0"/>
+    <parameter name="mDomScale" type="MassFlow" unit="kg/s" value="0.2"/>
+    <parameter name="tHotMinDom" type="Temperature" unit="K" value="313.15"/>
+    <parameter name="tHotMaxDom" type="Temperature" unit="K" value="368.15"/>
+    <parameter name="tColdMinDom" type="Temperature" unit="K" value="293.15"/>
+    <parameter name="tColdMaxDom" type="Temperature" unit="K" value="333.15"/>
+    <parameter name="tAmbMinDom" type="Temperature" unit="K" value="278.15"/>
+    <parameter name="tAmbMaxDom" type="Temperature" unit="K" value="308.15"/>
+    <parameter name="tAmbGuardLo" type="Temperature" unit="K" value="250.0"/>
+    <parameter name="tWaterGuardLo" type="Temperature" unit="K" value="273.15"/>
+    <parameter name="dTBoostMaxDom" type="Temperature" unit="K" value="40.0"/>
+    <parameter name="tDomScale" type="Temperature" unit="K" value="1.0"/>
+    <parameter name="tGuardEps" type="Temperature" unit="K" value="0.1"/>
+    <parameter name="kEffMinDom" type="ThermalConductivity" unit="W/(m*K)" value="0.65"/>
+    <parameter name="kEffMaxDom" type="ThermalConductivity" unit="W/(m*K)" value="2.50"/>
+    <parameter name="kEffGuardLo" type="ThermalConductivity" unit="W/(m*K)" value="0.10"/>
+    <parameter name="kDomScale" type="ThermalConductivity" unit="W/(m*K)" value="0.10"/>
+    <parameter name="mLayerGuardLo" type="Mass" unit="kg" value="100.0"/>
+    <parameter name="mLayerEps" type="Mass" unit="kg" value="1.0"/>
+    <parameter name="cpGuardLo" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1000.0"/>
+    <parameter name="cpGuardEps" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1.0"/>
+    <parameter name="hLayerGuardLo" type="Length" unit="m" value="0.05"/>
+    <parameter name="hLayerEps" type="Length" unit="m" value="0.005"/>
+    <!-- 最大安全仿真时长上限（24 h = 86400 s，中心外偏至 90000 s 使 <= 86400 s 告警 < 1e-6） -->
+    <parameter name="tHorizonMax" type="Time" unit="s" value="86400.0"/>
+    <parameter name="tHorizonBand" type="Time" unit="s" value="200.0"/>
+    <!-- 动态状态变量（dT1..dT5 为相对初始偏置基准温度的状态增量） -->
+    <variable name="tClk" type="Time" role="state" unit="s" initial="0.0"/>
+    <variable name="dT1" type="Temperature" role="state" unit="K" initial="0.0"/>
+    <variable name="dT2" type="Temperature" role="state" unit="K" initial="0.0"/>
+    <variable name="dT3" type="Temperature" role="state" unit="K" initial="0.0"/>
+    <variable name="dT4" type="Temperature" role="state" unit="K" initial="0.0"/>
+    <variable name="dT5" type="Temperature" role="state" unit="K" initial="0.0"/>
+    <variable name="eChargeCum" type="Energy" role="state" unit="J" initial="0.0"/>
+    <variable name="eDischargeCum" type="Energy" role="state" unit="J" initial="0.0"/>
+    <variable name="eWallLossCum" type="Energy" role="state" unit="J" initial="0.0"/>
+    <!-- 0) C2 物理保护变量 -->
+    <variable name="mFlowSafe" type="MassFlow" unit="kg/s" initial="0.80"/>
+    <variable name="tAmbSafe" type="Temperature" unit="K" initial="293.15"/>
+    <variable name="mLayerSafe" type="Mass" unit="kg" initial="1966.0"/>
+    <variable name="cpWaterSafe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="4182.0"/>
+    <variable name="hLayerSafe" type="Length" unit="m" initial="0.70"/>
+    <variable name="kEffSafe" type="ThermalConductivity" unit="W/(m*K)" initial="1.20"/>
+    <variable name="tInit0" type="Temperature" unit="K" initial="313.15"/>
+    <!-- 代数观测量：各层绝对温度、双向流量、层间热导与热流、能量/㶲/熵产与安全边界告警 -->
+    <variable name="t1" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t2" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t3" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t4" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t5" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="tMean" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t1Safe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t2Safe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t3Safe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t4Safe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="t5Safe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="tMeanSafe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="dTStrat" type="Temperature" unit="K" initial="0.0"/>
+    <variable name="mChg" type="MassFlow" unit="kg/s" initial="0.80"/>
+    <variable name="mDis" type="MassFlow" unit="kg/s" initial="0.0"/>
+    <variable name="uaEnd" type="ThermalConductance" unit="W/K" initial="2.47"/>
+    <variable name="uaMid" type="ThermalConductance" unit="W/K" initial="1.47"/>
+    <variable name="gCond" type="ThermalConductance" unit="W/K" initial="4.90"/>
+    <variable name="gPair12" type="ThermalConductance" unit="W/K" initial="4.90"/>
+    <variable name="gPair23" type="ThermalConductance" unit="W/K" initial="4.90"/>
+    <variable name="gPair34" type="ThermalConductance" unit="W/K" initial="4.90"/>
+    <variable name="gPair45" type="ThermalConductance" unit="W/K" initial="4.90"/>
+    <variable name="qDiff12" type="Power" unit="W" initial="0.0"/>
+    <variable name="qDiff23" type="Power" unit="W" initial="0.0"/>
+    <variable name="qDiff34" type="Power" unit="W" initial="0.0"/>
+    <variable name="qDiff45" type="Power" unit="W" initial="0.0"/>
+    <variable name="qLoss1" type="Power" unit="W" initial="49.4"/>
+    <variable name="qLoss2" type="Power" unit="W" initial="29.4"/>
+    <variable name="qLoss3" type="Power" unit="W" initial="29.4"/>
+    <variable name="qLoss4" type="Power" unit="W" initial="29.4"/>
+    <variable name="qLoss5" type="Power" unit="W" initial="49.4"/>
+    <variable name="qLossTotal" type="Power" unit="W" initial="187.0"/>
+    <variable name="qChargePower" type="Power" unit="W" initial="1.17e5"/>
+    <variable name="qDischargePower" type="Power" unit="W" initial="0.0"/>
+    <variable name="eStored" type="Energy" unit="J" initial="0.0"/>
+    <variable name="eStoredInit" type="Energy" unit="J" initial="0.0"/>
+    <variable name="socThermal" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="exStored" type="Energy" unit="J" initial="0.0"/>
+    <variable name="exMixed" type="Energy" unit="J" initial="0.0"/>
+    <variable name="stratExergyBonus" type="Energy" unit="J" initial="0.0"/>
+    <variable name="sGenCondMix" type="EntropyRate" unit="W/K" initial="0.0"/>
+    <variable name="sGenWallLoss" type="EntropyRate" unit="W/K" initial="0.0"/>
+    <variable name="sGenTankRate" type="EntropyRate" unit="W/K" initial="0.0"/>
+    <variable name="eTankBalErr" type="Energy" unit="J" initial="0.0"/>
+    <variable name="overtempMargin" type="Temperature" unit="K" initial="55.0"/>
+    <variable name="supplyTempMargin" type="Temperature" unit="K" initial="0.0"/>
+    <variable name="overtempTopAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="overtempInitAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="overtempAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="lowSupplyTempAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="tankViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="horizonExceededAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domViolScore" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domParamAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- 0. C2 物理保护变量与时钟与安全时长守卫 -->
+    <equation name="eq_mfs">mFlowSafe = -mFlowGuardCap + 0.5 * ((mFlowNet + mFlowGuardCap) + ((mFlowNet + mFlowGuardCap)^2.0 + epsFlow^2.0)^0.5) - 0.5 * ((mFlowNet - mFlowGuardCap) + ((mFlowNet - mFlowGuardCap)^2.0 + epsFlow^2.0)^0.5)</equation>
+    <equation name="eq_tas">tAmbSafe = tAmbGuardLo + 0.5 * ((tAmb - tAmbGuardLo) + ((tAmb - tAmbGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_mls">mLayerSafe = mLayerGuardLo + 0.5 * ((mLayer - mLayerGuardLo) + ((mLayer - mLayerGuardLo)^2.0 + mLayerEps^2.0)^0.5)</equation>
+    <equation name="eq_cps">cpWaterSafe = cpGuardLo + 0.5 * ((cpWater - cpGuardLo) + ((cpWater - cpGuardLo)^2.0 + cpGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_hls">hLayerSafe = hLayerGuardLo + 0.5 * ((hLayer - hLayerGuardLo) + ((hLayer - hLayerGuardLo)^2.0 + hLayerEps^2.0)^0.5)</equation>
+    <equation name="eq_kes">kEffSafe = kEffGuardLo + 0.5 * ((kEffAxial - kEffGuardLo) + ((kEffAxial - kEffGuardLo)^2.0 + (0.01 * kDomScale)^2.0)^0.5)</equation>
+    <equation name="eq_clk">der(tClk) = 1.0</equation>
+    <equation name="eq_hor">horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))</equation>
+    <!-- 1. 各层绝对温度重构与 ln 定义域正定保护 -->
+    <equation name="eq_ti0">tInit0 = tSocMin + dTInitBoost</equation>
+    <equation name="eq_t1">t1 = tInit0 + dT1</equation>
+    <equation name="eq_t2">t2 = tInit0 + dT2</equation>
+    <equation name="eq_t3">t3 = tInit0 + dT3</equation>
+    <equation name="eq_t4">t4 = tInit0 + dT4</equation>
+    <equation name="eq_t5">t5 = tInit0 + dT5</equation>
+    <equation name="eq_tm">tMean = 0.2 * (t1 + t2 + t3 + t4 + t5)</equation>
+    <equation name="eq_t1s">t1Safe = tWaterGuardLo + 0.5 * ((t1 - tWaterGuardLo) + ((t1 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_t2s">t2Safe = tWaterGuardLo + 0.5 * ((t2 - tWaterGuardLo) + ((t2 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_t3s">t3Safe = tWaterGuardLo + 0.5 * ((t3 - tWaterGuardLo) + ((t3 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_t4s">t4Safe = tWaterGuardLo + 0.5 * ((t4 - tWaterGuardLo) + ((t4 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_t5s">t5Safe = tWaterGuardLo + 0.5 * ((t5 - tWaterGuardLo) + ((t5 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+    <equation name="eq_tms">tMeanSafe = 0.2 * (t1Safe + t2Safe + t3Safe + t4Safe + t5Safe)</equation>
+    <equation name="eq_dts">dTStrat = t1 - t5</equation>
+    <!-- 2. C2 光滑双向充放流率分解与几何热导参数 -->
+    <equation name="eq_mchg">mChg = 0.5 * (mFlowSafe + (mFlowSafe^2.0 + epsFlow^2.0)^0.5)</equation>
+    <equation name="eq_mdis">mDis = 0.5 * (-mFlowSafe + (mFlowSafe^2.0 + epsFlow^2.0)^0.5)</equation>
+    <equation name="eq_uae">uaEnd = uWall * (areaSideLayer + areaCross)</equation>
+    <equation name="eq_uam">uaMid = uWall * areaSideLayer</equation>
+    <equation name="eq_gcond">gCond = kEffSafe * areaCross / hLayerSafe</equation>
+    <!-- 3. 层间轴向导热 + 下热上冷浮升倒置对流混合热导与交换热流 -->
+    <equation name="eq_gp12">gPair12 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t2 - t1) - dTBuoyMid) / dTBuoyBand) / ((((t2 - t1) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_gp23">gPair23 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t3 - t2) - dTBuoyMid) / dTBuoyBand) / ((((t3 - t2) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_gp34">gPair34 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t4 - t3) - dTBuoyMid) / dTBuoyBand) / ((((t4 - t3) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_gp45">gPair45 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t5 - t4) - dTBuoyMid) / dTBuoyBand) / ((((t5 - t4) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_qd12">qDiff12 = gPair12 * (t1 - t2)</equation>
+    <equation name="eq_qd23">qDiff23 = gPair23 * (t2 - t3)</equation>
+    <equation name="eq_qd34">qDiff34 = gPair34 * (t3 - t4)</equation>
+    <equation name="eq_qd45">qDiff45 = gPair45 * (t4 - t5)</equation>
+    <!-- 4. 各层保温筒壁散热损失 -->
+    <equation name="eq_ql1">qLoss1 = uaEnd * (t1 - tAmbSafe)</equation>
+    <equation name="eq_ql2">qLoss2 = uaMid * (t2 - tAmbSafe)</equation>
+    <equation name="eq_ql3">qLoss3 = uaMid * (t3 - tAmbSafe)</equation>
+    <equation name="eq_ql4">qLoss4 = uaMid * (t4 - tAmbSafe)</equation>
+    <equation name="eq_ql5">qLoss5 = uaEnd * (t5 - tAmbSafe)</equation>
+    <equation name="eq_qltot">qLossTotal = qLoss1 + qLoss2 + qLoss3 + qLoss4 + qLoss5</equation>
+    <!-- 5. 五层显式能量守恒微分方程 -->
+    <equation name="eq_ode1">der(dT1) = (mChg * cpWaterSafe * (tHotIn - t1) + mDis * cpWaterSafe * (t2 - t1) - qDiff12 - qLoss1) / (mLayerSafe * cpWaterSafe)</equation>
+    <equation name="eq_ode2">der(dT2) = (mChg * cpWaterSafe * (t1 - t2) + mDis * cpWaterSafe * (t3 - t2) + qDiff12 - qDiff23 - qLoss2) / (mLayerSafe * cpWaterSafe)</equation>
+    <equation name="eq_ode3">der(dT3) = (mChg * cpWaterSafe * (t2 - t3) + mDis * cpWaterSafe * (t4 - t3) + qDiff23 - qDiff34 - qLoss3) / (mLayerSafe * cpWaterSafe)</equation>
+    <equation name="eq_ode4">der(dT4) = (mChg * cpWaterSafe * (t3 - t4) + mDis * cpWaterSafe * (t5 - t4) + qDiff34 - qDiff45 - qLoss4) / (mLayerSafe * cpWaterSafe)</equation>
+    <equation name="eq_ode5">der(dT5) = (mChg * cpWaterSafe * (t4 - t5) + mDis * cpWaterSafe * (tColdIn - t5) + qDiff45 - qLoss5) / (mLayerSafe * cpWaterSafe)</equation>
+    <!-- 6. 端口充放功率、能量积分审计、热荷电率 SOC 与真实第二定律分层㶲/熵产核验 -->
+    <equation name="eq_qchg">qChargePower = mChg * cpWaterSafe * (tHotIn - t5)</equation>
+    <equation name="eq_qdis">qDischargePower = mDis * cpWaterSafe * (t1 - tColdIn)</equation>
+    <equation name="eq_echg">der(eChargeCum) = qChargePower</equation>
+    <equation name="eq_edis">der(eDischargeCum) = qDischargePower</equation>
+    <equation name="eq_elos">der(eWallLossCum) = qLossTotal</equation>
+    <equation name="eq_est">eStored = mLayerSafe * cpWaterSafe * ((t1 - tSocMin) + (t2 - tSocMin) + (t3 - tSocMin) + (t4 - tSocMin) + (t5 - tSocMin))</equation>
+    <equation name="eq_est0">eStoredInit = 5.0 * mLayerSafe * cpWaterSafe * dTInitBoost</equation>
+    <equation name="eq_soc">socThermal = (tMean - tSocMin) / (tSocMax - tSocMin)</equation>
+    <!-- ODE 离散积分能量闭合一致性校验 -->
+    <equation name="eq_ebal">eTankBalErr = (eStored - eStoredInit) - (eChargeCum - eDischargeCum - eWallLossCum)</equation>
+    <!-- 真实热力学第二定律分层㶲增益（凸函数詹森不等式：stratExergyBonus >= 0，非恒等式） -->
+    <equation name="eq_exst">exStored = mLayerSafe * cpWaterSafe * (((t1Safe - tAmbSafe) - tAmbSafe * ln(t1Safe / tAmbSafe)) + ((t2Safe - tAmbSafe) - tAmbSafe * ln(t2Safe / tAmbSafe)) + ((t3Safe - tAmbSafe) - tAmbSafe * ln(t3Safe / tAmbSafe)) + ((t4Safe - tAmbSafe) - tAmbSafe * ln(t4Safe / tAmbSafe)) + ((t5Safe - tAmbSafe) - tAmbSafe * ln(t5Safe / tAmbSafe)))</equation>
+    <equation name="eq_exmx">exMixed = 5.0 * mLayerSafe * cpWaterSafe * ((tMeanSafe - tAmbSafe) - tAmbSafe * ln(tMeanSafe / tAmbSafe))</equation>
+    <equation name="eq_exbn">stratExergyBonus = exStored - exMixed</equation>
+    <!-- 瞬时不可逆熵产率（层间有限温差导热混合 + 壁面散热向环境排放 > 0） -->
+    <equation name="eq_sgcm">sGenCondMix = gPair12 * (t1Safe - t2Safe) * (1.0 / t2Safe - 1.0 / t1Safe) + gPair23 * (t2Safe - t3Safe) * (1.0 / t3Safe - 1.0 / t2Safe) + gPair34 * (t3Safe - t4Safe) * (1.0 / t4Safe - 1.0 / t3Safe) + gPair45 * (t4Safe - t5Safe) * (1.0 / t5Safe - 1.0 / t4Safe)</equation>
+    <equation name="eq_sgwl">sGenWallLoss = uaEnd * (t1Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t1Safe) + uaMid * (t2Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t2Safe) + uaMid * (t3Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t3Safe) + uaMid * (t4Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t4Safe) + uaEnd * (t5Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t5Safe)</equation>
+    <equation name="eq_sgtot">sGenTankRate = sGenCondMix + sGenWallLoss</equation>
+    <!-- 7. 高温防沸烫伤、初态沸点门控、放热低温欠供与全参数适用域守卫（sat30 严限 [0, 1]） -->
+    <equation name="eq_otm">overtempMargin = tMaxSafe - t1</equation>
+    <equation name="eq_stm">supplyTempMargin = t1 - tSupplyMin</equation>
+    <equation name="eq_ota_top">overtempTopAlarm = 1.0 / (1.0 + exp(30.0 * (overtempMargin / dTAlarmBand) / ((overtempMargin / dTAlarmBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_ota_ini">overtempInitAlarm = 1.0 / (1.0 + exp(30.0 * ((tMaxSafe - tInit0) / dTAlarmBand) / (((tMaxSafe - tInit0) / dTAlarmBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_ota">overtempAlarm = 1.0 - (1.0 - overtempTopAlarm) * (1.0 - overtempInitAlarm)</equation>
+    <equation name="eq_lsa">lowSupplyTempAlarm = (mDis / (mDis + mDisGateRef)) * (1.0 / (1.0 + exp(30.0 * (supplyTempMargin / dTAlarmBand) / ((supplyTempMargin / dTAlarmBand)^2.0 + 900.0)^0.5)))</equation>
+    <equation name="eq_tva">tankViolationAlarm = 1.0 - (1.0 - overtempAlarm) * (1.0 - lowSupplyTempAlarm)</equation>
+    <!-- 全参数适用域偏离汇总（覆盖 mFlowNet / tHotIn / tColdIn / tAmb / dTInitBoost / tInit0<=tMaxSafe / kEffAxial / 正物性参数） -->
+    <equation name="eq_dom_s">domViolScore = 0.5 * ((-mFlowAbsMaxDom - mFlowNet) / mDomScale + (((-mFlowAbsMaxDom - mFlowNet) / mDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mFlowNet - mFlowAbsMaxDom) / mDomScale + (((mFlowNet - mFlowAbsMaxDom) / mDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tHotMinDom - tHotIn) / tDomScale + (((tHotMinDom - tHotIn) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tHotIn - tHotMaxDom) / tDomScale + (((tHotIn - tHotMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tColdMinDom - tColdIn) / tDomScale + (((tColdMinDom - tColdIn) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tColdIn - tColdMaxDom) / tDomScale + (((tColdIn - tColdMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmbMinDom - tAmb) / tDomScale + (((tAmbMinDom - tAmb) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmb - tAmbMaxDom) / tDomScale + (((tAmb - tAmbMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-dTInitBoost) / tDomScale + (((-dTInitBoost) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dTInitBoost - dTBoostMaxDom) / tDomScale + (((dTInitBoost - dTBoostMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tInit0 - tMaxSafe) / tDomScale + (((tInit0 - tMaxSafe) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((kEffMinDom - kEffAxial) / kDomScale + (((kEffMinDom - kEffAxial) / kDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((kEffAxial - kEffMaxDom) / kDomScale + (((kEffAxial - kEffMaxDom) / kDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mLayerGuardLo - mLayer) / mLayerGuardLo + (((mLayerGuardLo - mLayer) / mLayerGuardLo)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cpGuardLo - cpWater) / cpGuardLo + (((cpGuardLo - cpWater) / cpGuardLo)^2.0 + 1.0e-10)^0.5)</equation>
+    <equation name="eq_dom_p">domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_dom_a">domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)</equation>
+  </model>
+  <system name="HvacStratifiedTankSystem">
+    <instance name="tank" modelRef="StratifiedHotWaterTank"/>
+  </system>
+  <!-- 工况 1（4 h 蓄热分层充电验证）：初始 40 degC 冷态，顶部 0.80 kg/s、75 degC 热水充热，建立显著温跃层并产生正分层㶲增益 -->
+  <task name="verify_charging_stratification_sim" kind="simulate" system="HvacStratifiedTankSystem">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.t1"/>
+    <observable path="tank.t2"/>
+    <observable path="tank.t3"/>
+    <observable path="tank.t4"/>
+    <observable path="tank.t5"/>
+    <observable path="tank.tMean"/>
+    <observable path="tank.dTStrat"/>
+    <observable path="tank.qChargePower"/>
+    <observable path="tank.qLossTotal"/>
+    <observable path="tank.socThermal"/>
+    <observable path="tank.eStored"/>
+    <observable path="tank.exStored"/>
+    <observable path="tank.exMixed"/>
+    <observable path="tank.stratExergyBonus"/>
+    <observable path="tank.sGenTankRate"/>
+    <observable path="tank.overtempAlarm"/>
+    <observable path="tank.tankViolationAlarm"/>
+    <observable path="tank.domainViolationAlarm"/>
+    <observable path="tank.horizonExceededAlarm"/>
+    <observable path="tank.eTankBalErr"/>
+  </task>
+  <!-- 工况 2（4 h 供暖削峰放热验证）：初始满蓄热 70 degC（dTInitBoost = 30 K），底部 0.70 kg/s、40 degC 回水顶推，顶层稳定 > 52 degC 供热且全告警 < 1e-6 -->
+  <task name="verify_discharging_peak_shaving_sim" kind="simulate" system="HvacStratifiedTankSystem">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.t1"/>
+    <observable path="tank.t3"/>
+    <observable path="tank.t5"/>
+    <observable path="tank.tMean"/>
+    <observable path="tank.dTStrat"/>
+    <observable path="tank.qDischargePower"/>
+    <observable path="tank.socThermal"/>
+    <observable path="tank.eDischargeCum"/>
+    <observable path="tank.exStored"/>
+    <observable path="tank.stratExergyBonus"/>
+    <observable path="tank.sGenTankRate"/>
+    <observable path="tank.supplyTempMargin"/>
+    <observable path="tank.lowSupplyTempAlarm"/>
+    <observable path="tank.tankViolationAlarm"/>
+    <observable path="tank.domainViolationAlarm"/>
+    <observable path="tank.horizonExceededAlarm"/>
+    <observable path="tank.eTankBalErr"/>
+  </task>
+  <!-- 工况 3（12 h 静态保温散热衰减验证）：初始 70 degC 满蓄停流（mFlowNet = 0），验证保温热损失、低热衰减率及正熵产率 -->
+  <task name="verify_standby_thermal_decay_sim" kind="simulate" system="HvacStratifiedTankSystem">
+    <tspan start="0s" end="43200s"/>
+    <observable path="tank.t1"/>
+    <observable path="tank.t3"/>
+    <observable path="tank.t5"/>
+    <observable path="tank.tMean"/>
+    <observable path="tank.qLossTotal"/>
+    <observable path="tank.eWallLossCum"/>
+    <observable path="tank.socThermal"/>
+    <observable path="tank.sGenTankRate"/>
+    <observable path="tank.tankViolationAlarm"/>
+    <observable path="tank.domainViolationAlarm"/>
+    <observable path="tank.horizonExceededAlarm"/>
+    <observable path="tank.eTankBalErr"/>
+  </task>
+  <!-- 工况 4（4 h 高温过充沸腾风险越限守卫）：顶进 102 degC 过热水 1.5 kg/s，顶层突破 95 degC 红线触发 overtempAlarm = 1.0 与 domainViolationAlarm = 1.0 -->
+  <task name="verify_overtemp_scalding_violation_sim" kind="simulate" system="HvacStratifiedTankSystem">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.t1"/>
+    <observable path="tank.t5"/>
+    <observable path="tank.tMean"/>
+    <observable path="tank.overtempMargin"/>
+    <observable path="tank.overtempAlarm"/>
+    <observable path="tank.tankViolationAlarm"/>
+    <observable path="tank.domainViolationAlarm"/>
+    <observable path="tank.horizonExceededAlarm"/>
+    <observable path="tank.eTankBalErr"/>
+  </task>
+  <!-- 工况 5（超沸点初态与超大流率越域守卫回归）：dTInitBoost = 100 K (413.15 K > 沸点) 且 mFlowNet = 10 kg/s，验证物理保护有界、overtempAlarm = 1.0 且 domainViolationAlarm = 1.0 -->
+  <task name="verify_out_of_domain_boiling_guard_sim" kind="simulate" system="HvacStratifiedTankSystem">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.t1"/>
+    <observable path="tank.t5"/>
+    <observable path="tank.tMean"/>
+    <observable path="tank.stratExergyBonus"/>
+    <observable path="tank.sGenTankRate"/>
+    <observable path="tank.overtempAlarm"/>
+    <observable path="tank.tankViolationAlarm"/>
+    <observable path="tank.domainViolationAlarm"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac
+// 物理契约：C2 解析光滑 · EN 12977 / ASHRAE 五层温度分层蓄热水箱 · 双向充放热流切换 + 轴向导热 + 浮升倒置对流混合 · 真实热力学第二定律分层㶲增益（非恒等式）与熵产率审计 · 全参数 C2 物理护栏、零尾数告警与 domainViolationAlarm · 纯 SI 量纲
+esml StratifiedThermalStorageTank version "3.0.1"
+
+meta {
+  description "建筑暖通与区域供热 10 m^3 五层温度分层蓄热水箱（Stratified Hot-Water Thermal Energy Storage Tank）动态基准模型（参考 EN 12977-3 / ASHRAE 蓄热规范）：沿水箱高度离散为 5 个等质量水平水层（顶层 T1 至底层 T5），完整刻画蓄热充电、供暖放热双向 C2 光滑流向切换、轴向导热、下热上冷热浮升混合及围护散热；独立核算真实热力学第二定律储存㶲 Ex_stored 与同能量完全混合㶲 Ex_mixed 之差（分层㶲增益 stratExergyBonus >= 0，詹森不等式，非恒等式）及瞬时总熵产率 sGenTankRate > 0；新增全参数 C2 物理温度/流量正定护栏（杜绝 ln 越界与超沸点初态无告警）、紧致带宽零尾数放热告警及全参数 domainViolationAlarm，附 4 h 分层蓄热、4 h 削峰放热、12 h 保温衰减、高温过充越限及超沸点/超大流率越域护栏五工况验证。"
+}
+
+types {
+  // 面积 [m^2]
+  type Area [m^2]
+  // 比定压热容 [J/(kg*K)]
+  type SpecificHeatCapacity [J/(kg*K)]
+  // 传热热导 UA [W/K]
+  type ThermalConductance [W/K]
+  // 导热系数 [W/(m*K)]
+  type ThermalConductivity [W/(m*K)]
+  // 传热系数 U [W/(m^2*K)]
+  type HeatTransferCoeff [W/(m^2*K)]
+  // 熵产率 [W/K]
+  type EntropyRate [W/K]
+  // 无量纲系数、效率、荷电率与告警标志 [1]
+  type Dimensionless [1]
+}
+
+// 10 m^3 建筑暖通五层温度分层蓄热水箱规范动态组件（双向充放 + 浮升混合 + 第二定律分层㶲审计 + 全参数域守卫）
+
+model StratifiedHotWaterTank (discipline=thermal) {
+  doc "10 m^3 建筑暖通与热泵耦合五层温度分层蓄热水箱动态基准模型（参考 EN 12977-3 与 ASHRAE HVAC Systems and Equipment 蓄热水箱建模规范）。【工程用途声明】本模型适用于建筑供热/热泵系统蓄热水箱方案级分层效应与削峰填谷动态评估，不替代三维布水器射流卷吸 CFD 仿真或承压容器沸腾两相安全认证。物理机理与独立第二定律热力学定理：圆柱形保温水箱（容积 10.0 m^3、总储水质量 9830 kg、高度 3.50 m、每层质量 1966 kg、保温传热系数 0.35 W/(m^2*K)）沿高度分为 5 层（顶层 T1 至底层 T5）；双向充放流率 C2 平滑分解，层间计入轴向导热与下热上冷浮升对流混合热导。独立第二定律核验（非恒等式）：按死态 tAmbSafe 计算五层总㶲 Ex_stored 与同内能完全混合态㶲 Ex_mixed，由凸函数詹森不等式保证 stratExergyBonus = Ex_stored - Ex_mixed >= 0，同时核算层间混合与壁面散热产生的瞬时总熵产率 sGenTankRate > 0。一致性残差口径：eTankBalErr 为同方程组 ODE 离散积分能量闭合一致性校验残差。动态步长与安全时长声明：单层热容 8.222 MJ/K，额定流率下最快单层时间常数 >= 580 s；24 h（86400 s）安全时长内告警 < 1e-6，超出 90000 s 置位 horizonExceededAlarm -> 1.0。全参数适用域与 C2 护栏：常压/承压液态水蓄热适用域为 |mFlowNet| <= 2.0 kg/s、tHotIn ∈ [313.15, 368.15] K（40–95 degC）、tColdIn ∈ [293.15, 333.15] K（20–60 degC）、tAmb ∈ [278.15, 308.15] K（5–35 degC）、dTInitBoost ∈ [0.0, 40.0] K 且初始水温 tSocMin + dTInitBoost <= 368.15 K（严防超常压沸点初态）、kEffAxial ∈ [0.65, 2.5] W/(m*K)；对极低温度与超大流率施加 C2 物理保护（确保 ln 定义域安全与数值有界），并将紧致告警带宽 dTAlarmBand = 0.12 K 配合 sat30 有界饱和使 4 h 放热合法工况 lowSupplyTempAlarm < 1e-6，初态超 95 degC 或顶层超温同步拉响 overtempAlarm 与 domainViolationAlarm -> 1.0。"
+  // 充放运行控制边界参数（支持原生 task override 切换多工况）
+  // 净充放水质量流量 [-2.0, +2.0] kg/s：> 0 为顶部充热，< 0 为底部进冷顶出放热，0 为静态保温
+  param mFlowNet : MassFlow [kg/s] = 0.80
+  // 充电顶部热水入口温度 [313.15, 368.15] K（40–95 degC），额定 348.15 K (75 degC)
+  param tHotIn : Temperature [K] = 348.15
+  // 放热底部低温回水入口温度 [293.15, 333.15] K（20–60 degC），额定 313.15 K (40 degC)
+  param tColdIn : Temperature [K] = 313.15
+  // 机房环境温度 [278.15, 308.15] K（5–35 degC），额定 293.15 K (20 degC)
+  param tAmb : Temperature [K] = 293.15
+  // 五层初始温度偏置（支持满蓄热初态覆写）[0.0, 40.0] K，且需满足 tSocMin + dTInitBoost <= 368.15 K
+  param dTInitBoost : Temperature [K] = 0.0
+  // 水箱几何与热物性参数（10.0 m^3 立式圆柱，高 3.50 m，直径 1.907 m，水密度 983 kg/m^3）
+  param mLayer : Mass [kg] = 1966.0
+  param cpWater : SpecificHeatCapacity [J/(kg*K)] = 4182.0
+  param hLayer : Length [m] = 0.70
+  param areaCross : Area [m^2] = 2.8571
+  param areaSideLayer : Area [m^2] = 4.1945
+  param uWall : HeatTransferCoeff [W/(m^2*K)] = 0.35
+  // 水与不锈钢筒壁等效轴向导热系数 [0.65, 2.5] W/(m*K)，取 1.20 W/(m*K)
+  param kEffAxial : ThermalConductivity [W/(m*K)] = 1.20
+  // 下热上冷浮升倒置增强混合最大热导与光滑触发尺度（保证 tau_buoy >= 2000 s）
+  param gBuoyMax : ThermalConductance [W/K] = 3000.0
+  param dTBuoyMid : Temperature [K] = 0.50
+  param dTBuoyBand : Temperature [K] = 0.15
+  // 基准荷电温度区间与安全红线参数（沸腾防烫上限 95 degC、供暖最低有效供水温度 50 degC）
+  param tSocMin : Temperature [K] = 313.15
+  param tSocMax : Temperature [K] = 348.15
+  param tMaxSafe : Temperature [K] = 368.15
+  param tSupplyMin : Temperature [K] = 323.15
+  // 紧致告警带宽（0.12 K 配 sat30，使 +2.46 K 放热裕度下 lowSupplyTempAlarm < 1e-6）
+  param dTAlarmBand : Temperature [K] = 0.12
+  param epsFlow : MassFlow [kg/s] = 1.0e-4
+  param mDisGateRef : MassFlow [kg/s] = 0.05
+  // 严格量纲化适用域边界与物理护栏参数
+  param mFlowAbsMaxDom : MassFlow [kg/s] = 2.0
+  param mFlowGuardCap : MassFlow [kg/s] = 15.0
+  param mDomScale : MassFlow [kg/s] = 0.2
+  param tHotMinDom : Temperature [K] = 313.15
+  param tHotMaxDom : Temperature [K] = 368.15
+  param tColdMinDom : Temperature [K] = 293.15
+  param tColdMaxDom : Temperature [K] = 333.15
+  param tAmbMinDom : Temperature [K] = 278.15
+  param tAmbMaxDom : Temperature [K] = 308.15
+  param tAmbGuardLo : Temperature [K] = 250.0
+  param tWaterGuardLo : Temperature [K] = 273.15
+  param dTBoostMaxDom : Temperature [K] = 40.0
+  param tDomScale : Temperature [K] = 1.0
+  param tGuardEps : Temperature [K] = 0.1
+  param kEffMinDom : ThermalConductivity [W/(m*K)] = 0.65
+  param kEffMaxDom : ThermalConductivity [W/(m*K)] = 2.50
+  param kEffGuardLo : ThermalConductivity [W/(m*K)] = 0.10
+  param kDomScale : ThermalConductivity [W/(m*K)] = 0.10
+  param mLayerGuardLo : Mass [kg] = 100.0
+  param mLayerEps : Mass [kg] = 1.0
+  param cpGuardLo : SpecificHeatCapacity [J/(kg*K)] = 1000.0
+  param cpGuardEps : SpecificHeatCapacity [J/(kg*K)] = 1.0
+  param hLayerGuardLo : Length [m] = 0.05
+  param hLayerEps : Length [m] = 0.005
+  // 最大安全仿真时长上限（24 h = 86400 s，中心外偏至 90000 s 使 <= 86400 s 告警 < 1e-6）
+  param tHorizonMax : Time [s] = 86400.0
+  param tHorizonBand : Time [s] = 200.0
+  // 动态状态变量（dT1..dT5 为相对初始偏置基准温度的状态增量）
+  state var tClk : Time [s] init 0.0
+  state var dT1 : Temperature [K] init 0.0
+  state var dT2 : Temperature [K] init 0.0
+  state var dT3 : Temperature [K] init 0.0
+  state var dT4 : Temperature [K] init 0.0
+  state var dT5 : Temperature [K] init 0.0
+  state var eChargeCum : Energy [J] init 0.0
+  state var eDischargeCum : Energy [J] init 0.0
+  state var eWallLossCum : Energy [J] init 0.0
+  // 0) C2 物理保护变量
+  var mFlowSafe : MassFlow [kg/s] init 0.80
+  var tAmbSafe : Temperature [K] init 293.15
+  var mLayerSafe : Mass [kg] init 1966.0
+  var cpWaterSafe : SpecificHeatCapacity [J/(kg*K)] init 4182.0
+  var hLayerSafe : Length [m] init 0.70
+  var kEffSafe : ThermalConductivity [W/(m*K)] init 1.20
+  var tInit0 : Temperature [K] init 313.15
+  // 代数观测量：各层绝对温度、双向流量、层间热导与热流、能量/㶲/熵产与安全边界告警
+  var t1 : Temperature [K] init 313.15
+  var t2 : Temperature [K] init 313.15
+  var t3 : Temperature [K] init 313.15
+  var t4 : Temperature [K] init 313.15
+  var t5 : Temperature [K] init 313.15
+  var tMean : Temperature [K] init 313.15
+  var t1Safe : Temperature [K] init 313.15
+  var t2Safe : Temperature [K] init 313.15
+  var t3Safe : Temperature [K] init 313.15
+  var t4Safe : Temperature [K] init 313.15
+  var t5Safe : Temperature [K] init 313.15
+  var tMeanSafe : Temperature [K] init 313.15
+  var dTStrat : Temperature [K] init 0.0
+  var mChg : MassFlow [kg/s] init 0.80
+  var mDis : MassFlow [kg/s] init 0.0
+  var uaEnd : ThermalConductance [W/K] init 2.47
+  var uaMid : ThermalConductance [W/K] init 1.47
+  var gCond : ThermalConductance [W/K] init 4.90
+  var gPair12 : ThermalConductance [W/K] init 4.90
+  var gPair23 : ThermalConductance [W/K] init 4.90
+  var gPair34 : ThermalConductance [W/K] init 4.90
+  var gPair45 : ThermalConductance [W/K] init 4.90
+  var qDiff12 : Power [W] init 0.0
+  var qDiff23 : Power [W] init 0.0
+  var qDiff34 : Power [W] init 0.0
+  var qDiff45 : Power [W] init 0.0
+  var qLoss1 : Power [W] init 49.4
+  var qLoss2 : Power [W] init 29.4
+  var qLoss3 : Power [W] init 29.4
+  var qLoss4 : Power [W] init 29.4
+  var qLoss5 : Power [W] init 49.4
+  var qLossTotal : Power [W] init 187.0
+  var qChargePower : Power [W] init 1.17e5
+  var qDischargePower : Power [W] init 0.0
+  var eStored : Energy [J] init 0.0
+  var eStoredInit : Energy [J] init 0.0
+  var socThermal : Dimensionless [1] init 0.0
+  var exStored : Energy [J] init 0.0
+  var exMixed : Energy [J] init 0.0
+  var stratExergyBonus : Energy [J] init 0.0
+  var sGenCondMix : EntropyRate [W/K] init 0.0
+  var sGenWallLoss : EntropyRate [W/K] init 0.0
+  var sGenTankRate : EntropyRate [W/K] init 0.0
+  var eTankBalErr : Energy [J] init 0.0
+  var overtempMargin : Temperature [K] init 55.0
+  var supplyTempMargin : Temperature [K] init 0.0
+  var overtempTopAlarm : Dimensionless [1] init 0.0
+  var overtempInitAlarm : Dimensionless [1] init 0.0
+  var overtempAlarm : Dimensionless [1] init 0.0
+  var lowSupplyTempAlarm : Dimensionless [1] init 0.0
+  var tankViolationAlarm : Dimensionless [1] init 0.0
+  var horizonExceededAlarm : Dimensionless [1] init 0.0
+  var domViolScore : Dimensionless [1] init 0.0
+  var domParamAlarm : Dimensionless [1] init 0.0
+  var domainViolationAlarm : Dimensionless [1] init 0.0
+  // 0. C2 物理保护变量与时钟与安全时长守卫
+  eq eq_mfs: mFlowSafe = -mFlowGuardCap + 0.5 * ((mFlowNet + mFlowGuardCap) + ((mFlowNet + mFlowGuardCap)^2.0 + epsFlow^2.0)^0.5) - 0.5 * ((mFlowNet - mFlowGuardCap) + ((mFlowNet - mFlowGuardCap)^2.0 + epsFlow^2.0)^0.5)
+  eq eq_tas: tAmbSafe = tAmbGuardLo + 0.5 * ((tAmb - tAmbGuardLo) + ((tAmb - tAmbGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_mls: mLayerSafe = mLayerGuardLo + 0.5 * ((mLayer - mLayerGuardLo) + ((mLayer - mLayerGuardLo)^2.0 + mLayerEps^2.0)^0.5)
+  eq eq_cps: cpWaterSafe = cpGuardLo + 0.5 * ((cpWater - cpGuardLo) + ((cpWater - cpGuardLo)^2.0 + cpGuardEps^2.0)^0.5)
+  eq eq_hls: hLayerSafe = hLayerGuardLo + 0.5 * ((hLayer - hLayerGuardLo) + ((hLayer - hLayerGuardLo)^2.0 + hLayerEps^2.0)^0.5)
+  eq eq_kes: kEffSafe = kEffGuardLo + 0.5 * ((kEffAxial - kEffGuardLo) + ((kEffAxial - kEffGuardLo)^2.0 + (0.01 * kDomScale)^2.0)^0.5)
+  eq eq_clk: der(tClk) = 1.0
+  eq eq_hor: horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))
+  // 1. 各层绝对温度重构与 ln 定义域正定保护
+  eq eq_ti0: tInit0 = tSocMin + dTInitBoost
+  eq eq_t1: t1 = tInit0 + dT1
+  eq eq_t2: t2 = tInit0 + dT2
+  eq eq_t3: t3 = tInit0 + dT3
+  eq eq_t4: t4 = tInit0 + dT4
+  eq eq_t5: t5 = tInit0 + dT5
+  eq eq_tm: tMean = 0.2 * (t1 + t2 + t3 + t4 + t5)
+  eq eq_t1s: t1Safe = tWaterGuardLo + 0.5 * ((t1 - tWaterGuardLo) + ((t1 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_t2s: t2Safe = tWaterGuardLo + 0.5 * ((t2 - tWaterGuardLo) + ((t2 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_t3s: t3Safe = tWaterGuardLo + 0.5 * ((t3 - tWaterGuardLo) + ((t3 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_t4s: t4Safe = tWaterGuardLo + 0.5 * ((t4 - tWaterGuardLo) + ((t4 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_t5s: t5Safe = tWaterGuardLo + 0.5 * ((t5 - tWaterGuardLo) + ((t5 - tWaterGuardLo)^2.0 + tGuardEps^2.0)^0.5)
+  eq eq_tms: tMeanSafe = 0.2 * (t1Safe + t2Safe + t3Safe + t4Safe + t5Safe)
+  eq eq_dts: dTStrat = t1 - t5
+  // 2. C2 光滑双向充放流率分解与几何热导参数
+  eq eq_mchg: mChg = 0.5 * (mFlowSafe + (mFlowSafe^2.0 + epsFlow^2.0)^0.5)
+  eq eq_mdis: mDis = 0.5 * (-mFlowSafe + (mFlowSafe^2.0 + epsFlow^2.0)^0.5)
+  eq eq_uae: uaEnd = uWall * (areaSideLayer + areaCross)
+  eq eq_uam: uaMid = uWall * areaSideLayer
+  eq eq_gcond: gCond = kEffSafe * areaCross / hLayerSafe
+  // 3. 层间轴向导热 + 下热上冷浮升倒置对流混合热导与交换热流
+  eq eq_gp12: gPair12 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t2 - t1) - dTBuoyMid) / dTBuoyBand) / ((((t2 - t1) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))
+  eq eq_gp23: gPair23 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t3 - t2) - dTBuoyMid) / dTBuoyBand) / ((((t3 - t2) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))
+  eq eq_gp34: gPair34 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t4 - t3) - dTBuoyMid) / dTBuoyBand) / ((((t4 - t3) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))
+  eq eq_gp45: gPair45 = gCond + gBuoyMax / (1.0 + exp(-30.0 * (((t5 - t4) - dTBuoyMid) / dTBuoyBand) / ((((t5 - t4) - dTBuoyMid) / dTBuoyBand)^2.0 + 900.0)^0.5))
+  eq eq_qd12: qDiff12 = gPair12 * (t1 - t2)
+  eq eq_qd23: qDiff23 = gPair23 * (t2 - t3)
+  eq eq_qd34: qDiff34 = gPair34 * (t3 - t4)
+  eq eq_qd45: qDiff45 = gPair45 * (t4 - t5)
+  // 4. 各层保温筒壁散热损失
+  eq eq_ql1: qLoss1 = uaEnd * (t1 - tAmbSafe)
+  eq eq_ql2: qLoss2 = uaMid * (t2 - tAmbSafe)
+  eq eq_ql3: qLoss3 = uaMid * (t3 - tAmbSafe)
+  eq eq_ql4: qLoss4 = uaMid * (t4 - tAmbSafe)
+  eq eq_ql5: qLoss5 = uaEnd * (t5 - tAmbSafe)
+  eq eq_qltot: qLossTotal = qLoss1 + qLoss2 + qLoss3 + qLoss4 + qLoss5
+  // 5. 五层显式能量守恒微分方程
+  eq eq_ode1: der(dT1) = (mChg * cpWaterSafe * (tHotIn - t1) + mDis * cpWaterSafe * (t2 - t1) - qDiff12 - qLoss1) / (mLayerSafe * cpWaterSafe)
+  eq eq_ode2: der(dT2) = (mChg * cpWaterSafe * (t1 - t2) + mDis * cpWaterSafe * (t3 - t2) + qDiff12 - qDiff23 - qLoss2) / (mLayerSafe * cpWaterSafe)
+  eq eq_ode3: der(dT3) = (mChg * cpWaterSafe * (t2 - t3) + mDis * cpWaterSafe * (t4 - t3) + qDiff23 - qDiff34 - qLoss3) / (mLayerSafe * cpWaterSafe)
+  eq eq_ode4: der(dT4) = (mChg * cpWaterSafe * (t3 - t4) + mDis * cpWaterSafe * (t5 - t4) + qDiff34 - qDiff45 - qLoss4) / (mLayerSafe * cpWaterSafe)
+  eq eq_ode5: der(dT5) = (mChg * cpWaterSafe * (t4 - t5) + mDis * cpWaterSafe * (tColdIn - t5) + qDiff45 - qLoss5) / (mLayerSafe * cpWaterSafe)
+  // 6. 端口充放功率、能量积分审计、热荷电率 SOC 与真实第二定律分层㶲/熵产核验
+  eq eq_qchg: qChargePower = mChg * cpWaterSafe * (tHotIn - t5)
+  eq eq_qdis: qDischargePower = mDis * cpWaterSafe * (t1 - tColdIn)
+  eq eq_echg: der(eChargeCum) = qChargePower
+  eq eq_edis: der(eDischargeCum) = qDischargePower
+  eq eq_elos: der(eWallLossCum) = qLossTotal
+  eq eq_est: eStored = mLayerSafe * cpWaterSafe * ((t1 - tSocMin) + (t2 - tSocMin) + (t3 - tSocMin) + (t4 - tSocMin) + (t5 - tSocMin))
+  eq eq_est0: eStoredInit = 5.0 * mLayerSafe * cpWaterSafe * dTInitBoost
+  eq eq_soc: socThermal = (tMean - tSocMin) / (tSocMax - tSocMin)
+  // ODE 离散积分能量闭合一致性校验
+  eq eq_ebal: eTankBalErr = (eStored - eStoredInit) - (eChargeCum - eDischargeCum - eWallLossCum)
+  // 真实热力学第二定律分层㶲增益（凸函数詹森不等式：stratExergyBonus >= 0，非恒等式）
+  eq eq_exst: exStored = mLayerSafe * cpWaterSafe * (((t1Safe - tAmbSafe) - tAmbSafe * ln(t1Safe / tAmbSafe)) + ((t2Safe - tAmbSafe) - tAmbSafe * ln(t2Safe / tAmbSafe)) + ((t3Safe - tAmbSafe) - tAmbSafe * ln(t3Safe / tAmbSafe)) + ((t4Safe - tAmbSafe) - tAmbSafe * ln(t4Safe / tAmbSafe)) + ((t5Safe - tAmbSafe) - tAmbSafe * ln(t5Safe / tAmbSafe)))
+  eq eq_exmx: exMixed = 5.0 * mLayerSafe * cpWaterSafe * ((tMeanSafe - tAmbSafe) - tAmbSafe * ln(tMeanSafe / tAmbSafe))
+  eq eq_exbn: stratExergyBonus = exStored - exMixed
+  // 瞬时不可逆熵产率（层间有限温差导热混合 + 壁面散热向环境排放 > 0）
+  eq eq_sgcm: sGenCondMix = gPair12 * (t1Safe - t2Safe) * (1.0 / t2Safe - 1.0 / t1Safe) + gPair23 * (t2Safe - t3Safe) * (1.0 / t3Safe - 1.0 / t2Safe) + gPair34 * (t3Safe - t4Safe) * (1.0 / t4Safe - 1.0 / t3Safe) + gPair45 * (t4Safe - t5Safe) * (1.0 / t5Safe - 1.0 / t4Safe)
+  eq eq_sgwl: sGenWallLoss = uaEnd * (t1Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t1Safe) + uaMid * (t2Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t2Safe) + uaMid * (t3Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t3Safe) + uaMid * (t4Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t4Safe) + uaEnd * (t5Safe - tAmbSafe) * (1.0 / tAmbSafe - 1.0 / t5Safe)
+  eq eq_sgtot: sGenTankRate = sGenCondMix + sGenWallLoss
+  // 7. 高温防沸烫伤、初态沸点门控、放热低温欠供与全参数适用域守卫（sat30 严限 [0, 1]）
+  eq eq_otm: overtempMargin = tMaxSafe - t1
+  eq eq_stm: supplyTempMargin = t1 - tSupplyMin
+  eq eq_ota_top: overtempTopAlarm = 1.0 / (1.0 + exp(30.0 * (overtempMargin / dTAlarmBand) / ((overtempMargin / dTAlarmBand)^2.0 + 900.0)^0.5))
+  eq eq_ota_ini: overtempInitAlarm = 1.0 / (1.0 + exp(30.0 * ((tMaxSafe - tInit0) / dTAlarmBand) / (((tMaxSafe - tInit0) / dTAlarmBand)^2.0 + 900.0)^0.5))
+  eq eq_ota: overtempAlarm = 1.0 - (1.0 - overtempTopAlarm) * (1.0 - overtempInitAlarm)
+  eq eq_lsa: lowSupplyTempAlarm = (mDis / (mDis + mDisGateRef)) * (1.0 / (1.0 + exp(30.0 * (supplyTempMargin / dTAlarmBand) / ((supplyTempMargin / dTAlarmBand)^2.0 + 900.0)^0.5)))
+  eq eq_tva: tankViolationAlarm = 1.0 - (1.0 - overtempAlarm) * (1.0 - lowSupplyTempAlarm)
+  // 全参数适用域偏离汇总（覆盖 mFlowNet / tHotIn / tColdIn / tAmb / dTInitBoost / tInit0<=tMaxSafe / kEffAxial / 正物性参数）
+  eq eq_dom_s: domViolScore = 0.5 * ((-mFlowAbsMaxDom - mFlowNet) / mDomScale + (((-mFlowAbsMaxDom - mFlowNet) / mDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mFlowNet - mFlowAbsMaxDom) / mDomScale + (((mFlowNet - mFlowAbsMaxDom) / mDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tHotMinDom - tHotIn) / tDomScale + (((tHotMinDom - tHotIn) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tHotIn - tHotMaxDom) / tDomScale + (((tHotIn - tHotMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tColdMinDom - tColdIn) / tDomScale + (((tColdMinDom - tColdIn) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tColdIn - tColdMaxDom) / tDomScale + (((tColdIn - tColdMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmbMinDom - tAmb) / tDomScale + (((tAmbMinDom - tAmb) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmb - tAmbMaxDom) / tDomScale + (((tAmb - tAmbMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-dTInitBoost) / tDomScale + (((-dTInitBoost) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dTInitBoost - dTBoostMaxDom) / tDomScale + (((dTInitBoost - dTBoostMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tInit0 - tMaxSafe) / tDomScale + (((tInit0 - tMaxSafe) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((kEffMinDom - kEffAxial) / kDomScale + (((kEffMinDom - kEffAxial) / kDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((kEffAxial - kEffMaxDom) / kDomScale + (((kEffAxial - kEffMaxDom) / kDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mLayerGuardLo - mLayer) / mLayerGuardLo + (((mLayerGuardLo - mLayer) / mLayerGuardLo)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cpGuardLo - cpWater) / cpGuardLo + (((cpGuardLo - cpWater) / cpGuardLo)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_p: domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+  eq eq_dom_a: domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)
+}
+
+system HvacStratifiedTankSystem {
+  inst tank : StratifiedHotWaterTank
+}
+
+// 工况 1（4 h 蓄热分层充电验证）：初始 40 degC 冷态，顶部 0.80 kg/s、75 degC 热水充热，建立显著温跃层并产生正分层㶲增益
+
+task verify_charging_stratification_sim : simulate (system=HvacStratifiedTankSystem) {
+  tspan 0s .. 14400s
+  obs tank.t1
+  obs tank.t2
+  obs tank.t3
+  obs tank.t4
+  obs tank.t5
+  obs tank.tMean
+  obs tank.dTStrat
+  obs tank.qChargePower
+  obs tank.qLossTotal
+  obs tank.socThermal
+  obs tank.eStored
+  obs tank.exStored
+  obs tank.exMixed
+  obs tank.stratExergyBonus
+  obs tank.sGenTankRate
+  obs tank.overtempAlarm
+  obs tank.tankViolationAlarm
+  obs tank.domainViolationAlarm
+  obs tank.horizonExceededAlarm
+  obs tank.eTankBalErr
+}
+
+// 工况 2（4 h 供暖削峰放热验证）：初始满蓄热 70 degC（dTInitBoost = 30 K），底部 0.70 kg/s、40 degC 回水顶推，顶层稳定 > 52 degC 供热且全告警 < 1e-6
+
+task verify_discharging_peak_shaving_sim : simulate (system=HvacStratifiedTankSystem) {
+  tspan 0s .. 14400s
+  override tank.mFlowNet = -0.70
+  override tank.dTInitBoost = 30.0
+  obs tank.t1
+  obs tank.t3
+  obs tank.t5
+  obs tank.tMean
+  obs tank.dTStrat
+  obs tank.qDischargePower
+  obs tank.socThermal
+  obs tank.eDischargeCum
+  obs tank.exStored
+  obs tank.stratExergyBonus
+  obs tank.sGenTankRate
+  obs tank.supplyTempMargin
+  obs tank.lowSupplyTempAlarm
+  obs tank.tankViolationAlarm
+  obs tank.domainViolationAlarm
+  obs tank.horizonExceededAlarm
+  obs tank.eTankBalErr
+}
+
+// 工况 3（12 h 静态保温散热衰减验证）：初始 70 degC 满蓄停流（mFlowNet = 0），验证保温热损失、低热衰减率及正熵产率
+
+task verify_standby_thermal_decay_sim : simulate (system=HvacStratifiedTankSystem) {
+  tspan 0s .. 43200s
+  override tank.mFlowNet = 0.0
+  override tank.dTInitBoost = 30.0
+  obs tank.t1
+  obs tank.t3
+  obs tank.t5
+  obs tank.tMean
+  obs tank.qLossTotal
+  obs tank.eWallLossCum
+  obs tank.socThermal
+  obs tank.sGenTankRate
+  obs tank.tankViolationAlarm
+  obs tank.domainViolationAlarm
+  obs tank.horizonExceededAlarm
+  obs tank.eTankBalErr
+}
+
+// 工况 4（4 h 高温过充沸腾风险越限守卫）：顶进 102 degC 过热水 1.5 kg/s，顶层突破 95 degC 红线触发 overtempAlarm = 1.0 与 domainViolationAlarm = 1.0
+
+task verify_overtemp_scalding_violation_sim : simulate (system=HvacStratifiedTankSystem) {
+  tspan 0s .. 14400s
+  override tank.mFlowNet = 1.50
+  override tank.tHotIn = 375.15
+  override tank.dTInitBoost = 30.0
+  obs tank.t1
+  obs tank.t5
+  obs tank.tMean
+  obs tank.overtempMargin
+  obs tank.overtempAlarm
+  obs tank.tankViolationAlarm
+  obs tank.domainViolationAlarm
+  obs tank.horizonExceededAlarm
+  obs tank.eTankBalErr
+}
+
+// 工况 5（超沸点初态与超大流率越域守卫回归）：dTInitBoost = 100 K (413.15 K > 沸点) 且 mFlowNet = 10 kg/s，验证物理保护有界、overtempAlarm = 1.0 且 domainViolationAlarm = 1.0
+
+task verify_out_of_domain_boiling_guard_sim : simulate (system=HvacStratifiedTankSystem) {
+  tspan 0s .. 14400s
+  override tank.mFlowNet = 10.0
+  override tank.dTInitBoost = 100.0
+  obs tank.t1
+  obs tank.t5
+  obs tank.tMean
+  obs tank.stratExergyBonus
+  obs tank.sGenTankRate
+  obs tank.overtempAlarm
+  obs tank.tankViolationAlarm
+  obs tank.domainViolationAlarm
+}
+?>
+</esml>

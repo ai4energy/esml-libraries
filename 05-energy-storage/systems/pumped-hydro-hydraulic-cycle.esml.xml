@@ -1,0 +1,580 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：05-energy-storage -->
+<!-- 物理契约：C2 解析光滑 · Darcy-Weisbach 压力钢管沿程摩阻 · 发电/抽水双工况单源水力端口耦合与机电能量守恒 · 四项机电效率严限 (0, 1) C2 保护与三重 sat30 告警（D23） · 纯 SI 量纲 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="PumpedHydroHydraulicCycle" version="3.0.1">
+  <metadata>
+    <description>300 MW 级高水头抽水蓄能电站水力-机电双向循环标准基准模型（D23）：耦合压力钢管 Darcy-Weisbach 沿程水头损失、可逆式水泵水轮机-发电电动机组发电/抽水双向转换、上库有效蓄水容积与综合往返效率（RTE）能量守恒校验。流量、密度、重力加速度与调峰时长由压力钢管单源端口传递至机组（杜绝双端参数不一致破坏守恒），双子模型零符号撞名（D23 零碰撞），全部 4 项效率严限 (0, 1) 并内置 velocityAlarm、headLossAlarm 与统一 sat30 domainViolationAlarm 三重告警；附 300 MW 额定、70% 部分负荷、超流速/水损越限及超 1 效率/负流量越域护栏回归四工况验证。</description>
+  </metadata>
+  <types>
+    <!-- 体积流量 [m^3/s] -->
+    <type name="VolumetricFlow" unit="m^3/s"/>
+    <!-- 过流截面积 [m^2] -->
+    <type name="Area" unit="m^2"/>
+    <!-- 重力加速度 [m/s^2] -->
+    <type name="Acceleration" unit="m/s^2"/>
+    <!-- 无量纲效率 [1] -->
+    <type name="Efficiency" unit="1"/>
+    <!-- 无量纲沿程摩阻系数 [1] -->
+    <type name="FrictionFactor" unit="1"/>
+    <!-- 无量纲数学常量、几何系数与告警标志 [1] -->
+    <type name="Dimensionless" unit="1"/>
+  </types>
+  <!-- 1. 高水头压力钢管水力通道组件（Darcy-Weisbach 沿程摩阻与全参数 C2 护栏） -->
+  <model name="HighHeadPenstock" discipline="fluid">
+    <description>高水头压力钢管水力通道标准组件（D23）：基于 Darcy-Weisbach 沿程摩阻计算额定与变工况水头损失、发电净水头 hNetGen、抽水总扬程 hTotPump 与有效调峰库容，并将经 C2 保护的流量/密度/重力加速度/时长通过端口单源输出至可逆机组。声明适用域分层：独立参数盒为毛水头 200–750 m、体积流量 20–90 m^3/s、管径 3.5–6.0 m、管长 400–3000 m、沿程摩阻系数 0.010–0.028、水密度 990–1005 kg/m^3、重力加速度 9.75–9.85 m/s^2、单循环时长 3600–43200 s；结果可信无告警域须同时满足耦合水力约束 uPen = 4*qFlow/(pi*dPen^2) &lt;= uMaxPen（7.5 m/s，默认 dPen = 4.0 m 下对应 qFlow &lt;= 94.2 m^3/s）且相对水头损失 hLoss/hGross &lt;= 0.08（工程经验参考限值，须按具体电站水锤计算核对）；超出耦合水力约束但仍具正净水头的工况可稳定计算并置位 velocityAlarm / headLossAlarm 与 domainViolationAlarm。</description>
+    <!-- 上下库毛水头 [200, 750] m，额定 520.0 m -->
+    <parameter name="hGross" type="Length" unit="m" value="520.0"/>
+    <!-- 额定体积流量 [20, 90] m^3/s，额定 68.0 m^3/s -->
+    <parameter name="qFlow" type="VolumetricFlow" unit="m^3/s" value="68.0"/>
+    <!-- 压力钢管内径 [3.5, 6.0] m，额定 4.0 m -->
+    <parameter name="dPen" type="Length" unit="m" value="4.0"/>
+    <!-- 压力钢管长度 [400, 3000] m，额定 1400.0 m -->
+    <parameter name="lPen" type="Length" unit="m" value="1400.0"/>
+    <!-- Darcy-Weisbach 沿程摩阻系数 [0.010, 0.028]，额定 0.015 -->
+    <parameter name="fPen" type="FrictionFactor" unit="1" value="0.015"/>
+    <parameter name="piConst" type="Dimensionless" unit="1" value="3.141592653589793"/>
+    <!-- 水密度 [990, 1005] kg/m^3，额定 998.0 kg/m^3 -->
+    <parameter name="rhoW" type="Density" unit="kg/m^3" value="998.0"/>
+    <!-- 重力加速度 [9.75, 9.85] m/s^2，额定 9.80665 m/s^2 -->
+    <parameter name="gGrav" type="Acceleration" unit="m/s^2" value="9.80665"/>
+    <!-- 单次满发/满抽运行时长 [3600, 43200] s，额定 6 h = 21600.0 s -->
+    <parameter name="tDur" type="Time" unit="s" value="21600.0"/>
+    <!-- 压力钢管安全流速上限 [7.5] m/s 与最大允许相对沿程水头损失 [0.08] -->
+    <parameter name="uMaxPen" type="Velocity" unit="m/s" value="7.5"/>
+    <parameter name="hLossRatioMax" type="Dimensionless" unit="1" value="0.08"/>
+    <!-- 适用域边界与归一化尺度 -->
+    <parameter name="penHMin" type="Length" unit="m" value="200.0"/>
+    <parameter name="penHMax" type="Length" unit="m" value="750.0"/>
+    <parameter name="penHSc" type="Length" unit="m" value="5.0"/>
+    <parameter name="penQMin" type="VolumetricFlow" unit="m^3/s" value="20.0"/>
+    <parameter name="penQMax" type="VolumetricFlow" unit="m^3/s" value="90.0"/>
+    <parameter name="penQSc" type="VolumetricFlow" unit="m^3/s" value="1.0"/>
+    <parameter name="penDMin" type="Length" unit="m" value="3.5"/>
+    <parameter name="penDMax" type="Length" unit="m" value="6.0"/>
+    <parameter name="penDSc" type="Length" unit="m" value="0.05"/>
+    <parameter name="penLMin" type="Length" unit="m" value="400.0"/>
+    <parameter name="penLMax" type="Length" unit="m" value="3000.0"/>
+    <parameter name="penLSc" type="Length" unit="m" value="20.0"/>
+    <parameter name="penRhoMin" type="Density" unit="kg/m^3" value="990.0"/>
+    <parameter name="penRhoMax" type="Density" unit="kg/m^3" value="1005.0"/>
+    <parameter name="penRhoSc" type="Density" unit="kg/m^3" value="1.0"/>
+    <parameter name="penGMin" type="Acceleration" unit="m/s^2" value="9.75"/>
+    <parameter name="penGMax" type="Acceleration" unit="m/s^2" value="9.85"/>
+    <parameter name="penGSc" type="Acceleration" unit="m/s^2" value="0.01"/>
+    <parameter name="penTMin" type="Time" unit="s" value="3600.0"/>
+    <parameter name="penTMax" type="Time" unit="s" value="43200.0"/>
+    <parameter name="penTSc" type="Time" unit="s" value="300.0"/>
+    <variable name="hGrossSafe" type="Length" unit="m" initial="520.0"/>
+    <variable name="qFlowSafe" type="VolumetricFlow" unit="m^3/s" initial="68.0"/>
+    <variable name="dPenSafe" type="Length" unit="m" initial="4.0"/>
+    <variable name="lPenSafe" type="Length" unit="m" initial="1400.0"/>
+    <variable name="fPenLo" type="FrictionFactor" unit="1" initial="0.015"/>
+    <variable name="fPenSafe" type="FrictionFactor" unit="1" initial="0.015"/>
+    <variable name="rhoWSafe" type="Density" unit="kg/m^3" initial="998.0"/>
+    <variable name="gGravSafe" type="Acceleration" unit="m/s^2" initial="9.80665"/>
+    <variable name="tDurSafe" type="Time" unit="s" initial="21600.0"/>
+    <variable name="aPen" type="Area" unit="m^2" initial="12.566"/>
+    <variable name="uPen" type="Velocity" unit="m/s" initial="5.41"/>
+    <variable name="hLossRaw" type="Length" unit="m" initial="7.84"/>
+    <variable name="hLossCap" type="Length" unit="m" initial="416.0"/>
+    <variable name="hLoss" type="Length" unit="m" initial="7.84"/>
+    <variable name="hLossRatio" type="Dimensionless" unit="1" initial="0.0151"/>
+    <variable name="uPenMargin" type="Velocity" unit="m/s" initial="2.09"/>
+    <variable name="hLossRatioMargin" type="Dimensionless" unit="1" initial="0.0649"/>
+    <variable name="hNetGen" type="Length" unit="m" initial="512.16"/>
+    <variable name="hTotPump" type="Length" unit="m" initial="527.84"/>
+    <variable name="pGrossHyd" type="Power" unit="W" initial="3.46e8"/>
+    <variable name="pHydLoss" type="Power" unit="W" initial="5.22e6"/>
+    <variable name="vReservoir" type="Volume" unit="m^3" initial="1.4688e6"/>
+    <variable name="ePotential" type="Energy" unit="J" initial="7.47e12"/>
+    <variable name="penDomScore" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- C2 物理保护变量（严防负流量、零管径、负摩阻系数或水头损失超过毛水头） -->
+    <equation name="eq_p_hsf">hGrossSafe = 4.0 * penHSc + 0.5 * ((hGross - 4.0 * penHSc) + ((hGross - 4.0 * penHSc)^2.0 + 1.0e-4 * penHSc^2.0)^0.5)</equation>
+    <equation name="eq_p_qsf">qFlowSafe = 1.0 * penQSc + 0.5 * ((qFlow - 1.0 * penQSc) + ((qFlow - 1.0 * penQSc)^2.0 + 1.0e-4 * penQSc^2.0)^0.5)</equation>
+    <equation name="eq_p_dsf">dPenSafe = 10.0 * penDSc + 0.5 * ((dPen - 10.0 * penDSc) + ((dPen - 10.0 * penDSc)^2.0 + 1.0e-4 * penDSc^2.0)^0.5)</equation>
+    <equation name="eq_p_lsf">lPenSafe = 2.0 * penLSc + 0.5 * ((lPen - 2.0 * penLSc) + ((lPen - 2.0 * penLSc)^2.0 + 1.0e-4 * penLSc^2.0)^0.5)</equation>
+    <equation name="eq_p_flo">fPenLo = 0.002 + 0.5 * ((fPen - 0.002) + ((fPen - 0.002)^2.0 + 1.0e-10)^0.5)</equation>
+    <equation name="eq_p_fsf">fPenSafe = 0.15 - 0.5 * ((0.15 - fPenLo) + ((0.15 - fPenLo)^2.0 + 1.0e-10)^0.5)</equation>
+    <equation name="eq_p_rhosf">rhoWSafe = 500.0 * penRhoSc + 0.5 * ((rhoW - 500.0 * penRhoSc) + ((rhoW - 500.0 * penRhoSc)^2.0 + 1.0e-4 * penRhoSc^2.0)^0.5)</equation>
+    <equation name="eq_p_gsf">gGravSafe = 500.0 * penGSc + 0.5 * ((gGrav - 500.0 * penGSc) + ((gGrav - 500.0 * penGSc)^2.0 + 1.0e-4 * penGSc^2.0)^0.5)</equation>
+    <equation name="eq_p_tsf">tDurSafe = 1.0 * penTSc + 0.5 * ((tDur - 1.0 * penTSc) + ((tDur - 1.0 * penTSc)^2.0 + 1.0e-4 * penTSc^2.0)^0.5)</equation>
+    <!-- 压力钢管截面积、流速连续与 Darcy-Weisbach 沿程摩阻水头损失 -->
+    <equation name="eq_area">aPen = 0.25 * piConst * dPenSafe * dPenSafe</equation>
+    <equation name="eq_vel">uPen = qFlowSafe / aPen</equation>
+    <equation name="eq_hlraw">hLossRaw = fPenSafe * (lPenSafe / dPenSafe) * (uPen * uPen / (2.0 * gGravSafe))</equation>
+    <equation name="eq_hlcap">hLossCap = 0.80 * hGrossSafe</equation>
+    <equation name="eq_hloss">hLoss = hLossCap - 0.5 * ((hLossCap - hLossRaw) + ((hLossCap - hLossRaw)^2.0 + 1.0e-8 * penHSc^2.0)^0.5)</equation>
+    <equation name="eq_hlrat">hLossRatio = hLossRaw / hGrossSafe</equation>
+    <equation name="eq_umarg">uPenMargin = uMaxPen - uPen</equation>
+    <equation name="eq_hlmarg">hLossRatioMargin = hLossRatioMax - hLossRatio</equation>
+    <equation name="eq_hgen">hNetGen = hGrossSafe - hLoss</equation>
+    <equation name="eq_hpump">hTotPump = hGrossSafe + hLoss</equation>
+    <!-- 毛水力势能功率、沿程摩阻功率损失及有效调峰库容与势能 -->
+    <equation name="eq_pgross">pGrossHyd = rhoWSafe * gGravSafe * qFlowSafe * hGrossSafe</equation>
+    <equation name="eq_ploss">pHydLoss = rhoWSafe * gGravSafe * qFlowSafe * hLoss</equation>
+    <equation name="eq_vres">vReservoir = qFlowSafe * tDurSafe</equation>
+    <equation name="eq_epot">ePotential = pGrossHyd * tDurSafe</equation>
+    <equation name="eq_p_dom">penDomScore = 0.5 * ((penHMin - hGross) / penHSc + (((penHMin - hGross) / penHSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hGross - penHMax) / penHSc + (((hGross - penHMax) / penHSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penQMin - qFlow) / penQSc + (((penQMin - qFlow) / penQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qFlow - penQMax) / penQSc + (((qFlow - penQMax) / penQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penDMin - dPen) / penDSc + (((penDMin - dPen) / penDSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dPen - penDMax) / penDSc + (((dPen - penDMax) / penDSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penLMin - lPen) / penLSc + (((penLMin - lPen) / penLSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lPen - penLMax) / penLSc + (((lPen - penLMax) / penLSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.010 - fPen) / 0.001 + (((0.010 - fPen) / 0.001)^2.0 + 1.0e-10)^0.5) + 0.5 * ((fPen - 0.028) / 0.001 + (((fPen - 0.028) / 0.001)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penRhoMin - rhoW) / penRhoSc + (((penRhoMin - rhoW) / penRhoSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoW - penRhoMax) / penRhoSc + (((rhoW - penRhoMax) / penRhoSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penGMin - gGrav) / penGSc + (((penGMin - gGrav) / penGSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gGrav - penGMax) / penGSc + (((gGrav - penGMax) / penGSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penTMin - tDur) / penTSc + (((penTMin - tDur) / penTSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tDur - penTMax) / penTSc + (((tDur - penTMax) / penTSc)^2.0 + 1.0e-10)^0.5)</equation>
+  </model>
+  <!-- 2. 可逆式水泵水轮机-发电电动机组双向能量转换、往返效率与三重 sat30 守卫组件 -->
+  <model name="ReversiblePumpTurbineUnit" discipline="multi">
+    <description>可逆式水泵水轮机-发电电动机组双向能量转换与安全守卫组件（D23）：接收压力钢管单源水力状态，严格核算发电/抽水双工况电功率、机电及水力不可逆总耗散功率、双向能量闭合残差（理论值 0 W）及综合往返效率 etaRte &lt; 1.0。声明适用域：水轮机效率 0.78–0.95、发电机效率 0.95–0.995、水泵效率 0.75–0.94、电动机效率 0.95–0.995（全部经 C2 护栏严限 (0, 1)），输出 velocityAlarm、headLossAlarm 与统一 sat30 domainViolationAlarm（无告警可行域全角点 &lt; 1e-6，越界 -&gt; 1.0）。</description>
+    <!-- 水轮机、发电机、水泵与电动机效率（全部严限 < 1.0） -->
+    <parameter name="etaTurb" type="Efficiency" unit="1" value="0.915"/>
+    <parameter name="etaGen" type="Efficiency" unit="1" value="0.985"/>
+    <parameter name="etaPump" type="Efficiency" unit="1" value="0.895"/>
+    <parameter name="etaMot" type="Efficiency" unit="1" value="0.985"/>
+    <parameter name="uAlarmShift" type="Velocity" unit="m/s" value="0.18"/>
+    <parameter name="uAlarmBand" type="Velocity" unit="m/s" value="0.01"/>
+    <parameter name="uDomSc" type="Velocity" unit="m/s" value="0.2"/>
+    <variable name="etaTurbLo" type="Efficiency" unit="1" initial="0.915"/>
+    <variable name="etaTurbSafe" type="Efficiency" unit="1" initial="0.915"/>
+    <variable name="etaGenLo" type="Efficiency" unit="1" initial="0.985"/>
+    <variable name="etaGenSafe" type="Efficiency" unit="1" initial="0.985"/>
+    <variable name="etaPumpLo" type="Efficiency" unit="1" initial="0.895"/>
+    <variable name="etaPumpSafe" type="Efficiency" unit="1" initial="0.895"/>
+    <variable name="etaMotLo" type="Efficiency" unit="1" initial="0.985"/>
+    <variable name="etaMotSafe" type="Efficiency" unit="1" initial="0.985"/>
+    <variable name="hNetGenIn" type="Length" unit="m" initial="512.16"/>
+    <variable name="hTotPumpIn" type="Length" unit="m" initial="527.84"/>
+    <variable name="pGrossHydIn" type="Power" unit="W" initial="3.46e8"/>
+    <variable name="pHydLossIn" type="Power" unit="W" initial="5.22e6"/>
+    <variable name="qFlowIn" type="VolumetricFlow" unit="m^3/s" initial="68.0"/>
+    <variable name="rhoWIn" type="Density" unit="kg/m^3" initial="998.0"/>
+    <variable name="gGravIn" type="Acceleration" unit="m/s^2" initial="9.80665"/>
+    <variable name="tDurIn" type="Time" unit="s" initial="21600.0"/>
+    <variable name="uPenMarginIn" type="Velocity" unit="m/s" initial="2.09"/>
+    <variable name="hLossRatioMarginIn" type="Dimensionless" unit="1" initial="0.0649"/>
+    <variable name="penDomScoreIn" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="pHydGenIn" type="Power" unit="W" initial="3.41e8"/>
+    <variable name="pGenElec" type="Power" unit="W" initial="3.07e8"/>
+    <variable name="pGenMechLoss" type="Power" unit="W" initial="3.37e7"/>
+    <variable name="pGenTotalLoss" type="Power" unit="W" initial="3.89e7"/>
+    <variable name="pHydPumpOut" type="Power" unit="W" initial="3.51e8"/>
+    <variable name="pPumpElec" type="Power" unit="W" initial="3.98e8"/>
+    <variable name="pPumpMechLoss" type="Power" unit="W" initial="4.72e7"/>
+    <variable name="pPumpTotalLoss" type="Power" unit="W" initial="5.24e7"/>
+    <variable name="etaHydCycle" type="Efficiency" unit="1" initial="0.970"/>
+    <variable name="etaRte" type="Efficiency" unit="1" initial="0.771"/>
+    <variable name="eGenCycle" type="Energy" unit="J" initial="6.64e12"/>
+    <variable name="ePumpCycle" type="Energy" unit="J" initial="8.60e12"/>
+    <variable name="genBalanceErr" type="Power" unit="W" initial="0.0"/>
+    <variable name="pumpBalanceErr" type="Power" unit="W" initial="0.0"/>
+    <variable name="velocityAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="headLossAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domViolScore" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- 四项效率严格 C2 (0, 1) 保护 -->
+    <equation name="eq_u_etlo">etaTurbLo = 0.25 + 0.5 * ((etaTurb - 0.25) + ((etaTurb - 0.25)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_etsf">etaTurbSafe = 0.96 - 0.5 * ((0.96 - etaTurbLo) + ((0.96 - etaTurbLo)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_eglo">etaGenLo = 0.50 + 0.5 * ((etaGen - 0.50) + ((etaGen - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_egsf">etaGenSafe = 0.996 - 0.5 * ((0.996 - etaGenLo) + ((0.996 - etaGenLo)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_eplo">etaPumpLo = 0.25 + 0.5 * ((etaPump - 0.25) + ((etaPump - 0.25)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_epsf">etaPumpSafe = 0.96 - 0.5 * ((0.96 - etaPumpLo) + ((0.96 - etaPumpLo)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_emlo">etaMotLo = 0.50 + 0.5 * ((etaMot - 0.50) + ((etaMot - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_u_emsf">etaMotSafe = 0.996 - 0.5 * ((0.996 - etaMotLo) + ((0.996 - etaMotLo)^2.0 + 1.0e-8)^0.5)</equation>
+    <!-- 发电工况：水力有效输入功率、发电电功率与水力-机电损失平衡 -->
+    <equation name="eq_phyd_gen">pHydGenIn = rhoWIn * gGravIn * qFlowIn * hNetGenIn</equation>
+    <equation name="eq_pgen">pGenElec = etaTurbSafe * etaGenSafe * pHydGenIn</equation>
+    <equation name="eq_pgen_loss">pGenMechLoss = pHydGenIn - pGenElec</equation>
+    <equation name="eq_pgen_totl">pGenTotalLoss = pHydLossIn + pGenMechLoss</equation>
+    <equation name="eq_gen_bal">genBalanceErr = pGrossHydIn - (pGenElec + pGenMechLoss + pHydLossIn)</equation>
+    <!-- 抽水工况：提升至上库净水力功率、电网抽水耗电功率与机电损失平衡 -->
+    <equation name="eq_phyd_pump">pHydPumpOut = rhoWIn * gGravIn * qFlowIn * hTotPumpIn</equation>
+    <equation name="eq_ppump">pPumpElec = pHydPumpOut / (etaPumpSafe * etaMotSafe)</equation>
+    <equation name="eq_ppump_loss">pPumpMechLoss = pPumpElec - pHydPumpOut</equation>
+    <equation name="eq_ppump_totl">pPumpTotalLoss = pHydLossIn + pPumpMechLoss</equation>
+    <equation name="eq_pump_bal">pumpBalanceErr = pPumpElec - (pGrossHydIn + pHydLossIn + pPumpMechLoss)</equation>
+    <!-- 双向水力效率、综合往返效率 RTE 与充放电电量 -->
+    <equation name="eq_etahyd">etaHydCycle = hNetGenIn / hTotPumpIn</equation>
+    <equation name="eq_rte">etaRte = pGenElec / pPumpElec</equation>
+    <equation name="eq_egen">eGenCycle = pGenElec * tDurIn</equation>
+    <equation name="eq_epump">ePumpCycle = pPumpElec * tDurIn</equation>
+    <!-- 三重 sat30 安全与适用域告警 -->
+    <equation name="eq_vel_al">velocityAlarm = 1.0 / (1.0 + exp(30.0 * ((uPenMarginIn + uAlarmShift) / uAlarmBand) / (((uPenMarginIn + uAlarmShift) / uAlarmBand)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_hl_al">headLossAlarm = 1.0 / (1.0 + exp(30.0 * ((hLossRatioMarginIn + 0.0045) / 0.00025) / (((hLossRatioMarginIn + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_dom_s">domViolScore = penDomScoreIn + 0.5 * ((0.78 - etaTurb) / 0.02 + (((0.78 - etaTurb) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaTurb - 0.95) / 0.02 + (((etaTurb - 0.95) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - etaGen) / 0.005 + (((0.95 - etaGen) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaGen - 0.995) / 0.005 + (((etaGen - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.75 - etaPump) / 0.02 + (((0.75 - etaPump) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaPump - 0.94) / 0.02 + (((etaPump - 0.94) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - etaMot) / 0.005 + (((0.95 - etaMot) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaMot - 0.995) / 0.005 + (((etaMot - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-uPenMarginIn) / uDomSc + (((-uPenMarginIn) / uDomSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-hLossRatioMarginIn) / 0.005 + (((-hLossRatioMarginIn) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaRte - 0.98) / 0.01 + (((etaRte - 0.98) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
+    <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+  </model>
+  <system name="HighHeadPsh300MWUnit">
+    <instance name="penstock" modelRef="HighHeadPenstock"/>
+    <instance name="unit" modelRef="ReversiblePumpTurbineUnit"/>
+    <!-- 水力通道单源状态、功率、水力裕度与域偏离度耦合至可逆式水泵水轮机组 -->
+    <connection name="c_hgen" from="penstock.hNetGen" to="unit.hNetGenIn"/>
+    <connection name="c_hpump" from="penstock.hTotPump" to="unit.hTotPumpIn"/>
+    <connection name="c_pgross" from="penstock.pGrossHyd" to="unit.pGrossHydIn"/>
+    <connection name="c_ploss" from="penstock.pHydLoss" to="unit.pHydLossIn"/>
+    <connection name="c_qflow" from="penstock.qFlowSafe" to="unit.qFlowIn"/>
+    <connection name="c_rho" from="penstock.rhoWSafe" to="unit.rhoWIn"/>
+    <connection name="c_grav" from="penstock.gGravSafe" to="unit.gGravIn"/>
+    <connection name="c_tdur" from="penstock.tDurSafe" to="unit.tDurIn"/>
+    <connection name="c_umarg" from="penstock.uPenMargin" to="unit.uPenMarginIn"/>
+    <connection name="c_hlmarg" from="penstock.hLossRatioMargin" to="unit.hLossRatioMarginIn"/>
+    <connection name="c_pdom" from="penstock.penDomScore" to="unit.penDomScoreIn"/>
+  </system>
+  <!-- 工况 1（300 MW 级高水头额定设计工况）：发电 307.2 MW、抽水 398.5 MW、RTE = 77.09%、三重告警全 < 1e-6 -->
+  <task name="verify_cycle_steady" kind="steady" system="HighHeadPsh300MWUnit">
+    <observable path="penstock.uPen"/>
+    <observable path="penstock.hLoss"/>
+    <observable path="penstock.hLossRatio"/>
+    <observable path="penstock.hNetGen"/>
+    <observable path="penstock.hTotPump"/>
+    <observable path="penstock.vReservoir"/>
+    <observable path="unit.pGenElec"/>
+    <observable path="unit.pPumpElec"/>
+    <observable path="unit.etaHydCycle"/>
+    <observable path="unit.etaRte"/>
+    <observable path="unit.eGenCycle"/>
+    <observable path="unit.ePumpCycle"/>
+    <observable path="unit.velocityAlarm"/>
+    <observable path="unit.headLossAlarm"/>
+    <observable path="unit.domainViolationAlarm"/>
+    <observable path="unit.genBalanceErr"/>
+    <observable path="unit.pumpBalanceErr"/>
+  </task>
+  <!-- 工况 2（低水头 70% 部分负荷非设计工况）：hGross = 460 m、qFlow = 47.6 m^3/s，水头损失显著降低、三重告警全 < 1e-6 -->
+  <task name="verify_partload_offdesign_steady" kind="steady" system="HighHeadPsh300MWUnit">
+    <observable path="penstock.uPen"/>
+    <observable path="penstock.hLoss"/>
+    <observable path="penstock.hLossRatio"/>
+    <observable path="penstock.hNetGen"/>
+    <observable path="unit.pGenElec"/>
+    <observable path="unit.pPumpElec"/>
+    <observable path="unit.etaRte"/>
+    <observable path="unit.velocityAlarm"/>
+    <observable path="unit.headLossAlarm"/>
+    <observable path="unit.domainViolationAlarm"/>
+    <observable path="unit.genBalanceErr"/>
+    <observable path="unit.pumpBalanceErr"/>
+  </task>
+  <!-- 工况 3（超流速越限工况）：qFlow = 115 m^3/s @ dPen = 4.0 m，流速升至 9.15 m/s > 7.5 m/s，触发 velocityAlarm = 1.0 与 domainViolationAlarm = 1.0 -->
+  <task name="verify_excess_velocity_violation_steady" kind="steady" system="HighHeadPsh300MWUnit">
+    <observable path="penstock.uPen"/>
+    <observable path="penstock.hLoss"/>
+    <observable path="penstock.hLossRatio"/>
+    <observable path="unit.pGenElec"/>
+    <observable path="unit.pPumpElec"/>
+    <observable path="unit.etaRte"/>
+    <observable path="unit.velocityAlarm"/>
+    <observable path="unit.headLossAlarm"/>
+    <observable path="unit.domainViolationAlarm"/>
+    <observable path="unit.genBalanceErr"/>
+    <observable path="unit.pumpBalanceErr"/>
+  </task>
+  <!-- 工况 4（超 1 效率与负流量/负摩阻越域护栏回归，显式输出护栏替换值）：etaTurb = 1.83 / etaPump = 1.79 / qFlow = -20 / fPen = -0.05，显式输出护栏替换值并验证 RTE < 1.0、双守恒 = 0 且 domainViolationAlarm = 1.0 -->
+  <task name="verify_invalid_param_guard_steady" kind="steady" system="HighHeadPsh300MWUnit">
+    <observable path="penstock.qFlowSafe"/>
+    <observable path="penstock.fPenSafe"/>
+    <observable path="unit.etaTurbSafe"/>
+    <observable path="unit.etaPumpSafe"/>
+    <observable path="unit.pGenElec"/>
+    <observable path="unit.pPumpElec"/>
+    <observable path="unit.etaRte"/>
+    <observable path="unit.domainViolationAlarm"/>
+    <observable path="unit.genBalanceErr"/>
+    <observable path="unit.pumpBalanceErr"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：05-energy-storage
+// 物理契约：C2 解析光滑 · Darcy-Weisbach 压力钢管沿程摩阻 · 发电/抽水双工况单源水力端口耦合与机电能量守恒 · 四项机电效率严限 (0, 1) C2 保护与三重 sat30 告警（D23） · 纯 SI 量纲
+esml PumpedHydroHydraulicCycle version "3.0.1"
+
+meta {
+  description "300 MW 级高水头抽水蓄能电站水力-机电双向循环标准基准模型（D23）：耦合压力钢管 Darcy-Weisbach 沿程水头损失、可逆式水泵水轮机-发电电动机组发电/抽水双向转换、上库有效蓄水容积与综合往返效率（RTE）能量守恒校验。流量、密度、重力加速度与调峰时长由压力钢管单源端口传递至机组（杜绝双端参数不一致破坏守恒），双子模型零符号撞名（D23 零碰撞），全部 4 项效率严限 (0, 1) 并内置 velocityAlarm、headLossAlarm 与统一 sat30 domainViolationAlarm 三重告警；附 300 MW 额定、70% 部分负荷、超流速/水损越限及超 1 效率/负流量越域护栏回归四工况验证。"
+}
+
+types {
+  // 体积流量 [m^3/s]
+  type VolumetricFlow [m^3/s]
+  // 过流截面积 [m^2]
+  type Area [m^2]
+  // 重力加速度 [m/s^2]
+  type Acceleration [m/s^2]
+  // 无量纲效率 [1]
+  type Efficiency [1]
+  // 无量纲沿程摩阻系数 [1]
+  type FrictionFactor [1]
+  // 无量纲数学常量、几何系数与告警标志 [1]
+  type Dimensionless [1]
+}
+
+// 1. 高水头压力钢管水力通道组件（Darcy-Weisbach 沿程摩阻与全参数 C2 护栏）
+
+model HighHeadPenstock (discipline=fluid) {
+  doc "高水头压力钢管水力通道标准组件（D23）：基于 Darcy-Weisbach 沿程摩阻计算额定与变工况水头损失、发电净水头 hNetGen、抽水总扬程 hTotPump 与有效调峰库容，并将经 C2 保护的流量/密度/重力加速度/时长通过端口单源输出至可逆机组。声明适用域分层：独立参数盒为毛水头 200–750 m、体积流量 20–90 m^3/s、管径 3.5–6.0 m、管长 400–3000 m、沿程摩阻系数 0.010–0.028、水密度 990–1005 kg/m^3、重力加速度 9.75–9.85 m/s^2、单循环时长 3600–43200 s；结果可信无告警域须同时满足耦合水力约束 uPen = 4*qFlow/(pi*dPen^2) <= uMaxPen（7.5 m/s，默认 dPen = 4.0 m 下对应 qFlow <= 94.2 m^3/s）且相对水头损失 hLoss/hGross <= 0.08（工程经验参考限值，须按具体电站水锤计算核对）；超出耦合水力约束但仍具正净水头的工况可稳定计算并置位 velocityAlarm / headLossAlarm 与 domainViolationAlarm。"
+  // 上下库毛水头 [200, 750] m，额定 520.0 m
+  param hGross : Length [m] = 520.0
+  // 额定体积流量 [20, 90] m^3/s，额定 68.0 m^3/s
+  param qFlow : VolumetricFlow [m^3/s] = 68.0
+  // 压力钢管内径 [3.5, 6.0] m，额定 4.0 m
+  param dPen : Length [m] = 4.0
+  // 压力钢管长度 [400, 3000] m，额定 1400.0 m
+  param lPen : Length [m] = 1400.0
+  // Darcy-Weisbach 沿程摩阻系数 [0.010, 0.028]，额定 0.015
+  param fPen : FrictionFactor [1] = 0.015
+  param piConst : Dimensionless [1] = 3.141592653589793
+  // 水密度 [990, 1005] kg/m^3，额定 998.0 kg/m^3
+  param rhoW : Density [kg/m^3] = 998.0
+  // 重力加速度 [9.75, 9.85] m/s^2，额定 9.80665 m/s^2
+  param gGrav : Acceleration [m/s^2] = 9.80665
+  // 单次满发/满抽运行时长 [3600, 43200] s，额定 6 h = 21600.0 s
+  param tDur : Time [s] = 21600.0
+  // 压力钢管安全流速上限 [7.5] m/s 与最大允许相对沿程水头损失 [0.08]
+  param uMaxPen : Velocity [m/s] = 7.5
+  param hLossRatioMax : Dimensionless [1] = 0.08
+  // 适用域边界与归一化尺度
+  param penHMin : Length [m] = 200.0
+  param penHMax : Length [m] = 750.0
+  param penHSc : Length [m] = 5.0
+  param penQMin : VolumetricFlow [m^3/s] = 20.0
+  param penQMax : VolumetricFlow [m^3/s] = 90.0
+  param penQSc : VolumetricFlow [m^3/s] = 1.0
+  param penDMin : Length [m] = 3.5
+  param penDMax : Length [m] = 6.0
+  param penDSc : Length [m] = 0.05
+  param penLMin : Length [m] = 400.0
+  param penLMax : Length [m] = 3000.0
+  param penLSc : Length [m] = 20.0
+  param penRhoMin : Density [kg/m^3] = 990.0
+  param penRhoMax : Density [kg/m^3] = 1005.0
+  param penRhoSc : Density [kg/m^3] = 1.0
+  param penGMin : Acceleration [m/s^2] = 9.75
+  param penGMax : Acceleration [m/s^2] = 9.85
+  param penGSc : Acceleration [m/s^2] = 0.01
+  param penTMin : Time [s] = 3600.0
+  param penTMax : Time [s] = 43200.0
+  param penTSc : Time [s] = 300.0
+  var hGrossSafe : Length [m] init 520.0
+  var qFlowSafe : VolumetricFlow [m^3/s] init 68.0
+  var dPenSafe : Length [m] init 4.0
+  var lPenSafe : Length [m] init 1400.0
+  var fPenLo : FrictionFactor [1] init 0.015
+  var fPenSafe : FrictionFactor [1] init 0.015
+  var rhoWSafe : Density [kg/m^3] init 998.0
+  var gGravSafe : Acceleration [m/s^2] init 9.80665
+  var tDurSafe : Time [s] init 21600.0
+  var aPen : Area [m^2] init 12.566
+  var uPen : Velocity [m/s] init 5.41
+  var hLossRaw : Length [m] init 7.84
+  var hLossCap : Length [m] init 416.0
+  var hLoss : Length [m] init 7.84
+  var hLossRatio : Dimensionless [1] init 0.0151
+  var uPenMargin : Velocity [m/s] init 2.09
+  var hLossRatioMargin : Dimensionless [1] init 0.0649
+  var hNetGen : Length [m] init 512.16
+  var hTotPump : Length [m] init 527.84
+  var pGrossHyd : Power [W] init 3.46e8
+  var pHydLoss : Power [W] init 5.22e6
+  var vReservoir : Volume [m^3] init 1.4688e6
+  var ePotential : Energy [J] init 7.47e12
+  var penDomScore : Dimensionless [1] init 0.0
+  // C2 物理保护变量（严防负流量、零管径、负摩阻系数或水头损失超过毛水头）
+  eq eq_p_hsf: hGrossSafe = 4.0 * penHSc + 0.5 * ((hGross - 4.0 * penHSc) + ((hGross - 4.0 * penHSc)^2.0 + 1.0e-4 * penHSc^2.0)^0.5)
+  eq eq_p_qsf: qFlowSafe = 1.0 * penQSc + 0.5 * ((qFlow - 1.0 * penQSc) + ((qFlow - 1.0 * penQSc)^2.0 + 1.0e-4 * penQSc^2.0)^0.5)
+  eq eq_p_dsf: dPenSafe = 10.0 * penDSc + 0.5 * ((dPen - 10.0 * penDSc) + ((dPen - 10.0 * penDSc)^2.0 + 1.0e-4 * penDSc^2.0)^0.5)
+  eq eq_p_lsf: lPenSafe = 2.0 * penLSc + 0.5 * ((lPen - 2.0 * penLSc) + ((lPen - 2.0 * penLSc)^2.0 + 1.0e-4 * penLSc^2.0)^0.5)
+  eq eq_p_flo: fPenLo = 0.002 + 0.5 * ((fPen - 0.002) + ((fPen - 0.002)^2.0 + 1.0e-10)^0.5)
+  eq eq_p_fsf: fPenSafe = 0.15 - 0.5 * ((0.15 - fPenLo) + ((0.15 - fPenLo)^2.0 + 1.0e-10)^0.5)
+  eq eq_p_rhosf: rhoWSafe = 500.0 * penRhoSc + 0.5 * ((rhoW - 500.0 * penRhoSc) + ((rhoW - 500.0 * penRhoSc)^2.0 + 1.0e-4 * penRhoSc^2.0)^0.5)
+  eq eq_p_gsf: gGravSafe = 500.0 * penGSc + 0.5 * ((gGrav - 500.0 * penGSc) + ((gGrav - 500.0 * penGSc)^2.0 + 1.0e-4 * penGSc^2.0)^0.5)
+  eq eq_p_tsf: tDurSafe = 1.0 * penTSc + 0.5 * ((tDur - 1.0 * penTSc) + ((tDur - 1.0 * penTSc)^2.0 + 1.0e-4 * penTSc^2.0)^0.5)
+  // 压力钢管截面积、流速连续与 Darcy-Weisbach 沿程摩阻水头损失
+  eq eq_area: aPen = 0.25 * piConst * dPenSafe * dPenSafe
+  eq eq_vel: uPen = qFlowSafe / aPen
+  eq eq_hlraw: hLossRaw = fPenSafe * (lPenSafe / dPenSafe) * (uPen * uPen / (2.0 * gGravSafe))
+  eq eq_hlcap: hLossCap = 0.80 * hGrossSafe
+  eq eq_hloss: hLoss = hLossCap - 0.5 * ((hLossCap - hLossRaw) + ((hLossCap - hLossRaw)^2.0 + 1.0e-8 * penHSc^2.0)^0.5)
+  eq eq_hlrat: hLossRatio = hLossRaw / hGrossSafe
+  eq eq_umarg: uPenMargin = uMaxPen - uPen
+  eq eq_hlmarg: hLossRatioMargin = hLossRatioMax - hLossRatio
+  eq eq_hgen: hNetGen = hGrossSafe - hLoss
+  eq eq_hpump: hTotPump = hGrossSafe + hLoss
+  // 毛水力势能功率、沿程摩阻功率损失及有效调峰库容与势能
+  eq eq_pgross: pGrossHyd = rhoWSafe * gGravSafe * qFlowSafe * hGrossSafe
+  eq eq_ploss: pHydLoss = rhoWSafe * gGravSafe * qFlowSafe * hLoss
+  eq eq_vres: vReservoir = qFlowSafe * tDurSafe
+  eq eq_epot: ePotential = pGrossHyd * tDurSafe
+  eq eq_p_dom: penDomScore = 0.5 * ((penHMin - hGross) / penHSc + (((penHMin - hGross) / penHSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hGross - penHMax) / penHSc + (((hGross - penHMax) / penHSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penQMin - qFlow) / penQSc + (((penQMin - qFlow) / penQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qFlow - penQMax) / penQSc + (((qFlow - penQMax) / penQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penDMin - dPen) / penDSc + (((penDMin - dPen) / penDSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dPen - penDMax) / penDSc + (((dPen - penDMax) / penDSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penLMin - lPen) / penLSc + (((penLMin - lPen) / penLSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lPen - penLMax) / penLSc + (((lPen - penLMax) / penLSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.010 - fPen) / 0.001 + (((0.010 - fPen) / 0.001)^2.0 + 1.0e-10)^0.5) + 0.5 * ((fPen - 0.028) / 0.001 + (((fPen - 0.028) / 0.001)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penRhoMin - rhoW) / penRhoSc + (((penRhoMin - rhoW) / penRhoSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoW - penRhoMax) / penRhoSc + (((rhoW - penRhoMax) / penRhoSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penGMin - gGrav) / penGSc + (((penGMin - gGrav) / penGSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gGrav - penGMax) / penGSc + (((gGrav - penGMax) / penGSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((penTMin - tDur) / penTSc + (((penTMin - tDur) / penTSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tDur - penTMax) / penTSc + (((tDur - penTMax) / penTSc)^2.0 + 1.0e-10)^0.5)
+}
+
+// 2. 可逆式水泵水轮机-发电电动机组双向能量转换、往返效率与三重 sat30 守卫组件
+
+model ReversiblePumpTurbineUnit (discipline=multi) {
+  doc "可逆式水泵水轮机-发电电动机组双向能量转换与安全守卫组件（D23）：接收压力钢管单源水力状态，严格核算发电/抽水双工况电功率、机电及水力不可逆总耗散功率、双向能量闭合残差（理论值 0 W）及综合往返效率 etaRte < 1.0。声明适用域：水轮机效率 0.78–0.95、发电机效率 0.95–0.995、水泵效率 0.75–0.94、电动机效率 0.95–0.995（全部经 C2 护栏严限 (0, 1)），输出 velocityAlarm、headLossAlarm 与统一 sat30 domainViolationAlarm（无告警可行域全角点 < 1e-6，越界 -> 1.0）。"
+  // 水轮机、发电机、水泵与电动机效率（全部严限 < 1.0）
+  param etaTurb : Efficiency [1] = 0.915
+  param etaGen : Efficiency [1] = 0.985
+  param etaPump : Efficiency [1] = 0.895
+  param etaMot : Efficiency [1] = 0.985
+  param uAlarmShift : Velocity [m/s] = 0.18
+  param uAlarmBand : Velocity [m/s] = 0.01
+  param uDomSc : Velocity [m/s] = 0.2
+  var etaTurbLo : Efficiency [1] init 0.915
+  var etaTurbSafe : Efficiency [1] init 0.915
+  var etaGenLo : Efficiency [1] init 0.985
+  var etaGenSafe : Efficiency [1] init 0.985
+  var etaPumpLo : Efficiency [1] init 0.895
+  var etaPumpSafe : Efficiency [1] init 0.895
+  var etaMotLo : Efficiency [1] init 0.985
+  var etaMotSafe : Efficiency [1] init 0.985
+  var hNetGenIn : Length [m] init 512.16
+  var hTotPumpIn : Length [m] init 527.84
+  var pGrossHydIn : Power [W] init 3.46e8
+  var pHydLossIn : Power [W] init 5.22e6
+  var qFlowIn : VolumetricFlow [m^3/s] init 68.0
+  var rhoWIn : Density [kg/m^3] init 998.0
+  var gGravIn : Acceleration [m/s^2] init 9.80665
+  var tDurIn : Time [s] init 21600.0
+  var uPenMarginIn : Velocity [m/s] init 2.09
+  var hLossRatioMarginIn : Dimensionless [1] init 0.0649
+  var penDomScoreIn : Dimensionless [1] init 0.0
+  var pHydGenIn : Power [W] init 3.41e8
+  var pGenElec : Power [W] init 3.07e8
+  var pGenMechLoss : Power [W] init 3.37e7
+  var pGenTotalLoss : Power [W] init 3.89e7
+  var pHydPumpOut : Power [W] init 3.51e8
+  var pPumpElec : Power [W] init 3.98e8
+  var pPumpMechLoss : Power [W] init 4.72e7
+  var pPumpTotalLoss : Power [W] init 5.24e7
+  var etaHydCycle : Efficiency [1] init 0.970
+  var etaRte : Efficiency [1] init 0.771
+  var eGenCycle : Energy [J] init 6.64e12
+  var ePumpCycle : Energy [J] init 8.60e12
+  var genBalanceErr : Power [W] init 0.0
+  var pumpBalanceErr : Power [W] init 0.0
+  var velocityAlarm : Dimensionless [1] init 0.0
+  var headLossAlarm : Dimensionless [1] init 0.0
+  var domViolScore : Dimensionless [1] init 0.0
+  var domainViolationAlarm : Dimensionless [1] init 0.0
+  // 四项效率严格 C2 (0, 1) 保护
+  eq eq_u_etlo: etaTurbLo = 0.25 + 0.5 * ((etaTurb - 0.25) + ((etaTurb - 0.25)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_etsf: etaTurbSafe = 0.96 - 0.5 * ((0.96 - etaTurbLo) + ((0.96 - etaTurbLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_eglo: etaGenLo = 0.50 + 0.5 * ((etaGen - 0.50) + ((etaGen - 0.50)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_egsf: etaGenSafe = 0.996 - 0.5 * ((0.996 - etaGenLo) + ((0.996 - etaGenLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_eplo: etaPumpLo = 0.25 + 0.5 * ((etaPump - 0.25) + ((etaPump - 0.25)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_epsf: etaPumpSafe = 0.96 - 0.5 * ((0.96 - etaPumpLo) + ((0.96 - etaPumpLo)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_emlo: etaMotLo = 0.50 + 0.5 * ((etaMot - 0.50) + ((etaMot - 0.50)^2.0 + 1.0e-8)^0.5)
+  eq eq_u_emsf: etaMotSafe = 0.996 - 0.5 * ((0.996 - etaMotLo) + ((0.996 - etaMotLo)^2.0 + 1.0e-8)^0.5)
+  // 发电工况：水力有效输入功率、发电电功率与水力-机电损失平衡
+  eq eq_phyd_gen: pHydGenIn = rhoWIn * gGravIn * qFlowIn * hNetGenIn
+  eq eq_pgen: pGenElec = etaTurbSafe * etaGenSafe * pHydGenIn
+  eq eq_pgen_loss: pGenMechLoss = pHydGenIn - pGenElec
+  eq eq_pgen_totl: pGenTotalLoss = pHydLossIn + pGenMechLoss
+  eq eq_gen_bal: genBalanceErr = pGrossHydIn - (pGenElec + pGenMechLoss + pHydLossIn)
+  // 抽水工况：提升至上库净水力功率、电网抽水耗电功率与机电损失平衡
+  eq eq_phyd_pump: pHydPumpOut = rhoWIn * gGravIn * qFlowIn * hTotPumpIn
+  eq eq_ppump: pPumpElec = pHydPumpOut / (etaPumpSafe * etaMotSafe)
+  eq eq_ppump_loss: pPumpMechLoss = pPumpElec - pHydPumpOut
+  eq eq_ppump_totl: pPumpTotalLoss = pHydLossIn + pPumpMechLoss
+  eq eq_pump_bal: pumpBalanceErr = pPumpElec - (pGrossHydIn + pHydLossIn + pPumpMechLoss)
+  // 双向水力效率、综合往返效率 RTE 与充放电电量
+  eq eq_etahyd: etaHydCycle = hNetGenIn / hTotPumpIn
+  eq eq_rte: etaRte = pGenElec / pPumpElec
+  eq eq_egen: eGenCycle = pGenElec * tDurIn
+  eq eq_epump: ePumpCycle = pPumpElec * tDurIn
+  // 三重 sat30 安全与适用域告警
+  eq eq_vel_al: velocityAlarm = 1.0 / (1.0 + exp(30.0 * ((uPenMarginIn + uAlarmShift) / uAlarmBand) / (((uPenMarginIn + uAlarmShift) / uAlarmBand)^2.0 + 900.0)^0.5))
+  eq eq_hl_al: headLossAlarm = 1.0 / (1.0 + exp(30.0 * ((hLossRatioMarginIn + 0.0045) / 0.00025) / (((hLossRatioMarginIn + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))
+  eq eq_dom_s: domViolScore = penDomScoreIn + 0.5 * ((0.78 - etaTurb) / 0.02 + (((0.78 - etaTurb) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaTurb - 0.95) / 0.02 + (((etaTurb - 0.95) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - etaGen) / 0.005 + (((0.95 - etaGen) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaGen - 0.995) / 0.005 + (((etaGen - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.75 - etaPump) / 0.02 + (((0.75 - etaPump) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaPump - 0.94) / 0.02 + (((etaPump - 0.94) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - etaMot) / 0.005 + (((0.95 - etaMot) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaMot - 0.995) / 0.005 + (((etaMot - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-uPenMarginIn) / uDomSc + (((-uPenMarginIn) / uDomSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-hLossRatioMarginIn) / 0.005 + (((-hLossRatioMarginIn) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaRte - 0.98) / 0.01 + (((etaRte - 0.98) / 0.01)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_a: domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+}
+
+system HighHeadPsh300MWUnit {
+  inst penstock : HighHeadPenstock
+  inst unit : ReversiblePumpTurbineUnit
+  // 水力通道单源状态、功率、水力裕度与域偏离度耦合至可逆式水泵水轮机组
+  connect c_hgen : penstock.hNetGen -> unit.hNetGenIn
+  connect c_hpump : penstock.hTotPump -> unit.hTotPumpIn
+  connect c_pgross : penstock.pGrossHyd -> unit.pGrossHydIn
+  connect c_ploss : penstock.pHydLoss -> unit.pHydLossIn
+  connect c_qflow : penstock.qFlowSafe -> unit.qFlowIn
+  connect c_rho : penstock.rhoWSafe -> unit.rhoWIn
+  connect c_grav : penstock.gGravSafe -> unit.gGravIn
+  connect c_tdur : penstock.tDurSafe -> unit.tDurIn
+  connect c_umarg : penstock.uPenMargin -> unit.uPenMarginIn
+  connect c_hlmarg : penstock.hLossRatioMargin -> unit.hLossRatioMarginIn
+  connect c_pdom : penstock.penDomScore -> unit.penDomScoreIn
+}
+
+// 工况 1（300 MW 级高水头额定设计工况）：发电 307.2 MW、抽水 398.5 MW、RTE = 77.09%、三重告警全 < 1e-6
+
+task verify_cycle_steady : steady (system=HighHeadPsh300MWUnit) {
+  obs penstock.uPen
+  obs penstock.hLoss
+  obs penstock.hLossRatio
+  obs penstock.hNetGen
+  obs penstock.hTotPump
+  obs penstock.vReservoir
+  obs unit.pGenElec
+  obs unit.pPumpElec
+  obs unit.etaHydCycle
+  obs unit.etaRte
+  obs unit.eGenCycle
+  obs unit.ePumpCycle
+  obs unit.velocityAlarm
+  obs unit.headLossAlarm
+  obs unit.domainViolationAlarm
+  obs unit.genBalanceErr
+  obs unit.pumpBalanceErr
+}
+
+// 工况 2（低水头 70% 部分负荷非设计工况）：hGross = 460 m、qFlow = 47.6 m^3/s，水头损失显著降低、三重告警全 < 1e-6
+
+task verify_partload_offdesign_steady : steady (system=HighHeadPsh300MWUnit) {
+  override penstock.hGross = 460.0
+  override penstock.qFlow = 47.6
+  obs penstock.uPen
+  obs penstock.hLoss
+  obs penstock.hLossRatio
+  obs penstock.hNetGen
+  obs unit.pGenElec
+  obs unit.pPumpElec
+  obs unit.etaRte
+  obs unit.velocityAlarm
+  obs unit.headLossAlarm
+  obs unit.domainViolationAlarm
+  obs unit.genBalanceErr
+  obs unit.pumpBalanceErr
+}
+
+// 工况 3（超流速越限工况）：qFlow = 115 m^3/s @ dPen = 4.0 m，流速升至 9.15 m/s > 7.5 m/s，触发 velocityAlarm = 1.0 与 domainViolationAlarm = 1.0
+
+task verify_excess_velocity_violation_steady : steady (system=HighHeadPsh300MWUnit) {
+  override penstock.qFlow = 115.0
+  obs penstock.uPen
+  obs penstock.hLoss
+  obs penstock.hLossRatio
+  obs unit.pGenElec
+  obs unit.pPumpElec
+  obs unit.etaRte
+  obs unit.velocityAlarm
+  obs unit.headLossAlarm
+  obs unit.domainViolationAlarm
+  obs unit.genBalanceErr
+  obs unit.pumpBalanceErr
+}
+
+// 工况 4（超 1 效率与负流量/负摩阻越域护栏回归，显式输出护栏替换值）：etaTurb = 1.83 / etaPump = 1.79 / qFlow = -20 / fPen = -0.05，显式输出护栏替换值并验证 RTE < 1.0、双守恒 = 0 且 domainViolationAlarm = 1.0
+
+task verify_invalid_param_guard_steady : steady (system=HighHeadPsh300MWUnit) {
+  override unit.etaTurb = 1.83
+  override unit.etaPump = 1.79
+  override penstock.qFlow = -20.0
+  override penstock.fPen = -0.05
+  obs penstock.qFlowSafe
+  obs penstock.fPenSafe
+  obs unit.etaTurbSafe
+  obs unit.etaPumpSafe
+  obs unit.pGenElec
+  obs unit.pPumpElec
+  obs unit.etaRte
+  obs unit.domainViolationAlarm
+  obs unit.genBalanceErr
+  obs unit.pumpBalanceErr
+}
+?>
+</esml>

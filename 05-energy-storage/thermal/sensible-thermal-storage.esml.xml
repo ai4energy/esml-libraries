@@ -1,0 +1,622 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：05-energy-storage -->
+<!-- 物理契约：C2 解析光滑 · 显式 ODE 状态方程 · 增量状态接线 T_init · 充放热 C2 光滑超温/欠温保护限幅（SOC 严守 [0,1]） · 双组件全参数 C2 物理护栏与适用域守卫 domain_violation_alarm · 积分能量一致性审计 · 纯 SI 量纲 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="SensibleThermalStorageTank" version="3.0.1">
+  <metadata>
+    <description>50 m^3 承压热水显热储热罐（TES）动态蓄放热与热边界保护基准模型：采用 C2 光滑蓄/放热工况切换及基于 T_max/T_min 的 C2 光滑功率保护限幅，通过增量状态 dT_tank 真实接线初始罐温 T_init（任意覆写初温均精确驱动轨迹且积分一致性审计残差 &lt; 1e-3 J）；全双组件施加 C2 物理正定护栏与跨组件汇总适用域守卫 domain_violation_alarm（闭域端点 &lt; 1e-6，越域 -&gt; 1.0），附 4 小时额定周期、2 倍过载限幅保护、低温初态覆写及负参越域护栏四工况验证。</description>
+  </metadata>
+  <types>
+    <!-- 无量纲效率、荷热态 SOC、限幅权重与告警标志 [1] -->
+    <type name="Dimensionless" unit="1"/>
+    <!-- 比定压热容 [J/(kg*K)] -->
+    <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
+    <!-- 集总热容 [J/K] -->
+    <type name="HeatCapacity" unit="J/K"/>
+    <!-- 散热热导 [W/K] -->
+    <type name="ThermalConductance" unit="W/K"/>
+  </types>
+  <!-- 1. 光滑蓄放热调度控制器：0..7200 s 蓄热，7200..14400 s 放热（含非负功率护栏与适用域偏离输出） -->
+  <model name="ChargeDischargeScheduler" discipline="thermal">
+    <description>蓄放热分段光滑调度控制器：前 2 小时输出额定蓄热指令（默认 800 kW），后 2 小时光滑切换至额定放热指令（默认 720 kW），切换过渡带宽 120 s，采用 sat30 防指数溢出，满足 C2 光滑与零震荡要求。</description>
+    <!-- 额定蓄热功率指令 [0, 2.5e6] W，额定 8.0e5 W -->
+    <parameter name="P_ch_nom" type="Power" unit="W" value="8.0e5"/>
+    <!-- 额定放热功率指令 [0, 2.5e6] W，额定 7.2e5 W -->
+    <parameter name="P_dis_nom" type="Power" unit="W" value="7.2e5"/>
+    <!-- 蓄/放热切换时刻 [1800, 12600] s，额定 7200 s (2 h) -->
+    <parameter name="t_switch" type="Time" unit="s" value="7200.0"/>
+    <!-- C2 光滑切换半宽 [30, 600] s，额定 120 s -->
+    <parameter name="t_ramp" type="Time" unit="s" value="120.0"/>
+    <!-- 最大安全仿真时长上限（8 h = 28800 s）与 sat30 告警带宽 -->
+    <parameter name="t_horizon_max" type="Time" unit="s" value="28800.0"/>
+    <parameter name="t_horizon_band" type="Time" unit="s" value="60.0"/>
+    <!-- 适用域边界与物理保护参数 -->
+    <parameter name="P_cmd_max_dom" type="Power" unit="W" value="2.5e6"/>
+    <parameter name="t_sw_min_dom" type="Time" unit="s" value="1800.0"/>
+    <parameter name="t_sw_max_dom" type="Time" unit="s" value="12600.0"/>
+    <parameter name="t_ramp_min_dom" type="Time" unit="s" value="30.0"/>
+    <parameter name="t_ramp_max_dom" type="Time" unit="s" value="600.0"/>
+    <parameter name="t_ramp_guard_lo" type="Time" unit="s" value="10.0"/>
+    <parameter name="P_dom_scale" type="Power" unit="W" value="5.0e4"/>
+    <parameter name="t_sw_dom_scale" type="Time" unit="s" value="100.0"/>
+    <parameter name="t_ramp_dom_scale" type="Time" unit="s" value="10.0"/>
+    <parameter name="P_guard_eps" type="Power" unit="W" value="10.0"/>
+    <parameter name="t_guard_eps" type="Time" unit="s" value="0.1"/>
+    <variable name="t_clk" type="Time" role="state" unit="s" initial="0.0"/>
+    <variable name="P_ch_safe" type="Power" unit="W" initial="8.0e5"/>
+    <variable name="P_dis_safe" type="Power" unit="W" initial="7.2e5"/>
+    <variable name="t_ramp_safe" type="Time" unit="s" initial="120.0"/>
+    <variable name="w_dis" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="P_ch_cmd" type="Power" unit="W" initial="8.0e5"/>
+    <variable name="P_dis_cmd" type="Power" unit="W" initial="0.0"/>
+    <variable name="horizon_exceeded_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="sched_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- C2 物理保护、时钟与 sat30 光滑 Logistic 模式切换 -->
+    <equation name="eq_pchs">P_ch_safe = 0.5 * (P_ch_nom + (P_ch_nom^2.0 + P_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_pdiss">P_dis_safe = 0.5 * (P_dis_nom + (P_dis_nom^2.0 + P_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_tramps">t_ramp_safe = t_ramp_guard_lo + 0.5 * ((t_ramp - t_ramp_guard_lo) + ((t_ramp - t_ramp_guard_lo)^2.0 + t_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_clk">der(t_clk) = 1.0</equation>
+    <equation name="eq_hor_alm">horizon_exceeded_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band) / (((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_w">w_dis = 1.0 / (1.0 + exp(-30.0 * (2.0 * (t_clk - t_switch) / t_ramp_safe) / ((2.0 * (t_clk - t_switch) / t_ramp_safe)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_pch">P_ch_cmd = P_ch_safe * (1.0 - w_dis)</equation>
+    <equation name="eq_pdis">P_dis_cmd = P_dis_safe * w_dis</equation>
+    <equation name="eq_sdom">sched_dom_score = 0.5 * ((-P_ch_nom) / P_dom_scale + (((-P_ch_nom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((P_ch_nom - P_cmd_max_dom) / P_dom_scale + (((P_ch_nom - P_cmd_max_dom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-P_dis_nom) / P_dom_scale + (((-P_dis_nom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((P_dis_nom - P_cmd_max_dom) / P_dom_scale + (((P_dis_nom - P_cmd_max_dom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_sw_min_dom - t_switch) / t_sw_dom_scale + (((t_sw_min_dom - t_switch) / t_sw_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_switch - t_sw_max_dom) / t_sw_dom_scale + (((t_switch - t_sw_max_dom) / t_sw_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_ramp_min_dom - t_ramp) / t_ramp_dom_scale + (((t_ramp_min_dom - t_ramp) / t_ramp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_ramp - t_ramp_max_dom) / t_ramp_dom_scale + (((t_ramp - t_ramp_max_dom) / t_ramp_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
+  </model>
+  <!-- 2. 承压热水显热储热罐动态组件：增量状态接线 T_init、C2 超温/欠温保护限幅与全参数适用域守卫 -->
+  <model name="SensibleThermalTank" discipline="thermal">
+    <description>50 m^3 常压/微承压热水显热储热罐（TES）动态组件。设计工况：有效容积 50 m^3（额定蓄热容量 10.31 GJ），运行温区 313.15–363.15 K（40–90 degC），初始 60 degC（SOC = 0.40），蓄/放热换热效率 0.96，保温热导 45 W/K。初值接线与物理保护：通过增量状态 state var dT_tank init 0.0 与 T_tank = T_init_safe + dT_tank 真实接线初始温度 T_init，任意覆写初温即精确驱动动态轨线，且同方程组 ODE 积分一致性校验残差 E_balance_err 保持 &lt; 1e-3 J（注：E_balance_err 为积分闭合一致性审计量）；全参数施加 C2 正定与单相水液相保护护栏。安全边界与限幅机理：内置距 T_max / T_min 保护预留带 dT_guard = 3.5 K、过渡带宽 dT_band = 1.2 K 的 sat30 光滑充/放热限幅闸门 g_ch / g_dis，当罐温趋近 90 degC 或 40 degC 时自动平滑降载截流，确保全周期 T_tank &lt;= T_max、SOC &lt;= 1.0 且 overtemp_margin &gt;= 0。动态步长与安全仿真时长声明：最快动态时间常数为蓄放切换带宽 t_ramp = 120 s（过载限幅有效热弛豫时间常数 tau_guard ~ 320 s）；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限为 28800 s（8 h，dt &lt;= 144 s，sat30 外偏 18 倍带宽，8 h 端点 horizon_exceeded_alarm &lt; 1e-6，超限时置位 -&gt; 1.0）。适用域（闭域端点 domain_violation_alarm &lt; 1e-6）：有效容积 5–5000 m^3、密度 960–1000 kg/m^3、比热 4170–4210 J/(kg*K)、散热热导 5–500 W/K、环境温度 263.15–318.15 K、T_min 288.15–333.15 K、T_max 343.15–368.15 K（且 T_max - T_min &gt;= 10 K）、初始温度 T_init 位于 [T_min, T_max]、蓄放效率 0.85–0.99、调度功率 0–2.5 MW、时长 &lt;= 8 h。已知简化与不适用：采用单节点集总参数模型，未刻画斜温层（thermocline）轴向分层效应（分层水箱请选用 stratified-thermal-storage-tank.esml）与承压沸腾两相泄压，不替代压力容器安全阀法定校核。</description>
+    <!-- 有效蓄热容积 [5.0, 5000.0] m^3，额定 50.0 m^3 -->
+    <parameter name="volume" type="Volume" unit="m^3" value="50.0"/>
+    <!-- 热水平均密度 [960, 1000] kg/m^3，额定 985.0 kg/m^3 -->
+    <parameter name="rho_w" type="Density" unit="kg/m^3" value="985.0"/>
+    <!-- 热水比定压热容 [4170, 4210] J/(kg*K)，额定 4185.0 J/(kg*K) -->
+    <parameter name="cp_w" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4185.0"/>
+    <!-- 罐体保温层总散热热导 [5.0, 500.0] W/K，额定 45.0 W/K -->
+    <parameter name="UA_loss" type="ThermalConductance" unit="W/K" value="45.0"/>
+    <!-- 环境温度 [263.15, 318.15] K，额定 293.15 K (20 degC) -->
+    <parameter name="T_amb" type="Temperature" unit="K" value="293.15"/>
+    <!-- 设计最低放热温度下限 [288.15, 333.15] K，额定 313.15 K (40 degC) -->
+    <parameter name="T_min" type="Temperature" unit="K" value="313.15"/>
+    <!-- 设计最高安全蓄热温度上限（常压热水防沸腾红线）[343.15, 368.15] K，额定 363.15 K (90 degC) -->
+    <parameter name="T_max" type="Temperature" unit="K" value="363.15"/>
+    <!-- 罐体初始温度 [T_min, T_max]（已通过 dT_tank 真实接线至状态初值），额定 333.15 K (60 degC, SOC=0.40) -->
+    <parameter name="T_init" type="Temperature" unit="K" value="333.15"/>
+    <!-- 蓄热/放热侧板换综合热效率 [0.85, 0.99]，额定 0.96 -->
+    <parameter name="eta_ch" type="Dimensionless" unit="1" value="0.96"/>
+    <parameter name="eta_disch" type="Dimensionless" unit="1" value="0.96"/>
+    <!-- C2 光滑超温/欠温限幅保护预留裕度 [2.0, 6.0] K 与过渡带宽 [0.8, 2.5] K -->
+    <parameter name="dT_guard" type="Temperature" unit="K" value="3.5"/>
+    <parameter name="dT_band" type="Temperature" unit="K" value="1.2"/>
+    <!-- 适用域边界与物理保护参数 -->
+    <parameter name="vol_min_dom" type="Volume" unit="m^3" value="5.0"/>
+    <parameter name="vol_max_dom" type="Volume" unit="m^3" value="5000.0"/>
+    <parameter name="vol_guard_lo" type="Volume" unit="m^3" value="1.0"/>
+    <parameter name="rho_min_dom" type="Density" unit="kg/m^3" value="960.0"/>
+    <parameter name="rho_max_dom" type="Density" unit="kg/m^3" value="1000.0"/>
+    <parameter name="rho_guard_lo" type="Density" unit="kg/m^3" value="500.0"/>
+    <parameter name="cp_min_dom" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4170.0"/>
+    <parameter name="cp_max_dom" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4210.0"/>
+    <parameter name="cp_guard_lo" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1000.0"/>
+    <parameter name="ua_min_dom" type="ThermalConductance" unit="W/K" value="5.0"/>
+    <parameter name="ua_max_dom" type="ThermalConductance" unit="W/K" value="500.0"/>
+    <parameter name="T_amb_min_dom" type="Temperature" unit="K" value="263.15"/>
+    <parameter name="T_amb_max_dom" type="Temperature" unit="K" value="318.15"/>
+    <parameter name="T_amb_guard_lo" type="Temperature" unit="K" value="200.0"/>
+    <parameter name="T_amb_guard_hi" type="Temperature" unit="K" value="360.0"/>
+    <parameter name="T_min_lo_dom" type="Temperature" unit="K" value="288.15"/>
+    <parameter name="T_min_hi_dom" type="Temperature" unit="K" value="333.15"/>
+    <parameter name="T_max_lo_dom" type="Temperature" unit="K" value="343.15"/>
+    <parameter name="T_max_hi_dom" type="Temperature" unit="K" value="368.15"/>
+    <parameter name="T_water_guard_lo" type="Temperature" unit="K" value="275.0"/>
+    <parameter name="T_min_guard_hi" type="Temperature" unit="K" value="345.0"/>
+    <parameter name="T_water_guard_hi" type="Temperature" unit="K" value="372.0"/>
+    <parameter name="dT_span_min_dom" type="Temperature" unit="K" value="10.0"/>
+    <parameter name="dT_span_guard_lo" type="Temperature" unit="K" value="5.0"/>
+    <parameter name="eta_min_dom" type="Dimensionless" unit="1" value="0.85"/>
+    <parameter name="eta_max_dom" type="Dimensionless" unit="1" value="0.99"/>
+    <parameter name="eta_guard_lo" type="Dimensionless" unit="1" value="0.10"/>
+    <parameter name="dT_guard_min_dom" type="Temperature" unit="K" value="2.0"/>
+    <parameter name="dT_guard_max_dom" type="Temperature" unit="K" value="6.0"/>
+    <parameter name="dT_band_min_dom" type="Temperature" unit="K" value="0.8"/>
+    <parameter name="dT_band_max_dom" type="Temperature" unit="K" value="2.5"/>
+    <parameter name="dT_band_guard_lo" type="Temperature" unit="K" value="0.2"/>
+    <parameter name="vol_dom_scale" type="Volume" unit="m^3" value="2.0"/>
+    <parameter name="rho_dom_scale" type="Density" unit="kg/m^3" value="10.0"/>
+    <parameter name="cp_dom_scale" type="SpecificHeatCapacity" unit="J/(kg*K)" value="20.0"/>
+    <parameter name="ua_dom_scale" type="ThermalConductance" unit="W/K" value="5.0"/>
+    <parameter name="T_dom_scale" type="Temperature" unit="K" value="2.0"/>
+    <parameter name="vol_guard_eps" type="Volume" unit="m^3" value="0.05"/>
+    <parameter name="rho_guard_eps" type="Density" unit="kg/m^3" value="1.0"/>
+    <parameter name="cp_guard_eps" type="SpecificHeatCapacity" unit="J/(kg*K)" value="5.0"/>
+    <parameter name="ua_guard_eps" type="ThermalConductance" unit="W/K" value="0.1"/>
+    <parameter name="T_guard_eps" type="Temperature" unit="K" value="0.05"/>
+    <parameter name="P_in_guard_eps" type="Power" unit="W" value="10.0"/>
+    <!-- 端口输入与跨组件域评分接入 -->
+    <variable name="P_ch_in" type="Power" unit="W" initial="8.0e5"/>
+    <variable name="P_dis_in" type="Power" unit="W" initial="0.0"/>
+    <variable name="in_sched_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="in_horizon_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <!-- C2 物理保护中间变量 -->
+    <variable name="vol_safe" type="Volume" unit="m^3" initial="50.0"/>
+    <variable name="rho_safe" type="Density" unit="kg/m^3" initial="985.0"/>
+    <variable name="cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="4185.0"/>
+    <variable name="ua_safe" type="ThermalConductance" unit="W/K" initial="45.0"/>
+    <variable name="T_amb_lo" type="Temperature" unit="K" initial="293.15"/>
+    <variable name="T_amb_safe" type="Temperature" unit="K" initial="293.15"/>
+    <variable name="T_min_lo" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="T_min_safe" type="Temperature" unit="K" initial="313.15"/>
+    <variable name="T_max_lo" type="Temperature" unit="K" initial="363.15"/>
+    <variable name="T_max_safe" type="Temperature" unit="K" initial="363.15"/>
+    <variable name="T_init_lo" type="Temperature" unit="K" initial="333.15"/>
+    <variable name="T_init_safe" type="Temperature" unit="K" initial="333.15"/>
+    <variable name="eta_ch_lo" type="Dimensionless" unit="1" initial="0.96"/>
+    <variable name="eta_ch_safe" type="Dimensionless" unit="1" initial="0.96"/>
+    <variable name="eta_dis_lo" type="Dimensionless" unit="1" initial="0.96"/>
+    <variable name="eta_dis_safe" type="Dimensionless" unit="1" initial="0.96"/>
+    <variable name="dT_band_safe" type="Temperature" unit="K" initial="1.2"/>
+    <variable name="P_ch_in_safe" type="Power" unit="W" initial="8.0e5"/>
+    <variable name="P_dis_in_safe" type="Power" unit="W" initial="0.0"/>
+    <!-- 观测量与守恒/域守卫量 -->
+    <variable name="C_th" type="HeatCapacity" unit="J/K" initial="2.0611125e8"/>
+    <variable name="T_tank" type="Temperature" unit="K" initial="333.15"/>
+    <variable name="g_ch" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="g_dis" type="Dimensionless" unit="1" initial="1.0"/>
+    <variable name="Q_in" type="Power" unit="W" initial="7.68e5"/>
+    <variable name="Q_out" type="Power" unit="W" initial="0.0"/>
+    <variable name="Q_loss" type="Power" unit="W" initial="1800.0"/>
+    <variable name="P_ch_curtail" type="Power" unit="W" initial="0.0"/>
+    <variable name="soc" type="Dimensionless" unit="1" initial="0.4"/>
+    <variable name="overtemp_margin" type="Temperature" unit="K" initial="30.0"/>
+    <variable name="undertemp_margin" type="Temperature" unit="K" initial="20.0"/>
+    <variable name="soc_headroom" type="Dimensionless" unit="1" initial="0.6"/>
+    <variable name="E_nom" type="Energy" unit="J" initial="1.03055625e10"/>
+    <variable name="E_stored" type="Energy" unit="J" initial="4.122225e9"/>
+    <variable name="E_stored_0" type="Energy" unit="J" initial="4.122225e9"/>
+    <variable name="E_balance_err" type="Energy" unit="J" initial="0.0"/>
+    <variable name="dom_viol_score" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="dom_param_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="domain_violation_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+    <variable name="dT_tank" type="Temperature" role="state" unit="K" initial="0.0"/>
+    <variable name="E_in_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+    <variable name="E_out_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+    <variable name="E_loss_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+    <!-- 0. C2 全参数物理护栏（声明域内精确恒等，域外保持单相正定有界） -->
+    <equation name="eq_vs">vol_safe = vol_guard_lo + 0.5 * ((volume - vol_guard_lo) + ((volume - vol_guard_lo)^2.0 + vol_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_rs">rho_safe = rho_guard_lo + 0.5 * ((rho_w - rho_guard_lo) + ((rho_w - rho_guard_lo)^2.0 + rho_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_cps">cp_safe = cp_guard_lo + 0.5 * ((cp_w - cp_guard_lo) + ((cp_w - cp_guard_lo)^2.0 + cp_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_uas">ua_safe = 0.5 * (UA_loss + (UA_loss^2.0 + ua_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_talo">T_amb_lo = T_amb_guard_lo + 0.5 * ((T_amb - T_amb_guard_lo) + ((T_amb - T_amb_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_tas">T_amb_safe = 0.5 * ((T_amb_lo + T_amb_guard_hi) - ((T_amb_lo - T_amb_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_tmlo">T_min_lo = T_water_guard_lo + 0.5 * ((T_min - T_water_guard_lo) + ((T_min - T_water_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_tms">T_min_safe = 0.5 * ((T_min_lo + T_min_guard_hi) - ((T_min_lo - T_min_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_txlo">T_max_lo = (T_min_safe + dT_span_guard_lo) + 0.5 * ((T_max - (T_min_safe + dT_span_guard_lo)) + ((T_max - (T_min_safe + dT_span_guard_lo))^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_txs">T_max_safe = 0.5 * ((T_max_lo + T_water_guard_hi) - ((T_max_lo - T_water_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_tilo">T_init_lo = T_water_guard_lo + 0.5 * ((T_init - T_water_guard_lo) + ((T_init - T_water_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_tis">T_init_safe = 0.5 * ((T_init_lo + T_water_guard_hi) - ((T_init_lo - T_water_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_echlo">eta_ch_lo = eta_guard_lo + 0.5 * ((eta_ch - eta_guard_lo) + ((eta_ch - eta_guard_lo)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_echs">eta_ch_safe = 0.5 * ((eta_ch_lo + 1.0) - ((eta_ch_lo - 1.0)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_edlo">eta_dis_lo = eta_guard_lo + 0.5 * ((eta_disch - eta_guard_lo) + ((eta_disch - eta_guard_lo)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_eds">eta_dis_safe = 0.5 * ((eta_dis_lo + 1.0) - ((eta_dis_lo - 1.0)^2.0 + 1.0e-8)^0.5)</equation>
+    <equation name="eq_dtbs">dT_band_safe = dT_band_guard_lo + 0.5 * ((dT_band - dT_band_guard_lo) + ((dT_band - dT_band_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_pchs">P_ch_in_safe = 0.5 * (P_ch_in + (P_ch_in^2.0 + P_in_guard_eps^2.0)^0.5)</equation>
+    <equation name="eq_pdiss">P_dis_in_safe = 0.5 * (P_dis_in + (P_dis_in^2.0 + P_in_guard_eps^2.0)^0.5)</equation>
+    <!-- 1. 储罐有效集总热容、增量状态温度重构与 sat30 光滑超温/欠温限幅闸门 -->
+    <equation name="eq_Cth">C_th = rho_safe * vol_safe * cp_safe</equation>
+    <equation name="eq_T_tank">T_tank = T_init_safe + dT_tank</equation>
+    <equation name="eq_gch">g_ch = 1.0 / (1.0 + exp(30.0 * (2.0 * (T_tank - (T_max_safe - dT_guard)) / dT_band_safe) / ((2.0 * (T_tank - (T_max_safe - dT_guard)) / dT_band_safe)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_gdis">g_dis = 1.0 / (1.0 + exp(-30.0 * (2.0 * (T_tank - (T_min_safe + dT_guard)) / dT_band_safe) / ((2.0 * (T_tank - (T_min_safe + dT_guard)) / dT_band_safe)^2.0 + 900.0)^0.5))</equation>
+    <!-- 2. 限幅后的实际蓄热、放热、弃热削减功率与罐体保温散热损失 -->
+    <equation name="eq_Q_in">Q_in = eta_ch_safe * P_ch_in_safe * g_ch</equation>
+    <equation name="eq_Q_out">Q_out = (P_dis_in_safe / eta_dis_safe) * g_dis</equation>
+    <equation name="eq_Q_loss">Q_loss = ua_safe * (T_tank - T_amb_safe)</equation>
+    <equation name="eq_curt">P_ch_curtail = P_ch_in_safe * (1.0 - g_ch)</equation>
+    <!-- 3. 规范显式一阶增量能量守恒 ODE 与累计能量流积分状态 -->
+    <equation name="eq_dT">der(dT_tank) = (Q_in - Q_out - Q_loss) / C_th</equation>
+    <equation name="eq_dEin">der(E_in_cum) = Q_in</equation>
+    <equation name="eq_dEout">der(E_out_cum) = Q_out</equation>
+    <equation name="eq_dEloss">der(E_loss_cum) = Q_loss</equation>
+    <!-- 4. 荷热态 SOC、安全温度/容量裕度及全过程积分一致性校验残差 -->
+    <equation name="eq_soc">soc = (T_tank - T_min_safe) / (T_max_safe - T_min_safe)</equation>
+    <equation name="eq_otm">overtemp_margin = T_max_safe - T_tank</equation>
+    <equation name="eq_utm">undertemp_margin = T_tank - T_min_safe</equation>
+    <equation name="eq_shd">soc_headroom = 1.0 - soc</equation>
+    <equation name="eq_Enom">E_nom = C_th * (T_max_safe - T_min_safe)</equation>
+    <equation name="eq_Est">E_stored = C_th * (T_tank - T_min_safe)</equation>
+    <equation name="eq_Est0">E_stored_0 = C_th * (T_init_safe - T_min_safe)</equation>
+    <equation name="eq_ebal">E_balance_err = (E_stored - E_stored_0) - (E_in_cum - E_out_cum - E_loss_cum)</equation>
+    <!-- 5. 全双组件适用域偏离汇总与 domain_violation_alarm（闭域端点 < 1e-6，越界 -> 1.0） -->
+    <equation name="eq_dom_s">dom_viol_score = in_sched_dom_score + 0.5 * ((vol_min_dom - volume) / vol_dom_scale + (((vol_min_dom - volume) / vol_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((volume - vol_max_dom) / vol_dom_scale + (((volume - vol_max_dom) / vol_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rho_min_dom - rho_w) / rho_dom_scale + (((rho_min_dom - rho_w) / rho_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rho_w - rho_max_dom) / rho_dom_scale + (((rho_w - rho_max_dom) / rho_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_min_dom - cp_w) / cp_dom_scale + (((cp_min_dom - cp_w) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_w - cp_max_dom) / cp_dom_scale + (((cp_w - cp_max_dom) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((ua_min_dom - UA_loss) / ua_dom_scale + (((ua_min_dom - UA_loss) / ua_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((UA_loss - ua_max_dom) / ua_dom_scale + (((UA_loss - ua_max_dom) / ua_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb_min_dom - T_amb) / T_dom_scale + (((T_amb_min_dom - T_amb) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb - T_amb_max_dom) / T_dom_scale + (((T_amb - T_amb_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min_lo_dom - T_min) / T_dom_scale + (((T_min_lo_dom - T_min) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min - T_min_hi_dom) / T_dom_scale + (((T_min - T_min_hi_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_max_lo_dom - T_max) / T_dom_scale + (((T_max_lo_dom - T_max) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_max - T_max_hi_dom) / T_dom_scale + (((T_max - T_max_hi_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_span_min_dom - (T_max - T_min)) / T_dom_scale + (((dT_span_min_dom - (T_max - T_min)) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min - T_init) / T_dom_scale + (((T_min - T_init) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_init - T_max) / T_dom_scale + (((T_init - T_max) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_min_dom - eta_ch) / 0.02 + (((eta_min_dom - eta_ch) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_ch - eta_max_dom) / 0.02 + (((eta_ch - eta_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_min_dom - eta_disch) / 0.02 + (((eta_min_dom - eta_disch) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_disch - eta_max_dom) / 0.02 + (((eta_disch - eta_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_guard_min_dom - dT_guard) / T_dom_scale + (((dT_guard_min_dom - dT_guard) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_guard - dT_guard_max_dom) / T_dom_scale + (((dT_guard - dT_guard_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_band_min_dom - dT_band) / T_dom_scale + (((dT_band_min_dom - dT_band) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_band - dT_band_max_dom) / T_dom_scale + (((dT_band - dT_band_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
+    <equation name="eq_dom_p">dom_param_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+    <equation name="eq_dom_a">domain_violation_alarm = 1.0 - (1.0 - dom_param_alarm) * (1.0 - in_horizon_alarm)</equation>
+  </model>
+  <system name="SensibleTESPlant">
+    <instance name="sched" modelRef="ChargeDischargeScheduler"/>
+    <instance name="tank" modelRef="SensibleThermalTank"/>
+    <!-- 调度功率指令与跨组件域守卫连接至储热罐 -->
+    <connection name="c_pch" from="sched.P_ch_cmd" to="tank.P_ch_in"/>
+    <connection name="c_pdis" from="sched.P_dis_cmd" to="tank.P_dis_in"/>
+    <connection name="c_sdom" from="sched.sched_dom_score" to="tank.in_sched_dom_score"/>
+    <connection name="c_hor" from="sched.horizon_exceeded_alarm" to="tank.in_horizon_alarm"/>
+  </system>
+  <!-- 工况 1（额定设计 4 小时蓄放周期）：全程 SOC in [0.35, 0.92]，无越界、零沸腾风险，域告警 < 1e-6 -->
+  <task name="verify_cycle_sim" kind="simulate" system="SensibleTESPlant">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.T_tank"/>
+    <observable path="tank.soc"/>
+    <observable path="tank.g_ch"/>
+    <observable path="tank.Q_in"/>
+    <observable path="tank.Q_out"/>
+    <observable path="tank.Q_loss"/>
+    <observable path="tank.P_ch_curtail"/>
+    <observable path="tank.overtemp_margin"/>
+    <observable path="tank.undertemp_margin"/>
+    <observable path="tank.soc_headroom"/>
+    <observable path="tank.E_stored"/>
+    <observable path="tank.E_in_cum"/>
+    <observable path="tank.E_out_cum"/>
+    <observable path="tank.E_loss_cum"/>
+    <observable path="sched.horizon_exceeded_alarm"/>
+    <observable path="tank.domain_violation_alarm"/>
+    <observable path="tank.E_balance_err"/>
+  </task>
+  <!-- 工况 2（非设计 2 倍过载充热保护验证）：1.6 MW 激进蓄热指令下验证 C2 限幅严守 T_tank <= 90 degC 与 SOC <= 1.0 -->
+  <task name="verify_overload_protection_sim" kind="simulate" system="SensibleTESPlant">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.T_tank"/>
+    <observable path="tank.soc"/>
+    <observable path="tank.g_ch"/>
+    <observable path="tank.Q_in"/>
+    <observable path="tank.P_ch_curtail"/>
+    <observable path="tank.overtemp_margin"/>
+    <observable path="tank.soc_headroom"/>
+    <observable path="tank.E_stored"/>
+    <observable path="tank.E_in_cum"/>
+    <observable path="tank.E_out_cum"/>
+    <observable path="tank.E_loss_cum"/>
+    <observable path="sched.horizon_exceeded_alarm"/>
+    <observable path="tank.domain_violation_alarm"/>
+    <observable path="tank.E_balance_err"/>
+  </task>
+  <!-- 工况 3（低温初态 T_init = 313.15 K 覆写验证）：验证初温参数真实接入状态、全周期 SOC 从 0.0 起步且积分一致性残差 < 1e-3 J、端点域告警 < 1e-6 -->
+  <task name="verify_cold_init_override_sim" kind="simulate" system="SensibleTESPlant">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.T_tank"/>
+    <observable path="tank.soc"/>
+    <observable path="tank.undertemp_margin"/>
+    <observable path="tank.E_stored"/>
+    <observable path="tank.E_stored_0"/>
+    <observable path="tank.domain_violation_alarm"/>
+    <observable path="tank.E_balance_err"/>
+  </task>
+  <!-- 工况 4（负容积/超功率/超沸点初温越域护栏回归）：验证 C2 护栏维持有限物理状态、能量闭合且 domain_violation_alarm = 1.0 -->
+  <task name="verify_out_of_domain_guard_sim" kind="simulate" system="SensibleTESPlant">
+    <tspan start="0s" end="14400s"/>
+    <observable path="tank.T_tank"/>
+    <observable path="tank.soc"/>
+    <observable path="tank.Q_in"/>
+    <observable path="tank.domain_violation_alarm"/>
+    <observable path="tank.E_balance_err"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：05-energy-storage
+// 物理契约：C2 解析光滑 · 显式 ODE 状态方程 · 增量状态接线 T_init · 充放热 C2 光滑超温/欠温保护限幅（SOC 严守 [0,1]） · 双组件全参数 C2 物理护栏与适用域守卫 domain_violation_alarm · 积分能量一致性审计 · 纯 SI 量纲
+esml SensibleThermalStorageTank version "3.0.1"
+
+meta {
+  description "50 m^3 承压热水显热储热罐（TES）动态蓄放热与热边界保护基准模型：采用 C2 光滑蓄/放热工况切换及基于 T_max/T_min 的 C2 光滑功率保护限幅，通过增量状态 dT_tank 真实接线初始罐温 T_init（任意覆写初温均精确驱动轨迹且积分一致性审计残差 < 1e-3 J）；全双组件施加 C2 物理正定护栏与跨组件汇总适用域守卫 domain_violation_alarm（闭域端点 < 1e-6，越域 -> 1.0），附 4 小时额定周期、2 倍过载限幅保护、低温初态覆写及负参越域护栏四工况验证。"
+}
+
+types {
+  // 无量纲效率、荷热态 SOC、限幅权重与告警标志 [1]
+  type Dimensionless [1]
+  // 比定压热容 [J/(kg*K)]
+  type SpecificHeatCapacity [J/(kg*K)]
+  // 集总热容 [J/K]
+  type HeatCapacity [J/K]
+  // 散热热导 [W/K]
+  type ThermalConductance [W/K]
+}
+
+// 1. 光滑蓄放热调度控制器：0..7200 s 蓄热，7200..14400 s 放热（含非负功率护栏与适用域偏离输出）
+
+model ChargeDischargeScheduler (discipline=thermal) {
+  doc "蓄放热分段光滑调度控制器：前 2 小时输出额定蓄热指令（默认 800 kW），后 2 小时光滑切换至额定放热指令（默认 720 kW），切换过渡带宽 120 s，采用 sat30 防指数溢出，满足 C2 光滑与零震荡要求。"
+  // 额定蓄热功率指令 [0, 2.5e6] W，额定 8.0e5 W
+  param P_ch_nom : Power [W] = 8.0e5
+  // 额定放热功率指令 [0, 2.5e6] W，额定 7.2e5 W
+  param P_dis_nom : Power [W] = 7.2e5
+  // 蓄/放热切换时刻 [1800, 12600] s，额定 7200 s (2 h)
+  param t_switch : Time [s] = 7200.0
+  // C2 光滑切换半宽 [30, 600] s，额定 120 s
+  param t_ramp : Time [s] = 120.0
+  // 最大安全仿真时长上限（8 h = 28800 s）与 sat30 告警带宽
+  param t_horizon_max : Time [s] = 28800.0
+  param t_horizon_band : Time [s] = 60.0
+  // 适用域边界与物理保护参数
+  param P_cmd_max_dom : Power [W] = 2.5e6
+  param t_sw_min_dom : Time [s] = 1800.0
+  param t_sw_max_dom : Time [s] = 12600.0
+  param t_ramp_min_dom : Time [s] = 30.0
+  param t_ramp_max_dom : Time [s] = 600.0
+  param t_ramp_guard_lo : Time [s] = 10.0
+  param P_dom_scale : Power [W] = 5.0e4
+  param t_sw_dom_scale : Time [s] = 100.0
+  param t_ramp_dom_scale : Time [s] = 10.0
+  param P_guard_eps : Power [W] = 10.0
+  param t_guard_eps : Time [s] = 0.1
+  state var t_clk : Time [s] init 0.0
+  var P_ch_safe : Power [W] init 8.0e5
+  var P_dis_safe : Power [W] init 7.2e5
+  var t_ramp_safe : Time [s] init 120.0
+  var w_dis : Dimensionless [1] init 0.0
+  var P_ch_cmd : Power [W] init 8.0e5
+  var P_dis_cmd : Power [W] init 0.0
+  var horizon_exceeded_alarm : Dimensionless [1] init 0.0
+  var sched_dom_score : Dimensionless [1] init 0.0
+  // C2 物理保护、时钟与 sat30 光滑 Logistic 模式切换
+  eq eq_pchs: P_ch_safe = 0.5 * (P_ch_nom + (P_ch_nom^2.0 + P_guard_eps^2.0)^0.5)
+  eq eq_pdiss: P_dis_safe = 0.5 * (P_dis_nom + (P_dis_nom^2.0 + P_guard_eps^2.0)^0.5)
+  eq eq_tramps: t_ramp_safe = t_ramp_guard_lo + 0.5 * ((t_ramp - t_ramp_guard_lo) + ((t_ramp - t_ramp_guard_lo)^2.0 + t_guard_eps^2.0)^0.5)
+  eq eq_clk: der(t_clk) = 1.0
+  eq eq_hor_alm: horizon_exceeded_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band) / (((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band)^2.0 + 900.0)^0.5))
+  eq eq_w: w_dis = 1.0 / (1.0 + exp(-30.0 * (2.0 * (t_clk - t_switch) / t_ramp_safe) / ((2.0 * (t_clk - t_switch) / t_ramp_safe)^2.0 + 900.0)^0.5))
+  eq eq_pch: P_ch_cmd = P_ch_safe * (1.0 - w_dis)
+  eq eq_pdis: P_dis_cmd = P_dis_safe * w_dis
+  eq eq_sdom: sched_dom_score = 0.5 * ((-P_ch_nom) / P_dom_scale + (((-P_ch_nom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((P_ch_nom - P_cmd_max_dom) / P_dom_scale + (((P_ch_nom - P_cmd_max_dom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-P_dis_nom) / P_dom_scale + (((-P_dis_nom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((P_dis_nom - P_cmd_max_dom) / P_dom_scale + (((P_dis_nom - P_cmd_max_dom) / P_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_sw_min_dom - t_switch) / t_sw_dom_scale + (((t_sw_min_dom - t_switch) / t_sw_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_switch - t_sw_max_dom) / t_sw_dom_scale + (((t_switch - t_sw_max_dom) / t_sw_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_ramp_min_dom - t_ramp) / t_ramp_dom_scale + (((t_ramp_min_dom - t_ramp) / t_ramp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((t_ramp - t_ramp_max_dom) / t_ramp_dom_scale + (((t_ramp - t_ramp_max_dom) / t_ramp_dom_scale)^2.0 + 1.0e-10)^0.5)
+}
+
+// 2. 承压热水显热储热罐动态组件：增量状态接线 T_init、C2 超温/欠温保护限幅与全参数适用域守卫
+
+model SensibleThermalTank (discipline=thermal) {
+  doc "50 m^3 常压/微承压热水显热储热罐（TES）动态组件。设计工况：有效容积 50 m^3（额定蓄热容量 10.31 GJ），运行温区 313.15–363.15 K（40–90 degC），初始 60 degC（SOC = 0.40），蓄/放热换热效率 0.96，保温热导 45 W/K。初值接线与物理保护：通过增量状态 state var dT_tank init 0.0 与 T_tank = T_init_safe + dT_tank 真实接线初始温度 T_init，任意覆写初温即精确驱动动态轨线，且同方程组 ODE 积分一致性校验残差 E_balance_err 保持 < 1e-3 J（注：E_balance_err 为积分闭合一致性审计量）；全参数施加 C2 正定与单相水液相保护护栏。安全边界与限幅机理：内置距 T_max / T_min 保护预留带 dT_guard = 3.5 K、过渡带宽 dT_band = 1.2 K 的 sat30 光滑充/放热限幅闸门 g_ch / g_dis，当罐温趋近 90 degC 或 40 degC 时自动平滑降载截流，确保全周期 T_tank <= T_max、SOC <= 1.0 且 overtemp_margin >= 0。动态步长与安全仿真时长声明：最快动态时间常数为蓄放切换带宽 t_ramp = 120 s（过载限幅有效热弛豫时间常数 tau_guard ~ 320 s）；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限为 28800 s（8 h，dt <= 144 s，sat30 外偏 18 倍带宽，8 h 端点 horizon_exceeded_alarm < 1e-6，超限时置位 -> 1.0）。适用域（闭域端点 domain_violation_alarm < 1e-6）：有效容积 5–5000 m^3、密度 960–1000 kg/m^3、比热 4170–4210 J/(kg*K)、散热热导 5–500 W/K、环境温度 263.15–318.15 K、T_min 288.15–333.15 K、T_max 343.15–368.15 K（且 T_max - T_min >= 10 K）、初始温度 T_init 位于 [T_min, T_max]、蓄放效率 0.85–0.99、调度功率 0–2.5 MW、时长 <= 8 h。已知简化与不适用：采用单节点集总参数模型，未刻画斜温层（thermocline）轴向分层效应（分层水箱请选用 stratified-thermal-storage-tank.esml）与承压沸腾两相泄压，不替代压力容器安全阀法定校核。"
+  // 有效蓄热容积 [5.0, 5000.0] m^3，额定 50.0 m^3
+  param volume : Volume [m^3] = 50.0
+  // 热水平均密度 [960, 1000] kg/m^3，额定 985.0 kg/m^3
+  param rho_w : Density [kg/m^3] = 985.0
+  // 热水比定压热容 [4170, 4210] J/(kg*K)，额定 4185.0 J/(kg*K)
+  param cp_w : SpecificHeatCapacity [J/(kg*K)] = 4185.0
+  // 罐体保温层总散热热导 [5.0, 500.0] W/K，额定 45.0 W/K
+  param UA_loss : ThermalConductance [W/K] = 45.0
+  // 环境温度 [263.15, 318.15] K，额定 293.15 K (20 degC)
+  param T_amb : Temperature [K] = 293.15
+  // 设计最低放热温度下限 [288.15, 333.15] K，额定 313.15 K (40 degC)
+  param T_min : Temperature [K] = 313.15
+  // 设计最高安全蓄热温度上限（常压热水防沸腾红线）[343.15, 368.15] K，额定 363.15 K (90 degC)
+  param T_max : Temperature [K] = 363.15
+  // 罐体初始温度 [T_min, T_max]（已通过 dT_tank 真实接线至状态初值），额定 333.15 K (60 degC, SOC=0.40)
+  param T_init : Temperature [K] = 333.15
+  // 蓄热/放热侧板换综合热效率 [0.85, 0.99]，额定 0.96
+  param eta_ch : Dimensionless [1] = 0.96
+  param eta_disch : Dimensionless [1] = 0.96
+  // C2 光滑超温/欠温限幅保护预留裕度 [2.0, 6.0] K 与过渡带宽 [0.8, 2.5] K
+  param dT_guard : Temperature [K] = 3.5
+  param dT_band : Temperature [K] = 1.2
+  // 适用域边界与物理保护参数
+  param vol_min_dom : Volume [m^3] = 5.0
+  param vol_max_dom : Volume [m^3] = 5000.0
+  param vol_guard_lo : Volume [m^3] = 1.0
+  param rho_min_dom : Density [kg/m^3] = 960.0
+  param rho_max_dom : Density [kg/m^3] = 1000.0
+  param rho_guard_lo : Density [kg/m^3] = 500.0
+  param cp_min_dom : SpecificHeatCapacity [J/(kg*K)] = 4170.0
+  param cp_max_dom : SpecificHeatCapacity [J/(kg*K)] = 4210.0
+  param cp_guard_lo : SpecificHeatCapacity [J/(kg*K)] = 1000.0
+  param ua_min_dom : ThermalConductance [W/K] = 5.0
+  param ua_max_dom : ThermalConductance [W/K] = 500.0
+  param T_amb_min_dom : Temperature [K] = 263.15
+  param T_amb_max_dom : Temperature [K] = 318.15
+  param T_amb_guard_lo : Temperature [K] = 200.0
+  param T_amb_guard_hi : Temperature [K] = 360.0
+  param T_min_lo_dom : Temperature [K] = 288.15
+  param T_min_hi_dom : Temperature [K] = 333.15
+  param T_max_lo_dom : Temperature [K] = 343.15
+  param T_max_hi_dom : Temperature [K] = 368.15
+  param T_water_guard_lo : Temperature [K] = 275.0
+  param T_min_guard_hi : Temperature [K] = 345.0
+  param T_water_guard_hi : Temperature [K] = 372.0
+  param dT_span_min_dom : Temperature [K] = 10.0
+  param dT_span_guard_lo : Temperature [K] = 5.0
+  param eta_min_dom : Dimensionless [1] = 0.85
+  param eta_max_dom : Dimensionless [1] = 0.99
+  param eta_guard_lo : Dimensionless [1] = 0.10
+  param dT_guard_min_dom : Temperature [K] = 2.0
+  param dT_guard_max_dom : Temperature [K] = 6.0
+  param dT_band_min_dom : Temperature [K] = 0.8
+  param dT_band_max_dom : Temperature [K] = 2.5
+  param dT_band_guard_lo : Temperature [K] = 0.2
+  param vol_dom_scale : Volume [m^3] = 2.0
+  param rho_dom_scale : Density [kg/m^3] = 10.0
+  param cp_dom_scale : SpecificHeatCapacity [J/(kg*K)] = 20.0
+  param ua_dom_scale : ThermalConductance [W/K] = 5.0
+  param T_dom_scale : Temperature [K] = 2.0
+  param vol_guard_eps : Volume [m^3] = 0.05
+  param rho_guard_eps : Density [kg/m^3] = 1.0
+  param cp_guard_eps : SpecificHeatCapacity [J/(kg*K)] = 5.0
+  param ua_guard_eps : ThermalConductance [W/K] = 0.1
+  param T_guard_eps : Temperature [K] = 0.05
+  param P_in_guard_eps : Power [W] = 10.0
+  // 端口输入与跨组件域评分接入
+  var P_ch_in : Power [W] init 8.0e5
+  var P_dis_in : Power [W] init 0.0
+  var in_sched_dom_score : Dimensionless [1] init 0.0
+  var in_horizon_alarm : Dimensionless [1] init 0.0
+  // C2 物理保护中间变量
+  var vol_safe : Volume [m^3] init 50.0
+  var rho_safe : Density [kg/m^3] init 985.0
+  var cp_safe : SpecificHeatCapacity [J/(kg*K)] init 4185.0
+  var ua_safe : ThermalConductance [W/K] init 45.0
+  var T_amb_lo : Temperature [K] init 293.15
+  var T_amb_safe : Temperature [K] init 293.15
+  var T_min_lo : Temperature [K] init 313.15
+  var T_min_safe : Temperature [K] init 313.15
+  var T_max_lo : Temperature [K] init 363.15
+  var T_max_safe : Temperature [K] init 363.15
+  var T_init_lo : Temperature [K] init 333.15
+  var T_init_safe : Temperature [K] init 333.15
+  var eta_ch_lo : Dimensionless [1] init 0.96
+  var eta_ch_safe : Dimensionless [1] init 0.96
+  var eta_dis_lo : Dimensionless [1] init 0.96
+  var eta_dis_safe : Dimensionless [1] init 0.96
+  var dT_band_safe : Temperature [K] init 1.2
+  var P_ch_in_safe : Power [W] init 8.0e5
+  var P_dis_in_safe : Power [W] init 0.0
+  // 观测量与守恒/域守卫量
+  var C_th : HeatCapacity [J/K] init 2.0611125e8
+  var T_tank : Temperature [K] init 333.15
+  var g_ch : Dimensionless [1] init 1.0
+  var g_dis : Dimensionless [1] init 1.0
+  var Q_in : Power [W] init 7.68e5
+  var Q_out : Power [W] init 0.0
+  var Q_loss : Power [W] init 1800.0
+  var P_ch_curtail : Power [W] init 0.0
+  var soc : Dimensionless [1] init 0.4
+  var overtemp_margin : Temperature [K] init 30.0
+  var undertemp_margin : Temperature [K] init 20.0
+  var soc_headroom : Dimensionless [1] init 0.6
+  var E_nom : Energy [J] init 1.03055625e10
+  var E_stored : Energy [J] init 4.122225e9
+  var E_stored_0 : Energy [J] init 4.122225e9
+  var E_balance_err : Energy [J] init 0.0
+  var dom_viol_score : Dimensionless [1] init 0.0
+  var dom_param_alarm : Dimensionless [1] init 0.0
+  var domain_violation_alarm : Dimensionless [1] init 0.0
+  state var dT_tank : Temperature [K] init 0.0
+  state var E_in_cum : Energy [J] init 0.0
+  state var E_out_cum : Energy [J] init 0.0
+  state var E_loss_cum : Energy [J] init 0.0
+  // 0. C2 全参数物理护栏（声明域内精确恒等，域外保持单相正定有界）
+  eq eq_vs: vol_safe = vol_guard_lo + 0.5 * ((volume - vol_guard_lo) + ((volume - vol_guard_lo)^2.0 + vol_guard_eps^2.0)^0.5)
+  eq eq_rs: rho_safe = rho_guard_lo + 0.5 * ((rho_w - rho_guard_lo) + ((rho_w - rho_guard_lo)^2.0 + rho_guard_eps^2.0)^0.5)
+  eq eq_cps: cp_safe = cp_guard_lo + 0.5 * ((cp_w - cp_guard_lo) + ((cp_w - cp_guard_lo)^2.0 + cp_guard_eps^2.0)^0.5)
+  eq eq_uas: ua_safe = 0.5 * (UA_loss + (UA_loss^2.0 + ua_guard_eps^2.0)^0.5)
+  eq eq_talo: T_amb_lo = T_amb_guard_lo + 0.5 * ((T_amb - T_amb_guard_lo) + ((T_amb - T_amb_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_tas: T_amb_safe = 0.5 * ((T_amb_lo + T_amb_guard_hi) - ((T_amb_lo - T_amb_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_tmlo: T_min_lo = T_water_guard_lo + 0.5 * ((T_min - T_water_guard_lo) + ((T_min - T_water_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_tms: T_min_safe = 0.5 * ((T_min_lo + T_min_guard_hi) - ((T_min_lo - T_min_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_txlo: T_max_lo = (T_min_safe + dT_span_guard_lo) + 0.5 * ((T_max - (T_min_safe + dT_span_guard_lo)) + ((T_max - (T_min_safe + dT_span_guard_lo))^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_txs: T_max_safe = 0.5 * ((T_max_lo + T_water_guard_hi) - ((T_max_lo - T_water_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_tilo: T_init_lo = T_water_guard_lo + 0.5 * ((T_init - T_water_guard_lo) + ((T_init - T_water_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_tis: T_init_safe = 0.5 * ((T_init_lo + T_water_guard_hi) - ((T_init_lo - T_water_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_echlo: eta_ch_lo = eta_guard_lo + 0.5 * ((eta_ch - eta_guard_lo) + ((eta_ch - eta_guard_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_echs: eta_ch_safe = 0.5 * ((eta_ch_lo + 1.0) - ((eta_ch_lo - 1.0)^2.0 + 1.0e-8)^0.5)
+  eq eq_edlo: eta_dis_lo = eta_guard_lo + 0.5 * ((eta_disch - eta_guard_lo) + ((eta_disch - eta_guard_lo)^2.0 + 1.0e-8)^0.5)
+  eq eq_eds: eta_dis_safe = 0.5 * ((eta_dis_lo + 1.0) - ((eta_dis_lo - 1.0)^2.0 + 1.0e-8)^0.5)
+  eq eq_dtbs: dT_band_safe = dT_band_guard_lo + 0.5 * ((dT_band - dT_band_guard_lo) + ((dT_band - dT_band_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)
+  eq eq_pchs: P_ch_in_safe = 0.5 * (P_ch_in + (P_ch_in^2.0 + P_in_guard_eps^2.0)^0.5)
+  eq eq_pdiss: P_dis_in_safe = 0.5 * (P_dis_in + (P_dis_in^2.0 + P_in_guard_eps^2.0)^0.5)
+  // 1. 储罐有效集总热容、增量状态温度重构与 sat30 光滑超温/欠温限幅闸门
+  eq eq_Cth: C_th = rho_safe * vol_safe * cp_safe
+  eq eq_T_tank: T_tank = T_init_safe + dT_tank
+  eq eq_gch: g_ch = 1.0 / (1.0 + exp(30.0 * (2.0 * (T_tank - (T_max_safe - dT_guard)) / dT_band_safe) / ((2.0 * (T_tank - (T_max_safe - dT_guard)) / dT_band_safe)^2.0 + 900.0)^0.5))
+  eq eq_gdis: g_dis = 1.0 / (1.0 + exp(-30.0 * (2.0 * (T_tank - (T_min_safe + dT_guard)) / dT_band_safe) / ((2.0 * (T_tank - (T_min_safe + dT_guard)) / dT_band_safe)^2.0 + 900.0)^0.5))
+  // 2. 限幅后的实际蓄热、放热、弃热削减功率与罐体保温散热损失
+  eq eq_Q_in: Q_in = eta_ch_safe * P_ch_in_safe * g_ch
+  eq eq_Q_out: Q_out = (P_dis_in_safe / eta_dis_safe) * g_dis
+  eq eq_Q_loss: Q_loss = ua_safe * (T_tank - T_amb_safe)
+  eq eq_curt: P_ch_curtail = P_ch_in_safe * (1.0 - g_ch)
+  // 3. 规范显式一阶增量能量守恒 ODE 与累计能量流积分状态
+  eq eq_dT: der(dT_tank) = (Q_in - Q_out - Q_loss) / C_th
+  eq eq_dEin: der(E_in_cum) = Q_in
+  eq eq_dEout: der(E_out_cum) = Q_out
+  eq eq_dEloss: der(E_loss_cum) = Q_loss
+  // 4. 荷热态 SOC、安全温度/容量裕度及全过程积分一致性校验残差
+  eq eq_soc: soc = (T_tank - T_min_safe) / (T_max_safe - T_min_safe)
+  eq eq_otm: overtemp_margin = T_max_safe - T_tank
+  eq eq_utm: undertemp_margin = T_tank - T_min_safe
+  eq eq_shd: soc_headroom = 1.0 - soc
+  eq eq_Enom: E_nom = C_th * (T_max_safe - T_min_safe)
+  eq eq_Est: E_stored = C_th * (T_tank - T_min_safe)
+  eq eq_Est0: E_stored_0 = C_th * (T_init_safe - T_min_safe)
+  eq eq_ebal: E_balance_err = (E_stored - E_stored_0) - (E_in_cum - E_out_cum - E_loss_cum)
+  // 5. 全双组件适用域偏离汇总与 domain_violation_alarm（闭域端点 < 1e-6，越界 -> 1.0）
+  eq eq_dom_s: dom_viol_score = in_sched_dom_score + 0.5 * ((vol_min_dom - volume) / vol_dom_scale + (((vol_min_dom - volume) / vol_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((volume - vol_max_dom) / vol_dom_scale + (((volume - vol_max_dom) / vol_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rho_min_dom - rho_w) / rho_dom_scale + (((rho_min_dom - rho_w) / rho_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rho_w - rho_max_dom) / rho_dom_scale + (((rho_w - rho_max_dom) / rho_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_min_dom - cp_w) / cp_dom_scale + (((cp_min_dom - cp_w) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_w - cp_max_dom) / cp_dom_scale + (((cp_w - cp_max_dom) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((ua_min_dom - UA_loss) / ua_dom_scale + (((ua_min_dom - UA_loss) / ua_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((UA_loss - ua_max_dom) / ua_dom_scale + (((UA_loss - ua_max_dom) / ua_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb_min_dom - T_amb) / T_dom_scale + (((T_amb_min_dom - T_amb) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb - T_amb_max_dom) / T_dom_scale + (((T_amb - T_amb_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min_lo_dom - T_min) / T_dom_scale + (((T_min_lo_dom - T_min) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min - T_min_hi_dom) / T_dom_scale + (((T_min - T_min_hi_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_max_lo_dom - T_max) / T_dom_scale + (((T_max_lo_dom - T_max) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_max - T_max_hi_dom) / T_dom_scale + (((T_max - T_max_hi_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_span_min_dom - (T_max - T_min)) / T_dom_scale + (((dT_span_min_dom - (T_max - T_min)) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min - T_init) / T_dom_scale + (((T_min - T_init) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_init - T_max) / T_dom_scale + (((T_init - T_max) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_min_dom - eta_ch) / 0.02 + (((eta_min_dom - eta_ch) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_ch - eta_max_dom) / 0.02 + (((eta_ch - eta_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_min_dom - eta_disch) / 0.02 + (((eta_min_dom - eta_disch) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_disch - eta_max_dom) / 0.02 + (((eta_disch - eta_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_guard_min_dom - dT_guard) / T_dom_scale + (((dT_guard_min_dom - dT_guard) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_guard - dT_guard_max_dom) / T_dom_scale + (((dT_guard - dT_guard_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_band_min_dom - dT_band) / T_dom_scale + (((dT_band_min_dom - dT_band) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dT_band - dT_band_max_dom) / T_dom_scale + (((dT_band - dT_band_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_p: dom_param_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+  eq eq_dom_a: domain_violation_alarm = 1.0 - (1.0 - dom_param_alarm) * (1.0 - in_horizon_alarm)
+}
+
+system SensibleTESPlant {
+  inst sched : ChargeDischargeScheduler
+  inst tank : SensibleThermalTank
+  // 调度功率指令与跨组件域守卫连接至储热罐
+  connect c_pch : sched.P_ch_cmd -> tank.P_ch_in
+  connect c_pdis : sched.P_dis_cmd -> tank.P_dis_in
+  connect c_sdom : sched.sched_dom_score -> tank.in_sched_dom_score
+  connect c_hor : sched.horizon_exceeded_alarm -> tank.in_horizon_alarm
+}
+
+// 工况 1（额定设计 4 小时蓄放周期）：全程 SOC in [0.35, 0.92]，无越界、零沸腾风险，域告警 < 1e-6
+
+task verify_cycle_sim : simulate (system=SensibleTESPlant) {
+  tspan 0s .. 14400s
+  obs tank.T_tank
+  obs tank.soc
+  obs tank.g_ch
+  obs tank.Q_in
+  obs tank.Q_out
+  obs tank.Q_loss
+  obs tank.P_ch_curtail
+  obs tank.overtemp_margin
+  obs tank.undertemp_margin
+  obs tank.soc_headroom
+  obs tank.E_stored
+  obs tank.E_in_cum
+  obs tank.E_out_cum
+  obs tank.E_loss_cum
+  obs sched.horizon_exceeded_alarm
+  obs tank.domain_violation_alarm
+  obs tank.E_balance_err
+}
+
+// 工况 2（非设计 2 倍过载充热保护验证）：1.6 MW 激进蓄热指令下验证 C2 限幅严守 T_tank <= 90 degC 与 SOC <= 1.0
+
+task verify_overload_protection_sim : simulate (system=SensibleTESPlant) {
+  tspan 0s .. 14400s
+  override sched.P_ch_nom = 1.6e6
+  obs tank.T_tank
+  obs tank.soc
+  obs tank.g_ch
+  obs tank.Q_in
+  obs tank.P_ch_curtail
+  obs tank.overtemp_margin
+  obs tank.soc_headroom
+  obs tank.E_stored
+  obs tank.E_in_cum
+  obs tank.E_out_cum
+  obs tank.E_loss_cum
+  obs sched.horizon_exceeded_alarm
+  obs tank.domain_violation_alarm
+  obs tank.E_balance_err
+}
+
+// 工况 3（低温初态 T_init = 313.15 K 覆写验证）：验证初温参数真实接入状态、全周期 SOC 从 0.0 起步且积分一致性残差 < 1e-3 J、端点域告警 < 1e-6
+
+task verify_cold_init_override_sim : simulate (system=SensibleTESPlant) {
+  tspan 0s .. 14400s
+  override tank.T_init = 313.15
+  obs tank.T_tank
+  obs tank.soc
+  obs tank.undertemp_margin
+  obs tank.E_stored
+  obs tank.E_stored_0
+  obs tank.domain_violation_alarm
+  obs tank.E_balance_err
+}
+
+// 工况 4（负容积/超功率/超沸点初温越域护栏回归）：验证 C2 护栏维持有限物理状态、能量闭合且 domain_violation_alarm = 1.0
+
+task verify_out_of_domain_guard_sim : simulate (system=SensibleTESPlant) {
+  tspan 0s .. 14400s
+  override tank.volume = -10.0
+  override sched.P_ch_nom = 3.5e6
+  override tank.T_init = 378.15
+  obs tank.T_tank
+  obs tank.soc
+  obs tank.Q_in
+  obs tank.domain_violation_alarm
+  obs tank.E_balance_err
+}
+?>
+</esml>

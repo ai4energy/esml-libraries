@@ -1,0 +1,68 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "06-buildings-hvac",
+  "display_name": "建筑暖通与冷热站模型库",
+  "default_discipline": "hvac",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "06-buildings-hvac/hvac/building-5r1c-dynamic-tasks:Building5R1CDynamicHP",
+      "tier": "community",
+      "discipline": "hvac",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "iso13790_strict_5r1c_air_surface_nodes_and_independent_multibranch_integral_energy_balance",
+      "provenance": {
+        "basis": "ISO 13790:2008 附录 C 完整 5R1C 建筑动态热网络模型与空气源热泵 PI 闭环供暖控制",
+        "references": [
+          "ISO 13790:2008"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/electric-eir:ElectricEirChiller",
+      "tier": "community",
+      "discipline": "hvac",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "ahri550_590_capft_eirft_eirfplr_chiller_first_second_law",
+      "provenance": {
+        "basis": "DOE-2 通用双二次 CapFT/EIRFT 与二次 EIRFPLR 冷水机组三曲线回归形式（方案估算样本系数）",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/erv-fresh-air-heat-recovery:EnthalpyRecoveryVentilator",
+      "tier": "community",
+      "discipline": "hvac",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "ashrae84_62_1_erv_enthalpy_moisture_balance_second_law_entropy_and_co2_dilution",
+      "provenance": {
+        "basis": "ASHRAE Standard 84 能量回收效能法、ASHRAE Standard 62.1 室内 CO2 通风稀释与 Magnus-Tetens 湿空气物性",
+        "references": [
+          "ASHRAE 84",
+          "ASHRAE 62.1"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/stratified-thermal-storage-tank:StratifiedHotWaterTank",
+      "tier": "community",
+      "discipline": "hvac",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "en12977_5layer_stratified_tank_energy_and_second_law_exergy_bonus",
+      "provenance": {
+        "basis": "EN 12977-3 / ASHRAE 温度分层蓄热水箱 5 层等质量水平离散能量守恒模型",
+        "references": [
+          "EN 12977-3"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

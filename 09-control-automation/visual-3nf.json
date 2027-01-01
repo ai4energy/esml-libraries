@@ -1,0 +1,477 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "09-control-automation",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "09-control-automation/blocks/feedforward-ratio-controller:FeedforwardRatioControlLoop",
+      "display_name": "前馈-比值复合控制器与执行器速率限幅模块",
+      "short_desc": "前馈比值在线配比控",
+      "tag_prefix": "FFR",
+      "icon_key": "Mixer",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "wild_in",
+          "label": "主路野流基准",
+          "kind": "signal_in",
+          "esml_ref": "F_wild_0",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.35,
+          "dir": "in"
+        },
+        {
+          "id": "comp_in",
+          "label": "目标配比设定",
+          "kind": "signal_in",
+          "esml_ref": "R_sp",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.7,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "加药阀执行开度",
+          "kind": "signal_out",
+          "esml_ref": "u_act",
+          "medium": "signal",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "ratio_actual",
+          "label": "实际配比",
+          "unit": "",
+          "format": ".4f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "iae_comp",
+          "label": "累积误差 IAE",
+          "unit": "s",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "F_wild_0",
+          "label": "主路野流基准",
+          "short_label": "野流基准",
+          "unit": "kg/s",
+          "min": 1.0,
+          "max": 10.0,
+          "step": 0.2,
+          "hint": "未受控主路野流初始质量流率，决定基线加药需求流量（常见 2.0~6.0 kg/s）",
+          "basis": "工业前馈-比值复合控制、抗饱和 PI 微调、执行器速率限幅与混合母管组分质量守恒（过程控制经典教材）"
+        },
+        {
+          "esml_ref": "R_sp",
+          "label": "目标配比设定值",
+          "short_label": "目标配比",
+          "unit": "",
+          "min": 0.02,
+          "max": 0.4,
+          "step": 0.01,
+          "hint": "加药流与野流的目标质量比，调高加重加药阀容量与速率负担（常见 0.08~0.25）",
+          "basis": "工业前馈-比值复合控制、抗饱和 PI 微调、执行器速率限幅与混合母管组分质量守恒（过程控制经典教材）"
+        },
+        {
+          "esml_ref": "K_ff",
+          "label": "前馈补偿增益",
+          "short_label": "前馈增益",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.5,
+          "step": 0.1,
+          "hint": "前馈通道增益（1.0 为全补偿、0.0 为退出前馈），退出时扰动配比偏差显著放大（常见 0.0~1.0）",
+          "basis": "工业前馈-比值复合控制、抗饱和 PI 微调、执行器速率限幅与混合母管组分质量守恒（过程控制经典教材）"
+        },
+        {
+          "esml_ref": "r_max",
+          "label": "执行器最大速率",
+          "short_label": "阀速上限",
+          "unit": "1/s",
+          "min": 0.002,
+          "max": 0.5,
+          "step": 0.01,
+          "hint": "调节阀最大相对行程速率，过小引发速率饱和与瞬态配比超差（常见 0.03~0.15 1/s）",
+          "basis": "工业前馈-比值复合控制、抗饱和 PI 微调、执行器速率限幅与混合母管组分质量守恒（过程控制经典教材）"
+        }
+      ]
+    },
+    {
+      "component_id": "09-control-automation/blocks/pid-antiwindup-fopdt-loop:PidAntiWindupThermalLoop",
+      "display_name": "抗积分饱和 PI 工业热控闭环（FOPDT）",
+      "short_desc": "抗饱和PI温度闭环",
+      "tag_prefix": "PID",
+      "icon_key": "ControlValve",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "目标设定温度",
+          "kind": "signal_in",
+          "esml_ref": "T_set",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "限幅加热功率",
+          "kind": "signal_out",
+          "esml_ref": "u_sat",
+          "medium": "signal",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "T_proc",
+          "label": "被控温度",
+          "unit": "K",
+          "format": ".2f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "u_sat",
+          "label": "执行开度",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "E_balance_err",
+          "label": "能量残差",
+          "unit": "J",
+          "format": ".2e"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "T_set",
+          "label": "目标设定温度",
+          "short_label": "温度设定",
+          "unit": "K",
+          "min": 280.0,
+          "max": 420.0,
+          "step": 2.0,
+          "hint": "PI 温控目标设定值，升高拉大冷态起动阶跃幅度并增加执行器饱和时长（常见 330~390 K）",
+          "basis": "反计算抗积分饱和 PI 控制与一阶热容惯性对象（FOPDT）热力学第一定律闭环模型",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "K_p",
+          "label": "比例控制增益",
+          "short_label": "比例增益",
+          "unit": "W/K",
+          "min": 50.0,
+          "max": 3000.0,
+          "step": 50.0,
+          "hint": "控制器比例增益，增大加快升温响应但过大易引起超调或执行器频繁饱和（常见 300~1200 W/K）",
+          "basis": "反计算抗积分饱和 PI 控制与一阶热容惯性对象（FOPDT）热力学第一定律闭环模型"
+        },
+        {
+          "esml_ref": "T_i",
+          "label": "积分时间常数",
+          "short_label": "积分时间",
+          "unit": "s",
+          "min": 5.0,
+          "max": 300.0,
+          "step": 5.0,
+          "hint": "积分时间越小积分消除静差越快，但过小易引起振荡（常见 20~90 s）",
+          "basis": "反计算抗积分饱和 PI 控制与一阶热容惯性对象（FOPDT）热力学第一定律闭环模型"
+        },
+        {
+          "esml_ref": "T_t",
+          "label": "抗饱和跟踪时间",
+          "short_label": "抗饱时间",
+          "unit": "s",
+          "min": 5.0,
+          "max": 100.0,
+          "step": 2.0,
+          "hint": "反计算抗积分饱和跟踪时间常数，适度减小可快速退饱和抑制超调（常见 8~30 s）",
+          "basis": "反计算抗积分饱和 PI 控制与一阶热容惯性对象（FOPDT）热力学第一定律闭环模型"
+        }
+      ]
+    },
+    {
+      "component_id": "09-control-automation/blocks/smith-predictor-deadtime-controller:SmithPredictorDeadtimeUnit",
+      "display_name": "大纯滞后过程 Smith 预估器与 Padé(2,2) 鲁棒控制回路",
+      "short_desc": "大纯滞后史密斯预估",
+      "tag_prefix": "SP",
+      "icon_key": "ControlValve",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "setpoint_in",
+          "label": "设定值输入",
+          "kind": "signal_in",
+          "esml_ref": "r_sp",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.35,
+          "dir": "in"
+        },
+        {
+          "id": "disturbance_in",
+          "label": "负荷扰动幅值",
+          "kind": "signal_in",
+          "esml_ref": "d_load_amp",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.7,
+          "dir": "in"
+        },
+        {
+          "id": "process_out",
+          "label": "过程实际输出",
+          "kind": "signal_out",
+          "esml_ref": "y_p",
+          "medium": "signal",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "y_p",
+          "label": "过程输出",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "overshoot_pct",
+          "label": "超调量",
+          "unit": "",
+          "format": ".1f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "tau_p",
+          "label": "过程惯性时间",
+          "short_label": "惯性时间",
+          "unit": "s",
+          "min": 5.0,
+          "max": 120.0,
+          "step": 2.0,
+          "hint": "FOPDT 真实对象一阶惯性时间常数，偏离内部模型 tau_m 时引起模型失配（常见 10~40 s）",
+          "basis": "大纯滞后过程 Smith 预估器与 Padé(2,2) 滞后状态空间近似抗饱和鲁棒控制模型"
+        },
+        {
+          "esml_ref": "theta_p",
+          "label": "过程纯滞后时间",
+          "short_label": "纯滞后",
+          "unit": "s",
+          "min": 5.0,
+          "max": 90.0,
+          "step": 2.0,
+          "hint": "真实对象纯滞后时间，显著偏离预估模型 theta_m 将触发失配与振荡告警（常见 15~50 s）",
+          "basis": "大纯滞后过程 Smith 预估器与 Padé(2,2) 滞后状态空间近似抗饱和鲁棒控制模型"
+        },
+        {
+          "esml_ref": "f_smith",
+          "label": "史密斯预估开关",
+          "short_label": "预估开关",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "hint": "1.0 投入 Smith 预估器、0.0 切换常规 PI；大滞后下切除将诱发剧烈振荡",
+          "basis": "大纯滞后过程 Smith 预估器与 Padé(2,2) 滞后状态空间近似抗饱和鲁棒控制模型"
+        },
+        {
+          "esml_ref": "K_c",
+          "label": "主PI比例增益",
+          "short_label": "比例增益",
+          "unit": "",
+          "min": 0.2,
+          "max": 3.0,
+          "step": 0.1,
+          "hint": "主控制器比例增益，调高加快跟踪速度但降低纯滞后失配鲁棒裕度（常见 0.6~1.5）",
+          "basis": "大纯滞后过程 Smith 预估器与 Padé(2,2) 滞后状态空间近似抗饱和鲁棒控制模型"
+        }
+      ]
+    },
+    {
+      "component_id": "09-control-automation/blocks/split-range-override-selector:SplitRangeOverridePressureLoop",
+      "display_name": "工业过程分程双阀与防超压高选超驰控制回路",
+      "short_desc": "分程双阀高压超驰控",
+      "tag_prefix": "OVR",
+      "icon_key": "ControlValve",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "gas_in",
+          "label": "工艺气扰动入流",
+          "kind": "signal_in",
+          "esml_ref": "m_dist_in",
+          "medium": "process",
+          "side": "left",
+          "offset": 0.35,
+          "dir": "in"
+        },
+        {
+          "id": "ctrl_in",
+          "label": "压力主设定值",
+          "kind": "signal_in",
+          "esml_ref": "P_set",
+          "medium": "signal",
+          "side": "left",
+          "offset": 0.7,
+          "dir": "in"
+        },
+        {
+          "id": "vent_out",
+          "label": "放空泄压质量流",
+          "kind": "signal_out",
+          "esml_ref": "m_vent_out",
+          "medium": "process",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "P_drum",
+          "label": "缓冲罐压力",
+          "unit": "Pa",
+          "format": ".0f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "u_sel",
+          "label": "高选输出指令",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "P_set",
+          "label": "主压力PI设定",
+          "short_label": "压力设定",
+          "unit": "Pa",
+          "min": 200000.0,
+          "max": 500000.0,
+          "step": 10000.0,
+          "hint": "缓冲罐主压力控制设定值，须低于高压超驰介入点以保留正常调节死区（常见 350~420 kPa）",
+          "basis": "分程双阀（氮封补气/放空泄压）与防超压高选无扰超驰控制（外部反馈抗饱和）压力缓冲罐模型",
+          "display_unit": "kPa"
+        },
+        {
+          "esml_ref": "m_dist_in",
+          "label": "上游扰动气量",
+          "short_label": "扰动气量",
+          "unit": "kg/s",
+          "min": 0.0,
+          "max": 1.5,
+          "step": 0.05,
+          "hint": "上游工艺气涌入流率，突增时触发高压超驰控制器自动接管并开大放空阀（常见 0.1~0.9 kg/s）",
+          "basis": "分程双阀（氮封补气/放空泄压）与防超压高选无扰超驰控制（外部反馈抗饱和）压力缓冲罐模型"
+        },
+        {
+          "esml_ref": "P_ovr_start",
+          "label": "超驰介入压力",
+          "short_label": "超驰压力",
+          "unit": "Pa",
+          "min": 350000.0,
+          "max": 500000.0,
+          "step": 5000.0,
+          "hint": "高压超驰高选器开始接管的压力阈值，降低可提早介入抑制超压峰值（常见 420~460 kPa）",
+          "basis": "分程双阀（氮封补气/放空泄压）与防超压高选无扰超驰控制（外部反馈抗饱和）压力缓冲罐模型",
+          "display_unit": "kPa"
+        },
+        {
+          "esml_ref": "f_vent_avail",
+          "label": "放空阀可用系数",
+          "short_label": "放空可用",
+          "unit": "",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "hint": "放空泄压阀机械完好系数，卡滞降额至 0.3 将导致超驰全开仍超压告警（正常 1.0）",
+          "basis": "分程双阀（氮封补气/放空泄压）与防超压高选无扰超驰控制（外部反馈抗饱和）压力缓冲罐模型"
+        }
+      ]
+    }
+  ]
+}

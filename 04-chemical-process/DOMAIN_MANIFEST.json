@@ -1,0 +1,54 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "04-chemical-process",
+  "display_name": "化工过程与氢能合成模型库",
+  "default_discipline": "chemical",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "04-chemical-process/reactors/exothermic-cstr-thermal-runaway:ExothermicCstrJacketReactor",
+      "tier": "community",
+      "discipline": "chemical",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "ode_integral_species_energy_consistency_and_van_heerden_semenov_stability",
+      "provenance": {
+        "basis": "连续搅拌釜式放热反应器（CSTR）Arrhenius 动力学、夹套传热能量平衡与 Van Heerden / Semenov 热稳定性判据",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "04-chemical-hydrogen/reactors/exothermic-cstr-thermal-runaway:ExothermicCstrJacketReactor"
+      ]
+    },
+    {
+      "component_id": "04-chemical-process/separations/binary-distillation-column-shortcut:BinaryDistillationShortcutColumn",
+      "tier": "community",
+      "discipline": "chemical",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "global_mass_light_key_molar_and_column_enthalpy_balance",
+      "provenance": {
+        "basis": "Fenske-Underwood-Gilliland（FUG）二元精馏简捷设计方程与 Souders-Brown 泛塔气速边界",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "04-chemical-hydrogen/separations/binary-distillation-column-shortcut:BinaryDistillationShortcutColumn"
+      ]
+    },
+    {
+      "component_id": "04-chemical-process/separations/binary-flash-separator:BinaryFlashDrum",
+      "tier": "community",
+      "discipline": "chemical",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "rachford_rice_component_mass_and_kirchhoff_enthalpy_balance",
+      "provenance": {
+        "basis": "Antoine 饱和蒸气压与 Raoult 理想汽液相平衡（Rachford-Rice 闪蒸方程）及 Kirchhoff 焓衡算",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": [
+        "04-chemical-hydrogen/separations/binary-flash-separator:BinaryFlashDrum"
+      ]
+    }
+  ]
+}

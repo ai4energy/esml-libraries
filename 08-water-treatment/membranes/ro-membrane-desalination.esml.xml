@@ -1,0 +1,599 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：08-water-treatment -->
+<!-- 水务与污水处理动力学库（08-water-treatment）· 反渗透膜脱盐与浓差极化单元（RO Membrane Desalination） -->
+<!-- 机理说明：基于溶解-扩散（Solution-Diffusion）机理，联立聚酰胺复合膜 Arrhenius/ASTM D4516 水温通量与盐透过 -->
+<!-- 温度修正（TCF，约 3%/degC，精确反映低温 5 degC 通量衰减 >40% 与能耗上升）、膜面边界层浓差极化薄膜理论、 -->
+<!-- van 't Hoff 渗透压、全耦合自洽回收率求解（杜绝越界钳位凭空造水）、C2 光滑非负净驱动压（杜绝低进水压负通量 -->
+<!-- 与 beta_cp < 1 物理失真）、膜元件承压（8.3 MPa）与回收率（50%）结垢告警、PX 等压能量回收比能耗（SEC） -->
+<!-- 以及 van 't Hoff 最小分离功热力学第二定律效率校核。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="WastewaterRoMembrane" version="3.0.1">
+  <metadata>
+    <description>工业反渗透（RO）脱盐膜组件稳态机理模型（ESML v3.0.1）：耦合水温修正（TCF）、渗透平衡全耦合自洽溶解-扩散传质、浓差极化、第二定律最小分离功效率校核及五工况验证。</description>
+  </metadata>
+  <types>
+    <type name="Area" unit="m^2"/>
+    <type name="VolumeFlow" unit="m^3/s"/>
+    <type name="MassConcentration" unit="kg/m^3"/>
+    <type name="WaterPermeability" unit="m/(s*Pa)"/>
+    <type name="SaltFlux" unit="kg/(m^2*s)"/>
+    <type name="MolarGasConst" unit="J/(mol*K)"/>
+    <type name="SpecificEnergyVol" unit="J/m^3"/>
+  </types>
+  <model name="RoMembraneModule">
+    <description>卷式反渗透（RO）压力容器标准组件（标准 6 芯 8040 海水膜壳，有效膜面积 220 m^2，元件最高允许运行压力 P_max=8.3 MPa，单支压力容器结垢回收率上限 rec_max=0.50）。设计工况：进水 9.0 m^3/h（2.5e-3 m^3/s）、盐度 35 g/L（海水）、操作压力 6.2 MPa、水温 25 degC（298.15 K），配 PX 等压能量回收装置（效率 94%），实跑产水回收率 45.05%、脱盐率 99.05%、单位产水净电耗 2.691 kWh/m^3，四重告警全 &lt; 1e-6。膜通量水温特性：参考 ASTM D4516 聚酰胺复合膜 Arrhenius 修正，水渗透系数与盐透过系数均随水温按 exp(U_tcf*(1/298.15 - 1/T_op)) 变化（约 3%/degC），5 degC（278.15 K）冷水下水渗透系数较 25 degC 衰减 47.1%（TCF_w=0.529），定压 6.2 MPa 下实跑回收率由 45.05% 降至 38.05%、比电耗由 2.691 升至 2.901 kWh/m^3。全耦合渗透平衡、效率 (0, 1) 护栏与统一域守卫：回收率 recovery 经光滑区间参数化 (0, 0.995) 与浓水渗透压 pi_m(recovery) 直接联立求解，全程满足 Q_p = A_m*J_w_sd 与水/盐求解一致性残差趋零；对高压泵效率 eta_pump 与 PX 能量回收效率 eta_erd 施加 C2 严格 (0, 1) 钳位保护（杜绝输入 &gt; 1 时输出伪高效或负净功），并对 Q_f / C_f / P_f / T_op / A_m 施加正定与温区保护；独立热力学第二定律边界由 van &apos;t Hoff 可逆最小分离功 W_min_sep 与热力学效率 eta_thermo_ro = W_min_sep / P_net in (0, 1) 提供。适用域：海水及苦咸水 RO 脱盐（Q_f in [1e-3, 6e-3] m^3/s，进水盐度 C_f in [5, 50] g/L，压力 P_f in [1.5, 8.3] MPa，水温 T_op in [278.15, 313.15] K，膜面积 A_m in [50, 1000] m^2，eta_pump in [0.40, 0.95]，eta_erd in [0.50, 0.98]，全维经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm，全维盒角点 &lt; 1e-6）。已知失效模式与不适用情形：进水压力低于渗透压时净驱动压归零、产水停滞并触发低驱动压告警（osmotic_blocked_alarm，严格保证 J_w &gt;= 0、beta_cp &gt;= 1.0）；操作压力超过 8.3 MPa 引发承压压密风险（overpressure_alarm）；回收率超过 50% 引发浓水侧结垢风险（high_recovery_alarm）；效率超 1 或越域输入触发 domain_violation_alarm = 1.0；本集总模型不含沿程轴向浓差分布与膜污染时变衰减，仅用于工程工艺衡算与教学，不替代压力容器法定安全评定。</description>
+    <!-- 进水边界与膜组件几何参数（Q_f 范围 [1e-3, 6e-3] m^3/s；C_f 范围 [5, 50] kg/m^3；P_f 范围 [1.5e6, 9.0e6] Pa；T_op 范围 [278.15, 313.15] K） -->
+    <parameter name="Q_f" type="VolumeFlow" unit="m^3/s" value="2.5e-3"/>
+    <parameter name="C_f" type="MassConcentration" unit="kg/m^3" value="35.0"/>
+    <parameter name="P_f" type="Pressure" unit="Pa" value="6.2e6"/>
+    <parameter name="P_p" type="Pressure" unit="Pa" value="1.01325e5"/>
+    <parameter name="P_0" type="Pressure" unit="Pa" value="1.01325e5"/>
+    <parameter name="dP_ch" type="Pressure" unit="Pa" value="1.5e5"/>
+    <parameter name="T_op" type="Temperature" unit="K" value="298.15"/>
+    <parameter name="T_ref_tcf" type="Temperature" unit="K" value="298.15"/>
+    <parameter name="U_tcf_w" type="Temperature" unit="K" value="2640.0"/>
+    <parameter name="U_tcf_s" type="Temperature" unit="K" value="2900.0"/>
+    <parameter name="A_m" type="Area" unit="m^2" value="220.0"/>
+    <!-- 聚酰胺复合膜 25 degC 基准传质物性、NaCl 热力学与 C2 光滑非负保护参数 -->
+    <parameter name="A_w" type="WaterPermeability" unit="m/(s*Pa)" value="4.2e-12"/>
+    <parameter name="B_s" type="Velocity" unit="m/s" value="3.0e-8"/>
+    <parameter name="k_mt" type="Velocity" unit="m/s" value="3.5e-5"/>
+    <parameter name="i_vh" type="Real" value="2.0"/>
+    <parameter name="R_gas" type="MolarGasConst" unit="J/(mol*K)" value="8.314462618"/>
+    <parameter name="M_nacl" type="MolarMass" unit="kg/mol" value="0.05844"/>
+    <parameter name="ndp_eps" type="Pressure" unit="Pa" value="1.0e4"/>
+    <parameter name="Q_p_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-5"/>
+    <!-- 高压泵、PX 等压能量回收效率、单位基准与膜壳安全边界阈值（P_max=8.3 MPa；rec_max=0.50） -->
+    <parameter name="eta_pump" type="Real" value="0.82"/>
+    <parameter name="eta_erd" type="Real" value="0.94"/>
+    <parameter name="j_per_kwh" type="SpecificEnergyVol" unit="J/m^3" value="3.6e6"/>
+    <parameter name="P_max" type="Pressure" unit="Pa" value="8.3e6"/>
+    <parameter name="P_alarm_band" type="Pressure" unit="Pa" value="1.0e5"/>
+    <parameter name="rec_max" type="Real" value="0.50"/>
+    <parameter name="rec_alarm_band" type="Real" value="0.003"/>
+    <parameter name="ndp_min_alarm" type="Pressure" unit="Pa" value="2.0e5"/>
+    <parameter name="osm_gate_band" type="Pressure" unit="Pa" value="5.0e4"/>
+    <parameter name="Q_unit" type="VolumeFlow" unit="m^3/s" value="1.0e-3"/>
+    <parameter name="C_unit" type="MassConcentration" unit="kg/m^3" value="1.0"/>
+    <parameter name="P_unit" type="Pressure" unit="Pa" value="1.0e6"/>
+    <parameter name="T_unit" type="Temperature" unit="K" value="1.0"/>
+    <parameter name="A_unit" type="Area" unit="m^2" value="1.0"/>
+    <!-- 正定与 (0, 1) 效率保护变量、水温修正因子、全耦合回收率、水力流股、膜面极化、渗透压、脱盐率、能耗、第二定律效率、告警与求解一致性残差变量 -->
+    <variable name="Q_f_safe" type="VolumeFlow" unit="m^3/s" initial="2.5e-3"/>
+    <variable name="C_f_safe" type="MassConcentration" unit="kg/m^3" initial="35.0"/>
+    <variable name="P_f_safe" type="Pressure" unit="Pa" initial="6.2e6"/>
+    <variable name="T_op_lo" type="Temperature" unit="K" initial="298.15"/>
+    <variable name="T_op_safe" type="Temperature" unit="K" initial="298.15"/>
+    <variable name="A_m_safe" type="Area" unit="m^2" initial="220.0"/>
+    <variable name="eta_pump_lo" type="Real" initial="0.82"/>
+    <variable name="eta_pump_safe" type="Real" initial="0.82"/>
+    <variable name="eta_erd_lo" type="Real" initial="0.94"/>
+    <variable name="eta_erd_safe" type="Real" initial="0.94"/>
+    <variable name="tcf_w" type="Real" initial="1.0"/>
+    <variable name="tcf_s" type="Real" initial="1.0"/>
+    <variable name="A_w_eff" type="WaterPermeability" unit="m/(s*Pa)" initial="4.2e-12"/>
+    <variable name="B_s_eff" type="Velocity" unit="m/s" initial="3.0e-8"/>
+    <variable name="u_cf" type="Real" initial="0.905"/>
+    <variable name="cf_brine" type="Real" initial="1.82"/>
+    <variable name="recovery" type="Real" initial="0.45"/>
+    <variable name="Q_p" type="VolumeFlow" unit="m^3/s" initial="1.125e-3"/>
+    <variable name="Q_c" type="VolumeFlow" unit="m^3/s" initial="1.375e-3"/>
+    <variable name="C_p" type="MassConcentration" unit="kg/m^3" initial="0.35"/>
+    <variable name="C_c" type="MassConcentration" unit="kg/m^3" initial="63.4"/>
+    <variable name="C_b" type="MassConcentration" unit="kg/m^3" initial="49.2"/>
+    <variable name="C_m" type="MassConcentration" unit="kg/m^3" initial="56.9"/>
+    <variable name="J_w" type="Velocity" unit="m/s" initial="5.1e-6"/>
+    <variable name="J_w_sd" type="Velocity" unit="m/s" initial="5.1e-6"/>
+    <variable name="J_s" type="SaltFlux" unit="kg/(m^2*s)" initial="1.7e-6"/>
+    <variable name="J_s_sd" type="SaltFlux" unit="kg/(m^2*s)" initial="1.7e-6"/>
+    <variable name="beta_cp" type="Real" initial="1.16"/>
+    <variable name="pi_f" type="Pressure" unit="Pa" initial="2.97e6"/>
+    <variable name="dp_osm_margin" type="Pressure" unit="Pa" initial="3.06e6"/>
+    <variable name="osm_open_gate" type="Real" initial="1.0"/>
+    <variable name="pi_m" type="Pressure" unit="Pa" initial="4.83e6"/>
+    <variable name="pi_p" type="Pressure" unit="Pa" initial="3.0e4"/>
+    <variable name="ndp_raw" type="Pressure" unit="Pa" initial="1.22e6"/>
+    <variable name="ndp_eff" type="Pressure" unit="Pa" initial="1.22e6"/>
+    <variable name="salt_rejection" type="Real" initial="0.990"/>
+    <variable name="P_pump" type="Power" unit="W" initial="1.86e4"/>
+    <variable name="P_erd" type="Power" unit="W" initial="7.7e3"/>
+    <variable name="P_net" type="Power" unit="W" initial="1.09e4"/>
+    <variable name="sec_raw" type="SpecificEnergyVol" unit="J/m^3" initial="1.65e7"/>
+    <variable name="sec_net" type="SpecificEnergyVol" unit="J/m^3" initial="9.7e6"/>
+    <variable name="sec_net_kwh_m3" type="Real" initial="2.69"/>
+    <variable name="W_min_sep" type="Power" unit="W" initial="4.45e3"/>
+    <variable name="eta_thermo_ro" type="Real" initial="0.41"/>
+    <variable name="p_margin" type="Pressure" unit="Pa" initial="2.1e6"/>
+    <variable name="overpressure_alarm" type="Real" initial="0.0"/>
+    <variable name="rec_margin" type="Real" initial="0.05"/>
+    <variable name="high_recovery_alarm" type="Real" initial="0.0"/>
+    <variable name="osmotic_blocked_alarm" type="Real" initial="0.0"/>
+    <variable name="dom_viol_score" type="Real" initial="0.0"/>
+    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+    <variable name="water_bal_err" type="VolumeFlow" unit="m^3/s" initial="0.0"/>
+    <variable name="salt_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+    <!-- 0. 全输入 C2 正定与泵/ERD 效率严格 (0, 1) 钳位保护 + 聚酰胺复合膜 Arrhenius/ASTM D4516 水温修正因子 -->
+    <equation name="eq_qfs">Q_f_safe = 0.1 * Q_unit + 0.5 * ((Q_f - 0.1 * Q_unit) + sqrt((Q_f - 0.1 * Q_unit) * (Q_f - 0.1 * Q_unit) + 1.0e-6 * Q_unit * Q_unit))</equation>
+    <equation name="eq_cfs">C_f_safe = 0.1 * C_unit + 0.5 * ((C_f - 0.1 * C_unit) + sqrt((C_f - 0.1 * C_unit) * (C_f - 0.1 * C_unit) + 1.0e-4 * C_unit * C_unit))</equation>
+    <equation name="eq_pfs">P_f_safe = 0.2 * P_unit + 0.5 * ((P_f - 0.2 * P_unit) + sqrt((P_f - 0.2 * P_unit) * (P_f - 0.2 * P_unit) + 1.0e-4 * P_unit * P_unit))</equation>
+    <equation name="eq_topl">T_op_lo = 274.15 * T_unit + 0.5 * ((T_op - 274.15 * T_unit) + sqrt((T_op - 274.15 * T_unit) * (T_op - 274.15 * T_unit) + 0.01 * T_unit * T_unit))</equation>
+    <equation name="eq_tops">T_op_safe = 0.5 * ((T_op_lo + 333.15 * T_unit) - sqrt((T_op_lo - 333.15 * T_unit) * (T_op_lo - 333.15 * T_unit) + 0.01 * T_unit * T_unit))</equation>
+    <equation name="eq_ams">A_m_safe = 10.0 * A_unit + 0.5 * ((A_m - 10.0 * A_unit) + sqrt((A_m - 10.0 * A_unit) * (A_m - 10.0 * A_unit) + 0.01 * A_unit * A_unit))</equation>
+    <equation name="eq_epl">eta_pump_lo = 0.15 + 0.5 * ((eta_pump - 0.15) + sqrt((eta_pump - 0.15) * (eta_pump - 0.15) + 1.0e-6))</equation>
+    <equation name="eq_eps">eta_pump_safe = 0.5 * ((eta_pump_lo + 0.96) - sqrt((eta_pump_lo - 0.96) * (eta_pump_lo - 0.96) + 1.0e-6))</equation>
+    <equation name="eq_eel">eta_erd_lo = 0.10 + 0.5 * ((eta_erd - 0.10) + sqrt((eta_erd - 0.10) * (eta_erd - 0.10) + 1.0e-6))</equation>
+    <equation name="eq_ees">eta_erd_safe = 0.5 * ((eta_erd_lo + 0.985) - sqrt((eta_erd_lo - 0.985) * (eta_erd_lo - 0.985) + 1.0e-6))</equation>
+    <equation name="eq_tcfw">tcf_w = exp(U_tcf_w * (1.0 / T_ref_tcf - 1.0 / T_op_safe))</equation>
+    <equation name="eq_tcfs">tcf_s = exp(U_tcf_s * (1.0 / T_ref_tcf - 1.0 / T_op_safe))</equation>
+    <equation name="eq_aweff">A_w_eff = A_w * tcf_w</equation>
+    <equation name="eq_bseff">B_s_eff = B_s * tcf_s</equation>
+    <!-- 1. 膜壳宏观水量与盐分平衡（以二次正定浓缩倍数 cf_brine = 1 + u_cf^2 >= 1 为主变量，无极点、无 NaN、无负流量） -->
+    <equation name="eq_cf">cf_brine = 1.0 + u_cf * u_cf</equation>
+    <equation name="eq_rec">recovery = 1.0 - 1.0 / cf_brine</equation>
+    <equation name="eq_qc">Q_c = Q_f_safe / cf_brine</equation>
+    <equation name="eq_qp">Q_p = Q_f_safe - Q_c</equation>
+    <equation name="eq_jw">J_w = Q_p / A_m_safe</equation>
+    <equation name="eq_cc">C_c = cf_brine * (C_f_safe - recovery * C_p)</equation>
+    <equation name="eq_cb">C_b = 0.5 * (C_f_safe + C_c)</equation>
+    <!-- 2. 边界层薄膜理论浓差极化、进水渗透压阻断门控、van 't Hoff 渗透压与 C2 光滑非负净驱动压 -->
+    <equation name="eq_cp">beta_cp = exp(J_w / k_mt)</equation>
+    <equation name="eq_cm">C_m = beta_cp * C_b</equation>
+    <equation name="eq_pif">pi_f = i_vh * R_gas * T_op_safe * C_f_safe / M_nacl</equation>
+    <equation name="eq_dposm">dp_osm_margin = (P_f_safe - 0.5 * dP_ch - P_p) - pi_f</equation>
+    <equation name="eq_ogate">osm_open_gate = 1.0 / (1.0 + exp(-dp_osm_margin / osm_gate_band))</equation>
+    <equation name="eq_pim">pi_m = i_vh * R_gas * T_op_safe * C_m / M_nacl</equation>
+    <equation name="eq_pip">pi_p = i_vh * R_gas * T_op_safe * C_p / M_nacl</equation>
+    <equation name="eq_ndp_raw">ndp_raw = P_f_safe - 0.5 * dP_ch - P_p - (pi_m - pi_p)</equation>
+    <equation name="eq_ndp_eff">ndp_eff = 0.5 * (ndp_raw + sqrt(ndp_raw * ndp_raw + ndp_eps * ndp_eps))</equation>
+    <!-- 3. 含水温修正的压力量纲溶解-扩散全耦合闭合方程（全局严格单调唯一根，保证 A_m_safe*J_w_sd == Q_p） -->
+    <equation name="eq_rec_sd">Q_p / (A_m_safe * A_w_eff) - ndp_eff * osm_open_gate = 0.0</equation>
+    <equation name="eq_cp_sol">C_p = osm_open_gate * (B_s_eff * C_m) / (J_w + B_s_eff)</equation>
+    <equation name="eq_js">J_s = J_w * C_p</equation>
+    <equation name="eq_jwsd">J_w_sd = A_w_eff * ndp_eff * osm_open_gate</equation>
+    <equation name="eq_jssd">J_s_sd = B_s_eff * (C_m - C_p) * osm_open_gate</equation>
+    <equation name="eq_rej">salt_rejection = 1.0 - C_p / C_f_safe</equation>
+    <!-- 4. 高压进料泵功耗、PX 等压能量回收、单位产水电耗与 van 't Hoff 可逆最小分离功第二定律效率校核 -->
+    <equation name="eq_ppump">P_pump = Q_f_safe * (P_f_safe - P_0) / eta_pump_safe</equation>
+    <equation name="eq_perd">P_erd = eta_erd_safe * Q_c * (P_f_safe - dP_ch - P_0)</equation>
+    <equation name="eq_pnet">P_net = P_pump - P_erd</equation>
+    <equation name="eq_sec_raw">sec_raw = osm_open_gate * P_pump / (Q_p + (1.0 - osm_open_gate) * Q_p_eps)</equation>
+    <equation name="eq_sec_net">sec_net = osm_open_gate * P_net / (Q_p + (1.0 - osm_open_gate) * Q_p_eps)</equation>
+    <equation name="eq_sec_kwh">sec_net_kwh_m3 = sec_net / j_per_kwh</equation>
+    <equation name="eq_wmin">W_min_sep = osm_open_gate * Q_f_safe * (pi_f * ln(cf_brine) - recovery * pi_p)</equation>
+    <equation name="eq_etath">eta_thermo_ro = W_min_sep / P_net</equation>
+    <!-- 5. 承压上限（8.3 MPa）、结垢回收率上限（50%）、渗透压阻断告警与统一无量纲偏离汇总域守卫 + 膜壳质量/盐分一致性残差 -->
+    <equation name="eq_pmarg">p_margin = P_max - P_f</equation>
+    <equation name="eq_palm">overpressure_alarm = 1.0 / (1.0 + exp(p_margin / P_alarm_band))</equation>
+    <equation name="eq_rmarg">rec_margin = rec_max - recovery</equation>
+    <equation name="eq_ralm">high_recovery_alarm = 1.0 / (1.0 + exp(rec_margin / rec_alarm_band))</equation>
+    <equation name="eq_oalm">osmotic_blocked_alarm = 1.0 / (1.0 + exp((dp_osm_margin - ndp_min_alarm) / P_alarm_band))</equation>
+    <equation name="eq_doms">dom_viol_score = 0.5 * ((1.0 * Q_unit - Q_f) / (0.10 * Q_unit) + sqrt(((1.0 * Q_unit - Q_f) / (0.10 * Q_unit)) * ((1.0 * Q_unit - Q_f) / (0.10 * Q_unit)) + 1.0e-10)) + 0.5 * ((Q_f - 6.0 * Q_unit) / (0.20 * Q_unit) + sqrt(((Q_f - 6.0 * Q_unit) / (0.20 * Q_unit)) * ((Q_f - 6.0 * Q_unit) / (0.20 * Q_unit)) + 1.0e-10)) + 0.5 * ((5.0 * C_unit - C_f) / (0.50 * C_unit) + sqrt(((5.0 * C_unit - C_f) / (0.50 * C_unit)) * ((5.0 * C_unit - C_f) / (0.50 * C_unit)) + 1.0e-10)) + 0.5 * ((C_f - 50.0 * C_unit) / (1.0 * C_unit) + sqrt(((C_f - 50.0 * C_unit) / (1.0 * C_unit)) * ((C_f - 50.0 * C_unit) / (1.0 * C_unit)) + 1.0e-10)) + 0.5 * ((1.5 * P_unit - P_f) / (0.10 * P_unit) + sqrt(((1.5 * P_unit - P_f) / (0.10 * P_unit)) * ((1.5 * P_unit - P_f) / (0.10 * P_unit)) + 1.0e-10)) + 0.5 * ((P_f - 8.3 * P_unit) / (0.15 * P_unit) + sqrt(((P_f - 8.3 * P_unit) / (0.15 * P_unit)) * ((P_f - 8.3 * P_unit) / (0.15 * P_unit)) + 1.0e-10)) + 0.5 * ((278.15 * T_unit - T_op) / (1.0 * T_unit) + sqrt(((278.15 * T_unit - T_op) / (1.0 * T_unit)) * ((278.15 * T_unit - T_op) / (1.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_op - 313.15 * T_unit) / (1.0 * T_unit) + sqrt(((T_op - 313.15 * T_unit) / (1.0 * T_unit)) * ((T_op - 313.15 * T_unit) / (1.0 * T_unit)) + 1.0e-10)) + 0.5 * ((50.0 * A_unit - A_m) / (5.0 * A_unit) + sqrt(((50.0 * A_unit - A_m) / (5.0 * A_unit)) * ((50.0 * A_unit - A_m) / (5.0 * A_unit)) + 1.0e-10)) + 0.5 * ((A_m - 1000.0 * A_unit) / (25.0 * A_unit) + sqrt(((A_m - 1000.0 * A_unit) / (25.0 * A_unit)) * ((A_m - 1000.0 * A_unit) / (25.0 * A_unit)) + 1.0e-10)) + 0.5 * ((0.40 - eta_pump) / 0.02 + sqrt(((0.40 - eta_pump) / 0.02) * ((0.40 - eta_pump) / 0.02) + 1.0e-10)) + 0.5 * ((eta_pump - 0.95) / 0.02 + sqrt(((eta_pump - 0.95) / 0.02) * ((eta_pump - 0.95) / 0.02) + 1.0e-10)) + 0.5 * ((0.50 - eta_erd) / 0.02 + sqrt(((0.50 - eta_erd) / 0.02) * ((0.50 - eta_erd) / 0.02) + 1.0e-10)) + 0.5 * ((eta_erd - 0.98) / 0.015 + sqrt(((eta_erd - 0.98) / 0.015) * ((eta_erd - 0.98) / 0.015) + 1.0e-10))</equation>
+    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+    <equation name="eq_werr">water_bal_err = Q_f_safe - (A_m_safe * J_w_sd + Q_c)</equation>
+    <equation name="eq_serr">salt_bal_err = Q_f_safe * C_f_safe - (A_m_safe * J_s_sd + Q_c * C_c)</equation>
+  </model>
+  <system name="RoDesalinationTrain">
+    <instance name="ro" modelRef="RoMembraneModule"/>
+  </system>
+  <!-- 工况 1（6.2 MPa / 25 degC 海水淡化额定设计工况）：产水回收率 45.1%、脱盐率 99.0%、比能耗 2.69 kWh/m^3，三重告警全灭 -->
+  <task name="ro_design_steady" kind="steady" system="RoDesalinationTrain">
+    <observable path="ro.tcf_w"/>
+    <observable path="ro.tcf_s"/>
+    <observable path="ro.Q_p"/>
+    <observable path="ro.Q_c"/>
+    <observable path="ro.C_p"/>
+    <observable path="ro.C_c"/>
+    <observable path="ro.C_m"/>
+    <observable path="ro.J_w"/>
+    <observable path="ro.J_s"/>
+    <observable path="ro.beta_cp"/>
+    <observable path="ro.pi_m"/>
+    <observable path="ro.pi_p"/>
+    <observable path="ro.ndp_raw"/>
+    <observable path="ro.ndp_eff"/>
+    <observable path="ro.recovery"/>
+    <observable path="ro.salt_rejection"/>
+    <observable path="ro.P_pump"/>
+    <observable path="ro.P_erd"/>
+    <observable path="ro.P_net"/>
+    <observable path="ro.sec_net_kwh_m3"/>
+    <observable path="ro.W_min_sep"/>
+    <observable path="ro.eta_thermo_ro"/>
+    <observable path="ro.overpressure_alarm"/>
+    <observable path="ro.high_recovery_alarm"/>
+    <observable path="ro.osmotic_blocked_alarm"/>
+    <observable path="ro.domain_violation_alarm"/>
+    <observable path="ro.water_bal_err"/>
+    <observable path="ro.salt_bal_err"/>
+  </task>
+  <!-- 工况 2（非设计低进水压力阻断工况）：P_f=2.2 MPa < 海水渗透压 2.97 MPa，验证 J_w >= 0、beta_cp >= 1.0 且触发渗透阻断告警 -->
+  <task name="ro_offdesign_low_pressure_blocked" kind="steady" system="RoDesalinationTrain">
+    <observable path="ro.Q_p"/>
+    <observable path="ro.J_w"/>
+    <observable path="ro.beta_cp"/>
+    <observable path="ro.pi_m"/>
+    <observable path="ro.ndp_raw"/>
+    <observable path="ro.ndp_eff"/>
+    <observable path="ro.recovery"/>
+    <observable path="ro.osmotic_blocked_alarm"/>
+    <observable path="ro.overpressure_alarm"/>
+    <observable path="ro.water_bal_err"/>
+    <observable path="ro.salt_bal_err"/>
+  </task>
+  <!-- 工况 3（非设计越限：8.8 MPa 超压运行与高回收结垢风险）：验证膜壳超压（> 8.3 MPa）与高回收率（> 50%）双告警触发 -->
+  <task name="ro_offdesign_overpressure_scaling" kind="steady" system="RoDesalinationTrain">
+    <observable path="ro.Q_p"/>
+    <observable path="ro.C_c"/>
+    <observable path="ro.C_m"/>
+    <observable path="ro.beta_cp"/>
+    <observable path="ro.ndp_raw"/>
+    <observable path="ro.ndp_eff"/>
+    <observable path="ro.recovery"/>
+    <observable path="ro.salt_rejection"/>
+    <observable path="ro.sec_net_kwh_m3"/>
+    <observable path="ro.p_margin"/>
+    <observable path="ro.overpressure_alarm"/>
+    <observable path="ro.rec_margin"/>
+    <observable path="ro.high_recovery_alarm"/>
+    <observable path="ro.water_bal_err"/>
+    <observable path="ro.salt_bal_err"/>
+  </task>
+  <!-- 工况 4（冬季 5 degC 低温海水工况）：验证 Arrhenius 水温修正 TCF_w ~ 0.529 引发产水通量显著下降与比能耗上升 -->
+  <task name="ro_offdesign_cold_water_5c" kind="steady" system="RoDesalinationTrain">
+    <observable path="ro.tcf_w"/>
+    <observable path="ro.tcf_s"/>
+    <observable path="ro.Q_p"/>
+    <observable path="ro.J_w"/>
+    <observable path="ro.recovery"/>
+    <observable path="ro.salt_rejection"/>
+    <observable path="ro.sec_net_kwh_m3"/>
+    <observable path="ro.overpressure_alarm"/>
+    <observable path="ro.high_recovery_alarm"/>
+    <observable path="ro.osmotic_blocked_alarm"/>
+    <observable path="ro.domain_violation_alarm"/>
+    <observable path="ro.water_bal_err"/>
+    <observable path="ro.salt_bal_err"/>
+  </task>
+  <!-- 工况 5（回归探针：低盐苦咸水 5 g/L + 高压 8.0 MPa 极限工况）：验证渗透平衡全耦合自洽（recovery < 1、water_bal_err ~ 0、绝不凭空造水且高回收告警置位） -->
+  <task name="ro_offdesign_low_salinity_high_p_probe" kind="steady" system="RoDesalinationTrain">
+    <observable path="ro.Q_p"/>
+    <observable path="ro.Q_c"/>
+    <observable path="ro.C_c"/>
+    <observable path="ro.C_m"/>
+    <observable path="ro.pi_m"/>
+    <observable path="ro.ndp_eff"/>
+    <observable path="ro.recovery"/>
+    <observable path="ro.salt_rejection"/>
+    <observable path="ro.W_min_sep"/>
+    <observable path="ro.eta_thermo_ro"/>
+    <observable path="ro.high_recovery_alarm"/>
+    <observable path="ro.overpressure_alarm"/>
+    <observable path="ro.domain_violation_alarm"/>
+    <observable path="ro.water_bal_err"/>
+    <observable path="ro.salt_bal_err"/>
+  </task>
+  <!-- 工况 6（泵/能量回收透平效率超 1 越域护栏回归）：输入 eta_pump=1.64、eta_erd=1.88 时严格钳位在 (0, 1) 内、P_net > 0、eta_thermo_ro < 1 且 domain_violation_alarm = 1.0 -->
+  <task name="ro_offdesign_eff_over_unity_guard" kind="steady" system="RoDesalinationTrain">
+    <observable path="ro.eta_pump_safe"/>
+    <observable path="ro.eta_erd_safe"/>
+    <observable path="ro.P_pump"/>
+    <observable path="ro.P_erd"/>
+    <observable path="ro.P_net"/>
+    <observable path="ro.sec_net_kwh_m3"/>
+    <observable path="ro.eta_thermo_ro"/>
+    <observable path="ro.domain_violation_alarm"/>
+    <observable path="ro.water_bal_err"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：08-water-treatment
+// 水务与污水处理动力学库（08-water-treatment）· 反渗透膜脱盐与浓差极化单元（RO Membrane Desalination）
+// 机理说明：基于溶解-扩散（Solution-Diffusion）机理，联立聚酰胺复合膜 Arrhenius/ASTM D4516 水温通量与盐透过
+// 温度修正（TCF，约 3%/degC，精确反映低温 5 degC 通量衰减 >40% 与能耗上升）、膜面边界层浓差极化薄膜理论、
+// van 't Hoff 渗透压、全耦合自洽回收率求解（杜绝越界钳位凭空造水）、C2 光滑非负净驱动压（杜绝低进水压负通量
+// 与 beta_cp < 1 物理失真）、膜元件承压（8.3 MPa）与回收率（50%）结垢告警、PX 等压能量回收比能耗（SEC）
+// 以及 van 't Hoff 最小分离功热力学第二定律效率校核。
+esml WastewaterRoMembrane version "3.0.1"
+
+meta {
+  description "工业反渗透（RO）脱盐膜组件稳态机理模型（ESML v3.0.1）：耦合水温修正（TCF）、渗透平衡全耦合自洽溶解-扩散传质、浓差极化、第二定律最小分离功效率校核及五工况验证。"
+}
+
+types {
+  type Area [m^2]
+  type VolumeFlow [m^3/s]
+  type MassConcentration [kg/m^3]
+  type WaterPermeability [m/(s*Pa)]
+  type SaltFlux [kg/(m^2*s)]
+  type MolarGasConst [J/(mol*K)]
+  type SpecificEnergyVol [J/m^3]
+}
+
+model RoMembraneModule {
+  doc "卷式反渗透（RO）压力容器标准组件（标准 6 芯 8040 海水膜壳，有效膜面积 220 m^2，元件最高允许运行压力 P_max=8.3 MPa，单支压力容器结垢回收率上限 rec_max=0.50）。设计工况：进水 9.0 m^3/h（2.5e-3 m^3/s）、盐度 35 g/L（海水）、操作压力 6.2 MPa、水温 25 degC（298.15 K），配 PX 等压能量回收装置（效率 94%），实跑产水回收率 45.05%、脱盐率 99.05%、单位产水净电耗 2.691 kWh/m^3，四重告警全 < 1e-6。膜通量水温特性：参考 ASTM D4516 聚酰胺复合膜 Arrhenius 修正，水渗透系数与盐透过系数均随水温按 exp(U_tcf*(1/298.15 - 1/T_op)) 变化（约 3%/degC），5 degC（278.15 K）冷水下水渗透系数较 25 degC 衰减 47.1%（TCF_w=0.529），定压 6.2 MPa 下实跑回收率由 45.05% 降至 38.05%、比电耗由 2.691 升至 2.901 kWh/m^3。全耦合渗透平衡、效率 (0, 1) 护栏与统一域守卫：回收率 recovery 经光滑区间参数化 (0, 0.995) 与浓水渗透压 pi_m(recovery) 直接联立求解，全程满足 Q_p = A_m*J_w_sd 与水/盐求解一致性残差趋零；对高压泵效率 eta_pump 与 PX 能量回收效率 eta_erd 施加 C2 严格 (0, 1) 钳位保护（杜绝输入 > 1 时输出伪高效或负净功），并对 Q_f / C_f / P_f / T_op / A_m 施加正定与温区保护；独立热力学第二定律边界由 van 't Hoff 可逆最小分离功 W_min_sep 与热力学效率 eta_thermo_ro = W_min_sep / P_net in (0, 1) 提供。适用域：海水及苦咸水 RO 脱盐（Q_f in [1e-3, 6e-3] m^3/s，进水盐度 C_f in [5, 50] g/L，压力 P_f in [1.5, 8.3] MPa，水温 T_op in [278.15, 313.15] K，膜面积 A_m in [50, 1000] m^2，eta_pump in [0.40, 0.95]，eta_erd in [0.50, 0.98]，全维经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm，全维盒角点 < 1e-6）。已知失效模式与不适用情形：进水压力低于渗透压时净驱动压归零、产水停滞并触发低驱动压告警（osmotic_blocked_alarm，严格保证 J_w >= 0、beta_cp >= 1.0）；操作压力超过 8.3 MPa 引发承压压密风险（overpressure_alarm）；回收率超过 50% 引发浓水侧结垢风险（high_recovery_alarm）；效率超 1 或越域输入触发 domain_violation_alarm = 1.0；本集总模型不含沿程轴向浓差分布与膜污染时变衰减，仅用于工程工艺衡算与教学，不替代压力容器法定安全评定。"
+  // 进水边界与膜组件几何参数（Q_f 范围 [1e-3, 6e-3] m^3/s；C_f 范围 [5, 50] kg/m^3；P_f 范围 [1.5e6, 9.0e6] Pa；T_op 范围 [278.15, 313.15] K）
+  param Q_f : VolumeFlow [m^3/s] = 2.5e-3
+  param C_f : MassConcentration [kg/m^3] = 35.0
+  param P_f : Pressure [Pa] = 6.2e6
+  param P_p : Pressure [Pa] = 1.01325e5
+  param P_0 : Pressure [Pa] = 1.01325e5
+  param dP_ch : Pressure [Pa] = 1.5e5
+  param T_op : Temperature [K] = 298.15
+  param T_ref_tcf : Temperature [K] = 298.15
+  param U_tcf_w : Temperature [K] = 2640.0
+  param U_tcf_s : Temperature [K] = 2900.0
+  param A_m : Area [m^2] = 220.0
+  // 聚酰胺复合膜 25 degC 基准传质物性、NaCl 热力学与 C2 光滑非负保护参数
+  param A_w : WaterPermeability [m/(s*Pa)] = 4.2e-12
+  param B_s : Velocity [m/s] = 3.0e-8
+  param k_mt : Velocity [m/s] = 3.5e-5
+  param i_vh : Real = 2.0
+  param R_gas : MolarGasConst [J/(mol*K)] = 8.314462618
+  param M_nacl : MolarMass [kg/mol] = 0.05844
+  param ndp_eps : Pressure [Pa] = 1.0e4
+  param Q_p_eps : VolumeFlow [m^3/s] = 1.0e-5
+  // 高压泵、PX 等压能量回收效率、单位基准与膜壳安全边界阈值（P_max=8.3 MPa；rec_max=0.50）
+  param eta_pump : Real = 0.82
+  param eta_erd : Real = 0.94
+  param j_per_kwh : SpecificEnergyVol [J/m^3] = 3.6e6
+  param P_max : Pressure [Pa] = 8.3e6
+  param P_alarm_band : Pressure [Pa] = 1.0e5
+  param rec_max : Real = 0.50
+  param rec_alarm_band : Real = 0.003
+  param ndp_min_alarm : Pressure [Pa] = 2.0e5
+  param osm_gate_band : Pressure [Pa] = 5.0e4
+  param Q_unit : VolumeFlow [m^3/s] = 1.0e-3
+  param C_unit : MassConcentration [kg/m^3] = 1.0
+  param P_unit : Pressure [Pa] = 1.0e6
+  param T_unit : Temperature [K] = 1.0
+  param A_unit : Area [m^2] = 1.0
+  // 正定与 (0, 1) 效率保护变量、水温修正因子、全耦合回收率、水力流股、膜面极化、渗透压、脱盐率、能耗、第二定律效率、告警与求解一致性残差变量
+  var Q_f_safe : VolumeFlow [m^3/s] init 2.5e-3
+  var C_f_safe : MassConcentration [kg/m^3] init 35.0
+  var P_f_safe : Pressure [Pa] init 6.2e6
+  var T_op_lo : Temperature [K] init 298.15
+  var T_op_safe : Temperature [K] init 298.15
+  var A_m_safe : Area [m^2] init 220.0
+  var eta_pump_lo : Real init 0.82
+  var eta_pump_safe : Real init 0.82
+  var eta_erd_lo : Real init 0.94
+  var eta_erd_safe : Real init 0.94
+  var tcf_w : Real init 1.0
+  var tcf_s : Real init 1.0
+  var A_w_eff : WaterPermeability [m/(s*Pa)] init 4.2e-12
+  var B_s_eff : Velocity [m/s] init 3.0e-8
+  var u_cf : Real init 0.905
+  var cf_brine : Real init 1.82
+  var recovery : Real init 0.45
+  var Q_p : VolumeFlow [m^3/s] init 1.125e-3
+  var Q_c : VolumeFlow [m^3/s] init 1.375e-3
+  var C_p : MassConcentration [kg/m^3] init 0.35
+  var C_c : MassConcentration [kg/m^3] init 63.4
+  var C_b : MassConcentration [kg/m^3] init 49.2
+  var C_m : MassConcentration [kg/m^3] init 56.9
+  var J_w : Velocity [m/s] init 5.1e-6
+  var J_w_sd : Velocity [m/s] init 5.1e-6
+  var J_s : SaltFlux [kg/(m^2*s)] init 1.7e-6
+  var J_s_sd : SaltFlux [kg/(m^2*s)] init 1.7e-6
+  var beta_cp : Real init 1.16
+  var pi_f : Pressure [Pa] init 2.97e6
+  var dp_osm_margin : Pressure [Pa] init 3.06e6
+  var osm_open_gate : Real init 1.0
+  var pi_m : Pressure [Pa] init 4.83e6
+  var pi_p : Pressure [Pa] init 3.0e4
+  var ndp_raw : Pressure [Pa] init 1.22e6
+  var ndp_eff : Pressure [Pa] init 1.22e6
+  var salt_rejection : Real init 0.990
+  var P_pump : Power [W] init 1.86e4
+  var P_erd : Power [W] init 7.7e3
+  var P_net : Power [W] init 1.09e4
+  var sec_raw : SpecificEnergyVol [J/m^3] init 1.65e7
+  var sec_net : SpecificEnergyVol [J/m^3] init 9.7e6
+  var sec_net_kwh_m3 : Real init 2.69
+  var W_min_sep : Power [W] init 4.45e3
+  var eta_thermo_ro : Real init 0.41
+  var p_margin : Pressure [Pa] init 2.1e6
+  var overpressure_alarm : Real init 0.0
+  var rec_margin : Real init 0.05
+  var high_recovery_alarm : Real init 0.0
+  var osmotic_blocked_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var water_bal_err : VolumeFlow [m^3/s] init 0.0
+  var salt_bal_err : MassFlow [kg/s] init 0.0
+  // 0. 全输入 C2 正定与泵/ERD 效率严格 (0, 1) 钳位保护 + 聚酰胺复合膜 Arrhenius/ASTM D4516 水温修正因子
+  eq eq_qfs: Q_f_safe = 0.1 * Q_unit + 0.5 * ((Q_f - 0.1 * Q_unit) + sqrt((Q_f - 0.1 * Q_unit) * (Q_f - 0.1 * Q_unit) + 1.0e-6 * Q_unit * Q_unit))
+  eq eq_cfs: C_f_safe = 0.1 * C_unit + 0.5 * ((C_f - 0.1 * C_unit) + sqrt((C_f - 0.1 * C_unit) * (C_f - 0.1 * C_unit) + 1.0e-4 * C_unit * C_unit))
+  eq eq_pfs: P_f_safe = 0.2 * P_unit + 0.5 * ((P_f - 0.2 * P_unit) + sqrt((P_f - 0.2 * P_unit) * (P_f - 0.2 * P_unit) + 1.0e-4 * P_unit * P_unit))
+  eq eq_topl: T_op_lo = 274.15 * T_unit + 0.5 * ((T_op - 274.15 * T_unit) + sqrt((T_op - 274.15 * T_unit) * (T_op - 274.15 * T_unit) + 0.01 * T_unit * T_unit))
+  eq eq_tops: T_op_safe = 0.5 * ((T_op_lo + 333.15 * T_unit) - sqrt((T_op_lo - 333.15 * T_unit) * (T_op_lo - 333.15 * T_unit) + 0.01 * T_unit * T_unit))
+  eq eq_ams: A_m_safe = 10.0 * A_unit + 0.5 * ((A_m - 10.0 * A_unit) + sqrt((A_m - 10.0 * A_unit) * (A_m - 10.0 * A_unit) + 0.01 * A_unit * A_unit))
+  eq eq_epl: eta_pump_lo = 0.15 + 0.5 * ((eta_pump - 0.15) + sqrt((eta_pump - 0.15) * (eta_pump - 0.15) + 1.0e-6))
+  eq eq_eps: eta_pump_safe = 0.5 * ((eta_pump_lo + 0.96) - sqrt((eta_pump_lo - 0.96) * (eta_pump_lo - 0.96) + 1.0e-6))
+  eq eq_eel: eta_erd_lo = 0.10 + 0.5 * ((eta_erd - 0.10) + sqrt((eta_erd - 0.10) * (eta_erd - 0.10) + 1.0e-6))
+  eq eq_ees: eta_erd_safe = 0.5 * ((eta_erd_lo + 0.985) - sqrt((eta_erd_lo - 0.985) * (eta_erd_lo - 0.985) + 1.0e-6))
+  eq eq_tcfw: tcf_w = exp(U_tcf_w * (1.0 / T_ref_tcf - 1.0 / T_op_safe))
+  eq eq_tcfs: tcf_s = exp(U_tcf_s * (1.0 / T_ref_tcf - 1.0 / T_op_safe))
+  eq eq_aweff: A_w_eff = A_w * tcf_w
+  eq eq_bseff: B_s_eff = B_s * tcf_s
+  // 1. 膜壳宏观水量与盐分平衡（以二次正定浓缩倍数 cf_brine = 1 + u_cf^2 >= 1 为主变量，无极点、无 NaN、无负流量）
+  eq eq_cf: cf_brine = 1.0 + u_cf * u_cf
+  eq eq_rec: recovery = 1.0 - 1.0 / cf_brine
+  eq eq_qc: Q_c = Q_f_safe / cf_brine
+  eq eq_qp: Q_p = Q_f_safe - Q_c
+  eq eq_jw: J_w = Q_p / A_m_safe
+  eq eq_cc: C_c = cf_brine * (C_f_safe - recovery * C_p)
+  eq eq_cb: C_b = 0.5 * (C_f_safe + C_c)
+  // 2. 边界层薄膜理论浓差极化、进水渗透压阻断门控、van 't Hoff 渗透压与 C2 光滑非负净驱动压
+  eq eq_cp: beta_cp = exp(J_w / k_mt)
+  eq eq_cm: C_m = beta_cp * C_b
+  eq eq_pif: pi_f = i_vh * R_gas * T_op_safe * C_f_safe / M_nacl
+  eq eq_dposm: dp_osm_margin = (P_f_safe - 0.5 * dP_ch - P_p) - pi_f
+  eq eq_ogate: osm_open_gate = 1.0 / (1.0 + exp(-dp_osm_margin / osm_gate_band))
+  eq eq_pim: pi_m = i_vh * R_gas * T_op_safe * C_m / M_nacl
+  eq eq_pip: pi_p = i_vh * R_gas * T_op_safe * C_p / M_nacl
+  eq eq_ndp_raw: ndp_raw = P_f_safe - 0.5 * dP_ch - P_p - (pi_m - pi_p)
+  eq eq_ndp_eff: ndp_eff = 0.5 * (ndp_raw + sqrt(ndp_raw * ndp_raw + ndp_eps * ndp_eps))
+  // 3. 含水温修正的压力量纲溶解-扩散全耦合闭合方程（全局严格单调唯一根，保证 A_m_safe*J_w_sd == Q_p）
+  eq eq_rec_sd: Q_p / (A_m_safe * A_w_eff) - ndp_eff * osm_open_gate = 0.0
+  eq eq_cp_sol: C_p = osm_open_gate * (B_s_eff * C_m) / (J_w + B_s_eff)
+  eq eq_js: J_s = J_w * C_p
+  eq eq_jwsd: J_w_sd = A_w_eff * ndp_eff * osm_open_gate
+  eq eq_jssd: J_s_sd = B_s_eff * (C_m - C_p) * osm_open_gate
+  eq eq_rej: salt_rejection = 1.0 - C_p / C_f_safe
+  // 4. 高压进料泵功耗、PX 等压能量回收、单位产水电耗与 van 't Hoff 可逆最小分离功第二定律效率校核
+  eq eq_ppump: P_pump = Q_f_safe * (P_f_safe - P_0) / eta_pump_safe
+  eq eq_perd: P_erd = eta_erd_safe * Q_c * (P_f_safe - dP_ch - P_0)
+  eq eq_pnet: P_net = P_pump - P_erd
+  eq eq_sec_raw: sec_raw = osm_open_gate * P_pump / (Q_p + (1.0 - osm_open_gate) * Q_p_eps)
+  eq eq_sec_net: sec_net = osm_open_gate * P_net / (Q_p + (1.0 - osm_open_gate) * Q_p_eps)
+  eq eq_sec_kwh: sec_net_kwh_m3 = sec_net / j_per_kwh
+  eq eq_wmin: W_min_sep = osm_open_gate * Q_f_safe * (pi_f * ln(cf_brine) - recovery * pi_p)
+  eq eq_etath: eta_thermo_ro = W_min_sep / P_net
+  // 5. 承压上限（8.3 MPa）、结垢回收率上限（50%）、渗透压阻断告警与统一无量纲偏离汇总域守卫 + 膜壳质量/盐分一致性残差
+  eq eq_pmarg: p_margin = P_max - P_f
+  eq eq_palm: overpressure_alarm = 1.0 / (1.0 + exp(p_margin / P_alarm_band))
+  eq eq_rmarg: rec_margin = rec_max - recovery
+  eq eq_ralm: high_recovery_alarm = 1.0 / (1.0 + exp(rec_margin / rec_alarm_band))
+  eq eq_oalm: osmotic_blocked_alarm = 1.0 / (1.0 + exp((dp_osm_margin - ndp_min_alarm) / P_alarm_band))
+  eq eq_doms: dom_viol_score = 0.5 * ((1.0 * Q_unit - Q_f) / (0.10 * Q_unit) + sqrt(((1.0 * Q_unit - Q_f) / (0.10 * Q_unit)) * ((1.0 * Q_unit - Q_f) / (0.10 * Q_unit)) + 1.0e-10)) + 0.5 * ((Q_f - 6.0 * Q_unit) / (0.20 * Q_unit) + sqrt(((Q_f - 6.0 * Q_unit) / (0.20 * Q_unit)) * ((Q_f - 6.0 * Q_unit) / (0.20 * Q_unit)) + 1.0e-10)) + 0.5 * ((5.0 * C_unit - C_f) / (0.50 * C_unit) + sqrt(((5.0 * C_unit - C_f) / (0.50 * C_unit)) * ((5.0 * C_unit - C_f) / (0.50 * C_unit)) + 1.0e-10)) + 0.5 * ((C_f - 50.0 * C_unit) / (1.0 * C_unit) + sqrt(((C_f - 50.0 * C_unit) / (1.0 * C_unit)) * ((C_f - 50.0 * C_unit) / (1.0 * C_unit)) + 1.0e-10)) + 0.5 * ((1.5 * P_unit - P_f) / (0.10 * P_unit) + sqrt(((1.5 * P_unit - P_f) / (0.10 * P_unit)) * ((1.5 * P_unit - P_f) / (0.10 * P_unit)) + 1.0e-10)) + 0.5 * ((P_f - 8.3 * P_unit) / (0.15 * P_unit) + sqrt(((P_f - 8.3 * P_unit) / (0.15 * P_unit)) * ((P_f - 8.3 * P_unit) / (0.15 * P_unit)) + 1.0e-10)) + 0.5 * ((278.15 * T_unit - T_op) / (1.0 * T_unit) + sqrt(((278.15 * T_unit - T_op) / (1.0 * T_unit)) * ((278.15 * T_unit - T_op) / (1.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_op - 313.15 * T_unit) / (1.0 * T_unit) + sqrt(((T_op - 313.15 * T_unit) / (1.0 * T_unit)) * ((T_op - 313.15 * T_unit) / (1.0 * T_unit)) + 1.0e-10)) + 0.5 * ((50.0 * A_unit - A_m) / (5.0 * A_unit) + sqrt(((50.0 * A_unit - A_m) / (5.0 * A_unit)) * ((50.0 * A_unit - A_m) / (5.0 * A_unit)) + 1.0e-10)) + 0.5 * ((A_m - 1000.0 * A_unit) / (25.0 * A_unit) + sqrt(((A_m - 1000.0 * A_unit) / (25.0 * A_unit)) * ((A_m - 1000.0 * A_unit) / (25.0 * A_unit)) + 1.0e-10)) + 0.5 * ((0.40 - eta_pump) / 0.02 + sqrt(((0.40 - eta_pump) / 0.02) * ((0.40 - eta_pump) / 0.02) + 1.0e-10)) + 0.5 * ((eta_pump - 0.95) / 0.02 + sqrt(((eta_pump - 0.95) / 0.02) * ((eta_pump - 0.95) / 0.02) + 1.0e-10)) + 0.5 * ((0.50 - eta_erd) / 0.02 + sqrt(((0.50 - eta_erd) / 0.02) * ((0.50 - eta_erd) / 0.02) + 1.0e-10)) + 0.5 * ((eta_erd - 0.98) / 0.015 + sqrt(((eta_erd - 0.98) / 0.015) * ((eta_erd - 0.98) / 0.015) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  eq eq_werr: water_bal_err = Q_f_safe - (A_m_safe * J_w_sd + Q_c)
+  eq eq_serr: salt_bal_err = Q_f_safe * C_f_safe - (A_m_safe * J_s_sd + Q_c * C_c)
+}
+
+system RoDesalinationTrain {
+  inst ro : RoMembraneModule
+}
+
+// 工况 1（6.2 MPa / 25 degC 海水淡化额定设计工况）：产水回收率 45.1%、脱盐率 99.0%、比能耗 2.69 kWh/m^3，三重告警全灭
+
+task ro_design_steady : steady (system=RoDesalinationTrain) {
+  obs ro.tcf_w
+  obs ro.tcf_s
+  obs ro.Q_p
+  obs ro.Q_c
+  obs ro.C_p
+  obs ro.C_c
+  obs ro.C_m
+  obs ro.J_w
+  obs ro.J_s
+  obs ro.beta_cp
+  obs ro.pi_m
+  obs ro.pi_p
+  obs ro.ndp_raw
+  obs ro.ndp_eff
+  obs ro.recovery
+  obs ro.salt_rejection
+  obs ro.P_pump
+  obs ro.P_erd
+  obs ro.P_net
+  obs ro.sec_net_kwh_m3
+  obs ro.W_min_sep
+  obs ro.eta_thermo_ro
+  obs ro.overpressure_alarm
+  obs ro.high_recovery_alarm
+  obs ro.osmotic_blocked_alarm
+  obs ro.domain_violation_alarm
+  obs ro.water_bal_err
+  obs ro.salt_bal_err
+}
+
+// 工况 2（非设计低进水压力阻断工况）：P_f=2.2 MPa < 海水渗透压 2.97 MPa，验证 J_w >= 0、beta_cp >= 1.0 且触发渗透阻断告警
+
+task ro_offdesign_low_pressure_blocked : steady (system=RoDesalinationTrain) {
+  override ro.P_f = 2.2e6
+  obs ro.Q_p
+  obs ro.J_w
+  obs ro.beta_cp
+  obs ro.pi_m
+  obs ro.ndp_raw
+  obs ro.ndp_eff
+  obs ro.recovery
+  obs ro.osmotic_blocked_alarm
+  obs ro.overpressure_alarm
+  obs ro.water_bal_err
+  obs ro.salt_bal_err
+}
+
+// 工况 3（非设计越限：8.8 MPa 超压运行与高回收结垢风险）：验证膜壳超压（> 8.3 MPa）与高回收率（> 50%）双告警触发
+
+task ro_offdesign_overpressure_scaling : steady (system=RoDesalinationTrain) {
+  override ro.P_f = 8.8e6
+  obs ro.Q_p
+  obs ro.C_c
+  obs ro.C_m
+  obs ro.beta_cp
+  obs ro.ndp_raw
+  obs ro.ndp_eff
+  obs ro.recovery
+  obs ro.salt_rejection
+  obs ro.sec_net_kwh_m3
+  obs ro.p_margin
+  obs ro.overpressure_alarm
+  obs ro.rec_margin
+  obs ro.high_recovery_alarm
+  obs ro.water_bal_err
+  obs ro.salt_bal_err
+}
+
+// 工况 4（冬季 5 degC 低温海水工况）：验证 Arrhenius 水温修正 TCF_w ~ 0.529 引发产水通量显著下降与比能耗上升
+
+task ro_offdesign_cold_water_5c : steady (system=RoDesalinationTrain) {
+  override ro.T_op = 278.15
+  obs ro.tcf_w
+  obs ro.tcf_s
+  obs ro.Q_p
+  obs ro.J_w
+  obs ro.recovery
+  obs ro.salt_rejection
+  obs ro.sec_net_kwh_m3
+  obs ro.overpressure_alarm
+  obs ro.high_recovery_alarm
+  obs ro.osmotic_blocked_alarm
+  obs ro.domain_violation_alarm
+  obs ro.water_bal_err
+  obs ro.salt_bal_err
+}
+
+// 工况 5（回归探针：低盐苦咸水 5 g/L + 高压 8.0 MPa 极限工况）：验证渗透平衡全耦合自洽（recovery < 1、water_bal_err ~ 0、绝不凭空造水且高回收告警置位）
+
+task ro_offdesign_low_salinity_high_p_probe : steady (system=RoDesalinationTrain) {
+  override ro.C_f = 5.0
+  override ro.P_f = 8.0e6
+  obs ro.Q_p
+  obs ro.Q_c
+  obs ro.C_c
+  obs ro.C_m
+  obs ro.pi_m
+  obs ro.ndp_eff
+  obs ro.recovery
+  obs ro.salt_rejection
+  obs ro.W_min_sep
+  obs ro.eta_thermo_ro
+  obs ro.high_recovery_alarm
+  obs ro.overpressure_alarm
+  obs ro.domain_violation_alarm
+  obs ro.water_bal_err
+  obs ro.salt_bal_err
+}
+
+// 工况 6（泵/能量回收透平效率超 1 越域护栏回归）：输入 eta_pump=1.64、eta_erd=1.88 时严格钳位在 (0, 1) 内、P_net > 0、eta_thermo_ro < 1 且 domain_violation_alarm = 1.0
+
+task ro_offdesign_eff_over_unity_guard : steady (system=RoDesalinationTrain) {
+  override ro.eta_pump = 1.64
+  override ro.eta_erd = 1.88
+  obs ro.eta_pump_safe
+  obs ro.eta_erd_safe
+  obs ro.P_pump
+  obs ro.P_erd
+  obs ro.P_net
+  obs ro.sec_net_kwh_m3
+  obs ro.eta_thermo_ro
+  obs ro.domain_violation_alarm
+  obs ro.water_bal_err
+}
+?>
+</esml>

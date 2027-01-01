@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：08-water-treatment
+// 水务与污水处理动力学库（08-water-treatment）· 活性污泥好氧曝气池动态基准模型（ASM1 COD/NH4/DO）
+// 机理说明：基于 IWA ASM1 活性污泥动力学，联立异养菌 COD 氧化、自养菌硝化除氨氮、
+// 溶解氧（DO）气液传质与 C2 解析光滑双侧限幅比例曝气 kLa 控制、鼓风机瞬时电耗及累计能耗，
+// 内置全输入 C2 正定/产率 (0, 1) 护栏、低 DO/COD 超标/氨氮超标/超安全时长告警与统一汇总域守卫，严格 SI 量纲自洽。
+esml WastewaterAerationBasinAsmDo version "3.0.1"
+
+meta {
+  description "污水处理厂 4000 m^3 活性污泥好氧曝气池 ESML v3.0.1 标准动态模型：耦合 COD 降解、氨氮硝化、C2 光滑 DO 闭环曝气、五重安全告警与统一域守卫及三工况验证。"
+}
+
+types {
+  type VolumeFlow [m^3/s]
+  type MassConcentration [kg/m^3]
+  type SpecificRate [1/s]
+  type VolumetricMassRate [kg/(m^3*s)]
+  type DoControlGain [m^3/(kg*s)]
+  type AerationEfficiency [kg/J]
+}
+
+model ActivatedSludgeAerationBasin {
+  doc "市政污水处理厂好氧曝气池标准组件（IWA ASM1 耦合易生物降解 COD、氨氮 NH4-N 与溶解氧 DO 三状态动力学 + 限幅比例 DO 曝气控制与鼓风机功率核算）。适用域、统一域守卫与安全仿真时长上限：进水 COD S_s_in in [50, 800] mg/L、氨氮 S_nh_in in [10, 80] mg/L、异养生物量 X_h in [0.5, 5.5] g/L、进水流量 Q_in in [0.02, 0.80] m^3/s、有效池容 V_tank in [500, 20000] m^3、产率系数 Y_h in [0.30, 0.85]、Y_a in [0.10, 0.40]、DO 设定值 S_o_set in [0.5, 6.0] mg/L、鼓风机氧转移效率 sae_air in [2.5e-7, 1.5e-6] kg/J；溶解氧传质与比例曝气回路最快时间常数 tau_fast ~ 210 s，在固定 200 步显式 RK2 积分下最大安全仿真时长上限 t_safe_max = 10 h（36000 s，步长 dt <= 180 s；交付 2 h 算例 dt = 36 s，双步长同刻偏差 < 0.01%）。全部输入施加 C2 正定与产率 (0, 1) 护栏并经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 < 1e-6，设计 2 h 末态五重告警全灭）。已知失效模式与不适用情形：高有机负荷导致曝气达到最大 kLa 上限而 DO 跌破 1.0 mg/L 抑制硝化并拉响 low_do_alarm；出水 COD > 50 mg/L 或氨氮 > 5 mg/L 拉响达标告警；产率超 1 或参数越域拉响 domain_violation_alarm；本集总模型未含缺氧反硝化池回流与沉淀池泥水分离，仅用于工艺与 DO 节能控制仿真，不替代工程初步设计审查。"
+  // 池体水力与进水水质参数（日处理规模 17280 m^3/d，水力停留时间 HRT = 5.56 h）
+  param V_tank : Volume [m^3] = 4000.0
+  param Q_in : VolumeFlow [m^3/s] = 0.20
+  param S_s_in : MassConcentration [kg/m^3] = 0.30
+  param S_nh_in : MassConcentration [kg/m^3] = 0.035
+  param S_o_in : MassConcentration [kg/m^3] = 0.0005
+  // 活性污泥微生物浓度与 IWA ASM1 动力学/化学计量参数（20 degC 基准，硝化菌占比约 3.2%）
+  param X_h : MassConcentration [kg/m^3] = 2.00
+  param X_a : MassConcentration [kg/m^3] = 0.065
+  param mu_H_max : SpecificRate [1/s] = 6.944e-5
+  param mu_A_max : SpecificRate [1/s] = 9.259e-6
+  param K_s : MassConcentration [kg/m^3] = 0.020
+  param K_nh : MassConcentration [kg/m^3] = 0.0010
+  param K_oh : MassConcentration [kg/m^3] = 0.0002
+  param K_oa : MassConcentration [kg/m^3] = 0.0004
+  param Y_h : Real = 0.67
+  param Y_a : Real = 0.24
+  param i_xb : Real = 0.086
+  param b_H : SpecificRate [1/s] = 7.176e-6
+  param f_end : Real = 0.33
+  // 溶解氧传质、比例曝气控制与微孔曝气鼓风机效率参数（SAE = 2.34 kgO2/kWh）
+  param S_o_sat : MassConcentration [kg/m^3] = 0.0085
+  param S_o_set : MassConcentration [kg/m^3] = 0.0020
+  param kLa_base : SpecificRate [1/s] = 0.0025
+  param kLa_min : SpecificRate [1/s] = 0.0004
+  param kLa_max : SpecificRate [1/s] = 0.0065
+  param kLa_eps : SpecificRate [1/s] = 1.0e-6
+  param Kp_do : DoControlGain [m^3/(kg*s)] = 1.80
+  param sae_air : AerationEfficiency [kg/J] = 6.5e-7
+  param j_per_kwh : Energy [J] = 3.6e6
+  // 安全边界告警与域守卫尺度参数（DO >= 1.0 mg/L；COD <= 50 mg/L；NH4-N <= 5.0 mg/L；t_safe_max = 10 h）
+  param S_o_min_lim : MassConcentration [kg/m^3] = 0.0010
+  param S_o_alarm_band : MassConcentration [kg/m^3] = 5.0e-5
+  param S_s_max_lim : MassConcentration [kg/m^3] = 0.050
+  param S_s_alarm_band : MassConcentration [kg/m^3] = 1.5e-3
+  param S_nh_max_lim : MassConcentration [kg/m^3] = 0.005
+  param S_nh_alarm_band : MassConcentration [kg/m^3] = 1.5e-4
+  param t_safe_max : Time [s] = 36000.0
+  param t_alarm_band : Time [s] = 180.0
+  param V_unit : Volume [m^3] = 1.0
+  param Q_unit : VolumeFlow [m^3/s] = 1.0
+  param C_unit : MassConcentration [kg/m^3] = 1.0
+  param sae_unit : AerationEfficiency [kg/J] = 1.0e-7
+  // 动态状态变量（出水可降解 COD、出水氨氮、溶解氧 DO、累计鼓风电耗、仿真时钟）
+  state var S_s : MassConcentration [kg/m^3] init 0.015
+  state var S_nh : MassConcentration [kg/m^3] init 0.008
+  state var S_o : MassConcentration [kg/m^3] init 0.0016
+  state var E_blower : Energy [J] init 0.0
+  state var t_sim : Time [s] init 0.0
+  // 正定与 (0, 1) 保护变量、反应速率、曝气传质、需氧/供氧量、鼓风机功率、去除率及五重安全告警变量
+  var V_tank_safe : Volume [m^3] init 4000.0
+  var Q_in_safe : VolumeFlow [m^3/s] init 0.20
+  var S_s_in_safe : MassConcentration [kg/m^3] init 0.30
+  var S_nh_in_safe : MassConcentration [kg/m^3] init 0.035
+  var X_h_safe : MassConcentration [kg/m^3] init 2.00
+  var X_a_safe : MassConcentration [kg/m^3] init 0.065
+  var Y_h_lo : Real init 0.67
+  var Y_h_safe : Real init 0.67
+  var Y_a_lo : Real init 0.24
+  var Y_a_safe : Real init 0.24
+  var sae_safe : AerationEfficiency [kg/J] init 6.5e-7
+  var r_H : VolumetricMassRate [kg/(m^3*s)] init 5.0e-5
+  var r_A : VolumetricMassRate [kg/(m^3*s)] init 4.0e-7
+  var kLa_cmd : SpecificRate [1/s] init 0.0032
+  var kLa : SpecificRate [1/s] init 0.0032
+  var otr_mass : MassFlow [kg/s] init 0.088
+  var our_mass : MassFlow [kg/s] init 0.072
+  var P_blower : Power [W] init 1.35e5
+  var E_blower_kwh : Real init 0.0
+  var eta_cod : Real init 0.95
+  var eta_nh4 : Real init 0.77
+  var low_do_alarm : Real init 0.0
+  var cod_violation_alarm : Real init 0.0
+  var nh4_violation_alarm : Real init 0.0
+  var horizon_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  // 0. 输入 C2 正定与化学计量产率 (0, 1) 护栏
+  eq eq_tsim: der(t_sim) = 1.0
+  eq eq_vsf: V_tank_safe = 50.0 * V_unit + 0.5 * ((V_tank - 50.0 * V_unit) + sqrt((V_tank - 50.0 * V_unit) * (V_tank - 50.0 * V_unit) + 1.0 * V_unit * V_unit))
+  eq eq_qsf: Q_in_safe = 1.0e-4 * Q_unit + 0.5 * ((Q_in - 1.0e-4 * Q_unit) + sqrt((Q_in - 1.0e-4 * Q_unit) * (Q_in - 1.0e-4 * Q_unit) + 1.0e-10 * Q_unit * Q_unit))
+  eq eq_sssf: S_s_in_safe = 1.0e-3 * C_unit + 0.5 * ((S_s_in - 1.0e-3 * C_unit) + sqrt((S_s_in - 1.0e-3 * C_unit) * (S_s_in - 1.0e-3 * C_unit) + 1.0e-10 * C_unit * C_unit))
+  eq eq_nhsf: S_nh_in_safe = 1.0e-4 * C_unit + 0.5 * ((S_nh_in - 1.0e-4 * C_unit) + sqrt((S_nh_in - 1.0e-4 * C_unit) * (S_nh_in - 1.0e-4 * C_unit) + 1.0e-12 * C_unit * C_unit))
+  eq eq_xhsf: X_h_safe = 0.05 * C_unit + 0.5 * ((X_h - 0.05 * C_unit) + sqrt((X_h - 0.05 * C_unit) * (X_h - 0.05 * C_unit) + 1.0e-6 * C_unit * C_unit))
+  eq eq_xasf: X_a_safe = 1.0e-3 * C_unit + 0.5 * ((X_a - 1.0e-3 * C_unit) + sqrt((X_a - 1.0e-3 * C_unit) * (X_a - 1.0e-3 * C_unit) + 1.0e-10 * C_unit * C_unit))
+  eq eq_yhl: Y_h_lo = 0.10 + 0.5 * ((Y_h - 0.10) + sqrt((Y_h - 0.10) * (Y_h - 0.10) + 1.0e-6))
+  eq eq_yhs: Y_h_safe = 0.5 * ((Y_h_lo + 0.92) - sqrt((Y_h_lo - 0.92) * (Y_h_lo - 0.92) + 1.0e-6))
+  eq eq_yal: Y_a_lo = 0.05 + 0.5 * ((Y_a - 0.05) + sqrt((Y_a - 0.05) * (Y_a - 0.05) + 1.0e-6))
+  eq eq_yas: Y_a_safe = 0.5 * ((Y_a_lo + 0.50) - sqrt((Y_a_lo - 0.50) * (Y_a_lo - 0.50) + 1.0e-6))
+  eq eq_sae: sae_safe = 1.0 * sae_unit + 0.5 * ((sae_air - 1.0 * sae_unit) + sqrt((sae_air - 1.0 * sae_unit) * (sae_air - 1.0 * sae_unit) + 1.0e-4 * sae_unit * sae_unit))
+  // 1. IWA ASM1 异养菌 COD 氧化与自养菌氨氮硝化速率
+  eq eq_rh: r_H = mu_H_max * (S_s / (K_s + S_s)) * (S_o / (K_oh + S_o)) * X_h_safe
+  eq eq_ra: r_A = mu_A_max * (S_nh / (K_nh + S_nh)) * (S_o / (K_oa + S_o)) * X_a_safe
+  // 2. C2 解析光滑双侧限幅比例 DO 闭环曝气 kLa 控制律（消除 min/max 尖点）
+  eq eq_kla_cmd: kLa_cmd = kLa_base + Kp_do * (S_o_set - S_o)
+  eq eq_kla: kLa = 0.5 * (kLa_min + kLa_max + sqrt((kLa_cmd - kLa_min) * (kLa_cmd - kLa_min) + kLa_eps * kLa_eps) - sqrt((kLa_cmd - kLa_max) * (kLa_cmd - kLa_max) + kLa_eps * kLa_eps))
+  // 3. 完全混合曝气池（CSTR）COD、NH4-N 与 DO 显式动态物料平衡
+  eq eq_ss: der(S_s) = (Q_in_safe / V_tank_safe) * (S_s_in_safe - S_s) - r_H / Y_h_safe
+  eq eq_snh: der(S_nh) = (Q_in_safe / V_tank_safe) * (S_nh_in_safe - S_nh) - r_A / Y_a_safe - i_xb * r_H
+  eq eq_so: der(S_o) = (Q_in_safe / V_tank_safe) * (S_o_in - S_o) + kLa * (S_o_sat - S_o) - ((1.0 - Y_h_safe) / Y_h_safe) * r_H - ((4.57 - Y_a_safe) / Y_a_safe) * r_A - f_end * b_H * X_h_safe
+  // 4. 供氧速率（OTR）、生化需氧速率（OUR）、鼓风机功率与能耗积分
+  eq eq_otr: otr_mass = V_tank_safe * kLa * (S_o_sat - S_o)
+  eq eq_our: our_mass = V_tank_safe * (((1.0 - Y_h_safe) / Y_h_safe) * r_H + ((4.57 - Y_a_safe) / Y_a_safe) * r_A + f_end * b_H * X_h_safe)
+  eq eq_pblower: P_blower = otr_mass / sae_safe
+  eq eq_eblower: der(E_blower) = P_blower
+  eq eq_ekwh: E_blower_kwh = E_blower / j_per_kwh
+  // 5. COD/氨氮去除率、低 DO/出水达标/时长告警与统一无量纲偏离汇总域守卫（sat30 严限 [0, 1]，全维盒角点 < 1e-6）
+  eq eq_ecod: eta_cod = (S_s_in_safe - S_s) / S_s_in_safe
+  eq eq_enh4: eta_nh4 = (S_nh_in_safe - S_nh) / S_nh_in_safe
+  eq eq_ldo: low_do_alarm = 1.0 / (1.0 + exp((S_o - S_o_min_lim) / S_o_alarm_band))
+  eq eq_coda: cod_violation_alarm = 1.0 / (1.0 + exp((S_s_max_lim - S_s) / S_s_alarm_band))
+  eq eq_nh4a: nh4_violation_alarm = 1.0 / (1.0 + exp((S_nh_max_lim - S_nh) / S_nh_alarm_band))
+  eq eq_hzon: horizon_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) / sqrt(((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) + 900.0)))
+  eq eq_doms: dom_viol_score = 0.5 * ((0.05 * C_unit - S_s_in) / (0.01 * C_unit) + sqrt(((0.05 * C_unit - S_s_in) / (0.01 * C_unit)) * ((0.05 * C_unit - S_s_in) / (0.01 * C_unit)) + 1.0e-10)) + 0.5 * ((S_s_in - 0.80 * C_unit) / (0.05 * C_unit) + sqrt(((S_s_in - 0.80 * C_unit) / (0.05 * C_unit)) * ((S_s_in - 0.80 * C_unit) / (0.05 * C_unit)) + 1.0e-10)) + 0.5 * ((0.01 * C_unit - S_nh_in) / (0.002 * C_unit) + sqrt(((0.01 * C_unit - S_nh_in) / (0.002 * C_unit)) * ((0.01 * C_unit - S_nh_in) / (0.002 * C_unit)) + 1.0e-10)) + 0.5 * ((S_nh_in - 0.08 * C_unit) / (0.005 * C_unit) + sqrt(((S_nh_in - 0.08 * C_unit) / (0.005 * C_unit)) * ((S_nh_in - 0.08 * C_unit) / (0.005 * C_unit)) + 1.0e-10)) + 0.5 * ((0.50 * C_unit - X_h) / (0.10 * C_unit) + sqrt(((0.50 * C_unit - X_h) / (0.10 * C_unit)) * ((0.50 * C_unit - X_h) / (0.10 * C_unit)) + 1.0e-10)) + 0.5 * ((X_h - 5.50 * C_unit) / (0.20 * C_unit) + sqrt(((X_h - 5.50 * C_unit) / (0.20 * C_unit)) * ((X_h - 5.50 * C_unit) / (0.20 * C_unit)) + 1.0e-10)) + 0.5 * ((0.02 * Q_unit - Q_in) / (0.005 * Q_unit) + sqrt(((0.02 * Q_unit - Q_in) / (0.005 * Q_unit)) * ((0.02 * Q_unit - Q_in) / (0.005 * Q_unit)) + 1.0e-10)) + 0.5 * ((Q_in - 0.80 * Q_unit) / (0.05 * Q_unit) + sqrt(((Q_in - 0.80 * Q_unit) / (0.05 * Q_unit)) * ((Q_in - 0.80 * Q_unit) / (0.05 * Q_unit)) + 1.0e-10)) + 0.5 * ((500.0 * V_unit - V_tank) / (50.0 * V_unit) + sqrt(((500.0 * V_unit - V_tank) / (50.0 * V_unit)) * ((500.0 * V_unit - V_tank) / (50.0 * V_unit)) + 1.0e-10)) + 0.5 * ((V_tank - 20000.0 * V_unit) / (500.0 * V_unit) + sqrt(((V_tank - 20000.0 * V_unit) / (500.0 * V_unit)) * ((V_tank - 20000.0 * V_unit) / (500.0 * V_unit)) + 1.0e-10)) + 0.5 * ((0.30 - Y_h) / 0.02 + sqrt(((0.30 - Y_h) / 0.02) * ((0.30 - Y_h) / 0.02) + 1.0e-10)) + 0.5 * ((Y_h - 0.85) / 0.02 + sqrt(((Y_h - 0.85) / 0.02) * ((Y_h - 0.85) / 0.02) + 1.0e-10)) + 0.5 * ((0.10 - Y_a) / 0.02 + sqrt(((0.10 - Y_a) / 0.02) * ((0.10 - Y_a) / 0.02) + 1.0e-10)) + 0.5 * ((Y_a - 0.40) / 0.02 + sqrt(((Y_a - 0.40) / 0.02) * ((Y_a - 0.40) / 0.02) + 1.0e-10)) + 0.5 * ((0.0005 * C_unit - S_o_set) / (0.0001 * C_unit) + sqrt(((0.0005 * C_unit - S_o_set) / (0.0001 * C_unit)) * ((0.0005 * C_unit - S_o_set) / (0.0001 * C_unit)) + 1.0e-10)) + 0.5 * ((S_o_set - 0.006 * C_unit) / (0.0005 * C_unit) + sqrt(((S_o_set - 0.006 * C_unit) / (0.0005 * C_unit)) * ((S_o_set - 0.006 * C_unit) / (0.0005 * C_unit)) + 1.0e-10)) + 0.5 * ((2.5 * sae_unit - sae_air) / (0.5 * sae_unit) + sqrt(((2.5 * sae_unit - sae_air) / (0.5 * sae_unit)) * ((2.5 * sae_unit - sae_air) / (0.5 * sae_unit)) + 1.0e-10)) + 0.5 * ((sae_air - 15.0 * sae_unit) / (1.0 * sae_unit) + sqrt(((sae_air - 15.0 * sae_unit) / (1.0 * sae_unit)) * ((sae_air - 15.0 * sae_unit) / (1.0 * sae_unit)) + 1.0e-10)) + 0.5 * ((t_sim - t_safe_max) / t_alarm_band + sqrt(((t_sim - t_safe_max) / t_alarm_band) * ((t_sim - t_safe_max) / t_alarm_band) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+}
+
+system AerationPlant {
+  inst basin : ActivatedSludgeAerationBasin
+}
+
+// 工况 1（20 degC 额定设计 2 h 闭环 DO 曝气）：出水 COD/NH4 达标、DO 稳定在 2 mg/L，五重告警全灭
+
+task aeration_2h_sim : simulate (system=AerationPlant) {
+  tspan 0s .. 7200s
+  obs basin.S_s
+  obs basin.S_nh
+  obs basin.S_o
+  obs basin.r_H
+  obs basin.r_A
+  obs basin.kLa
+  obs basin.otr_mass
+  obs basin.our_mass
+  obs basin.P_blower
+  obs basin.E_blower_kwh
+  obs basin.eta_cod
+  obs basin.eta_nh4
+  obs basin.low_do_alarm
+  obs basin.cod_violation_alarm
+  obs basin.nh4_violation_alarm
+  obs basin.horizon_alarm
+  obs basin.domain_violation_alarm
+}
+
+// 工况 2（非设计高有机冲击负荷缺氧告警）：高进水 COD 780 mg/L + 大水量 0.65 m^3/s + 高氨氮 65 mg/L 触发曝气上限饱和与低 DO/NH4 告警
+
+task aeration_offdesign_high_load_shock : simulate (system=AerationPlant) {
+  tspan 0s .. 7200s
+  override basin.S_s_in = 0.78
+  override basin.Q_in = 0.65
+  override basin.S_nh_in = 0.065
+  obs basin.S_s
+  obs basin.S_nh
+  obs basin.S_o
+  obs basin.kLa
+  obs basin.P_blower
+  obs basin.low_do_alarm
+  obs basin.cod_violation_alarm
+  obs basin.nh4_violation_alarm
+  obs basin.domain_violation_alarm
+}
+
+// 工况 3（越域与产率超 1 护栏验证）：Y_h = 1.34 且进水 COD = 1.2 kg/m^3 越域时，验证产率钳位 < 1 且 domain_violation_alarm = 1.0
+
+task aeration_offdesign_domain_guard : simulate (system=AerationPlant) {
+  tspan 0s .. 7200s
+  override basin.Y_h = 1.34
+  override basin.S_s_in = 1.20
+  obs basin.Y_h_safe
+  obs basin.S_s
+  obs basin.S_o
+  obs basin.P_blower
+  obs basin.domain_violation_alarm
+}

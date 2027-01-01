@@ -1,0 +1,61 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "09-control-automation",
+  "display_name": "工业控制与自动化策略库",
+  "default_discipline": "core",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "09-control-automation/blocks/feedforward-ratio-controller:FeedforwardRatioControlLoop",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "blending_header_additive_species_mass_balance",
+      "provenance": {
+        "basis": "工业前馈-比值复合控制、抗饱和 PI 微调、执行器速率限幅与混合母管组分质量守恒（过程控制经典教材）",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "09-control-automation/blocks/pid-antiwindup-fopdt-loop:PidAntiWindupThermalLoop",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "antiwindup_thermal_vessel_first_law_energy_balance",
+      "provenance": {
+        "basis": "反计算抗积分饱和 PI 控制与一阶热容惯性对象（FOPDT）热力学第一定律闭环模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "09-control-automation/blocks/smith-predictor-deadtime-controller:SmithPredictorDeadtimeUnit",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "pade22_deadtime_state_space_antiwindup_and_disturbance_decoupled_mismatch",
+      "provenance": {
+        "basis": "大纯滞后过程 Smith 预估器与 Padé(2,2) 滞后状态空间近似抗饱和鲁棒控制模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "09-control-automation/blocks/split-range-override-selector:SplitRangeOverridePressureLoop",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "surge_drum_ideal_gas_ode_mass_consistency_and_bumpless_override",
+      "provenance": {
+        "basis": "分程双阀（氮封补气/放空泄压）与防超压高选无扰超驰控制（外部反馈抗饱和）压力缓冲罐模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

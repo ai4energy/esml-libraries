@@ -1,0 +1,599 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "03-fluid-network",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "03-fluid-network/components/centrifugal-pump-darcy-pipe-loop:CentrifugalPumpDarcyLoop",
+      "display_name": "离心泵-Darcy 并联管网工作点单元",
+      "short_desc": "离心泵并联管网闭环",
+      "tag_prefix": "P",
+      "icon_key": "Pump",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "吸入端压力",
+          "kind": "signal_in",
+          "esml_ref": "P_suc",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "管网总流量",
+          "kind": "signal_out",
+          "esml_ref": "Q_tot",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "control",
+          "label": "出口调节阀开度",
+          "kind": "signal_in",
+          "esml_ref": "u_valve",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "Q_tot",
+          "label": "总流量",
+          "unit": "m^3/s",
+          "format": ".4f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "H_pump",
+          "label": "泵扬程",
+          "unit": "m",
+          "format": ".2f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "eta_pump",
+          "label": "泵效率",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "H_0",
+          "label": "泵关死扬程",
+          "short_label": "关死扬程",
+          "unit": "m",
+          "min": 15.0,
+          "max": 120.0,
+          "step": 2.0,
+          "hint": "离心泵零流量关死扬程，提高使管网工作点流量与扬程同步上升（常见 30~80 m）",
+          "basis": "离心泵水力特性曲线、Haaland 显式摩阻系数与并联管网基尔霍夫水力节点平衡"
+        },
+        {
+          "esml_ref": "eta_bep",
+          "label": "最佳点额定效率",
+          "short_label": "额定效率",
+          "unit": "",
+          "min": 0.4,
+          "max": 0.95,
+          "step": 0.02,
+          "hint": "离心泵 BEP 额定水力效率，提高可显著降低同流量下的泵轴功率（常见 0.72~0.86）",
+          "basis": "离心泵水力特性曲线、Haaland 显式摩阻系数与并联管网基尔霍夫水力节点平衡"
+        },
+        {
+          "esml_ref": "u_valve",
+          "label": "出口调节阀开度",
+          "short_label": "阀门开度",
+          "unit": "",
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "hint": "出口节流阀开度，关小增大局部阻力、压低总流量但增加节流能耗（常见 0.4~1.0）",
+          "basis": "离心泵水力特性曲线、Haaland 显式摩阻系数与并联管网基尔霍夫水力节点平衡"
+        },
+        {
+          "esml_ref": "P_suc",
+          "label": "泵吸入端压力",
+          "short_label": "吸入压力",
+          "unit": "Pa",
+          "min": 50000.0,
+          "max": 500000.0,
+          "step": 10000.0,
+          "hint": "离心泵吸入口绝对压力，过低会削减有效汽蚀余量并触发汽蚀告警（常见 100~250 kPa）",
+          "basis": "离心泵水力特性曲线、Haaland 显式摩阻系数与并联管网基尔霍夫水力节点平衡",
+          "display_unit": "kPa"
+        }
+      ]
+    },
+    {
+      "component_id": "03-fluid-network/components/centrifugal-pump-npsh-cavitation:CentrifugalPumpNpshUnit",
+      "display_name": "离心泵变速特性与 IAPWS-IF97 汽蚀余量校核单元",
+      "short_desc": "离心泵变速汽蚀校核",
+      "tag_prefix": "P",
+      "icon_key": "Pump",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "suction",
+          "label": "吸入罐液面压力",
+          "kind": "signal_in",
+          "esml_ref": "P_tank",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "discharge",
+          "label": "排出法兰压力",
+          "kind": "signal_out",
+          "esml_ref": "P_dis_flange",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "speed_cmd",
+          "label": "运行转速指令",
+          "kind": "signal_in",
+          "esml_ref": "N_op",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "NPSHa",
+          "label": "有效汽蚀余量",
+          "unit": "m",
+          "format": ".2f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "npsh_margin",
+          "label": "汽蚀安全裕度",
+          "unit": "m",
+          "format": ".2f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "eta_hyd",
+          "label": "水力效率",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "T_fluid",
+          "label": "输送水温",
+          "short_label": "介质水温",
+          "unit": "K",
+          "min": 278.15,
+          "max": 370.15,
+          "step": 2.0,
+          "hint": "输送液态水温度，升高使饱和蒸气压急剧上升并削减 NPSHa 诱发汽蚀（常见 288~343 K）",
+          "basis": "离心泵转速相似律、有效/必需汽蚀余量（NPSHa/NPSHr）校核与 IAPWS-IF97 饱和蒸气压物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "Q_flow",
+          "label": "离心泵运行流量",
+          "short_label": "运行流量",
+          "unit": "m^3/s",
+          "min": 0.002,
+          "max": 0.085,
+          "step": 0.002,
+          "hint": "离心泵工作点体积流量，增大推高 NPSHr 需求并降低可用汽蚀余量（常见 0.02~0.06 m³/s）",
+          "basis": "离心泵转速相似律、有效/必需汽蚀余量（NPSHa/NPSHr）校核与 IAPWS-IF97 饱和蒸气压物性",
+          "display_unit": "m^3/h"
+        },
+        {
+          "esml_ref": "N_op",
+          "label": "泵实际运行转速",
+          "short_label": "运行转速",
+          "unit": "1/s",
+          "min": 12.4,
+          "max": 28.3,
+          "step": 0.5,
+          "hint": "离心泵转轴转速，按相似律调速改变扬程与轴功，偏离允许区将触发超速/低速告警（常见 18~26 rev/s）",
+          "basis": "离心泵转速相似律、有效/必需汽蚀余量（NPSHa/NPSHr）校核与 IAPWS-IF97 饱和蒸气压物性"
+        },
+        {
+          "esml_ref": "eta_bep",
+          "label": "BEP水力效率",
+          "short_label": "额定效率",
+          "unit": "",
+          "min": 0.4,
+          "max": 0.95,
+          "step": 0.02,
+          "hint": "最佳效率点泵效率，提高可降低轴功率与电机电耗（常见 0.75~0.86）",
+          "basis": "离心泵转速相似律、有效/必需汽蚀余量（NPSHa/NPSHr）校核与 IAPWS-IF97 饱和蒸气压物性"
+        }
+      ]
+    },
+    {
+      "component_id": "03-fluid-network/components/check-valve:UnidirectionalCheckValve",
+      "display_name": "单向止回阀（C2 光滑防倒流）",
+      "short_desc": "光滑防倒流单向阀",
+      "tag_prefix": "CV",
+      "icon_key": "ControlValve",
+      "default_size": {
+        "width": 72,
+        "height": 48
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "阀前入口压力",
+          "kind": "signal_in",
+          "esml_ref": "P_in",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "阀后出口流量",
+          "kind": "signal_out",
+          "esml_ref": "Q_out",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "Q_out",
+          "label": "体积流量",
+          "unit": "m^3/s",
+          "format": ".4f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "open_frac",
+          "label": "阀瓣开度",
+          "unit": "",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "P_in",
+          "label": "阀前入口压力",
+          "short_label": "入口压力",
+          "unit": "Pa",
+          "min": 100000.0,
+          "max": 1600000.0,
+          "step": 50000.0,
+          "hint": "止回阀上游压力，高于阀后压力加开启死区时阀门正向开启通流（常见 0.2~1.0 MPa）",
+          "basis": "单向止回阀孔口压降-流量方程、开启死区密封与机械耗散平衡",
+          "display_unit": "MPa"
+        },
+        {
+          "esml_ref": "P_out",
+          "label": "阀后出口压力",
+          "short_label": "出口压力",
+          "unit": "Pa",
+          "min": 100000.0,
+          "max": 1600000.0,
+          "step": 50000.0,
+          "hint": "止回阀下游压力，高于阀前压力时阀瓣自动关闭阻断倒流（常见 0.2~1.0 MPa）",
+          "basis": "单向止回阀孔口压降-流量方程、开启死区密封与机械耗散平衡",
+          "display_unit": "MPa"
+        },
+        {
+          "esml_ref": "rho",
+          "label": "流体介质密度",
+          "short_label": "介质密度",
+          "unit": "kg/m^3",
+          "min": 600.0,
+          "max": 1400.0,
+          "step": 20.0,
+          "hint": "单相不可压缩流体密度，影响相同压差下的质量流量与节流流速（常见 750~1100 kg/m³）",
+          "basis": "单向止回阀孔口压降-流量方程、开启死区密封与机械耗散平衡"
+        },
+        {
+          "esml_ref": "P_vap",
+          "label": "介质饱和蒸气压",
+          "short_label": "饱和气压",
+          "unit": "Pa",
+          "min": 600.0,
+          "max": 100000.0,
+          "step": 2000.0,
+          "hint": "当前水温下的饱和蒸气压，接近或超过阀后压力将引发汽蚀告警（常见 2~50 kPa）",
+          "basis": "单向止回阀孔口压降-流量方程、开启死区密封与机械耗散平衡",
+          "display_unit": "kPa"
+        }
+      ]
+    },
+    {
+      "component_id": "03-fluid-network/components/fluid-component-control-valve:CompressibleControlValve",
+      "display_name": "IEC 60534 可压缩调节阀（壅塞流）",
+      "short_desc": "可压缩蒸汽调节阀",
+      "tag_prefix": "FCV",
+      "icon_key": "ControlValve",
+      "default_size": {
+        "width": 72,
+        "height": 48
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "蒸汽入口压力",
+          "kind": "signal_in",
+          "esml_ref": "P_in",
+          "medium": "steam",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "阀后有效压力",
+          "kind": "signal_out",
+          "esml_ref": "P_out_eff",
+          "medium": "steam",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "control",
+          "label": "阀门开度指令",
+          "kind": "signal_in",
+          "esml_ref": "u_cmd",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "m_dot_out",
+          "label": "质量流量",
+          "unit": "kg/s",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "Y_exp",
+          "label": "膨胀系数",
+          "unit": "",
+          "format": ".4f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "Kv_rated",
+          "label": "额定流通能力Kv",
+          "short_label": "额定Kv",
+          "unit": "",
+          "min": 5.0,
+          "max": 2000.0,
+          "step": 10.0,
+          "hint": "IEC 60534 调节阀满开流通能力系数，增大按比例放大蒸汽质量流量（常见 50~500）",
+          "basis": "IEC 60534-2-1 可压缩流体调节阀 Cv/Kv 壅塞流计算方法与 IAPWS-IF97 蒸汽热物性"
+        },
+        {
+          "esml_ref": "P_in",
+          "label": "阀前蒸汽压力",
+          "short_label": "入口压力",
+          "unit": "Pa",
+          "min": 200000.0,
+          "max": 10000000.0,
+          "step": 200000.0,
+          "hint": "调节阀上游蒸汽绝对压力，提高增大流通质量流量与壅塞阈值（常见 1~6 MPa）",
+          "basis": "IEC 60534-2-1 可压缩流体调节阀 Cv/Kv 壅塞流计算方法与 IAPWS-IF97 蒸汽热物性",
+          "display_unit": "MPa"
+        },
+        {
+          "esml_ref": "P_out",
+          "label": "阀后蒸汽压力",
+          "short_label": "出口压力",
+          "unit": "Pa",
+          "min": 50000.0,
+          "max": 10000000.0,
+          "step": 200000.0,
+          "hint": "调节阀下游蒸汽绝对压力，压比超过临界值 xT 时进入临界壅塞流（常见 0.5~5 MPa）",
+          "basis": "IEC 60534-2-1 可压缩流体调节阀 Cv/Kv 壅塞流计算方法与 IAPWS-IF97 蒸汽热物性",
+          "display_unit": "MPa"
+        },
+        {
+          "esml_ref": "u_cmd",
+          "label": "阀门开度指令",
+          "short_label": "阀位开度",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "hint": "等百分比调节阀相对开度，增大以指数律放宽有效流通能力（常见 0.2~0.9）",
+          "basis": "IEC 60534-2-1 可压缩流体调节阀 Cv/Kv 壅塞流计算方法与 IAPWS-IF97 蒸汽热物性"
+        }
+      ]
+    },
+    {
+      "component_id": "03-fluid-network/components/standard-pipe-darcy-hw:StandardPressurePipe",
+      "display_name": "标准压力管段（Darcy-Haaland & Hazen-Williams）",
+      "short_desc": "标准压力管道摩阻",
+      "tag_prefix": "L",
+      "icon_key": "BoosterPump",
+      "default_size": {
+        "width": 144,
+        "height": 48
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "管段入口压力",
+          "kind": "signal_in",
+          "esml_ref": "P_in",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "管段出口压力",
+          "kind": "signal_out",
+          "esml_ref": "P_out",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "v_flow",
+          "label": "管内流速",
+          "unit": "m/s",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "h_dw",
+          "label": "沿程水头损失",
+          "unit": "m",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "T_water",
+          "label": "管道输送水温",
+          "short_label": "输送水温",
+          "unit": "K",
+          "min": 278.15,
+          "max": 363.15,
+          "step": 2.0,
+          "hint": "输送水温，升高降低水动力黏度与沿程摩阻压降，但提高饱和蒸气压（常见 283~333 K）",
+          "basis": "Darcy-Weisbach 沿程摩阻公式、Hazen-Williams 经验水力公式与 IAPWS-IF97 清水密度物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "L",
+          "label": "压力管段长度",
+          "short_label": "管段长度",
+          "unit": "m",
+          "min": 1.0,
+          "max": 50000.0,
+          "step": 50.0,
+          "hint": "直管段长度，增大与沿程摩阻水头损失成线性正比（常见 50~5000 m）",
+          "basis": "Darcy-Weisbach 沿程摩阻公式、Hazen-Williams 经验水力公式与 IAPWS-IF97 清水密度物性"
+        },
+        {
+          "esml_ref": "D",
+          "label": "管道内径",
+          "short_label": "管道内径",
+          "unit": "m",
+          "min": 0.015,
+          "max": 2.0,
+          "step": 0.02,
+          "hint": "管道内径，略微缩小即按内径五次方剧烈推高沿程压降与流速（常见 0.05~0.6 m）",
+          "basis": "Darcy-Weisbach 沿程摩阻公式、Hazen-Williams 经验水力公式与 IAPWS-IF97 清水密度物性",
+          "display_unit": "mm"
+        },
+        {
+          "esml_ref": "Q",
+          "label": "管内体积流量",
+          "short_label": "体积流量",
+          "unit": "m^3/s",
+          "min": 1e-05,
+          "max": 5.0,
+          "step": 0.005,
+          "hint": "管段通过流量，增大使沿程阻力近似按平方上升并可能触发超速冲刷告警（常见 0.005~0.2 m³/s）",
+          "basis": "Darcy-Weisbach 沿程摩阻公式、Hazen-Williams 经验水力公式与 IAPWS-IF97 清水密度物性",
+          "display_unit": "m^3/h"
+        }
+      ]
+    }
+  ]
+}

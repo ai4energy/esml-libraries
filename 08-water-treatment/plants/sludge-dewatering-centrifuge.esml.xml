@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026-2027 Ai4Energy -->
+<!-- ESML v3.0.1 开源社区标准组件 · 域：08-water-treatment -->
+<!-- 市政污水处理与膜分离模型库（08-water-treatment）· 卧螺离心机污泥调理与机械脱水单元 -->
+<!-- 机理说明：面向市政污水处理厂消化/浓缩污泥机械脱水工艺（卧式螺旋卸料沉降离心机 + 阳离子 PAM 絮凝调理）， -->
+<!-- 联立离心分离因数 G = omega^2*R/g、Ambler 理论等效沉降面积 Sigma 因子、PAM 投药比（kg/tDS）絮凝沉降增强模型、 -->
+<!-- 固体回收率 eta_cap 与泥饼含固率 w_cake（20-26% w/w）随离心因数及螺旋差速耦合关系、离心机加速功与螺旋排泥 -->
+<!-- 扭矩/比电耗（kWh/tDS）核算，以及湿泥总质量与干固体双平衡校核（含回流滤液悬浮物负荷核算与四重越限告警）。 -->
+<esml xmlns="https://www.ai4energy.cn/esml/v3" name="WastewaterSludgeDewateringCentrifuge" version="3.0.1">
+  <metadata>
+    <description>市政污水厂卧螺离心机 PAM 调理污泥机械脱水标准模型（ESML v3.0.1）：联立 Ambler Sigma 因子、絮凝固体回收率、泥饼含固率、螺旋扭矩与比电耗、质量与干固双守恒及设计/欠药超水力/高固低差速过扭矩三工况验证。</description>
+  </metadata>
+  <types>
+    <type name="VolumeFlow" unit="m^3/s"/>
+    <type name="MassConcentration" unit="kg/m^3"/>
+    <type name="Area" unit="m^2"/>
+    <type name="Acceleration" unit="m/s^2"/>
+    <type name="AngularSpeed" unit="rad/s"/>
+    <type name="Torque" unit="N*m"/>
+    <type name="TorquePerMass" unit="N*m/kg"/>
+    <type name="SpecificEnergy" unit="J/kg"/>
+    <type name="SpecificDosage" unit="kg/kg"/>
+  </types>
+  <model name="SludgeDewateringCentrifugeUnit">
+    <description>市政污水厂卧螺离心机污泥 PAM 调理与机械脱水标准组件（转鼓直径 D_bowl=0.55 m、有效沉降长度 L_eff=1.65 m、额定转速 3100 rpm / 分离因数 G = 2955、设计进泥量 Q_sludge=25 m^3/h = 6.944e-3 m^3/s、进泥含固率 2.5% = 25 kgDS/m^3、阳离子 PAM 药耗 6.0 kg/tDS 以 0.2% 水溶液投加）。设计工况：Ambler Sigma 因子 = 7378 m^2、固体回收率 eta_cap = 96.7%、泥饼含固率 w_cake = 22.3%（含水率 77.7% &lt; 80% 填埋/焚烧红线）、回流清液 SS = 853 mg/L、螺旋推泥扭矩 = 3.01 kN*m（额定上限 5.5 kN*m）、吨干泥比电耗 = 35.8 kWh/tDS，总湿泥质量与干固体分流平衡闭合。适用域分项声明：1) 模型计算有效域（可稳定收敛求解范围）：进泥量 5-45 m^3/h、进泥含固率 10-65 kg/m^3、PAM 药耗 0.5-15 kg/tDS、转速 2000-3600 rpm、螺旋差速 3-25 rpm、基础含固率 w_cake_base &gt; 0.05（任意非法或负值输入立即触发 domain_violation_alarm 且内部投影防负泥饼流量）；2) 达标运行窗口（满足回收率 &gt;= 90%、含固率 &gt;= 18%、扭矩 &lt;= 5.5 kN*m、水力 &lt;= 35 m^3/h 的推荐工艺区）：进泥量 10-32 m^3/h、PAM 药耗 3.0-10.0 kg/tDS、转速 2600-3400 rpm、螺旋差速 8-18 rpm。残差与经验参数出处声明：mass_bal_err 与 ds_bal_err 为泥饼/清液分流定义式求解一致性残差（非独立守恒）；絮凝沉降速度、压榨指数与扭矩系数系市政污泥脱水工程经验标定基准值（用于方案级估算，不能替代现场泥样中试校核）。已知失效模式与不适用情形：1) PAM 投加不足叠加水力冲击致固体回收率跌破 90%（low_capture_alarm）；2) 泥饼含固率跌破 18%（wet_cake_alarm）；3) 高含固叠加过低螺旋差速致扭矩突破 5.5 kN*m（torque_overload_alarm）；4) 进泥超 35 m^3/h（hydraulic_overload_alarm）；5) 负值或越界参数（domain_violation_alarm）；本集总 Sigma 经验关联不含污泥毛细吸水时间（CST）与 EPS 流变本构，设备最终选型须经中试泥样校核。</description>
+    <!-- 转鼓几何、转速、螺旋差速与设计水力/扭矩限值（D_bowl=0.55 m, R_pond=0.195 m, N_bowl=3100 rpm） -->
+    <parameter name="R_bowl" type="Length" unit="m" value="0.275"/>
+    <parameter name="R_pond" type="Length" unit="m" value="0.195"/>
+    <parameter name="L_eff" type="Length" unit="m" value="1.65"/>
+    <parameter name="N_bowl_rpm" type="Real" value="3100.0"/>
+    <parameter name="dN_scroll_rpm" type="Real" value="12.0"/>
+    <parameter name="rpm_to_rad_s" type="AngularSpeed" unit="rad/s" value="0.10471975511965977"/>
+    <parameter name="g_acc" type="Acceleration" unit="m/s^2" value="9.80665"/>
+    <!-- 进泥流量、含固率、密度与阳离子 PAM 絮凝调理投加参数（pam_ratio = 0.006 kg/kg = 6.0 kg/tDS） -->
+    <parameter name="Q_sludge" type="VolumeFlow" unit="m^3/s" value="6.944444e-3"/>
+    <parameter name="C_ds_in" type="MassConcentration" unit="kg/m^3" value="25.0"/>
+    <parameter name="rho_sludge" type="Density" unit="kg/m^3" value="1008.0"/>
+    <parameter name="rho_water" type="Density" unit="kg/m^3" value="1000.0"/>
+    <parameter name="pam_ratio" type="SpecificDosage" unit="kg/kg" value="0.006"/>
+    <parameter name="w_pam_sol" type="Real" value="0.002"/>
+    <!-- 絮凝沉降速度、泥饼压榨脱水经验系数与驱动机电效率参数 -->
+    <parameter name="v_floc_0" type="Velocity" unit="m/s" value="2.0e-7"/>
+    <parameter name="v_floc_pam" type="Velocity" unit="m/s" value="1.25e-6"/>
+    <parameter name="K_pam_half" type="SpecificDosage" unit="kg/kg" value="0.0022"/>
+    <parameter name="w_cake_base" type="Real" value="0.125"/>
+    <parameter name="w_cake_gain" type="Real" value="0.125"/>
+    <parameter name="G_ref" type="Real" value="3000.0"/>
+    <parameter name="dN_ref_rpm" type="Real" value="12.0"/>
+    <parameter name="k_torque" type="TorquePerMass" unit="N*m/kg" value="22000.0"/>
+    <parameter name="P_mech_base" type="Power" unit="W" value="5500.0"/>
+    <parameter name="eta_drive" type="Real" value="0.88"/>
+    <parameter name="sec_j_per_kwh_tds" type="SpecificEnergy" unit="J/kg" value="3600.0"/>
+    <!-- 四重工艺安全限值与告警带宽参数（回收率 >= 90%，含固率 >= 18%，扭矩 <= 5500 N*m，最大流量 35 m^3/h） -->
+    <parameter name="eta_cap_min" type="Real" value="0.90"/>
+    <parameter name="w_cake_min" type="Real" value="0.18"/>
+    <parameter name="torque_max" type="Torque" unit="N*m" value="5500.0"/>
+    <parameter name="torque_band" type="Torque" unit="N*m" value="150.0"/>
+    <parameter name="Q_max_lim" type="VolumeFlow" unit="m^3/s" value="9.722222e-3"/>
+    <parameter name="Q_band" type="VolumeFlow" unit="m^3/s" value="2.5e-4"/>
+    <parameter name="C_ds_min_dom" type="MassConcentration" unit="kg/m^3" value="5.0"/>
+    <parameter name="C_ds_dom_band" type="MassConcentration" unit="kg/m^3" value="1.0"/>
+    <!-- 离心水力、絮凝沉降、脱水性能、清液回流、功率扭矩、双守恒与四重告警变量 -->
+    <variable name="omega" type="AngularSpeed" unit="rad/s" initial="324.6"/>
+    <variable name="G_factor" type="Real" initial="2955.0"/>
+    <variable name="Sigma_bowl" type="Area" unit="m^2" initial="4780.0"/>
+    <variable name="m_sludge" type="MassFlow" unit="kg/s" initial="7.0"/>
+    <variable name="m_ds_sludge" type="MassFlow" unit="kg/s" initial="0.1736"/>
+    <variable name="m_pam_active" type="MassFlow" unit="kg/s" initial="0.00104"/>
+    <variable name="m_poly_sol" type="MassFlow" unit="kg/s" initial="0.521"/>
+    <variable name="Q_poly_sol" type="VolumeFlow" unit="m^3/s" initial="5.21e-4"/>
+    <variable name="Q_total" type="VolumeFlow" unit="m^3/s" initial="7.465e-3"/>
+    <variable name="m_wet_in" type="MassFlow" unit="kg/s" initial="7.521"/>
+    <variable name="m_ds_in" type="MassFlow" unit="kg/s" initial="0.1746"/>
+    <variable name="f_pam" type="Real" initial="0.73"/>
+    <variable name="v_floc_eff" type="Velocity" unit="m/s" initial="1.67e-6"/>
+    <variable name="lam_sep" type="Real" initial="1.07"/>
+    <variable name="eta_cap" type="Real" initial="0.964"/>
+    <variable name="f_g_comp" type="Real" initial="0.99"/>
+    <variable name="f_res_time" type="Real" initial="1.0"/>
+    <variable name="w_cake_raw" type="Real" initial="0.228"/>
+    <variable name="w_cake" type="Real" initial="0.228"/>
+    <variable name="cake_moisture_pct" type="Real" initial="77.2"/>
+    <variable name="m_ds_cake" type="MassFlow" unit="kg/s" initial="0.1684"/>
+    <variable name="m_cake_wet" type="MassFlow" unit="kg/s" initial="0.738"/>
+    <variable name="m_ds_centrate" type="MassFlow" unit="kg/s" initial="0.0062"/>
+    <variable name="m_centrate_wet" type="MassFlow" unit="kg/s" initial="6.783"/>
+    <variable name="Q_centrate" type="VolumeFlow" unit="m^3/s" initial="6.783e-3"/>
+    <variable name="C_centrate_ss" type="MassConcentration" unit="kg/m^3" initial="0.91"/>
+    <variable name="omega_diff" type="AngularSpeed" unit="rad/s" initial="1.257"/>
+    <variable name="torque_scroll" type="Torque" unit="N*m" initial="2400.0"/>
+    <variable name="P_accel" type="Power" unit="W" initial="1.15e4"/>
+    <variable name="P_scroll" type="Power" unit="W" initial="3000.0"/>
+    <variable name="P_elec" type="Power" unit="W" initial="2.3e4"/>
+    <variable name="SEC_j_per_kgDS" type="SpecificEnergy" unit="J/kg" initial="1.35e5"/>
+    <variable name="SEC_kwh_per_tDS" type="Real" initial="37.5"/>
+    <variable name="mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+    <variable name="ds_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+    <variable name="low_capture_alarm" type="Real" initial="0.0"/>
+    <variable name="wet_cake_alarm" type="Real" initial="0.0"/>
+    <variable name="torque_overload_alarm" type="Real" initial="0.0"/>
+    <variable name="hydraulic_overload_alarm" type="Real" initial="0.0"/>
+    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+    <!-- 1. 转鼓角速度、离心分离因数 G 与 Ambler 等效沉降面积 Sigma 因子 -->
+    <equation name="eq_omega">omega = rpm_to_rad_s * N_bowl_rpm</equation>
+    <equation name="eq_gfac">G_factor = omega * omega * R_bowl / g_acc</equation>
+    <equation name="eq_sigma">Sigma_bowl = (6.283185307179586 * L_eff * omega * omega / g_acc) * (0.75 * R_bowl * R_bowl + 0.25 * R_pond * R_pond)</equation>
+    <!-- 2. 进泥与 PAM 药液配制质量流量核算 -->
+    <equation name="eq_msl">m_sludge = rho_sludge * Q_sludge</equation>
+    <equation name="eq_mds">m_ds_sludge = C_ds_in * Q_sludge</equation>
+    <equation name="eq_mpam">m_pam_active = pam_ratio * m_ds_sludge</equation>
+    <equation name="eq_mpol">m_poly_sol = m_pam_active / w_pam_sol</equation>
+    <equation name="eq_qpol">Q_poly_sol = m_poly_sol / rho_water</equation>
+    <equation name="eq_qtot">Q_total = Q_sludge + Q_poly_sol</equation>
+    <equation name="eq_mwet">m_wet_in = m_sludge + m_poly_sol</equation>
+    <equation name="eq_mdsin">m_ds_in = m_ds_sludge + m_pam_active</equation>
+    <!-- 3. PAM 絮凝增强与 Sigma 澄清理论耦合计算固体回收率与泥饼含固率 -->
+    <equation name="eq_fpam">f_pam = pam_ratio / (K_pam_half + pam_ratio)</equation>
+    <equation name="eq_vfloc">v_floc_eff = v_floc_0 + v_floc_pam * f_pam</equation>
+    <equation name="eq_lam">lam_sep = (v_floc_eff * Sigma_bowl) / Q_total</equation>
+    <equation name="eq_ecap">eta_cap = 1.0 - exp(-3.1 * lam_sep)</equation>
+    <equation name="eq_fgc">f_g_comp = exp(0.28 * ln(G_factor / G_ref))</equation>
+    <equation name="eq_fres">f_res_time = exp(0.18 * ln(dN_ref_rpm / dN_scroll_rpm))</equation>
+    <equation name="eq_wcr">w_cake_raw = w_cake_base + w_cake_gain * (0.25 + 0.75 * f_pam) * f_g_comp * f_res_time * (0.5 + 0.5 * eta_cap)</equation>
+    <equation name="eq_wcake">w_cake = 0.05 + 0.5 * ((w_cake_raw - 0.05) + sqrt((w_cake_raw - 0.05) * (w_cake_raw - 0.05) + 1.0e-6))</equation>
+    <equation name="eq_moist">cake_moisture_pct = 100.0 * (1.0 - w_cake)</equation>
+    <!-- 4. 泥饼与回流清液物料分流及湿泥总质量/干固体求解一致性残差（非独立守恒） -->
+    <equation name="eq_mdsc">m_ds_cake = eta_cap * m_ds_in</equation>
+    <equation name="eq_mcake">m_cake_wet = m_ds_cake / w_cake</equation>
+    <equation name="eq_mdscen">m_ds_centrate = (1.0 - eta_cap) * m_ds_in</equation>
+    <equation name="eq_mcen">m_centrate_wet = m_wet_in - m_cake_wet</equation>
+    <equation name="eq_qcen">Q_centrate = m_centrate_wet / rho_water</equation>
+    <equation name="eq_ccen">C_centrate_ss = m_ds_centrate / Q_centrate</equation>
+    <equation name="eq_mbal">mass_bal_err = m_wet_in - (m_cake_wet + m_centrate_wet)</equation>
+    <equation name="eq_dsbal">ds_bal_err = m_ds_in - (m_ds_cake + m_ds_centrate)</equation>
+    <!-- 5. 螺旋推泥扭矩、液池加速功、总电功率与吨干泥比电耗（kWh/tDS） -->
+    <equation name="eq_odiff">omega_diff = rpm_to_rad_s * dN_scroll_rpm</equation>
+    <equation name="eq_trq">torque_scroll = k_torque * (m_ds_cake / omega_diff) * exp(1.35 * ln(w_cake / 0.22))</equation>
+    <equation name="eq_pacc">P_accel = 0.35 * m_wet_in * (omega * R_pond) * (omega * R_pond)</equation>
+    <equation name="eq_pscr">P_scroll = torque_scroll * omega_diff</equation>
+    <equation name="eq_pelec">P_elec = (P_accel + P_scroll + P_mech_base) / eta_drive</equation>
+    <equation name="eq_secj">SEC_j_per_kgDS = P_elec / m_ds_in</equation>
+    <equation name="eq_seck">SEC_kwh_per_tDS = SEC_j_per_kgDS / sec_j_per_kwh_tds</equation>
+    <!-- 6. 四重脱水工艺安全边界告警（低回收率清液回流冲击、高含水泥饼不达标、螺旋过扭矩、水力超负荷） -->
+    <equation name="eq_lcalm">low_capture_alarm = 1.0 / (1.0 + exp((eta_cap - eta_cap_min) / 0.01))</equation>
+    <equation name="eq_wcalm">wet_cake_alarm = 1.0 / (1.0 + exp((w_cake - w_cake_min) / 0.005))</equation>
+    <equation name="eq_tqalm">torque_overload_alarm = 1.0 / (1.0 + exp((torque_max - torque_scroll) / torque_band))</equation>
+    <equation name="eq_hqalm">hydraulic_overload_alarm = 1.0 / (1.0 + exp((Q_max_lim - Q_sludge) / Q_band))</equation>
+    <equation name="eq_domalm">domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp(-(w_cake_base - 0.05) / 0.005))) * (1.0 / (1.0 + exp(-(N_bowl_rpm - 1800.0) / 50.0))) * (1.0 / (1.0 + exp((N_bowl_rpm - 3800.0) / 50.0))) * (1.0 / (1.0 + exp(-(dN_scroll_rpm - 2.0) / 0.2))) * (1.0 / (1.0 + exp(-(C_ds_in - C_ds_min_dom) / C_ds_dom_band)))</equation>
+  </model>
+  <system name="SludgeDewateringSkid">
+    <instance name="dwt" modelRef="SludgeDewateringCentrifugeUnit"/>
+  </system>
+  <!-- 工况 1（25 m^3/h 额定 PAM 调理脱水设计工况）：回收率 > 95%、泥饼含固率 > 22%（含水 < 78%）、扭矩与能耗均在额定安全区 -->
+  <task name="verify_dewatering_design_nominal" kind="steady" system="SludgeDewateringSkid">
+    <observable path="dwt.G_factor"/>
+    <observable path="dwt.Sigma_bowl"/>
+    <observable path="dwt.Q_total"/>
+    <observable path="dwt.m_ds_in"/>
+    <observable path="dwt.eta_cap"/>
+    <observable path="dwt.w_cake"/>
+    <observable path="dwt.cake_moisture_pct"/>
+    <observable path="dwt.m_cake_wet"/>
+    <observable path="dwt.C_centrate_ss"/>
+    <observable path="dwt.torque_scroll"/>
+    <observable path="dwt.P_elec"/>
+    <observable path="dwt.SEC_kwh_per_tDS"/>
+    <observable path="dwt.mass_bal_err"/>
+    <observable path="dwt.ds_bal_err"/>
+    <observable path="dwt.low_capture_alarm"/>
+    <observable path="dwt.wet_cake_alarm"/>
+    <observable path="dwt.torque_overload_alarm"/>
+    <observable path="dwt.hydraulic_overload_alarm"/>
+    <observable path="dwt.domain_violation_alarm"/>
+  </task>
+  <!-- 工况 2（非设计欠药加药失效 + 水力超负荷冲击）：PAM 骤降至 0.8 kg/tDS、进泥升至 42 m^3/h，验证清液跑泥、泥饼过湿与水力三重告警 -->
+  <task name="verify_dewatering_offdesign_underdosed_overload" kind="steady" system="SludgeDewateringSkid">
+    <observable path="dwt.eta_cap"/>
+    <observable path="dwt.w_cake"/>
+    <observable path="dwt.cake_moisture_pct"/>
+    <observable path="dwt.C_centrate_ss"/>
+    <observable path="dwt.P_elec"/>
+    <observable path="dwt.SEC_kwh_per_tDS"/>
+    <observable path="dwt.low_capture_alarm"/>
+    <observable path="dwt.wet_cake_alarm"/>
+    <observable path="dwt.hydraulic_overload_alarm"/>
+    <observable path="dwt.torque_overload_alarm"/>
+  </task>
+  <!-- 工况 3（非设计高含固进泥 + 过低螺旋差速堵转过扭矩）：进泥含固率升至 5.5%、差速降至 4 rpm，验证螺旋推泥扭矩突破 5.5 kN*m 触发停机告警 -->
+  <task name="verify_dewatering_offdesign_high_solids_torque_trip" kind="steady" system="SludgeDewateringSkid">
+    <observable path="dwt.m_ds_in"/>
+    <observable path="dwt.eta_cap"/>
+    <observable path="dwt.w_cake"/>
+    <observable path="dwt.torque_scroll"/>
+    <observable path="dwt.P_scroll"/>
+    <observable path="dwt.P_elec"/>
+    <observable path="dwt.SEC_kwh_per_tDS"/>
+    <observable path="dwt.torque_overload_alarm"/>
+    <observable path="dwt.low_capture_alarm"/>
+  </task>
+  <?esml-t-canonical
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：08-water-treatment
+// 市政污水处理与膜分离模型库（08-water-treatment）· 卧螺离心机污泥调理与机械脱水单元
+// 机理说明：面向市政污水处理厂消化/浓缩污泥机械脱水工艺（卧式螺旋卸料沉降离心机 + 阳离子 PAM 絮凝调理），
+// 联立离心分离因数 G = omega^2*R/g、Ambler 理论等效沉降面积 Sigma 因子、PAM 投药比（kg/tDS）絮凝沉降增强模型、
+// 固体回收率 eta_cap 与泥饼含固率 w_cake（20-26% w/w）随离心因数及螺旋差速耦合关系、离心机加速功与螺旋排泥
+// 扭矩/比电耗（kWh/tDS）核算，以及湿泥总质量与干固体双平衡校核（含回流滤液悬浮物负荷核算与四重越限告警）。
+esml WastewaterSludgeDewateringCentrifuge version "3.0.1"
+
+meta {
+  description "市政污水厂卧螺离心机 PAM 调理污泥机械脱水标准模型（ESML v3.0.1）：联立 Ambler Sigma 因子、絮凝固体回收率、泥饼含固率、螺旋扭矩与比电耗、质量与干固双守恒及设计/欠药超水力/高固低差速过扭矩三工况验证。"
+}
+
+types {
+  type VolumeFlow [m^3/s]
+  type MassConcentration [kg/m^3]
+  type Area [m^2]
+  type Acceleration [m/s^2]
+  type AngularSpeed [rad/s]
+  type Torque [N*m]
+  type TorquePerMass [N*m/kg]
+  type SpecificEnergy [J/kg]
+  type SpecificDosage [kg/kg]
+}
+
+model SludgeDewateringCentrifugeUnit {
+  doc "市政污水厂卧螺离心机污泥 PAM 调理与机械脱水标准组件（转鼓直径 D_bowl=0.55 m、有效沉降长度 L_eff=1.65 m、额定转速 3100 rpm / 分离因数 G = 2955、设计进泥量 Q_sludge=25 m^3/h = 6.944e-3 m^3/s、进泥含固率 2.5% = 25 kgDS/m^3、阳离子 PAM 药耗 6.0 kg/tDS 以 0.2% 水溶液投加）。设计工况：Ambler Sigma 因子 = 7378 m^2、固体回收率 eta_cap = 96.7%、泥饼含固率 w_cake = 22.3%（含水率 77.7% < 80% 填埋/焚烧红线）、回流清液 SS = 853 mg/L、螺旋推泥扭矩 = 3.01 kN*m（额定上限 5.5 kN*m）、吨干泥比电耗 = 35.8 kWh/tDS，总湿泥质量与干固体分流平衡闭合。适用域分项声明：1) 模型计算有效域（可稳定收敛求解范围）：进泥量 5-45 m^3/h、进泥含固率 10-65 kg/m^3、PAM 药耗 0.5-15 kg/tDS、转速 2000-3600 rpm、螺旋差速 3-25 rpm、基础含固率 w_cake_base > 0.05（任意非法或负值输入立即触发 domain_violation_alarm 且内部投影防负泥饼流量）；2) 达标运行窗口（满足回收率 >= 90%、含固率 >= 18%、扭矩 <= 5.5 kN*m、水力 <= 35 m^3/h 的推荐工艺区）：进泥量 10-32 m^3/h、PAM 药耗 3.0-10.0 kg/tDS、转速 2600-3400 rpm、螺旋差速 8-18 rpm。残差与经验参数出处声明：mass_bal_err 与 ds_bal_err 为泥饼/清液分流定义式求解一致性残差（非独立守恒）；絮凝沉降速度、压榨指数与扭矩系数系市政污泥脱水工程经验标定基准值（用于方案级估算，不能替代现场泥样中试校核）。已知失效模式与不适用情形：1) PAM 投加不足叠加水力冲击致固体回收率跌破 90%（low_capture_alarm）；2) 泥饼含固率跌破 18%（wet_cake_alarm）；3) 高含固叠加过低螺旋差速致扭矩突破 5.5 kN*m（torque_overload_alarm）；4) 进泥超 35 m^3/h（hydraulic_overload_alarm）；5) 负值或越界参数（domain_violation_alarm）；本集总 Sigma 经验关联不含污泥毛细吸水时间（CST）与 EPS 流变本构，设备最终选型须经中试泥样校核。"
+  // 转鼓几何、转速、螺旋差速与设计水力/扭矩限值（D_bowl=0.55 m, R_pond=0.195 m, N_bowl=3100 rpm）
+  param R_bowl : Length [m] = 0.275
+  param R_pond : Length [m] = 0.195
+  param L_eff : Length [m] = 1.65
+  param N_bowl_rpm : Real = 3100.0
+  param dN_scroll_rpm : Real = 12.0
+  param rpm_to_rad_s : AngularSpeed [rad/s] = 0.10471975511965977
+  param g_acc : Acceleration [m/s^2] = 9.80665
+  // 进泥流量、含固率、密度与阳离子 PAM 絮凝调理投加参数（pam_ratio = 0.006 kg/kg = 6.0 kg/tDS）
+  param Q_sludge : VolumeFlow [m^3/s] = 6.944444e-3
+  param C_ds_in : MassConcentration [kg/m^3] = 25.0
+  param rho_sludge : Density [kg/m^3] = 1008.0
+  param rho_water : Density [kg/m^3] = 1000.0
+  param pam_ratio : SpecificDosage [kg/kg] = 0.006
+  param w_pam_sol : Real = 0.002
+  // 絮凝沉降速度、泥饼压榨脱水经验系数与驱动机电效率参数
+  param v_floc_0 : Velocity [m/s] = 2.0e-7
+  param v_floc_pam : Velocity [m/s] = 1.25e-6
+  param K_pam_half : SpecificDosage [kg/kg] = 0.0022
+  param w_cake_base : Real = 0.125
+  param w_cake_gain : Real = 0.125
+  param G_ref : Real = 3000.0
+  param dN_ref_rpm : Real = 12.0
+  param k_torque : TorquePerMass [N*m/kg] = 22000.0
+  param P_mech_base : Power [W] = 5500.0
+  param eta_drive : Real = 0.88
+  param sec_j_per_kwh_tds : SpecificEnergy [J/kg] = 3600.0
+  // 四重工艺安全限值与告警带宽参数（回收率 >= 90%，含固率 >= 18%，扭矩 <= 5500 N*m，最大流量 35 m^3/h）
+  param eta_cap_min : Real = 0.90
+  param w_cake_min : Real = 0.18
+  param torque_max : Torque [N*m] = 5500.0
+  param torque_band : Torque [N*m] = 150.0
+  param Q_max_lim : VolumeFlow [m^3/s] = 9.722222e-3
+  param Q_band : VolumeFlow [m^3/s] = 2.5e-4
+  param C_ds_min_dom : MassConcentration [kg/m^3] = 5.0
+  param C_ds_dom_band : MassConcentration [kg/m^3] = 1.0
+  // 离心水力、絮凝沉降、脱水性能、清液回流、功率扭矩、双守恒与四重告警变量
+  var omega : AngularSpeed [rad/s] init 324.6
+  var G_factor : Real init 2955.0
+  var Sigma_bowl : Area [m^2] init 4780.0
+  var m_sludge : MassFlow [kg/s] init 7.0
+  var m_ds_sludge : MassFlow [kg/s] init 0.1736
+  var m_pam_active : MassFlow [kg/s] init 0.00104
+  var m_poly_sol : MassFlow [kg/s] init 0.521
+  var Q_poly_sol : VolumeFlow [m^3/s] init 5.21e-4
+  var Q_total : VolumeFlow [m^3/s] init 7.465e-3
+  var m_wet_in : MassFlow [kg/s] init 7.521
+  var m_ds_in : MassFlow [kg/s] init 0.1746
+  var f_pam : Real init 0.73
+  var v_floc_eff : Velocity [m/s] init 1.67e-6
+  var lam_sep : Real init 1.07
+  var eta_cap : Real init 0.964
+  var f_g_comp : Real init 0.99
+  var f_res_time : Real init 1.0
+  var w_cake_raw : Real init 0.228
+  var w_cake : Real init 0.228
+  var cake_moisture_pct : Real init 77.2
+  var m_ds_cake : MassFlow [kg/s] init 0.1684
+  var m_cake_wet : MassFlow [kg/s] init 0.738
+  var m_ds_centrate : MassFlow [kg/s] init 0.0062
+  var m_centrate_wet : MassFlow [kg/s] init 6.783
+  var Q_centrate : VolumeFlow [m^3/s] init 6.783e-3
+  var C_centrate_ss : MassConcentration [kg/m^3] init 0.91
+  var omega_diff : AngularSpeed [rad/s] init 1.257
+  var torque_scroll : Torque [N*m] init 2400.0
+  var P_accel : Power [W] init 1.15e4
+  var P_scroll : Power [W] init 3000.0
+  var P_elec : Power [W] init 2.3e4
+  var SEC_j_per_kgDS : SpecificEnergy [J/kg] init 1.35e5
+  var SEC_kwh_per_tDS : Real init 37.5
+  var mass_bal_err : MassFlow [kg/s] init 0.0
+  var ds_bal_err : MassFlow [kg/s] init 0.0
+  var low_capture_alarm : Real init 0.0
+  var wet_cake_alarm : Real init 0.0
+  var torque_overload_alarm : Real init 0.0
+  var hydraulic_overload_alarm : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  // 1. 转鼓角速度、离心分离因数 G 与 Ambler 等效沉降面积 Sigma 因子
+  eq eq_omega: omega = rpm_to_rad_s * N_bowl_rpm
+  eq eq_gfac: G_factor = omega * omega * R_bowl / g_acc
+  eq eq_sigma: Sigma_bowl = (6.283185307179586 * L_eff * omega * omega / g_acc) * (0.75 * R_bowl * R_bowl + 0.25 * R_pond * R_pond)
+  // 2. 进泥与 PAM 药液配制质量流量核算
+  eq eq_msl: m_sludge = rho_sludge * Q_sludge
+  eq eq_mds: m_ds_sludge = C_ds_in * Q_sludge
+  eq eq_mpam: m_pam_active = pam_ratio * m_ds_sludge
+  eq eq_mpol: m_poly_sol = m_pam_active / w_pam_sol
+  eq eq_qpol: Q_poly_sol = m_poly_sol / rho_water
+  eq eq_qtot: Q_total = Q_sludge + Q_poly_sol
+  eq eq_mwet: m_wet_in = m_sludge + m_poly_sol
+  eq eq_mdsin: m_ds_in = m_ds_sludge + m_pam_active
+  // 3. PAM 絮凝增强与 Sigma 澄清理论耦合计算固体回收率与泥饼含固率
+  eq eq_fpam: f_pam = pam_ratio / (K_pam_half + pam_ratio)
+  eq eq_vfloc: v_floc_eff = v_floc_0 + v_floc_pam * f_pam
+  eq eq_lam: lam_sep = (v_floc_eff * Sigma_bowl) / Q_total
+  eq eq_ecap: eta_cap = 1.0 - exp(-3.1 * lam_sep)
+  eq eq_fgc: f_g_comp = exp(0.28 * ln(G_factor / G_ref))
+  eq eq_fres: f_res_time = exp(0.18 * ln(dN_ref_rpm / dN_scroll_rpm))
+  eq eq_wcr: w_cake_raw = w_cake_base + w_cake_gain * (0.25 + 0.75 * f_pam) * f_g_comp * f_res_time * (0.5 + 0.5 * eta_cap)
+  eq eq_wcake: w_cake = 0.05 + 0.5 * ((w_cake_raw - 0.05) + sqrt((w_cake_raw - 0.05) * (w_cake_raw - 0.05) + 1.0e-6))
+  eq eq_moist: cake_moisture_pct = 100.0 * (1.0 - w_cake)
+  // 4. 泥饼与回流清液物料分流及湿泥总质量/干固体求解一致性残差（非独立守恒）
+  eq eq_mdsc: m_ds_cake = eta_cap * m_ds_in
+  eq eq_mcake: m_cake_wet = m_ds_cake / w_cake
+  eq eq_mdscen: m_ds_centrate = (1.0 - eta_cap) * m_ds_in
+  eq eq_mcen: m_centrate_wet = m_wet_in - m_cake_wet
+  eq eq_qcen: Q_centrate = m_centrate_wet / rho_water
+  eq eq_ccen: C_centrate_ss = m_ds_centrate / Q_centrate
+  eq eq_mbal: mass_bal_err = m_wet_in - (m_cake_wet + m_centrate_wet)
+  eq eq_dsbal: ds_bal_err = m_ds_in - (m_ds_cake + m_ds_centrate)
+  // 5. 螺旋推泥扭矩、液池加速功、总电功率与吨干泥比电耗（kWh/tDS）
+  eq eq_odiff: omega_diff = rpm_to_rad_s * dN_scroll_rpm
+  eq eq_trq: torque_scroll = k_torque * (m_ds_cake / omega_diff) * exp(1.35 * ln(w_cake / 0.22))
+  eq eq_pacc: P_accel = 0.35 * m_wet_in * (omega * R_pond) * (omega * R_pond)
+  eq eq_pscr: P_scroll = torque_scroll * omega_diff
+  eq eq_pelec: P_elec = (P_accel + P_scroll + P_mech_base) / eta_drive
+  eq eq_secj: SEC_j_per_kgDS = P_elec / m_ds_in
+  eq eq_seck: SEC_kwh_per_tDS = SEC_j_per_kgDS / sec_j_per_kwh_tds
+  // 6. 四重脱水工艺安全边界告警（低回收率清液回流冲击、高含水泥饼不达标、螺旋过扭矩、水力超负荷）
+  eq eq_lcalm: low_capture_alarm = 1.0 / (1.0 + exp((eta_cap - eta_cap_min) / 0.01))
+  eq eq_wcalm: wet_cake_alarm = 1.0 / (1.0 + exp((w_cake - w_cake_min) / 0.005))
+  eq eq_tqalm: torque_overload_alarm = 1.0 / (1.0 + exp((torque_max - torque_scroll) / torque_band))
+  eq eq_hqalm: hydraulic_overload_alarm = 1.0 / (1.0 + exp((Q_max_lim - Q_sludge) / Q_band))
+  eq eq_domalm: domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp(-(w_cake_base - 0.05) / 0.005))) * (1.0 / (1.0 + exp(-(N_bowl_rpm - 1800.0) / 50.0))) * (1.0 / (1.0 + exp((N_bowl_rpm - 3800.0) / 50.0))) * (1.0 / (1.0 + exp(-(dN_scroll_rpm - 2.0) / 0.2))) * (1.0 / (1.0 + exp(-(C_ds_in - C_ds_min_dom) / C_ds_dom_band)))
+}
+
+system SludgeDewateringSkid {
+  inst dwt : SludgeDewateringCentrifugeUnit
+}
+
+// 工况 1（25 m^3/h 额定 PAM 调理脱水设计工况）：回收率 > 95%、泥饼含固率 > 22%（含水 < 78%）、扭矩与能耗均在额定安全区
+
+task verify_dewatering_design_nominal : steady (system=SludgeDewateringSkid) {
+  obs dwt.G_factor
+  obs dwt.Sigma_bowl
+  obs dwt.Q_total
+  obs dwt.m_ds_in
+  obs dwt.eta_cap
+  obs dwt.w_cake
+  obs dwt.cake_moisture_pct
+  obs dwt.m_cake_wet
+  obs dwt.C_centrate_ss
+  obs dwt.torque_scroll
+  obs dwt.P_elec
+  obs dwt.SEC_kwh_per_tDS
+  obs dwt.mass_bal_err
+  obs dwt.ds_bal_err
+  obs dwt.low_capture_alarm
+  obs dwt.wet_cake_alarm
+  obs dwt.torque_overload_alarm
+  obs dwt.hydraulic_overload_alarm
+  obs dwt.domain_violation_alarm
+}
+
+// 工况 2（非设计欠药加药失效 + 水力超负荷冲击）：PAM 骤降至 0.8 kg/tDS、进泥升至 42 m^3/h，验证清液跑泥、泥饼过湿与水力三重告警
+
+task verify_dewatering_offdesign_underdosed_overload : steady (system=SludgeDewateringSkid) {
+  override dwt.pam_ratio = 0.0008
+  override dwt.Q_sludge = 1.166667e-2
+  obs dwt.eta_cap
+  obs dwt.w_cake
+  obs dwt.cake_moisture_pct
+  obs dwt.C_centrate_ss
+  obs dwt.P_elec
+  obs dwt.SEC_kwh_per_tDS
+  obs dwt.low_capture_alarm
+  obs dwt.wet_cake_alarm
+  obs dwt.hydraulic_overload_alarm
+  obs dwt.torque_overload_alarm
+}
+
+// 工况 3（非设计高含固进泥 + 过低螺旋差速堵转过扭矩）：进泥含固率升至 5.5%、差速降至 4 rpm，验证螺旋推泥扭矩突破 5.5 kN*m 触发停机告警
+
+task verify_dewatering_offdesign_high_solids_torque_trip : steady (system=SludgeDewateringSkid) {
+  override dwt.C_ds_in = 55.0
+  override dwt.dN_scroll_rpm = 4.0
+  obs dwt.m_ds_in
+  obs dwt.eta_cap
+  obs dwt.w_cake
+  obs dwt.torque_scroll
+  obs dwt.P_scroll
+  obs dwt.P_elec
+  obs dwt.SEC_kwh_per_tDS
+  obs dwt.torque_overload_alarm
+  obs dwt.low_capture_alarm
+}
+?>
+</esml>

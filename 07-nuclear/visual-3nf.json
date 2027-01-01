@@ -1,0 +1,133 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "07-nuclear",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "07-nuclear/systems/pwr-xenon-iodine-transient:PWRXenonIodineTransient",
+      "display_name": "1000 MWe 压水堆 I-135 / Xe-135 裂变产物中毒与氙毒死时间瞬态模型",
+      "short_desc": "压水堆氙碘中毒瞬态",
+      "tag_prefix": "XE",
+      "icon_key": "Boiler",
+      "default_size": {
+        "width": 120,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "flux_cmd",
+          "label": "相对中子通量",
+          "kind": "signal_in",
+          "esml_ref": "phiRel",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "reactivity_out",
+          "label": "归一化氙浓度",
+          "kind": "signal_out",
+          "esml_ref": "xeNorm",
+          "medium": "signal",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "deadtime_alarm",
+          "label": "氙毒死时间锁存",
+          "kind": "signal_out",
+          "esml_ref": "xenonDeadTimeLatch",
+          "medium": "signal",
+          "side": "bottom",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "xeNorm",
+          "label": "相对氙-135浓度",
+          "unit": "1",
+          "format": ".4f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "rhoXePcm",
+          "label": "氙毒反应性",
+          "unit": "1",
+          "format": ".1f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "restartMarginPcm",
+          "label": "重启反应性裕度",
+          "unit": "1",
+          "format": ".1f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "phiRel",
+          "label": "变负荷相对通量",
+          "short_label": "相对通量",
+          "unit": "1",
+          "min": 0.0,
+          "max": 1.05,
+          "step": 0.05,
+          "hint": "降负荷或停堆后相对中子通量水平，骤降至 0 将引发 I-135 衰变导致氙毒峰值飙升（常见 0.0~1.0）",
+          "basis": "U-235 热中子裂变 I-135 / Xe-135 Bateman 两态衰变链动力学与停堆后氙毒反应性闭式解析交叉核验（核反应堆物理经典教材）"
+        },
+        {
+          "esml_ref": "rhoExcessAvailPcm",
+          "label": "正过剩反应性储备",
+          "short_label": "反应性备",
+          "unit": "1",
+          "min": 2000.0,
+          "max": 10000.0,
+          "step": 250.0,
+          "hint": "堆芯寿期可用正反应性储备（pcm），低于氙毒峰值时进入无法重启动的氙毒死时间（常见 3500~8000 pcm）",
+          "basis": "U-235 热中子裂变 I-135 / Xe-135 Bateman 两态衰变链动力学与停堆后氙毒反应性闭式解析交叉核验（核反应堆物理经典教材）"
+        },
+        {
+          "esml_ref": "lamI",
+          "label": "I-135衰变常数",
+          "short_label": "碘衰变率",
+          "unit": "1/s",
+          "min": 2e-05,
+          "max": 4e-05,
+          "step": 1e-06,
+          "hint": "碘-135 放射性衰变常数，控制停堆后氙毒爬坡至峰值的速率（标称 2.874e-5 1/s）",
+          "basis": "U-235 热中子裂变 I-135 / Xe-135 Bateman 两态衰变链动力学与停堆后氙毒反应性闭式解析交叉核验（核反应堆物理经典教材）"
+        },
+        {
+          "esml_ref": "lamXe",
+          "label": "Xe-135衰变常数",
+          "short_label": "氙衰变率",
+          "unit": "1/s",
+          "min": 1.5e-05,
+          "max": 3e-05,
+          "step": 1e-06,
+          "hint": "氙-135 放射性衰变常数，决定氙毒峰值消退与解除死时间的持续时长（标称 2.092e-5 1/s）",
+          "basis": "U-235 热中子裂变 I-135 / Xe-135 Bateman 两态衰变链动力学与停堆后氙毒反应性闭式解析交叉核验（核反应堆物理经典教材）"
+        }
+      ]
+    }
+  ]
+}

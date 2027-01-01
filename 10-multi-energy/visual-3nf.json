@@ -1,0 +1,368 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "10-multi-energy",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "10-multi-energy/optimization/cchp-tri-generation-hub:CchpHubAuditor",
+      "display_name": "冷热电三联供（CCHP）多能耦合能量枢纽",
+      "short_desc": "冷热电三联供能量枢",
+      "tag_prefix": "EH",
+      "icon_key": "MicroTurbine",
+      "default_size": {
+        "width": 120,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "gas_in",
+          "label": "燃气燃料热输入",
+          "kind": "signal_out",
+          "esml_ref": "audQFuel",
+          "medium": "natural_gas",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "elec_bus",
+          "label": "主网外购电功率",
+          "kind": "signal_out",
+          "esml_ref": "pGridImport",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.25,
+          "dir": "out"
+        },
+        {
+          "id": "heat_out",
+          "label": "园区供热出力",
+          "kind": "signal_out",
+          "esml_ref": "audQHeatSupply",
+          "medium": "thermal",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "cool_out",
+          "label": "园区供冷出力",
+          "kind": "signal_out",
+          "esml_ref": "audQCoolSupplied",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.75,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "perIndex",
+          "label": "一次能源利用率",
+          "unit": "1",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "pGridImport",
+          "label": "外购电功率",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "pElecLoad",
+          "label": "园区电负荷需求",
+          "short_label": "电负荷",
+          "unit": "W",
+          "min": 1000000.0,
+          "max": 6500000.0,
+          "step": 200000.0,
+          "hint": "园区总用电需求功率，升高增大主网外购电功率并可能触及联络线限额（常见 2.5~5.5 MW）",
+          "basis": "园区冷热电三联供（CCHP）燃气轮机-余热锅炉-吸收式/电制冷机多能流耦合与一次能源节约率（PER）审计模型",
+          "display_unit": "MW"
+        },
+        {
+          "esml_ref": "etaGridRef",
+          "label": "电网参考供电效",
+          "short_label": "电网效率",
+          "unit": "1",
+          "min": 0.28,
+          "max": 0.55,
+          "step": 0.01,
+          "hint": "外部大电网折算一次能源供电效率，用于核算 CCHP 一次能源利用率 PER（常见 0.35~0.45）",
+          "basis": "园区冷热电三联供（CCHP）燃气轮机-余热锅炉-吸收式/电制冷机多能流耦合与一次能源节约率（PER）审计模型"
+        },
+        {
+          "esml_ref": "pGridImportMax",
+          "label": "联络线购电上限",
+          "short_label": "购电上限",
+          "unit": "W",
+          "min": 1000000.0,
+          "max": 6000000.0,
+          "step": 200000.0,
+          "hint": "园区主网联络线允许最大购电功率，超限时拉响购电过载告警（常见 2.0~4.0 MW）",
+          "basis": "园区冷热电三联供（CCHP）燃气轮机-余热锅炉-吸收式/电制冷机多能流耦合与一次能源节约率（PER）审计模型",
+          "display_unit": "MW"
+        }
+      ]
+    },
+    {
+      "component_id": "10-multi-energy/renewable/pv-single-diode-kc200gt:SingleDiodePv200WModule",
+      "display_name": "200 Wp 多晶硅光伏五参数单二极管真实 MPPT 组件",
+      "short_desc": "单二极管光伏MPPT",
+      "tag_prefix": "PV",
+      "icon_key": "PVArray",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "irradiance_in",
+          "label": "平面太阳辐照度",
+          "kind": "signal_in",
+          "esml_ref": "G",
+          "medium": "thermal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "dc_out",
+          "label": "最大功率点电压",
+          "kind": "signal_out",
+          "esml_ref": "vMpp",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "vMpp",
+          "label": "最大功率点电压",
+          "unit": "V",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "pMpp",
+          "label": "最大输出功率",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "etaModule",
+          "label": "光电转换效率",
+          "unit": "1",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "G",
+          "label": "平面总辐照度",
+          "short_label": "辐照度",
+          "unit": "W/m^2",
+          "min": 50.0,
+          "max": 1300.0,
+          "step": 25.0,
+          "hint": "光伏组件表面太阳总辐照度，增大近似线性提升光生电流与最大功率输出（常见 200~1000 W/m²）",
+          "basis": "Villalva (2009) 光伏组件五参数单二极管非线性等效电路方程与精确最大功率点（dP/dV=0）联立模型"
+        },
+        {
+          "esml_ref": "T",
+          "label": "光伏电池结温",
+          "short_label": "电池结温",
+          "unit": "K",
+          "min": 268.15,
+          "max": 358.15,
+          "step": 2.0,
+          "hint": "光伏电池工作温度，升高按负温度系数压低开路电压与 MPPT 发电功率（常见 283~333 K）",
+          "basis": "Villalva (2009) 光伏组件五参数单二极管非线性等效电路方程与精确最大功率点（dP/dV=0）联立模型",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "rs",
+          "label": "组件串联电阻",
+          "short_label": "串联电阻",
+          "unit": "V/A",
+          "min": 0.05,
+          "max": 1.5,
+          "step": 0.05,
+          "hint": "单二极管模型串联内阻，老化增大将降低填充因子与最大功率点电压（常见 0.15~0.40 Ω）",
+          "basis": "Villalva (2009) 光伏组件五参数单二极管非线性等效电路方程与精确最大功率点（dP/dV=0）联立模型"
+        },
+        {
+          "esml_ref": "rp",
+          "label": "组件并联电阻",
+          "short_label": "并联电阻",
+          "unit": "V/A",
+          "min": 50.0,
+          "max": 5000.0,
+          "step": 50.0,
+          "hint": "等效并联漏电电阻，下降会增加弱光条件下的漏电流损失（常见 200~1000 Ω）",
+          "basis": "Villalva (2009) 光伏组件五参数单二极管非线性等效电路方程与精确最大功率点（dP/dV=0）联立模型"
+        }
+      ]
+    },
+    {
+      "component_id": "10-multi-energy/renewable/wind-turbine-pitch-cp:WindTurbineAeroRotor",
+      "display_name": "3.0 MW 变速变桨水平轴风电机组全工况功率曲线组件",
+      "short_desc": "变速变桨风电机组",
+      "tag_prefix": "WT",
+      "icon_key": "WindTurbine",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "wind_in",
+          "label": "轮毂高度风速",
+          "kind": "signal_in",
+          "esml_ref": "vWind",
+          "medium": "air",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "pitch_ctrl",
+          "label": "额定功率上限",
+          "kind": "signal_in",
+          "esml_ref": "pElecRated",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "elec_out",
+          "label": "捕获风能功率",
+          "kind": "signal_out",
+          "esml_ref": "pWind",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "pElec",
+          "label": "并网发电功率",
+          "unit": "W",
+          "format": ".1f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "cp",
+          "label": "风能利用系数",
+          "unit": "1",
+          "format": ".4f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "betaDeg",
+          "label": "桨距角",
+          "unit": "1",
+          "format": ".2f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "vWind",
+          "label": "轮毂高度风速",
+          "short_label": "轮毂风速",
+          "unit": "m/s",
+          "min": 0.5,
+          "max": 40.0,
+          "step": 0.5,
+          "hint": "风轮轮毂处来流风速，额定风速前按立方增功，超过切出风速自动顺桨停机（常见 4~20 m/s）",
+          "basis": "IEC 61400 水平轴变速变桨风电机组四区功率曲线、叶尖速比气动 Cp 特性与 Betz 极限安全裕度校核"
+        },
+        {
+          "esml_ref": "pAtm",
+          "label": "当地大气压力",
+          "short_label": "大气压力",
+          "unit": "Pa",
+          "min": 60000.0,
+          "max": 108000.0,
+          "step": 2000.0,
+          "hint": "风场轮毂高度大气压力，高海拔气压降低导致空气密度与发电功率同步下降（常见 80~101 kPa）",
+          "basis": "IEC 61400 水平轴变速变桨风电机组四区功率曲线、叶尖速比气动 Cp 特性与 Betz 极限安全裕度校核",
+          "display_unit": "kPa"
+        },
+        {
+          "esml_ref": "tAmb",
+          "label": "环境空气温度",
+          "short_label": "环境温度",
+          "unit": "K",
+          "min": 233.15,
+          "max": 323.15,
+          "step": 2.0,
+          "hint": "风场环境干球温度，冬季低温增大空气密度从而提高额定风速以下出力（常见 263~303 K）",
+          "basis": "IEC 61400 水平轴变速变桨风电机组四区功率曲线、叶尖速比气动 Cp 特性与 Betz 极限安全裕度校核",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "dRotor",
+          "label": "风轮叶轮直径",
+          "short_label": "叶轮直径",
+          "unit": "m",
+          "min": 40.0,
+          "max": 240.0,
+          "step": 4.0,
+          "hint": "风电机组扫风直径，增大按平方放大扫风面积与低风速段捕获风能（常见 90~160 m）",
+          "basis": "IEC 61400 水平轴变速变桨风电机组四区功率曲线、叶尖速比气动 Cp 特性与 Betz 极限安全裕度校核"
+        }
+      ]
+    }
+  ]
+}

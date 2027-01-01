@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：08-water-treatment
+// 市政污水处理与水务系统模型库（08-water-treatment）· 紫外 UV-C 与次氯酸钠接触池 CT 联合消毒及副产物控制单元
+// 机理说明：参考城镇污水紫外消毒（UVDGM 方法）与氯消毒折点加氯/CT 工艺设计原理，将 UV-C 辐照强度物理耦合至灯管电功率
+// 与电光转换效率（I_uv_clean = N_lamps*P_lamp_elec*eta_uvc/A_uv_irrad，补齐水务消毒缺口），联立比尔-朗伯 UVT 衰减
+// 灯管老化/套管结垢修正有效 UV 剂量与粪大肠菌群 Chick-Watson 对数灭活、进水氨氮（NH3-N）折点加氯化学计量（7.6:1）
+// 生成一氯胺（NH2Cl）与游离余氯双形态分流及各自 CT 灭活、三卤甲烷（TTHM）经验生成动力学，以及氯质量求解一致性残差校核。
+esml WastewaterUvChlorineDisinfection version "3.0.1"
+
+meta {
+  description "市政污水处理厂紫外 UV-C（灯管电功率物理耦合）与次氯酸钠折点加氯/氯胺 CT 联合消毒及副产物控制稳态模型（ESML v3.0.1）：含四工况验证。"
+}
+
+types {
+  type VolumeFlow [m^3/s]
+  type MassConcentration [kg/m^3]
+  type Area [m^2]
+  type Fluence [J/m^2]
+  type FluenceRate [W/m^2]
+  type UvInactConst [m^2/J]
+  type ChlorineDecayRate [1/s]
+  type CtInactConst [m^3/(kg*s)]
+  type CtDose [kg*s/m^3]
+  type SpecificEnergyVol [J/m^3]
+  type PowerPerLamp [W]
+}
+
+model UvChlorineDisinfectionUnit {
+  doc "市政污水处理厂紫外线（UV-C 254 nm）与次氯酸钠（10% 有效氯液药）折流接触池联合消毒标准组件（设计规模 0.50 m^3/s / 43,200 m^3/d，目标满足 GB 18918-2002 一级A粪大肠菌群 <= 1000 CFU/L）。动力学参数权威出处：UV-C 254 nm 粪大肠菌群 Chick-Watson 灭活系数 k_uv_coli = 0.022 m^2/J 源自 US EPA《Ultraviolet Disinfection Guidance Manual》（EPA 815-R-06-007, 2006）及 Hijnen et al.（Water Research 40(1):3-22, 2006）汇总的二级出水大肠杆菌/粪大肠菌群 1-log 灭活特征剂量 D10 ≈ 105 J/m^2（含悬浮颗粒屏蔽工程冗余，k = ln(10)/D10 ≈ 0.022 m^2/J）；游离氯 CT 速率 k_ct_ref = 0.35 m^3/(kg*s) 与一氯胺 k_ct_nh2cl_ref = 0.035 m^3/(kg*s) 源自 US EPA《Guidance Manual for Compliance with the Filtration and Disinfection Requirements》（LT1ESWTR CT 表，20 degC / pH 7.5 工程保守折算，一氯胺灭活速率取游离氯 1/10），并与同域成套流图 water-reuse-mbr-ro-disinfection-plant.esml 完全一致。灯管电功率与氨氮氯胺化耦合（补齐水务缺口）：净水 UV 辐照度由灯管数量 N_lamps=48、单灯电功率 P_lamp_elec=320 W、低压高强汞灯 254 nm 电光效率 eta_uvc=0.34 与渠内有效辐射面积 A_uv_irrad=84.2 m^2 物理导出（额定 I_uv_clean=62.0 W/m^2）；次氯酸钠接触池显式计入进水氨氮 C_nh3_n 按折点化学计量比 7.6:1 消耗有效氯形成结合氯（一氯胺 NH2Cl），仅当余氯越过折点才形成高活性游离余氯，未过折点则拉响 breakpoint_shortfall_alarm。设计工况：进水粪大肠菌群 N_0=5.0e5 CFU/L、UVT=68%、水温 293.15 K、DOC=5.0 mg/L、进水氨氮 C_nh3_n=0.10 mg/L（完全硝化二级出水）、投氯 3.0 mg/L、接触池 750 m^3（T10/T=0.65），出水菌群 249.5 CFU/L << 1000 CFU/L，六重运行与域告警均 < 1e-6。效率/分数 (0, 1) 护栏与统一汇总域守卫：对电光效率 eta_uvc_lamp、UVT 透光率 uvt_1cm、老化/结垢系数 f_aging/f_fouling、折流系数 baffle_t10_ratio、液药有效氯质量分数 w_naclo_eff 施加严格 (0, 1) C2 钳位（直接输出 *_safe 有效值）并对流量/水质/几何施加正定保护；适用域涵盖 Q_ww in [0.05, 5.0] m^3/s、UVT in [0.35, 0.85]、水温 278.15-308.15 K、NH3-N in [0, 5] mg/L、投氯 0.5-15 mg/L、DOC 2-15 mg/L、eta_uvc in [0.15, 0.60]、baffle_t10 in [0.20, 0.95]、w_naclo in [0.03, 0.16]、f_aging/f_fouling in [0.50, 1.0]，全维边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点 < 1e-6）。残差口径：cl_mass_bal_err 为液药投加与瞬时耗氯/结合氯/游离氯衰减求解一致性残差（非独立守恒）。已知失效模式与不适用情形：暴雨高浊度致 UVT 跌破 55%（low_uvt_alarm）且出水菌群超 1000 CFU/L（disinfection_fail_alarm）；硝化不完全致氨氮升高使投氯落入折点以下（breakpoint_shortfall_alarm）氯消毒效能暴跌；高温过量投氯致 TTHM 超 60 ug/L（dbp_excess_alarm）；本集总模型不含二氯胺/三氯胺分步反应与实时 CFD 剂量分布，不替代卫生防疫与环保法定监测。"
+  // 进水水量、水质、微生物负荷与温度边界参数（Q_ww 范围 [0.05, 5.0] m^3/s；uvt_1cm 范围 [0.30, 0.90]）
+  param Q_ww : VolumeFlow [m^3/s] = 0.50
+  param T_water : Temperature [K] = 293.15
+  param T_ref : Temperature [K] = 293.15
+  param dT_unit : Temperature [K] = 1.0
+  param N_coliform_in : Real = 5.0e5
+  param uvt_1cm : Real = 0.68
+  param DOC_in : MassConcentration [kg/m^3] = 0.005
+  param C_nh3_n : MassConcentration [kg/m^3] = 1.0e-4
+  // UV-C 254 nm 消毒渠、灯管电光效率、辐射面积、老化/套管结垢与 Chick-Watson 灭活参数
+  param V_uv : Volume [m^3] = 18.0
+  param N_lamps : Real = 48.0
+  param P_lamp_elec : PowerPerLamp [W] = 320.0
+  param eta_uvc_lamp : Real = 0.34
+  param A_uv_irrad : Area [m^2] = 84.2
+  param path_opt_cm : Real = 4.2
+  param f_aging : Real = 0.85
+  param f_fouling : Real = 0.88
+  param k_uv_coli : UvInactConst [m^2/J] = 0.022
+  param lrv_uv_max : Real = 4.5
+  // 次氯酸钠（10% w/w 有效氯）接触池水力短流 T10、余氯衰减、CT 灭活与 TTHM 经验副产物参数
+  param V_contact : Volume [m^3] = 750.0
+  param baffle_t10_ratio : Real = 0.65
+  param C_cl_dose : MassConcentration [kg/m^3] = 0.0030
+  param C_cl_init_dem : MassConcentration [kg/m^3] = 0.0010
+  param C_cl_eps : MassConcentration [kg/m^3] = 2.0e-5
+  param w_naclo_eff : Real = 0.10
+  param rho_naclo_sol : Density [kg/m^3] = 1160.0
+  param k_cl_decay_ref : ChlorineDecayRate [1/s] = 1.8e-4
+  param theta_T_decay : Real = 1.05
+  param k_ct_ref : CtInactConst [m^3/(kg*s)] = 0.35
+  param k_ct_nh2cl_ref : CtInactConst [m^3/(kg*s)] = 0.035
+  param r_cl_nh3_bp : Real = 7.6
+  param theta_T_ct : Real = 1.04
+  param k_tthm_ref : Real = 0.015
+  param doc_ref : MassConcentration [kg/m^3] = 0.005
+  param cl_ref : MassConcentration [kg/m^3] = 0.003
+  param t_ref_ct : Time [s] = 1500.0
+  param tthm_unit : MassConcentration [kg/m^3] = 0.001
+  param j_per_kwh : SpecificEnergyVol [J/m^3] = 3.6e6
+  param ln10 : Real = 2.302585092994046
+  // GB 18918 一级A粪大肠菌群（<= 1000 CFU/L）、UVT 下限（55%）与 TTHM 副产物（<= 60 ug/L）安全边界阈值
+  param N_coliform_lim : Real = 1000.0
+  param uvt_min : Real = 0.55
+  param TTHM_max : MassConcentration [kg/m^3] = 6.0e-5
+  param C_cl_res_max : MassConcentration [kg/m^3] = 0.0020
+  param Q_min_dom : VolumeFlow [m^3/s] = 0.05
+  param Q_max_dom : VolumeFlow [m^3/s] = 5.0
+  param Q_lo_band : VolumeFlow [m^3/s] = 0.005
+  param Q_hi_band : VolumeFlow [m^3/s] = 0.10
+  param T_min_dom : Temperature [K] = 278.15
+  param T_max_dom : Temperature [K] = 308.15
+  param T_dom_band : Temperature [K] = 0.5
+  param DOC_min_dom : MassConcentration [kg/m^3] = 0.002
+  param DOC_max_dom : MassConcentration [kg/m^3] = 0.015
+  param DOC_dom_band : MassConcentration [kg/m^3] = 2.0e-4
+  param NH3_max_dom : MassConcentration [kg/m^3] = 0.005
+  param NH3_dom_band : MassConcentration [kg/m^3] = 1.0e-4
+  param Cl_min_dom : MassConcentration [kg/m^3] = 5.0e-4
+  param Cl_max_dom : MassConcentration [kg/m^3] = 0.015
+  param Cl_dom_band : MassConcentration [kg/m^3] = 1.0e-4
+  param Q_floor : VolumeFlow [m^3/s] = 0.005
+  param Q_pos_eps : VolumeFlow [m^3/s] = 1.0e-4
+  param A_floor : Area [m^2] = 1.0
+  param A_pos_eps : Area [m^2] = 0.01
+  param V_floor : Volume [m^3] = 0.5
+  param V_pos_eps : Volume [m^3] = 0.01
+  param P_lamp_eps : PowerPerLamp [W] = 1.0
+  param C_pos_eps : MassConcentration [kg/m^3] = 1.0e-6
+  // 正定/效率护栏变量、UV 辐照度/剂量、氨氮折点氯胺/游离余氯动力学、有效 CT、微生物出水、副产物、能耗、告警与求解一致性残差变量
+  var Q_ww_pos : VolumeFlow [m^3/s] init 0.50
+  var V_uv_pos : Volume [m^3] init 18.0
+  var V_contact_pos : Volume [m^3] init 750.0
+  var A_uv_pos : Area [m^2] init 84.2
+  var N_lamps_pos : Real init 48.0
+  var P_lamp_pos : PowerPerLamp [W] init 320.0
+  var C_cl_dose_pos : MassConcentration [kg/m^3] init 0.0030
+  var DOC_in_pos : MassConcentration [kg/m^3] init 0.005
+  var C_nh3_pos : MassConcentration [kg/m^3] init 1.0e-4
+  var N_col_in_pos : Real init 5.0e5
+  var eta_uvc_lo : Real init 0.34
+  var eta_uvc_safe : Real init 0.34
+  var uvt_lo : Real init 0.68
+  var uvt_safe : Real init 0.68
+  var f_aging_lo : Real init 0.85
+  var f_aging_safe : Real init 0.85
+  var f_fouling_lo : Real init 0.88
+  var f_fouling_safe : Real init 0.88
+  var baffle_lo : Real init 0.65
+  var baffle_safe : Real init 0.65
+  var w_naclo_lo : Real init 0.10
+  var w_naclo_safe : Real init 0.10
+  var tau_uv : Time [s] init 36.0
+  var I_uv_clean : FluenceRate [W/m^2] init 62.0
+  var f_trans_uv : Real init 0.20
+  var I_uv_eff : FluenceRate [W/m^2] init 9.3
+  var D_uv : Fluence [J/m^2] init 335.0
+  var lrv_uv_raw : Real init 3.2
+  var lrv_uv : Real init 3.2
+  var tau_hyd_cl : Time [s] init 1500.0
+  var t10_cl : Time [s] init 975.0
+  var k_cl_decay : ChlorineDecayRate [1/s] init 1.8e-4
+  var k_ct_eff : CtInactConst [m^3/(kg*s)] init 0.35
+  var k_ct_nh2cl_eff : CtInactConst [m^3/(kg*s)] init 0.035
+  var C_cl_0 : MassConcentration [kg/m^3] init 0.0020
+  var C_cl_nh3_dem : MassConcentration [kg/m^3] init 7.6e-4
+  var C_cl_free_0 : MassConcentration [kg/m^3] init 0.00124
+  var C_nh2cl_0 : MassConcentration [kg/m^3] init 7.6e-4
+  var C_cl_out : MassConcentration [kg/m^3] init 0.00095
+  var C_nh2cl_out : MassConcentration [kg/m^3] init 6.8e-4
+  var C_cl_consumed_inst : MassConcentration [kg/m^3] init 0.0010
+  var C_cl_decayed : MassConcentration [kg/m^3] init 0.00037
+  var CT_eff : CtDose [kg*s/m^3] init 0.93
+  var CT_nh2cl : CtDose [kg*s/m^3] init 0.66
+  var lrv_cl : Real init 0.16
+  var lrv_total : Real init 3.36
+  var N_coliform_out : Real init 220.0
+  var C_tthm : MassConcentration [kg/m^3] init 1.8e-5
+  var m_cl_dose : MassFlow [kg/s] init 1.5e-3
+  var Q_naclo_sol : VolumeFlow [m^3/s] init 1.29e-5
+  var P_uv_elec : Power [W] init 1.54e4
+  var sec_uv_kwh_m3 : Real init 0.0085
+  var lrv_req : Real init 2.70
+  var disinfection_margin_lrv : Real init 0.66
+  var disinfection_fail_alarm : Real init 0.0
+  var uvt_margin : Real init 0.13
+  var low_uvt_alarm : Real init 0.0
+  var dbp_margin : MassConcentration [kg/m^3] init 4.2e-5
+  var dbp_excess_alarm : Real init 0.0
+  var res_cl_alarm : Real init 0.0
+  var breakpoint_shortfall_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var cl_mass_bal_err : MassFlow [kg/s] init 0.0
+  // 0. 输入 C2 正定与效率/分数 (0, 1) 护栏（杜绝 eta_uvc > 1、UVT > 1、负水量等非物理解）
+  eq eq_qpos: Q_ww_pos = Q_floor + 0.5 * ((Q_ww - Q_floor) + sqrt((Q_ww - Q_floor) * (Q_ww - Q_floor) + Q_pos_eps * Q_pos_eps))
+  eq eq_vupos: V_uv_pos = V_floor + 0.5 * ((V_uv - V_floor) + sqrt((V_uv - V_floor) * (V_uv - V_floor) + V_pos_eps * V_pos_eps))
+  eq eq_vcpos: V_contact_pos = V_floor + 0.5 * ((V_contact - V_floor) + sqrt((V_contact - V_floor) * (V_contact - V_floor) + V_pos_eps * V_pos_eps))
+  eq eq_apos: A_uv_pos = A_floor + 0.5 * ((A_uv_irrad - A_floor) + sqrt((A_uv_irrad - A_floor) * (A_uv_irrad - A_floor) + A_pos_eps * A_pos_eps))
+  eq eq_nlpos: N_lamps_pos = 1.0 + 0.5 * ((N_lamps - 1.0) + sqrt((N_lamps - 1.0) * (N_lamps - 1.0) + 1.0e-4))
+  eq eq_plpos: P_lamp_pos = 0.5 * (P_lamp_elec + sqrt(P_lamp_elec * P_lamp_elec + P_lamp_eps * P_lamp_eps))
+  eq eq_ccldp: C_cl_dose_pos = 0.5 * (C_cl_dose + sqrt(C_cl_dose * C_cl_dose + C_pos_eps * C_pos_eps))
+  eq eq_docp: DOC_in_pos = 0.5 * (DOC_in + sqrt(DOC_in * DOC_in + C_pos_eps * C_pos_eps))
+  eq eq_nh3p: C_nh3_pos = 0.5 * (C_nh3_n + sqrt(C_nh3_n * C_nh3_n + C_pos_eps * C_pos_eps))
+  eq eq_ncolp: N_col_in_pos = 10.0 + 0.5 * ((N_coliform_in - 10.0) + sqrt((N_coliform_in - 10.0) * (N_coliform_in - 10.0) + 1.0))
+  eq eq_eul: eta_uvc_lo = 0.05 + 0.5 * ((eta_uvc_lamp - 0.05) + sqrt((eta_uvc_lamp - 0.05) * (eta_uvc_lamp - 0.05) + 1.0e-6))
+  eq eq_eus: eta_uvc_safe = 0.5 * ((eta_uvc_lo + 0.80) - sqrt((eta_uvc_lo - 0.80) * (eta_uvc_lo - 0.80) + 1.0e-6))
+  eq eq_uvtl: uvt_lo = 0.05 + 0.5 * ((uvt_1cm - 0.05) + sqrt((uvt_1cm - 0.05) * (uvt_1cm - 0.05) + 1.0e-6))
+  eq eq_uvts: uvt_safe = 0.5 * ((uvt_lo + 0.99) - sqrt((uvt_lo - 0.99) * (uvt_lo - 0.99) + 1.0e-6))
+  eq eq_fagl: f_aging_lo = 0.10 + 0.5 * ((f_aging - 0.10) + sqrt((f_aging - 0.10) * (f_aging - 0.10) + 1.0e-6))
+  eq eq_fags: f_aging_safe = 0.5 * ((f_aging_lo + 1.0) - sqrt((f_aging_lo - 1.0) * (f_aging_lo - 1.0) + 1.0e-6))
+  eq eq_ffol: f_fouling_lo = 0.10 + 0.5 * ((f_fouling - 0.10) + sqrt((f_fouling - 0.10) * (f_fouling - 0.10) + 1.0e-6))
+  eq eq_ffos: f_fouling_safe = 0.5 * ((f_fouling_lo + 1.0) - sqrt((f_fouling_lo - 1.0) * (f_fouling_lo - 1.0) + 1.0e-6))
+  eq eq_bafl: baffle_lo = 0.10 + 0.5 * ((baffle_t10_ratio - 0.10) + sqrt((baffle_t10_ratio - 0.10) * (baffle_t10_ratio - 0.10) + 1.0e-6))
+  eq eq_bafs: baffle_safe = 0.5 * ((baffle_lo + 1.0) - sqrt((baffle_lo - 1.0) * (baffle_lo - 1.0) + 1.0e-6))
+  eq eq_wnl: w_naclo_lo = 0.01 + 0.5 * ((w_naclo_eff - 0.01) + sqrt((w_naclo_eff - 0.01) * (w_naclo_eff - 0.01) + 1.0e-6))
+  eq eq_wns: w_naclo_safe = 0.5 * ((w_naclo_lo + 0.30) - sqrt((w_naclo_lo - 0.30) * (w_naclo_lo - 0.30) + 1.0e-6))
+  // 1. 紫外线 UV-C 灯管电功率-辐照度物理耦合、比尔-朗伯透射衰减、有效剂量与饱和限幅 Chick-Watson 对数灭活
+  eq eq_puv: P_uv_elec = N_lamps_pos * P_lamp_pos
+  eq eq_iuvc: I_uv_clean = (P_uv_elec * eta_uvc_safe) / A_uv_pos
+  eq eq_tauuv: tau_uv = V_uv_pos / Q_ww_pos
+  eq eq_ftrans: f_trans_uv = exp(path_opt_cm * ln(uvt_safe))
+  eq eq_iuv: I_uv_eff = I_uv_clean * f_aging_safe * f_fouling_safe * f_trans_uv
+  eq eq_duv: D_uv = I_uv_eff * tau_uv
+  eq eq_lrvuvr: lrv_uv_raw = k_uv_coli * D_uv / ln10
+  eq eq_lrvuv: lrv_uv = lrv_uv_max - 0.5 * ((lrv_uv_max - lrv_uv_raw) + sqrt((lrv_uv_max - lrv_uv_raw) * (lrv_uv_max - lrv_uv_raw) + 0.04))
+  // 2. 次氯酸钠接触池 T10 折流、氨氮折点加氯（7.6:1 形成一氯胺 NH2Cl vs 游离氯分流）及双形态 CT 灭活
+  eq eq_taucl: tau_hyd_cl = V_contact_pos / Q_ww_pos
+  eq eq_t10: t10_cl = baffle_safe * tau_hyd_cl
+  eq eq_kdec: k_cl_decay = k_cl_decay_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_decay))
+  eq eq_kct: k_ct_eff = k_ct_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_ct))
+  eq eq_kctm: k_ct_nh2cl_eff = k_ct_nh2cl_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_ct))
+  eq eq_ccl0: C_cl_0 = 0.5 * ((C_cl_dose_pos - C_cl_init_dem) + sqrt((C_cl_dose_pos - C_cl_init_dem) * (C_cl_dose_pos - C_cl_init_dem) + C_cl_eps * C_cl_eps))
+  eq eq_cclinst: C_cl_consumed_inst = C_cl_dose_pos - C_cl_0
+  eq eq_nh3d: C_cl_nh3_dem = r_cl_nh3_bp * C_nh3_pos
+  eq eq_cfree0: C_cl_free_0 = 0.5 * ((C_cl_0 - C_cl_nh3_dem) + sqrt((C_cl_0 - C_cl_nh3_dem) * (C_cl_0 - C_cl_nh3_dem) + C_cl_eps * C_cl_eps))
+  eq eq_cnh20: C_nh2cl_0 = C_cl_0 - C_cl_free_0
+  eq eq_cclout: C_cl_out = C_cl_free_0 * exp(-k_cl_decay * tau_hyd_cl)
+  eq eq_cnh2o: C_nh2cl_out = C_nh2cl_0 * exp(-0.35 * k_cl_decay * tau_hyd_cl)
+  eq eq_ccldec: C_cl_decayed = (C_cl_free_0 - C_cl_out) + (C_nh2cl_0 - C_nh2cl_out)
+  eq eq_ct: CT_eff = C_cl_out * t10_cl
+  eq eq_ctm: CT_nh2cl = C_nh2cl_out * t10_cl
+  eq eq_lrvcl: lrv_cl = (k_ct_eff * CT_eff + k_ct_nh2cl_eff * CT_nh2cl) / ln10
+  // 3. 串联双屏障总对数去除、出水粪大肠菌群及三卤甲烷（TTHM）副产物经验生成预测
+  eq eq_lrvtot: lrv_total = lrv_uv + lrv_cl
+  eq eq_ncol: N_coliform_out = N_col_in_pos * exp(-ln10 * lrv_total)
+  eq eq_tthm: C_tthm = tthm_unit * k_tthm_ref * exp(0.05 * ((T_water - T_ref) / dT_unit)) * (DOC_in_pos / doc_ref) * (C_cl_dose_pos / cl_ref) * sqrt(tau_hyd_cl / t_ref_ct)
+  // 4. 药剂投加、紫外比电耗、六重安全边界与统一汇总域告警及氯质量求解一致性残差
+  eq eq_mcl: m_cl_dose = Q_ww_pos * C_cl_dose_pos
+  eq eq_qnaclo: Q_naclo_sol = m_cl_dose / (rho_naclo_sol * w_naclo_safe)
+  eq eq_secuv: sec_uv_kwh_m3 = (P_uv_elec / Q_ww_pos) / j_per_kwh
+  eq eq_lrvreq: lrv_req = ln(N_col_in_pos / N_coliform_lim) / ln10
+  eq eq_dmarg: disinfection_margin_lrv = lrv_total - lrv_req
+  eq eq_dfail: disinfection_fail_alarm = 1.0 / (1.0 + exp(disinfection_margin_lrv / 0.035))
+  eq eq_umarg: uvt_margin = uvt_safe - uvt_min
+  eq eq_ualm: low_uvt_alarm = 1.0 / (1.0 + exp(uvt_margin / 0.007))
+  eq eq_dbpm: dbp_margin = TTHM_max - C_tthm
+  eq eq_dbpa: dbp_excess_alarm = 1.0 / (1.0 + exp(dbp_margin / 2.0e-6))
+  eq eq_rcla: res_cl_alarm = 1.0 / (1.0 + exp((C_cl_res_max - C_cl_out) / 5.0e-5))
+  eq eq_bpalm: breakpoint_shortfall_alarm = 1.0 / (1.0 + exp((C_cl_0 - C_cl_nh3_dem) / 6.0e-5))
+  eq eq_doms: dom_viol_score = 0.5 * ((Q_min_dom - Q_ww) / Q_lo_band + sqrt(((Q_min_dom - Q_ww) / Q_lo_band) * ((Q_min_dom - Q_ww) / Q_lo_band) + 1.0e-10)) + 0.5 * ((Q_ww - Q_max_dom) / Q_hi_band + sqrt(((Q_ww - Q_max_dom) / Q_hi_band) * ((Q_ww - Q_max_dom) / Q_hi_band) + 1.0e-10)) + 0.5 * ((T_min_dom - T_water) / T_dom_band + sqrt(((T_min_dom - T_water) / T_dom_band) * ((T_min_dom - T_water) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_water - T_max_dom) / T_dom_band + sqrt(((T_water - T_max_dom) / T_dom_band) * ((T_water - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((0.35 - uvt_1cm) / 0.01 + sqrt(((0.35 - uvt_1cm) / 0.01) * ((0.35 - uvt_1cm) / 0.01) + 1.0e-10)) + 0.5 * ((uvt_1cm - 0.85) / 0.01 + sqrt(((uvt_1cm - 0.85) / 0.01) * ((uvt_1cm - 0.85) / 0.01) + 1.0e-10)) + 0.5 * ((DOC_min_dom - DOC_in) / DOC_dom_band + sqrt(((DOC_min_dom - DOC_in) / DOC_dom_band) * ((DOC_min_dom - DOC_in) / DOC_dom_band) + 1.0e-10)) + 0.5 * ((DOC_in - DOC_max_dom) / DOC_dom_band + sqrt(((DOC_in - DOC_max_dom) / DOC_dom_band) * ((DOC_in - DOC_max_dom) / DOC_dom_band) + 1.0e-10)) + 0.5 * ((-C_nh3_n) / NH3_dom_band + sqrt(((-C_nh3_n) / NH3_dom_band) * ((-C_nh3_n) / NH3_dom_band) + 1.0e-10)) + 0.5 * ((C_nh3_n - NH3_max_dom) / NH3_dom_band + sqrt(((C_nh3_n - NH3_max_dom) / NH3_dom_band) * ((C_nh3_n - NH3_max_dom) / NH3_dom_band) + 1.0e-10)) + 0.5 * ((Cl_min_dom - C_cl_dose) / Cl_dom_band + sqrt(((Cl_min_dom - C_cl_dose) / Cl_dom_band) * ((Cl_min_dom - C_cl_dose) / Cl_dom_band) + 1.0e-10)) + 0.5 * ((C_cl_dose - Cl_max_dom) / Cl_dom_band + sqrt(((C_cl_dose - Cl_max_dom) / Cl_dom_band) * ((C_cl_dose - Cl_max_dom) / Cl_dom_band) + 1.0e-10)) + 0.5 * ((0.15 - eta_uvc_lamp) / 0.01 + sqrt(((0.15 - eta_uvc_lamp) / 0.01) * ((0.15 - eta_uvc_lamp) / 0.01) + 1.0e-10)) + 0.5 * ((eta_uvc_lamp - 0.60) / 0.01 + sqrt(((eta_uvc_lamp - 0.60) / 0.01) * ((eta_uvc_lamp - 0.60) / 0.01) + 1.0e-10)) + 0.5 * ((0.20 - baffle_t10_ratio) / 0.01 + sqrt(((0.20 - baffle_t10_ratio) / 0.01) * ((0.20 - baffle_t10_ratio) / 0.01) + 1.0e-10)) + 0.5 * ((baffle_t10_ratio - 0.95) / 0.01 + sqrt(((baffle_t10_ratio - 0.95) / 0.01) * ((baffle_t10_ratio - 0.95) / 0.01) + 1.0e-10)) + 0.5 * ((0.03 - w_naclo_eff) / 0.005 + sqrt(((0.03 - w_naclo_eff) / 0.005) * ((0.03 - w_naclo_eff) / 0.005) + 1.0e-10)) + 0.5 * ((w_naclo_eff - 0.16) / 0.005 + sqrt(((w_naclo_eff - 0.16) / 0.005) * ((w_naclo_eff - 0.16) / 0.005) + 1.0e-10)) + 0.5 * ((0.50 - f_aging) / 0.01 + sqrt(((0.50 - f_aging) / 0.01) * ((0.50 - f_aging) / 0.01) + 1.0e-10)) + 0.5 * ((f_aging - 1.0) / 0.01 + sqrt(((f_aging - 1.0) / 0.01) * ((f_aging - 1.0) / 0.01) + 1.0e-10)) + 0.5 * ((0.50 - f_fouling) / 0.01 + sqrt(((0.50 - f_fouling) / 0.01) * ((0.50 - f_fouling) / 0.01) + 1.0e-10)) + 0.5 * ((f_fouling - 1.0) / 0.01 + sqrt(((f_fouling - 1.0) / 0.01) * ((f_fouling - 1.0) / 0.01) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  eq eq_clbal: cl_mass_bal_err = Q_naclo_sol * rho_naclo_sol * w_naclo_safe - Q_ww_pos * (C_cl_consumed_inst + C_cl_decayed + C_cl_out + C_nh2cl_out)
+}
+
+system DisinfectionTrain {
+  inst dis : UvChlorineDisinfectionUnit
+}
+
+// 工况 1（GB 18918 一级A额定联合消毒工况）：灯管功率导出 I_uv=62 W/m^2、UVT 68%、投氯 3.0 mg/L（越过氨氮折点），出水菌群远低于 1000 CFU/L
+
+task verify_design_grade1a_disinfection : steady (system=DisinfectionTrain) {
+  obs dis.I_uv_clean
+  obs dis.D_uv
+  obs dis.lrv_uv
+  obs dis.t10_cl
+  obs dis.C_cl_out
+  obs dis.C_nh2cl_out
+  obs dis.CT_eff
+  obs dis.lrv_cl
+  obs dis.lrv_total
+  obs dis.N_coliform_out
+  obs dis.C_tthm
+  obs dis.Q_naclo_sol
+  obs dis.sec_uv_kwh_m3
+  obs dis.disinfection_margin_lrv
+  obs dis.disinfection_fail_alarm
+  obs dis.uvt_margin
+  obs dis.low_uvt_alarm
+  obs dis.dbp_margin
+  obs dis.dbp_excess_alarm
+  obs dis.res_cl_alarm
+  obs dis.breakpoint_shortfall_alarm
+  obs dis.domain_violation_alarm
+  obs dis.cl_mass_bal_err
+}
+
+// 工况 2（非设计暴雨高浊度+灯管老化 UV 失效工况）：UVT 跌至 38%、大流量 0.85 m^3/s，验证出水菌落超标触发双重告警
+
+task verify_offdesign_high_turbidity_uv_fail : steady (system=DisinfectionTrain) {
+  override dis.Q_ww = 0.85
+  override dis.uvt_1cm = 0.38
+  override dis.f_fouling = 0.65
+  override dis.C_cl_dose = 1.5e-3
+  obs dis.D_uv
+  obs dis.lrv_uv
+  obs dis.lrv_cl
+  obs dis.lrv_total
+  obs dis.N_coliform_out
+  obs dis.disinfection_margin_lrv
+  obs dis.disinfection_fail_alarm
+  obs dis.uvt_margin
+  obs dis.low_uvt_alarm
+  obs dis.cl_mass_bal_err
+}
+
+// 工况 3（非设计夏季高温+过量投氯副产物超标工况）：水温 30 degC、DOC 10 mg/L、投氯 14 mg/L，验证 TTHM 与余氯双重越限告警
+
+task verify_offdesign_chlorine_overdose_dbp : steady (system=DisinfectionTrain) {
+  override dis.T_water = 303.15
+  override dis.DOC_in = 0.010
+  override dis.C_cl_dose = 0.014
+  obs dis.C_cl_out
+  obs dis.CT_eff
+  obs dis.lrv_total
+  obs dis.N_coliform_out
+  obs dis.C_tthm
+  obs dis.dbp_margin
+  obs dis.dbp_excess_alarm
+  obs dis.res_cl_alarm
+  obs dis.cl_mass_bal_err
+}
+
+// 工况 4（升级：硝化不完全高氨氮 + 部分 UV 灯组故障工况）：NH3-N 升至 1.5 mg/L 致有效氯落入折点以下形成弱效一氯胺，灯组减半致 UV 辐照度同步减半并触发折点与消毒告警
+
+task verify_offdesign_high_ammonia_chloramine : steady (system=DisinfectionTrain) {
+  override dis.C_nh3_n = 1.5e-3
+  override dis.N_lamps = 24.0
+  obs dis.I_uv_clean
+  obs dis.D_uv
+  obs dis.C_cl_out
+  obs dis.C_nh2cl_out
+  obs dis.CT_eff
+  obs dis.CT_nh2cl
+  obs dis.lrv_uv
+  obs dis.lrv_cl
+  obs dis.N_coliform_out
+  obs dis.breakpoint_shortfall_alarm
+  obs dis.disinfection_fail_alarm
+  obs dis.cl_mass_bal_err
+}
+
+// 工况 5（电光效率与 UVT 超 1 越域护栏回归）：eta_uvc_lamp = 1.50 且 uvt_1cm = 1.25，验证严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0
+
+task verify_offdesign_domain_eff_guard : steady (system=DisinfectionTrain) {
+  override dis.eta_uvc_lamp = 1.50
+  override dis.uvt_1cm = 1.25
+  obs dis.eta_uvc_safe
+  obs dis.uvt_safe
+  obs dis.I_uv_clean
+  obs dis.D_uv
+  obs dis.N_coliform_out
+  obs dis.domain_violation_alarm
+  obs dis.cl_mass_bal_err
+}

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.ai4energy.cn/esml/v3/schemas/catalog.v1.schema.json",
+  "title": "Ai4Energy 标准库派生总索引契约 v1",
+  "description": "由 tools/build_catalog.py 从 DOMAIN_MANIFEST.json、ESML 真源与钉死运行库实测结果自动派生，严禁手写。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "esml_version",
+    "runtime_sha256",
+    "counts",
+    "components"
+  ],
+  "properties": {
+    "schema": {
+      "const": "esml.library-catalog/v1"
+    },
+    "esml_version": {
+      "const": "3.0.1"
+    },
+    "runtime_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "community", "tasks"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 1 },
+        "community": { "type": "integer", "minimum": 0 },
+        "pro": { "type": "integer", "minimum": 0 },
+        "tasks": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/catalog_component"
+      }
+    }
+  },
+  "$defs": {
+    "catalog_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id",
+        "domain",
+        "discipline",
+        "tier",
+        "model_name",
+        "esml_path",
+        "xml_path",
+        "description",
+        "disclaimer",
+        "tasks",
+        "variables",
+        "fluids",
+        "execution_profile",
+        "param_defaults",
+        "sha256_esml",
+        "sha256_xml"
+      ],
+      "properties": {
+        "component_id": {
+          "type": "string",
+          "pattern": "^[0-9]{2}-[a-z0-9-]+/([a-z0-9-]+/)*[a-z0-9-]+:[A-Z][A-Za-z0-9_]*$"
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[0-9]{2}-[a-z0-9-]+$"
+        },
+        "discipline": {
+          "type": "string",
+          "enum": ["energy", "electric", "chemical", "biopharma", "water", "hvac", "core"]
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["community", "pro"]
+        },
+        "model_name": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9_]*$"
+        },
+        "esml_path": {
+          "type": "string",
+          "pattern": "^[0-9]{2}-[a-z0-9-]+/.*\\.esml$"
+        },
+        "xml_path": {
+          "type": "string",
+          "pattern": "^[0-9]{2}-[a-z0-9-]+/.*\\.esml\\.xml$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "disclaimer": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1 }
+          ]
+        },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "kind"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "enum": ["steady", "simulate", "optimize"] }
+            }
+          }
+        },
+        "variables": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fluids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]+$"
+          }
+        },
+        "execution_profile": {
+          "type": "string",
+          "enum": ["community_local", "remote_required"]
+        },
+        "param_defaults": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "sha256_esml": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sha256_xml": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

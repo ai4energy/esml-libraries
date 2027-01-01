@@ -1,0 +1,545 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "06-buildings-hvac",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "06-buildings-hvac/hvac/building-5r1c-dynamic-tasks:Building5R1CDynamicHP",
+      "display_name": "ISO 13790 建筑五阻一容热工与热泵耦合动态模型",
+      "short_desc": "建筑5R1C热泵耦合",
+      "tag_prefix": "BLD",
+      "icon_key": "HeatRecoveryUnit",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "ambient_in",
+          "label": "室外环境气温",
+          "kind": "signal_in",
+          "esml_ref": "tOut",
+          "medium": "air",
+          "side": "left",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "hp_heat_in",
+          "label": "热泵最大制热",
+          "kind": "signal_in",
+          "esml_ref": "qHeatMax",
+          "medium": "thermal",
+          "side": "bottom",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "setpoint_ctrl",
+          "label": "室温设定值",
+          "kind": "signal_in",
+          "esml_ref": "tSet",
+          "medium": "signal",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "elec_in",
+          "label": "累计耗电量",
+          "kind": "signal_out",
+          "esml_ref": "eElecCum",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "tAir",
+          "label": "室内气温",
+          "unit": "K",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "tOp",
+          "label": "操感温度",
+          "unit": "K",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "qHeat",
+          "label": "热泵供热",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "tOut",
+          "label": "室外环境干球温",
+          "short_label": "室外温度",
+          "unit": "K",
+          "min": 263.15,
+          "max": 298.15,
+          "step": 1.0,
+          "hint": "冬季供暖室外气象温度，降低使围护结构与新风热损上升并加重热泵负荷（常见 268~288 K）",
+          "basis": "ISO 13790:2008 附录 C 完整 5R1C 建筑动态热网络模型与空气源热泵 PI 闭环供暖控制",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "tSet",
+          "label": "室内设定温度",
+          "short_label": "室温设定",
+          "unit": "K",
+          "min": 288.15,
+          "max": 298.15,
+          "step": 0.5,
+          "hint": "供暖室内目标温度，调高增大采暖能耗且降低热泵制热 COP（常见 291~295 K）",
+          "basis": "ISO 13790:2008 附录 C 完整 5R1C 建筑动态热网络模型与空气源热泵 PI 闭环供暖控制",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "phiInt",
+          "label": "室内内部得热",
+          "short_label": "内部得热",
+          "unit": "W",
+          "min": 0.0,
+          "max": 5000.0,
+          "step": 200.0,
+          "hint": "人员、照明与设备内部发热量，增大可分担部分热泵采暖负荷（常见 500~2500 W）",
+          "basis": "ISO 13790:2008 附录 C 完整 5R1C 建筑动态热网络模型与空气源热泵 PI 闭环供暖控制",
+          "display_unit": "kW"
+        },
+        {
+          "esml_ref": "phiSol",
+          "label": "太阳辐射得热",
+          "short_label": "太阳得热",
+          "unit": "W",
+          "min": 0.0,
+          "max": 8000.0,
+          "step": 200.0,
+          "hint": "透射进入室内的太阳辐射热量，晴天显著降低白天供暖需求（常见 500~4000 W）",
+          "basis": "ISO 13790:2008 附录 C 完整 5R1C 建筑动态热网络模型与空气源热泵 PI 闭环供暖控制",
+          "display_unit": "kW"
+        }
+      ]
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/electric-eir:ElectricEirChiller",
+      "display_name": "700 kW 水冷离心式冷水机组通用三曲线与超载保护组件",
+      "short_desc": "水冷离心冷水机组",
+      "tag_prefix": "CH",
+      "icon_key": "CoolingCoil",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "chw_in",
+          "label": "冷冻水进温",
+          "kind": "signal_in",
+          "esml_ref": "T_chw_in",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.33,
+          "dir": "in"
+        },
+        {
+          "id": "chw_out",
+          "label": "冷冻水实际出温",
+          "kind": "signal_out",
+          "esml_ref": "T_chw_out_actual",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.33,
+          "dir": "out"
+        },
+        {
+          "id": "cw_in",
+          "label": "冷却水进温",
+          "kind": "signal_in",
+          "esml_ref": "T_cw_in",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.67,
+          "dir": "in"
+        },
+        {
+          "id": "cw_out",
+          "label": "冷却水出温",
+          "kind": "signal_out",
+          "esml_ref": "T_cw_out",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.67,
+          "dir": "out"
+        },
+        {
+          "id": "elec_in",
+          "label": "输入电功率",
+          "kind": "signal_out",
+          "esml_ref": "p_elec",
+          "medium": "electric",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "q_evap",
+          "label": "制冷负荷",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "p_elec",
+          "label": "输入电功率",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "cop_oper",
+          "label": "运行能效比",
+          "unit": "1",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "q_evap_nom",
+          "label": "额定制冷容量",
+          "short_label": "额定冷量",
+          "unit": "W",
+          "min": 100000.0,
+          "max": 10000000.0,
+          "step": 50000.0,
+          "hint": "水冷离心冷水机组铭牌制冷量，决定满载可用冷量与部分负荷率 PLR（常见 350~2000 kW）",
+          "basis": "DOE-2 通用双二次 CapFT/EIRFT 与二次 EIRFPLR 冷水机组三曲线回归形式（方案估算样本系数）",
+          "display_unit": "kW"
+        },
+        {
+          "esml_ref": "cop_nom",
+          "label": "额定满载能效比",
+          "short_label": "额定COP",
+          "unit": "1",
+          "min": 4.5,
+          "max": 7.2,
+          "step": 0.1,
+          "hint": "标准工况参考能效比，提高直接降低机组电耗与冷凝排热量（常见 5.0~6.5）",
+          "basis": "DOE-2 通用双二次 CapFT/EIRFT 与二次 EIRFPLR 冷水机组三曲线回归形式（方案估算样本系数）"
+        },
+        {
+          "esml_ref": "T_chw_in",
+          "label": "冷冻水入口温度",
+          "short_label": "冷冻进温",
+          "unit": "K",
+          "min": 280.15,
+          "max": 293.15,
+          "step": 0.5,
+          "hint": "末端回水进入蒸发器温度，升高加大制冷负荷需求并推高负荷率（常见 283~288 K）",
+          "basis": "DOE-2 通用双二次 CapFT/EIRFT 与二次 EIRFPLR 冷水机组三曲线回归形式（方案估算样本系数）",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "T_cw_in",
+          "label": "冷却水入口温度",
+          "short_label": "冷却进温",
+          "unit": "K",
+          "min": 291.15,
+          "max": 308.15,
+          "step": 0.5,
+          "hint": "冷却塔回水进入冷凝器温度，升高显著恶化 EIR 并拉低运行 COP（常见 295~306 K）",
+          "basis": "DOE-2 通用双二次 CapFT/EIRFT 与二次 EIRFPLR 冷水机组三曲线回归形式（方案估算样本系数）",
+          "display_unit": "degC"
+        }
+      ]
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/erv-fresh-air-heat-recovery:EnthalpyRecoveryVentilator",
+      "display_name": "转轮式全热回收新风机组（ERV）与 CO2 品质耦合",
+      "short_desc": "转轮全热回收新风机",
+      "tag_prefix": "ERV",
+      "icon_key": "HeatRecoveryUnit",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "oa_in",
+          "label": "室外新风温度",
+          "kind": "signal_in",
+          "esml_ref": "tOa",
+          "medium": "air",
+          "side": "left",
+          "offset": 0.33,
+          "dir": "in"
+        },
+        {
+          "id": "sa_out",
+          "label": "处理后送风温度",
+          "kind": "signal_out",
+          "esml_ref": "tSa",
+          "medium": "air",
+          "side": "right",
+          "offset": 0.33,
+          "dir": "out"
+        },
+        {
+          "id": "ra_in",
+          "label": "室内回风温度",
+          "kind": "signal_in",
+          "esml_ref": "tRa",
+          "medium": "air",
+          "side": "right",
+          "offset": 0.67,
+          "dir": "in"
+        },
+        {
+          "id": "ea_out",
+          "label": "热回收排风温度",
+          "kind": "signal_out",
+          "esml_ref": "tEa",
+          "medium": "air",
+          "side": "left",
+          "offset": 0.67,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "qTotalRec",
+          "label": "全热回收功率",
+          "unit": "W",
+          "format": ".1f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "tSa",
+          "label": "新风送风温度",
+          "unit": "K",
+          "format": ".2f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "co2IndoorPpm",
+          "label": "室内CO2浓度",
+          "unit": "1",
+          "format": ".0f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "tOa",
+          "label": "室外新风温度",
+          "short_label": "新风温度",
+          "unit": "K",
+          "min": 248.15,
+          "max": 318.15,
+          "step": 2.0,
+          "hint": "室外新风干球温度，极端低温将触发转轮防霜旁通保护（常见 263~310 K）",
+          "basis": "ASHRAE Standard 84 能量回收效能法、ASHRAE Standard 62.1 室内 CO2 通风稀释与 Magnus-Tetens 湿空气物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "rhOa",
+          "label": "室外新风湿度",
+          "short_label": "新风湿度",
+          "unit": "1",
+          "min": 0.05,
+          "max": 0.98,
+          "step": 0.05,
+          "hint": "室外空气相对湿度，夏季高湿显著增大全热回收潜热负荷（常见 0.30~0.85）",
+          "basis": "ASHRAE Standard 84 能量回收效能法、ASHRAE Standard 62.1 室内 CO2 通风稀释与 Magnus-Tetens 湿空气物性"
+        },
+        {
+          "esml_ref": "tRa",
+          "label": "室内回风温度",
+          "short_label": "回风温度",
+          "unit": "K",
+          "min": 290.15,
+          "max": 302.15,
+          "step": 0.5,
+          "hint": "空调区排回风温度，决定与新风间的热回收温差驱动力（常见 295~299 K）",
+          "basis": "ASHRAE Standard 84 能量回收效能法、ASHRAE Standard 62.1 室内 CO2 通风稀释与 Magnus-Tetens 湿空气物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "mDryAir",
+          "label": "干空气新风量",
+          "short_label": "新风流量",
+          "unit": "kg/s",
+          "min": 0.2,
+          "max": 20.0,
+          "step": 0.2,
+          "hint": "新风机组干空气质量流量，过低易触发室内 CO2 浓度超标告警（常见 1.0~4.0 kg/s）",
+          "basis": "ASHRAE Standard 84 能量回收效能法、ASHRAE Standard 62.1 室内 CO2 通风稀释与 Magnus-Tetens 湿空气物性"
+        }
+      ]
+    },
+    {
+      "component_id": "06-buildings-hvac/hvac/stratified-thermal-storage-tank:StratifiedHotWaterTank",
+      "display_name": "10 m^3 建筑暖通五层温度分层蓄热水箱",
+      "short_desc": "五层分层蓄热水箱",
+      "tag_prefix": "ST",
+      "icon_key": "HeatRecoveryUnit",
+      "default_size": {
+        "width": 96,
+        "height": 96
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "top_hot",
+          "label": "顶部热水进温",
+          "kind": "signal_in",
+          "esml_ref": "tHotIn",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.25,
+          "dir": "in"
+        },
+        {
+          "id": "bot_cold",
+          "label": "底部回水进温",
+          "kind": "signal_in",
+          "esml_ref": "tColdIn",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.75,
+          "dir": "in"
+        },
+        {
+          "id": "supply_out",
+          "label": "顶层供水温度",
+          "kind": "signal_out",
+          "esml_ref": "t1",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.25,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "t1",
+          "label": "顶层水温",
+          "unit": "K",
+          "format": ".2f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "socThermal",
+          "label": "蓄热荷电率",
+          "unit": "1",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "stratExergyBonus",
+          "label": "分层㶲增益",
+          "unit": "J",
+          "format": ".0f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domainViolationAlarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "mFlowNet",
+          "label": "水箱净充放流量",
+          "short_label": "充放流量",
+          "unit": "kg/s",
+          "min": -2.0,
+          "max": 2.0,
+          "step": 0.1,
+          "hint": "正值蓄热充电、负值供热放热；绝对值增大加快温跃层推移（常见 -1.5~1.5 kg/s）",
+          "basis": "EN 12977-3 / ASHRAE 温度分层蓄热水箱 5 层等质量水平离散能量守恒模型"
+        },
+        {
+          "esml_ref": "tHotIn",
+          "label": "顶部热水进温",
+          "short_label": "热水进温",
+          "unit": "K",
+          "min": 313.15,
+          "max": 368.15,
+          "step": 2.0,
+          "hint": "充电时顶部热源供水温度，过高易触及水箱安全超温红线（常见 333~358 K）",
+          "basis": "EN 12977-3 / ASHRAE 温度分层蓄热水箱 5 层等质量水平离散能量守恒模型",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "tColdIn",
+          "label": "底部回水进温",
+          "short_label": "回水进温",
+          "unit": "K",
+          "min": 293.15,
+          "max": 333.15,
+          "step": 2.0,
+          "hint": "放热时底部低温回水温度，降低可扩大水箱有效温差与储热量（常见 303~323 K）",
+          "basis": "EN 12977-3 / ASHRAE 温度分层蓄热水箱 5 层等质量水平离散能量守恒模型",
+          "display_unit": "degC"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "02-thermal-power",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "02-thermal-power/components/heat-exchanger-cooling-tower:WetCoolingTower",
+      "display_name": "逆流湿式机械通风冷却塔默克尔焓差组件",
+      "short_desc": "逆流湿式冷却塔",
+      "tag_prefix": "CT",
+      "icon_key": "CoolingTower",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "hot_water_in",
+          "label": "热进水温度",
+          "kind": "signal_in",
+          "esml_ref": "T_w_in",
+          "medium": "water",
+          "side": "left",
+          "offset": 0.33,
+          "dir": "in"
+        },
+        {
+          "id": "cold_water_out",
+          "label": "冷出水温度",
+          "kind": "signal_out",
+          "esml_ref": "T_w_out",
+          "medium": "water",
+          "side": "right",
+          "offset": 0.67,
+          "dir": "out"
+        },
+        {
+          "id": "air_in",
+          "label": "进风湿球温度",
+          "kind": "signal_in",
+          "esml_ref": "T_wb",
+          "medium": "air",
+          "side": "bottom",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "plume_out",
+          "label": "排风羽流温度",
+          "kind": "signal_out",
+          "esml_ref": "T_a_out",
+          "medium": "air",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "T_w_out",
+          "label": "出塔水温",
+          "unit": "K",
+          "format": ".3f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "Q_water",
+          "label": "排热负荷",
+          "unit": "W",
+          "format": ".3f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "dT_approach",
+          "label": "逼近度",
+          "unit": "K",
+          "format": ".3f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "m_w_in",
+          "label": "循环水进水流量",
+          "short_label": "进水流量",
+          "unit": "kg/s",
+          "min": 400.0,
+          "max": 2500.0,
+          "step": 50.0,
+          "hint": "冷却塔热水质量流量，增大提高液气比 L/G 并使出水温度升高（常见 800~1800 kg/s）",
+          "basis": "Merkel 逆流湿式冷却塔焓差积分法（8 点高斯-勒让德求积）与湿空气水侧热质平衡"
+        },
+        {
+          "esml_ref": "T_w_in",
+          "label": "热水入口温度",
+          "short_label": "热水进温",
+          "unit": "K",
+          "min": 293.15,
+          "max": 333.15,
+          "step": 1.0,
+          "hint": "进入填料层的热水温度，升高加大蒸发传热驱动力与散热量（常见 308~323 K）",
+          "basis": "Merkel 逆流湿式冷却塔焓差积分法（8 点高斯-勒让德求积）与湿空气水侧热质平衡",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "T_wb",
+          "label": "环境湿球温度",
+          "short_label": "湿球温度",
+          "unit": "K",
+          "min": 275.15,
+          "max": 308.15,
+          "step": 1.0,
+          "hint": "进风空气湿球温度，为湿式冷却的理论极限，升高直接推高冷水出水温度（常见 285~303 K）",
+          "basis": "Merkel 逆流湿式冷却塔焓差积分法（8 点高斯-勒让德求积）与湿空气水侧热质平衡",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "m_a",
+          "label": "干空气进风流量",
+          "short_label": "进风流量",
+          "unit": "kg/s",
+          "min": 400.0,
+          "max": 2000.0,
+          "step": 50.0,
+          "hint": "风机提供的干空气质量流量，增大降低出水温度但增加风机能耗（常见 800~1500 kg/s）",
+          "basis": "Merkel 逆流湿式冷却塔焓差积分法（8 点高斯-勒让德求积）与湿空气水侧热质平衡"
+        }
+      ]
+    },
+    {
+      "component_id": "02-thermal-power/cycles/brayton:GasTurbine",
+      "display_name": "闭式燃气轮机布雷顿循环基准机组",
+      "short_desc": "燃气轮机膨胀透平",
+      "tag_prefix": "GT",
+      "icon_key": "Turbine",
+      "default_size": {
+        "width": 120,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "exhaust_out",
+          "label": "透平排气温度",
+          "kind": "signal_out",
+          "esml_ref": "turb_out_T",
+          "medium": "flue_gas",
+          "side": "right",
+          "offset": 0.33,
+          "dir": "out"
+        },
+        {
+          "id": "elec_out",
+          "label": "透平输出轴功",
+          "kind": "signal_out",
+          "esml_ref": "W_turb",
+          "medium": "electric",
+          "side": "right",
+          "offset": 0.67,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "W_turb",
+          "label": "透平输出轴功",
+          "unit": "W",
+          "format": ".2f",
+          "display_unit": "MW"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "turb_out_T",
+          "label": "透平排气温度",
+          "unit": "K",
+          "format": ".2f",
+          "display_unit": "degC"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "s_gen_turb",
+          "label": "透平熵产率",
+          "unit": "W/K",
+          "format": ".2f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "turb_dom_score",
+          "label": "适用域越界告警",
+          "unit": "1",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "p_exhaust",
+          "label": "透平排气背压",
+          "short_label": "排气背压",
+          "unit": "Pa",
+          "min": 75000.0,
+          "max": 120000.0,
+          "step": 1000.0,
+          "hint": "燃气透平出口背压，升高减小膨胀压比导致透平轴功下降、排温升高（常见 101~106 kPa）",
+          "basis": "ISO 2314 燃气轮机基准状态显焓口径与简单布雷顿循环热力学第一定律平衡",
+          "display_unit": "kPa"
+        },
+        {
+          "esml_ref": "eta_t",
+          "label": "透平等熵效率",
+          "short_label": "等熵效率",
+          "unit": "1",
+          "min": 0.82,
+          "max": 0.94,
+          "step": 0.01,
+          "hint": "燃气透平绝热等熵效率，提高直接增加轴功输出并降低排气温度与熵产（常见 0.87~0.92）",
+          "basis": "ISO 2314 燃气轮机基准状态显焓口径与简单布雷顿循环热力学第一定律平衡"
+        },
+        {
+          "esml_ref": "gamma_gas",
+          "label": "燃气比热比",
+          "short_label": "比热比",
+          "unit": "1",
+          "min": 1.28,
+          "max": 1.38,
+          "step": 0.01,
+          "hint": "高温燃气定压/定容比热比，增大提高同等压比下的等熵温降（常见 1.30~1.35）",
+          "basis": "ISO 2314 燃气轮机基准状态显焓口径与简单布雷顿循环热力学第一定律平衡"
+        },
+        {
+          "esml_ref": "turb_cp_gas",
+          "label": "燃气定压比热",
+          "short_label": "燃气比热",
+          "unit": "J/(kg*K)",
+          "min": 1080.0,
+          "max": 1260.0,
+          "step": 10.0,
+          "hint": "高温燃气平均定压比热容，增大按比例放大膨胀做功与排气显热（常见 1120~1200 J/(kg·K)）",
+          "basis": "ISO 2314 燃气轮机基准状态显焓口径与简单布雷顿循环热力学第一定律平衡"
+        }
+      ]
+    }
+  ]
+}

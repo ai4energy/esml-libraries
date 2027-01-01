@@ -1,0 +1,246 @@
+{
+  "schema": "ai4e-visual-3nf/v2",
+  "domain": "11-biopharma",
+  "esml_version": "3.0.1",
+  "grid_px": 24,
+  "port_snap_px": 12,
+  "bindings": [
+    {
+      "component_id": "11-biopharma/sterilization/sip-thermal-sterilization:SipSterilizationVessel",
+      "display_name": "在位纯蒸汽灭菌罐（SIP & GMP F0 致死率）",
+      "short_desc": "纯蒸汽在位灭菌罐",
+      "tag_prefix": "SIP",
+      "icon_key": "StorageTank",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "灭菌纯蒸汽温度",
+          "kind": "signal_in",
+          "esml_ref": "T_steam",
+          "medium": "steam",
+          "side": "top",
+          "offset": 0.5,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "累计凝结水量",
+          "kind": "signal_out",
+          "esml_ref": "M_cond",
+          "medium": "water",
+          "side": "bottom",
+          "offset": 0.5,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "T_cold",
+          "label": "最冷点温度",
+          "unit": "K",
+          "format": ".2f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "F0_min",
+          "label": "等效 F0",
+          "unit": "",
+          "format": ".2f"
+        },
+        {
+          "slot": "kpi",
+          "esml_ref": "slr_log10",
+          "label": "芽孢 SLR",
+          "unit": "",
+          "format": ".2f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "T_steam",
+          "label": "纯蒸汽灭菌温度",
+          "short_label": "蒸汽温度",
+          "unit": "K",
+          "min": 385.15,
+          "max": 411.15,
+          "step": 1.0,
+          "hint": "在位灭菌饱和纯蒸汽温度（基准 124 ℃），每升高 10 K 致死速率放大 10 倍，但受承压 MAWP 限制（常见 394~402 K）",
+          "basis": "PDA TR1 湿热灭菌原理、双集总热容传热能量平衡、F0 微生物致死率积分与 IAPWS-IF97 饱和蒸汽物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "T_init",
+          "label": "罐体起始温度",
+          "short_label": "起始温度",
+          "unit": "K",
+          "min": 278.15,
+          "max": 373.15,
+          "step": 2.0,
+          "hint": "灭菌启动前罐体与冷点初始温度，偏低延长升温段耗时并消耗更多蒸汽（常见 293~333 K）",
+          "basis": "PDA TR1 湿热灭菌原理、双集总热容传热能量平衡、F0 微生物致死率积分与 IAPWS-IF97 饱和蒸汽物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "T_amb",
+          "label": "洁净室环境温度",
+          "short_label": "环境温度",
+          "unit": "K",
+          "min": 283.15,
+          "max": 313.15,
+          "step": 2.0,
+          "hint": "灭菌罐外部环境温度，降低增加罐壁散热损失并略微拉低冷点平衡温度（常见 290~300 K）",
+          "basis": "PDA TR1 湿热灭菌原理、双集总热容传热能量平衡、F0 微生物致死率积分与 IAPWS-IF97 饱和蒸汽物性",
+          "display_unit": "degC"
+        },
+        {
+          "esml_ref": "C_cold",
+          "label": "冷点局部热容",
+          "short_label": "冷点热容",
+          "unit": "J/K",
+          "min": 5000.0,
+          "max": 60000.0,
+          "step": 2000.0,
+          "hint": "阀门/管嘴最冷点等效热容，增大显著延迟冷点达温与 F0 达标时间（常见 10000~30000 J/K）",
+          "basis": "PDA TR1 湿热灭菌原理、双集总热容传热能量平衡、F0 微生物致死率积分与 IAPWS-IF97 饱和蒸汽物性"
+        }
+      ]
+    },
+    {
+      "component_id": "11-biopharma/upstream/fedbatch-fermenter:FedBatchFermenter",
+      "display_name": "大肠杆菌 2000 L 补料分批发酵罐（单向非负 Monod）",
+      "short_desc": "补料分批发酵罐",
+      "tag_prefix": "FB",
+      "icon_key": "Bioreactor",
+      "default_size": {
+        "width": 96,
+        "height": 72
+      },
+      "composable": false,
+      "ports": [
+        {
+          "id": "inlet",
+          "label": "补料体积流量",
+          "kind": "signal_in",
+          "esml_ref": "F_feed",
+          "medium": "broth",
+          "side": "left",
+          "offset": 0.35,
+          "dir": "in"
+        },
+        {
+          "id": "outlet",
+          "label": "发酵液菌体浓度",
+          "kind": "signal_out",
+          "esml_ref": "X",
+          "medium": "broth",
+          "side": "right",
+          "offset": 0.5,
+          "dir": "out"
+        },
+        {
+          "id": "heat",
+          "label": "夹套累计移热量",
+          "kind": "signal_out",
+          "esml_ref": "E_cool_cum",
+          "medium": "thermal",
+          "side": "left",
+          "offset": 0.75,
+          "dir": "out"
+        }
+      ],
+      "badges": [
+        {
+          "slot": "primary",
+          "esml_ref": "X",
+          "label": "菌体浓度",
+          "unit": "kg/m^3",
+          "format": ".2f"
+        },
+        {
+          "slot": "secondary",
+          "esml_ref": "T",
+          "label": "发酵液温度",
+          "unit": "K",
+          "format": ".2f"
+        },
+        {
+          "slot": "alarm",
+          "esml_ref": "domain_violation_alarm",
+          "label": "适用域越界告警",
+          "unit": "",
+          "format": ".2f",
+          "alarm": {
+            "op": ">",
+            "threshold": 0.5
+          }
+        }
+      ],
+      "params": [
+        {
+          "esml_ref": "F_feed",
+          "label": "葡萄糖补料流量",
+          "short_label": "补料流量",
+          "unit": "m^3/s",
+          "min": 0.0,
+          "max": 2.5e-05,
+          "step": 1e-06,
+          "hint": "无菌底物补料体积流率，停料引发饥饿停长、过量导致残糖积聚或超容积溢罐（常见 2e-6~1e-5 m³/s）",
+          "basis": "大肠杆菌补料分批发酵 Monod 生长与基质代谢动力学、气液氧传质闭合及夹套 PI 控温热平衡（生化工程经典教材）",
+          "display_unit": "L/min"
+        },
+        {
+          "esml_ref": "S_feed",
+          "label": "补料葡萄糖浓度",
+          "short_label": "补料浓度",
+          "unit": "kg/m^3",
+          "min": 50.0,
+          "max": 500.0,
+          "step": 10.0,
+          "hint": "补料液葡萄糖质量浓度，调高可在较小补料体积下供给更多碳源、延长装液裕度（常见 150~400 kg/m³）",
+          "basis": "大肠杆菌补料分批发酵 Monod 生长与基质代谢动力学、气液氧传质闭合及夹套 PI 控温热平衡（生化工程经典教材）",
+          "display_unit": "g/L"
+        },
+        {
+          "esml_ref": "kLa",
+          "label": "体积氧传质系数",
+          "short_label": "氧传质kLa",
+          "unit": "1/s",
+          "min": 0.005,
+          "max": 0.15,
+          "step": 0.005,
+          "hint": "通气与搅拌共同决定的溶氧传质系数，不足将导致高密培养缺氧限速告警（常见 0.02~0.10 1/s）",
+          "basis": "大肠杆菌补料分批发酵 Monod 生长与基质代谢动力学、气液氧传质闭合及夹套 PI 控温热平衡（生化工程经典教材）"
+        },
+        {
+          "esml_ref": "T_init",
+          "label": "初始发酵液温度",
+          "short_label": "初始温度",
+          "unit": "K",
+          "min": 303.15,
+          "max": 315.15,
+          "step": 0.5,
+          "hint": "接种初始发酵温度，偏离 37 ℃ 适宜生长温区将改变菌体比生长速率（常见 308~311 K）",
+          "basis": "大肠杆菌补料分批发酵 Monod 生长与基质代谢动力学、气液氧传质闭合及夹套 PI 控温热平衡（生化工程经典教材）",
+          "display_unit": "degC"
+        }
+      ]
+    }
+  ]
+}

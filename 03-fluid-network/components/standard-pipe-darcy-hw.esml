@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：03-fluid-network
+// 流体输配与管网水力模型库（03-fluid-network） · 工业标准承压管段
+// 机理说明：耦合 IAPWS-IF97 温度-压力相关水密度 props.tp_water_mass_density(T_water, P_in) 与 VFT 温度相关
+// 动力黏度 mu(T_water)（20 degC 精确 1.002e-3 Pa*s、60 degC 约 4.63e-4 Pa*s），统一 Darcy-Weisbach 精确公式
+// （内置层流 64/Re 与湍流 Haaland 显式 Colebrook-White 的 C2 光滑过渡）及 Hazen-Williams 精确 SI 10.67 关联式，
+// 并以壁面剪应力积分功率 vs 沿程压降功率独立交叉校核能量耗散守恒。
+esml FluidStandardPressurePipe version "3.0.1"
+
+meta {
+  description "工业标准承压管段水力模型（ESML v3.0.1）：接入 IAPWS-IF97 水密度与 VFT 变温黏度、Darcy-Weisbach、Hazen-Williams 及四组回归基线。"
+}
+
+types {
+  type Area [m^2]
+  type VolumeFlow [m^3/s]
+  type DynamicViscosity [Pa*s]
+  type Acceleration [m/s^2]
+}
+
+model StandardPressurePipe {
+  doc "工业标准承压圆管水力组件（默认 DN100×100 m，PN16，按 ESML v3.0.1 规范全新重构替代历史遗留旧版圆管模型）。设计工况：20 degC（293.15 K）清水，D=0.10 m、L=100 m、Q=0.010 m^3/s（10 L/s）、eps=0.1 mm、C_hw=100。物性模型：采用原生 IAPWS-IF97 水密度与饱和蒸气压 P_vap(T) 及 VFT 温度相关黏度公式（278-363 K 全温域自动更新黏度，相对 NIST 液态水黏度偏差 < 1%，彻底解决恒定 20 degC 黏度在 60 degC 偏高 4.5% 的问题）。适用域分层声明与耦合汽蚀/负压护栏（第 48-49 条）：1) 单项输入范围：满管单相不可压缩清水/稀释水溶液，温度 278.15-363.15 K，管径 0.015-2.0 m，管长 1-50000 m，绝对粗糙度 1e-6 至 0.01 m，流量 1e-5 至 5.0 m^3/s，入口压力 0.1-1.6 MPa，C_hw 60-150；2) 耦合水力可行域与负压/汽蚀护栏：上述单项边界与无闪蒸单相条件 P_out_raw = P_in_safe - dP_dw >= P_vap(T_water) 联合构成真实单相液流有效域（例如默认 DN100×100 m、P_in=0.4 MPa 时单相不汽蚀流量上限约 0.048 m^3/s），全维边界统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明相容闭域端点 < 1e-6）；当沿程压降超入口余压导致 P_out_raw < P_vap 时，C2 护栏将物理出口压力 P_out 严守于饱和蒸气压以上（P_out >= P_vap > 0，彻底杜绝负绝对压力），同时保留暴露 P_out_raw 与 cavitation_margin 并满额拉响 cavitation_alarm = 1.0 与 domain_violation_alarm = 1.0；3) 经济流速运行窗口：v_flow <= 3.0 m/s（越限触发 vel_alarm）。已知失效模式与不适用情形：Hazen-Williams 仅适用于 15-25 degC 清水湍流；本模型不适用于非满管明渠、高黏非牛顿浆液、两相气液段塞流或瞬态水锤弹性波；仅用于工程水力计算与教学分析，不替代压力管道特种设备法定校核。"
+  // 水温、重力与 VFT 变温黏度参数（T_water 范围 [278.15, 363.15] K，自动计算 IAPWS-IF97 密度与 VFT 动力黏度）
+  param T_water : Temperature [K] = 293.15
+  param g : Acceleration [m/s^2] = 9.80665
+  param mu_vft_a : DynamicViscosity [Pa*s] = 2.414e-5
+  param T_vft_b : Temperature [K] = 247.8
+  param T_vft_c : Temperature [K] = 140.0
+  // 管段铭牌几何与粗糙度参数（L 范围 [1, 5e4] m；D 范围 [0.015, 2.0] m；eps 范围 [1e-6, 0.01] m；C_hw 范围 [60, 150]）
+  param L : Length [m] = 100.0
+  param D : Length [m] = 0.10
+  param eps : Length [m] = 1.0e-4
+  param C_hw : Real = 100.0
+  param f_ref : Real = 0.02
+  // 边界工况、安全上限与严格 SI 无量纲化基准（Q 范围 [1e-5, 5.0] m^3/s；P_in 范围 [1e5, 1.6e6] Pa）
+  param Q : VolumeFlow [m^3/s] = 0.010
+  param P_in : Pressure [Pa] = 4.0e5
+  param P_rating : Pressure [Pa] = 1.6e6
+  param v_max : Velocity [m/s] = 3.0
+  param v_alarm_band : Velocity [m/s] = 0.10
+  param Q_ref : VolumeFlow [m^3/s] = 1.0
+  param D_ref : Length [m] = 1.0
+  param L_ref : Length [m] = 1.0
+  param pi_val : Real = 3.141592653589793
+  param pi_quarter : Real = 0.7853981633974483
+  param ln10 : Real = 2.302585092994046
+  param T_min_dom : Temperature [K] = 278.15
+  param T_max_dom : Temperature [K] = 363.15
+  param T_dom_band : Temperature [K] = 0.5
+  param Q_min_dom : VolumeFlow [m^3/s] = 1.0e-5
+  param Q_max_dom : VolumeFlow [m^3/s] = 5.0
+  param Q_lo_band : VolumeFlow [m^3/s] = 5.0e-7
+  param Q_hi_band : VolumeFlow [m^3/s] = 0.05
+  param P_min_dom : Pressure [Pa] = 1.0e5
+  param P_dom_band : Pressure [Pa] = 2.0e3
+  param D_min_dom : Length [m] = 0.015
+  param D_max_dom : Length [m] = 2.0
+  param D_lo_band : Length [m] = 0.0005
+  param D_hi_band : Length [m] = 0.02
+  param L_min_dom : Length [m] = 1.0
+  param L_max_dom : Length [m] = 5.0e4
+  param L_lo_band : Length [m] = 0.05
+  param L_hi_band : Length [m] = 500.0
+  param eps_min_dom : Length [m] = 1.0e-6
+  param eps_max_dom : Length [m] = 0.01
+  param eps_lo_band : Length [m] = 5.0e-8
+  param eps_hi_band : Length [m] = 2.0e-4
+  param Q_pos_eps : VolumeFlow [m^3/s] = 1.0e-7
+  param D_pos_eps : Length [m] = 1.0e-4
+  param eps_pos_eps : Length [m] = 1.0e-7
+  param T_pos_eps : Temperature [K] = 0.05
+  param P_pos_eps : Pressure [Pa] = 500.0
+  param T_safe_lo : Temperature [K] = 274.0
+  param T_safe_hi : Temperature [K] = 370.0
+  param P_safe_lo : Pressure [Pa] = 5.0e4
+  param D_floor : Length [m] = 0.005
+  param L_floor : Length [m] = 0.1
+  // 实时物性、断面水力、摩阻系数、Darcy/Hazen-Williams 水头与压降、壁面剪切、汽蚀保护、独立耗散校核与安全边界变量
+  var T_water_lo : Temperature [K] init 293.15
+  var T_water_safe : Temperature [K] init 293.15
+  var P_in_safe : Pressure [Pa] init 4.0e5
+  var Q_pos : VolumeFlow [m^3/s] init 0.010
+  var D_pos : Length [m] init 0.10
+  var L_pos : Length [m] init 100.0
+  var eps_pos : Length [m] init 1.0e-4
+  var C_hw_pos : Real init 100.0
+  var rho_eff : Density [kg/m^3] init 998.2
+  var P_vap : Pressure [Pa] init 2338.0
+  var mu_eff : DynamicViscosity [Pa*s] init 1.002e-3
+  var A_pipe : Area [m^2] init 7.854e-3
+  var v_flow : Velocity [m/s] init 1.273
+  var Re : Real init 1.27e5
+  var f_lam : Real init 5.0e-4
+  var inv_sqrt_ft : Real init 6.8
+  var f_turb : Real init 0.0217
+  var f_darcy : Real init 0.0217
+  var h_dw : Length [m] init 1.78
+  var h_dw_fixed_f : Length [m] init 1.653
+  var q_nd : Real init 0.010
+  var d_nd : Real init 0.10
+  var l_nd : Real init 100.0
+  var h_hw : Length [m] init 3.09
+  var dP_dw : Pressure [Pa] init 1.74e4
+  var dP_hw : Pressure [Pa] init 3.03e4
+  var P_out_raw : Pressure [Pa] init 3.82e5
+  var P_out : Pressure [Pa] init 3.82e5
+  var tau_wall : Pressure [Pa] init 4.35
+  var P_fric : Power [W] init 174.0
+  var P_wall_shear : Power [W] init 174.0
+  var vel_margin : Velocity [m/s] init 1.727
+  var vel_alarm : Real init 0.0
+  var pressure_margin : Pressure [Pa] init 1.2e6
+  var cavitation_margin : Pressure [Pa] init 3.8e5
+  var cavitation_alarm : Real init 0.0
+  var dom_viol_score : Real init 0.0
+  var domain_violation_alarm : Real init 0.0
+  var energy_bal_err : Power [W] init 0.0
+  // 0. 输入 C2 正定保护与液态水物性安全温压钳位（杜绝 Q < 0 产生负流速与非法 ln）
+  eq eq_twlo: T_water_lo = 0.5 * (T_water + T_safe_lo + sqrt((T_water - T_safe_lo) * (T_water - T_safe_lo) + T_pos_eps * T_pos_eps))
+  eq eq_twsf: T_water_safe = 0.5 * (T_water_lo + T_safe_hi - sqrt((T_water_lo - T_safe_hi) * (T_water_lo - T_safe_hi) + T_pos_eps * T_pos_eps))
+  eq eq_pinsf: P_in_safe = P_safe_lo + 0.5 * ((P_in - P_safe_lo) + sqrt((P_in - P_safe_lo) * (P_in - P_safe_lo) + P_pos_eps * P_pos_eps))
+  eq eq_qpos: Q_pos = 0.5 * (Q + sqrt(Q * Q + Q_pos_eps * Q_pos_eps))
+  eq eq_dpos: D_pos = D_floor + 0.5 * ((D - D_floor) + sqrt((D - D_floor) * (D - D_floor) + D_pos_eps * D_pos_eps))
+  eq eq_lpos: L_pos = L_floor + 0.5 * ((L - L_floor) + sqrt((L - L_floor) * (L - L_floor) + D_pos_eps * D_pos_eps))
+  eq eq_epos: eps_pos = 0.5 * (eps + sqrt(eps * eps + eps_pos_eps * eps_pos_eps))
+  eq eq_chwpos: C_hw_pos = 10.0 + 0.5 * ((C_hw - 10.0) + sqrt((C_hw - 10.0) * (C_hw - 10.0) + 1.0e-4))
+  // 1. 实时温度-压力相关水物性（IAPWS-IF97 密度与饱和蒸气压 + VFT 动力黏度）
+  eq eq_rho: rho_eff = props.tp_water_mass_density(T_water_safe, P_in_safe)
+  eq eq_pvap: P_vap = props.tx_water_pressure(T_water_safe, 0.0)
+  eq eq_mu: mu_eff = mu_vft_a * exp(ln10 * (T_vft_b / (T_water_safe - T_vft_c)))
+  // 2. 过流断面面积、断面平均流速与雷诺数（彻底杜绝漏除 A^2 与负流量异常）
+  eq eq_area: A_pipe = pi_quarter * D_pos * D_pos
+  eq eq_vel: v_flow = Q_pos / A_pipe
+  eq eq_re: Re = rho_eff * v_flow * D_pos / mu_eff
+  // 3. 层流 (64/Re) 与湍流 Haaland (显式 Colebrook-White) 的 C2 光滑全雷诺数摩阻模型
+  eq eq_flam: f_lam = 64.0 / Re
+  eq eq_isft: inv_sqrt_ft = -1.8 * ln((eps_pos / (3.7 * D_pos))^1.11 + 6.9 / Re) / ln10
+  eq eq_fturb: f_turb = 1.0 / (inv_sqrt_ft * inv_sqrt_ft)
+  eq eq_fdarcy: f_darcy = (f_lam^8.0 + f_turb^8.0)^0.125
+  // 4. Darcy-Weisbach 精确水头损失（含定 f_ref 基线对照）与 Hazen-Williams 精确 SI 10.67 关联式
+  eq eq_hdw: h_dw = f_darcy * (L_pos / D_pos) * (v_flow * v_flow) / (2.0 * g)
+  eq eq_hdw_ref: h_dw_fixed_f = f_ref * (L_pos / D_pos) * (v_flow * v_flow) / (2.0 * g)
+  eq eq_qnd: q_nd = Q_pos / Q_ref
+  eq eq_dnd: d_nd = D_pos / D_ref
+  eq eq_lnd: l_nd = L_pos / L_ref
+  eq eq_hhw: h_hw = L_ref * 10.67 * l_nd * (q_nd^1.852) / ((C_hw_pos^1.852) * (d_nd^4.8704))
+  // 5. 沿程压降、汽蚀防负压出口压力护栏、壁面切应力与独立动量-剪切耗散功率交叉核验
+  eq eq_dpdw: dP_dw = rho_eff * g * h_dw
+  eq eq_dphw: dP_hw = rho_eff * g * h_hw
+  eq eq_poutr: P_out_raw = P_in_safe - dP_dw
+  eq eq_pout: P_out = P_vap + 0.5 * ((P_out_raw - P_vap) + sqrt((P_out_raw - P_vap) * (P_out_raw - P_vap) + P_pos_eps * P_pos_eps))
+  eq eq_tauw: tau_wall = f_darcy * 0.125 * rho_eff * v_flow * v_flow
+  eq eq_pfric: P_fric = dP_dw * Q_pos
+  eq eq_pwall: P_wall_shear = tau_wall * (pi_val * D_pos * L_pos) * v_flow
+  // 6. 流速冲蚀安全边界、承压等级余量、汽蚀防负压告警、统一汇总域守卫与压降功-壁面剪应力功代数一致性审计残差
+  eq eq_vmarg: vel_margin = v_max - v_flow
+  eq eq_valarm: vel_alarm = 1.0 / (1.0 + exp((v_max - v_flow) / v_alarm_band))
+  eq eq_pmarg: pressure_margin = P_rating - P_in
+  eq eq_cmarg: cavitation_margin = P_out_raw - P_vap
+  eq eq_calm: cavitation_alarm = 1.0 / (1.0 + exp(cavitation_margin / P_dom_band))
+  eq eq_doms: dom_viol_score = 0.5 * ((T_min_dom - T_water) / T_dom_band + sqrt(((T_min_dom - T_water) / T_dom_band) * ((T_min_dom - T_water) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_water - T_max_dom) / T_dom_band + sqrt(((T_water - T_max_dom) / T_dom_band) * ((T_water - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((Q_min_dom - Q) / Q_lo_band + sqrt(((Q_min_dom - Q) / Q_lo_band) * ((Q_min_dom - Q) / Q_lo_band) + 1.0e-10)) + 0.5 * ((Q - Q_max_dom) / Q_hi_band + sqrt(((Q - Q_max_dom) / Q_hi_band) * ((Q - Q_max_dom) / Q_hi_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / P_dom_band + sqrt(((P_min_dom - P_in) / P_dom_band) * ((P_min_dom - P_in) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_in - P_rating) / P_dom_band + sqrt(((P_in - P_rating) / P_dom_band) * ((P_in - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((D_min_dom - D) / D_lo_band + sqrt(((D_min_dom - D) / D_lo_band) * ((D_min_dom - D) / D_lo_band) + 1.0e-10)) + 0.5 * ((D - D_max_dom) / D_hi_band + sqrt(((D - D_max_dom) / D_hi_band) * ((D - D_max_dom) / D_hi_band) + 1.0e-10)) + 0.5 * ((L_min_dom - L) / L_lo_band + sqrt(((L_min_dom - L) / L_lo_band) * ((L_min_dom - L) / L_lo_band) + 1.0e-10)) + 0.5 * ((L - L_max_dom) / L_hi_band + sqrt(((L - L_max_dom) / L_hi_band) * ((L - L_max_dom) / L_hi_band) + 1.0e-10)) + 0.5 * ((eps_min_dom - eps) / eps_lo_band + sqrt(((eps_min_dom - eps) / eps_lo_band) * ((eps_min_dom - eps) / eps_lo_band) + 1.0e-10)) + 0.5 * ((eps - eps_max_dom) / eps_hi_band + sqrt(((eps - eps_max_dom) / eps_hi_band) * ((eps - eps_max_dom) / eps_hi_band) + 1.0e-10)) + 0.5 * ((60.0 - C_hw) / 1.0 + sqrt(((60.0 - C_hw) / 1.0) * ((60.0 - C_hw) / 1.0) + 1.0e-10)) + 0.5 * ((C_hw - 150.0) / 1.0 + sqrt(((C_hw - 150.0) / 1.0) * ((C_hw - 150.0) / 1.0) + 1.0e-10)) + 0.5 * ((P_vap - P_out_raw) / P_dom_band + sqrt(((P_vap - P_out_raw) / P_dom_band) * ((P_vap - P_out_raw) / P_dom_band) + 1.0e-10))
+  eq eq_dom: domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))
+  eq eq_eerr: energy_bal_err = P_fric - P_wall_shear
+}
+
+system StandardPipeBench {
+  inst pipe : StandardPressurePipe
+}
+
+// 基线 1（手算回归基线）：20 degC 清水，DN100, L=100 m, Q=10 L/s, f_ref=0.02 -> h_dw_fixed_f = 1.6531 m
+
+task verify_dn100_darcy_baseline : steady (system=StandardPipeBench) {
+  obs pipe.rho_eff
+  obs pipe.mu_eff
+  obs pipe.A_pipe
+  obs pipe.v_flow
+  obs pipe.Re
+  obs pipe.f_darcy
+  obs pipe.h_dw
+  obs pipe.h_dw_fixed_f
+  obs pipe.h_hw
+  obs pipe.dP_dw
+  obs pipe.dP_hw
+  obs pipe.P_out
+  obs pipe.tau_wall
+  obs pipe.P_fric
+  obs pipe.vel_margin
+  obs pipe.vel_alarm
+  obs pipe.pressure_margin
+  obs pipe.cavitation_margin
+  obs pipe.cavitation_alarm
+  obs pipe.domain_violation_alarm
+  obs pipe.energy_bal_err
+}
+
+// 基线 2（EPANET Net1 Pipe-10 Hazen-Williams 回归基线）：D=0.4572 m (18 in), L=3209.544 m, C_hw=100, Q=0.1177 m^3/s
+
+task verify_epanet_net1_hw_baseline : steady (system=StandardPipeBench) {
+  override pipe.L = 3209.544
+  override pipe.D = 0.4572
+  override pipe.C_hw = 100.0
+  override pipe.Q = 0.1177
+  override pipe.eps = 2.6e-4
+  obs pipe.rho_eff
+  obs pipe.mu_eff
+  obs pipe.A_pipe
+  obs pipe.v_flow
+  obs pipe.Re
+  obs pipe.f_darcy
+  obs pipe.h_dw
+  obs pipe.h_dw_fixed_f
+  obs pipe.h_hw
+  obs pipe.dP_dw
+  obs pipe.dP_hw
+  obs pipe.P_out
+  obs pipe.tau_wall
+  obs pipe.P_fric
+  obs pipe.vel_margin
+  obs pipe.vel_alarm
+  obs pipe.pressure_margin
+  obs pipe.cavitation_margin
+  obs pipe.cavitation_alarm
+  obs pipe.domain_violation_alarm
+  obs pipe.energy_bal_err
+}
+
+// 基线 3（60 degC 热水变黏度验证）：DN100, L=100 m, Q=10 L/s, T=333.15 K -> mu 降至 ~4.63e-4 Pa*s, h_dw 降至 ~1.702 m
+
+task verify_hot_water_60c : steady (system=StandardPipeBench) {
+  override pipe.T_water = 333.15
+  obs pipe.rho_eff
+  obs pipe.mu_eff
+  obs pipe.Re
+  obs pipe.f_darcy
+  obs pipe.h_dw
+  obs pipe.dP_dw
+  obs pipe.P_out
+  obs pipe.P_fric
+  obs pipe.energy_bal_err
+}
+
+// 基线 4（非设计超载冲蚀工况）：DN100 通流 30 L/s（300% 流量），v=3.82 m/s 触发冲蚀告警
+
+task verify_offdesign_overload : steady (system=StandardPipeBench) {
+  override pipe.Q = 0.030
+  obs pipe.rho_eff
+  obs pipe.mu_eff
+  obs pipe.A_pipe
+  obs pipe.v_flow
+  obs pipe.Re
+  obs pipe.f_darcy
+  obs pipe.h_dw
+  obs pipe.h_dw_fixed_f
+  obs pipe.h_hw
+  obs pipe.dP_dw
+  obs pipe.dP_hw
+  obs pipe.P_out
+  obs pipe.tau_wall
+  obs pipe.P_fric
+  obs pipe.vel_margin
+  obs pipe.vel_alarm
+  obs pipe.pressure_margin
+  obs pipe.cavitation_margin
+  obs pipe.cavitation_alarm
+  obs pipe.domain_violation_alarm
+  obs pipe.energy_bal_err
+}
+
+// 基线 5（超压降防负绝对压力与耦合汽蚀域守卫回归）：DN100×100 m、P_in=0.4 MPa 下强行通流 55 L/s，P_out_raw 跌为负值，验证 P_out >= P_vap > 0 且 cavitation_alarm = domain_violation_alarm = 1.0
+
+task verify_offdesign_cavitating_neg_pout_guard : steady (system=StandardPipeBench) {
+  override pipe.Q = 0.055
+  obs pipe.v_flow
+  obs pipe.dP_dw
+  obs pipe.P_vap
+  obs pipe.P_out_raw
+  obs pipe.P_out
+  obs pipe.cavitation_margin
+  obs pipe.cavitation_alarm
+  obs pipe.vel_alarm
+  obs pipe.domain_violation_alarm
+  obs pipe.energy_bal_err
+}

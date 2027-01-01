@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：01-power-grid
+// 物理契约：C2 解析光滑 · 极坐标交流潮流方程 · 节点有功/无功守恒与全网损耗闭环 · 全参数 C2 物理保护与四重电网安全/适用域 sat30 告警 · 纯 SI 量纲
+esml ThreeBusAcPowerflow version "3.0.1"
+
+meta {
+  description "三节点 220 kV 环形输电网非线性交流潮流基准模型：平衡节点 + PV 发电机节点 + PQ 负荷节点，严格求解极坐标节点电压相角、支路视在功率、全网有功/无功出力及网损守恒；新增全参数 C2 物理护栏（严防负基准容量、负电压、负电导或容性串联电纳导致非物理发散）以及四重 sat30 电网安全与域告警（undervoltageAlarm / overvoltageAlarm / angleStabilityAlarm / domainViolationAlarm），附额定设计、轻载、重载低压越限及负参数越域护栏回归四工况验证。"
+}
+
+types {
+  // 视在功率 / 无功功率基准量纲 [V*A]
+  type ApparentPower [V*A]
+  // 标幺无量纲量与告警标志 [1]
+  type PerUnit [1]
+}
+
+// 三节点交流潮流物理模型（基准容量 100 MVA，平衡节点相角 theta1 = 0 rad）
+
+model ThreeBusACPowerFlow (discipline=electrical) {
+  doc "三节点 220 kV 环形输电网非线性极坐标交流潮流标准模型：含平衡节点（母线 1）、PV 发电节点（母线 2）与 PQ 负荷节点（母线 3），严格闭合节点有功/无功基尔霍夫功率平衡与全网损耗守恒（pBalanceErrW = 0 W, qBalanceErrVar = 0 var）。声明适用域分层：独立参数盒为基准容量 10–500 MVA、端电压 v1/v2 0.95–1.05 pu、PV 出力 0.0–1.5 pu、PQ 有功负荷 0.1–1.6 pu、无功负荷 -0.3–0.6 pu、线路串联电导 0.5–4.0 pu、串联电纳 -20.0 至 -4.0 pu；结果可信无告警域须同时满足输电网电压与功角运行约束 v3 in [0.95, 1.07] pu 且各支路最大相角差 <= 0.5236 rad（30 deg，工程典型静态稳定参考限值，具体工程须按电网规程核对）；重载导致 v3 < 0.95 pu 时仍可收敛计算但同步置位 undervoltageAlarm = 1.0 与 domainViolationAlarm = 1.0。"
+  // 系统基准容量与边界注入参数
+  param sBase : ApparentPower [V*A] = 1.0e8
+  param v1 : PerUnit [1] = 1.05
+  param v2 : PerUnit [1] = 1.02
+  param pGen2 : PerUnit [1] = 0.80
+  param pLoad3 : PerUnit [1] = 1.40
+  param qLoad3 : PerUnit [1] = 0.50
+  // 输电线路串联电导（正值）与电纳（感性负值）参数（标幺值）
+  param g12 : PerUnit [1] = 2.0
+  param b12 : PerUnit [1] = -10.0
+  param g13 : PerUnit [1] = 1.5
+  param b13 : PerUnit [1] = -8.0
+  param g23 : PerUnit [1] = 1.8
+  param b23 : PerUnit [1] = -9.0
+  // 输电网电压与功角安全红线及量纲归一化尺度
+  param vMinLim : PerUnit [1] = 0.95
+  param vMaxLim : PerUnit [1] = 1.07
+  param thetaMaxLim : Angle [rad] = 0.5235987755982988
+  param thetaAlarmShift : Angle [rad] = 0.018
+  param thetaAlarmBand : Angle [rad] = 0.001
+  param thetaDomSc : Angle [rad] = 0.02
+  param sBaseMinLim : ApparentPower [V*A] = 1.0e7
+  param sBaseMaxLim : ApparentPower [V*A] = 5.0e8
+  param sBaseSc : ApparentPower [V*A] = 5.0e6
+  // C2 物理保护变量
+  var sBaseSafe : ApparentPower [V*A] init 1.0e8
+  var v1Safe : PerUnit [1] init 1.05
+  var v2Safe : PerUnit [1] init 1.02
+  var g12Safe : PerUnit [1] init 2.0
+  var b12Safe : PerUnit [1] init -10.0
+  var g13Safe : PerUnit [1] init 1.5
+  var b13Safe : PerUnit [1] init -8.0
+  var g23Safe : PerUnit [1] init 1.8
+  var b23Safe : PerUnit [1] init -9.0
+  // 节点状态变量：相角与 PQ 节点电压幅值
+  var theta2 : Angle [rad] init -0.02
+  var theta3 : Angle [rad] init -0.10
+  var v3 : PerUnit [1] init 0.98
+  // 支路双向有功潮流（标幺值）
+  var p12 : PerUnit [1] init 0.20
+  var p21 : PerUnit [1] init -0.19
+  var p13 : PerUnit [1] init 0.70
+  var p31 : PerUnit [1] init -0.68
+  var p23 : PerUnit [1] init 0.95
+  var p32 : PerUnit [1] init -0.92
+  // 支路双向无功潮流（标幺值）
+  var q12 : PerUnit [1] init 0.30
+  var q21 : PerUnit [1] init -0.25
+  var q13 : PerUnit [1] init 0.45
+  var q31 : PerUnit [1] init -0.25
+  var q23 : PerUnit [1] init 0.35
+  var q32 : PerUnit [1] init -0.25
+  // 支路最大相角差与视在功率幅值（标幺值）
+  var s12Pu : PerUnit [1] init 0.36
+  var s13Pu : PerUnit [1] init 0.83
+  var s23Pu : PerUnit [1] init 1.01
+  var dTheta12Abs : Angle [rad] init 0.01
+  var dTheta13Abs : Angle [rad] init 0.07
+  var dTheta23Abs : Angle [rad] init 0.08
+  var maxAngleDiff : Angle [rad] init 0.08
+  // 全网物理汇总量（严格 SI 单位）
+  var pSlackW : Power [W] init 6.5e7
+  var qSlackVar : ApparentPower [V*A] init 7.5e7
+  var qGen2Var : ApparentPower [V*A] init 1.0e7
+  var pLossW : Power [W] init 3.0e6
+  var qLossVar : ApparentPower [V*A] init 1.5e7
+  var pBalanceErrW : Power [W] init 0.0
+  var qBalanceErrVar : ApparentPower [V*A] init 0.0
+  var lossRate : PerUnit [1] init 0.03
+  // 安全裕度与四重 sat30 告警
+  var vLowMargin : PerUnit [1] init 0.037
+  var vHighMargin : PerUnit [1] init 0.083
+  var angleMargin : Angle [rad] init 0.44
+  var undervoltageAlarm : PerUnit [1] init 0.0
+  var overvoltageAlarm : PerUnit [1] init 0.0
+  var angleStabilityAlarm : PerUnit [1] init 0.0
+  var domViolScore : PerUnit [1] init 0.0
+  var domainViolationAlarm : PerUnit [1] init 0.0
+  // 0. C2 物理保护变量（严防负基准容量、负电压、负电导或正电纳）
+  eq eq_sb_sf: sBaseSafe = 0.2 * sBaseSc + 0.5 * ((sBase - 0.2 * sBaseSc) + ((sBase - 0.2 * sBaseSc)^2.0 + 1.0e-4 * sBaseSc^2.0)^0.5)
+  eq eq_v1_sf: v1Safe = 0.50 + 0.5 * ((v1 - 0.50) + ((v1 - 0.50)^2.0 + 1.0e-8)^0.5)
+  eq eq_v2_sf: v2Safe = 0.50 + 0.5 * ((v2 - 0.50) + ((v2 - 0.50)^2.0 + 1.0e-8)^0.5)
+  eq eq_g12_sf: g12Safe = 0.05 + 0.5 * ((g12 - 0.05) + ((g12 - 0.05)^2.0 + 1.0e-8)^0.5)
+  eq eq_b12_sf: b12Safe = -1.0 - 0.5 * ((-1.0 - b12) + ((-1.0 - b12)^2.0 + 1.0e-8)^0.5)
+  eq eq_g13_sf: g13Safe = 0.05 + 0.5 * ((g13 - 0.05) + ((g13 - 0.05)^2.0 + 1.0e-8)^0.5)
+  eq eq_b13_sf: b13Safe = -1.0 - 0.5 * ((-1.0 - b13) + ((-1.0 - b13)^2.0 + 1.0e-8)^0.5)
+  eq eq_g23_sf: g23Safe = 0.05 + 0.5 * ((g23 - 0.05) + ((g23 - 0.05)^2.0 + 1.0e-8)^0.5)
+  eq eq_b23_sf: b23Safe = -1.0 - 0.5 * ((-1.0 - b23) + ((-1.0 - b23)^2.0 + 1.0e-8)^0.5)
+  // 1. 支路极坐标有功功率方程
+  eq eq_p12: p12 = v1Safe * v1Safe * g12Safe - v1Safe * v2Safe * (g12Safe * cos(-theta2) + b12Safe * sin(-theta2))
+  eq eq_p21: p21 = v2Safe * v2Safe * g12Safe - v2Safe * v1Safe * (g12Safe * cos(theta2) + b12Safe * sin(theta2))
+  eq eq_p13: p13 = v1Safe * v1Safe * g13Safe - v1Safe * v3 * (g13Safe * cos(-theta3) + b13Safe * sin(-theta3))
+  eq eq_p31: p31 = v3 * v3 * g13Safe - v3 * v1Safe * (g13Safe * cos(theta3) + b13Safe * sin(theta3))
+  eq eq_p23: p23 = v2Safe * v2Safe * g23Safe - v2Safe * v3 * (g23Safe * cos(theta2 - theta3) + b23Safe * sin(theta2 - theta3))
+  eq eq_p32: p32 = v3 * v3 * g23Safe - v3 * v2Safe * (g23Safe * cos(theta3 - theta2) + b23Safe * sin(theta3 - theta2))
+  // 2. 支路极坐标无功功率方程
+  eq eq_q12: q12 = -v1Safe * v1Safe * b12Safe - v1Safe * v2Safe * (g12Safe * sin(-theta2) - b12Safe * cos(-theta2))
+  eq eq_q21: q21 = -v2Safe * v2Safe * b12Safe - v2Safe * v1Safe * (g12Safe * sin(theta2) - b12Safe * cos(theta2))
+  eq eq_q13: q13 = -v1Safe * v1Safe * b13Safe - v1Safe * v3 * (g13Safe * sin(-theta3) - b13Safe * cos(-theta3))
+  eq eq_q31: q31 = -v3 * v3 * b13Safe - v3 * v1Safe * (g13Safe * sin(theta3) - b13Safe * cos(theta3))
+  eq eq_q23: q23 = -v2Safe * v2Safe * b23Safe - v2Safe * v3 * (g23Safe * sin(theta2 - theta3) - b23Safe * cos(theta2 - theta3))
+  eq eq_q32: q32 = -v3 * v3 * b23Safe - v3 * v2Safe * (g23Safe * sin(theta3 - theta2) - b23Safe * cos(theta3 - theta2))
+  // 3. 节点基尔霍夫功率平衡方程（PV 节点有功 + PQ 节点有功/无功）
+  eq eq_bus2_p: p21 + p23 = pGen2
+  eq eq_bus3_p: p31 + p32 = -pLoad3
+  eq eq_bus3_q: q31 + q32 = -qLoad3
+  // 4. 支路视在功率、相角差与全网功率/损耗守恒核验
+  eq eq_s12: s12Pu = (p12 * p12 + q12 * q12 + 1.0e-12)^0.5
+  eq eq_s13: s13Pu = (p13 * p13 + q13 * q13 + 1.0e-12)^0.5
+  eq eq_s23: s23Pu = (p23 * p23 + q23 * q23 + 1.0e-12)^0.5
+  eq eq_dt12: dTheta12Abs = (theta2 * theta2 + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5
+  eq eq_dt13: dTheta13Abs = (theta3 * theta3 + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5
+  eq eq_dt23: dTheta23Abs = ((theta2 - theta3) * (theta2 - theta3) + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5
+  eq eq_dtmax: maxAngleDiff = 0.5 * (dTheta12Abs + dTheta13Abs + ((dTheta12Abs - dTheta13Abs)^2.0 + 1.0e-10 * thetaDomSc^2.0)^0.5)
+  eq eq_p_slack: pSlackW = (p12 + p13) * sBaseSafe
+  eq eq_q_slack: qSlackVar = (q12 + q13) * sBaseSafe
+  eq eq_q_gen2: qGen2Var = (q21 + q23) * sBaseSafe
+  eq eq_p_loss: pLossW = (p12 + p21 + p13 + p31 + p23 + p32) * sBaseSafe
+  eq eq_q_loss: qLossVar = (q12 + q21 + q13 + q31 + q23 + q32) * sBaseSafe
+  eq eq_p_cons: pBalanceErrW = pSlackW + pGen2 * sBaseSafe - pLoad3 * sBaseSafe - pLossW
+  eq eq_q_cons: qBalanceErrVar = qSlackVar + qGen2Var - qLoad3 * sBaseSafe - qLossVar
+  eq eq_loss_rate: lossRate = pLossW / (pSlackW + pGen2 * sBaseSafe)
+  // 5. 电压/功角安全裕度与四重 sat30 告警
+  eq eq_vl_m: vLowMargin = v3 - vMinLim
+  eq eq_vh_m: vHighMargin = vMaxLim - v3
+  eq eq_an_m: angleMargin = thetaMaxLim - (0.5 * (maxAngleDiff + dTheta23Abs + ((maxAngleDiff - dTheta23Abs)^2.0 + 1.0e-10 * thetaDomSc^2.0)^0.5))
+  eq eq_uv_al: undervoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vLowMargin + 0.0045) / 0.00025) / (((vLowMargin + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))
+  eq eq_ov_al: overvoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vHighMargin + 0.0045) / 0.00025) / (((vHighMargin + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))
+  eq eq_an_al: angleStabilityAlarm = 1.0 / (1.0 + exp(30.0 * ((angleMargin + thetaAlarmShift) / thetaAlarmBand) / (((angleMargin + thetaAlarmShift) / thetaAlarmBand)^2.0 + 900.0)^0.5))
+  eq eq_dom_s: domViolScore = 0.5 * ((sBaseMinLim - sBase) / sBaseSc + (((sBaseMinLim - sBase) / sBaseSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sBase - sBaseMaxLim) / sBaseSc + (((sBase - sBaseMaxLim) / sBaseSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - v1) / 0.01 + (((0.95 - v1) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((v1 - 1.05) / 0.01 + (((v1 - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - v2) / 0.01 + (((0.95 - v2) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((v2 - 1.05) / 0.01 + (((v2 - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.0 - pGen2) / 0.05 + (((0.0 - pGen2) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pGen2 - 1.5) / 0.05 + (((pGen2 - 1.5) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.1 - pLoad3) / 0.05 + (((0.1 - pLoad3) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pLoad3 - 1.6) / 0.05 + (((pLoad3 - 1.6) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-0.3 - qLoad3) / 0.05 + (((-0.3 - qLoad3) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qLoad3 - 0.6) / 0.05 + (((qLoad3 - 0.6) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g12) / 0.1 + (((0.5 - g12) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g12 - 4.0) / 0.1 + (((g12 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b12) / 0.5 + (((-20.0 - b12) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b12 - (-4.0)) / 0.5 + (((b12 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g13) / 0.1 + (((0.5 - g13) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g13 - 4.0) / 0.1 + (((g13 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b13) / 0.5 + (((-20.0 - b13) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b13 - (-4.0)) / 0.5 + (((b13 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g23) / 0.1 + (((0.5 - g23) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g23 - 4.0) / 0.1 + (((g23 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b23) / 0.5 + (((-20.0 - b23) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b23 - (-4.0)) / 0.5 + (((b23 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vLowMargin) / 0.005 + (((-vLowMargin) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vHighMargin) / 0.005 + (((-vHighMargin) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-angleMargin) / thetaDomSc + (((-angleMargin) / thetaDomSc)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_a: domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+}
+
+system ThreeBusGrid {
+  inst grid : ThreeBusACPowerFlow
+}
+
+// 工况 1（额定基准潮流工况）：v3 = 0.9870 pu、网损率 1.94%、四重告警全 < 1e-6
+
+task verify_steady : steady (system=ThreeBusGrid) {
+  obs grid.theta2
+  obs grid.theta3
+  obs grid.v3
+  obs grid.s12Pu
+  obs grid.s13Pu
+  obs grid.s23Pu
+  obs grid.pSlackW
+  obs grid.qSlackVar
+  obs grid.qGen2Var
+  obs grid.pLossW
+  obs grid.qLossVar
+  obs grid.lossRate
+  obs grid.undervoltageAlarm
+  obs grid.overvoltageAlarm
+  obs grid.angleStabilityAlarm
+  obs grid.domainViolationAlarm
+  obs grid.pBalanceErrW
+  obs grid.qBalanceErrVar
+}
+
+// 工况 2（轻载非设计工况）：负荷降至 0.70 + j0.15 pu，负荷母线电压回升且四重告警全 < 1e-6
+
+task verify_light_load_offdesign_steady : steady (system=ThreeBusGrid) {
+  override grid.pLoad3 = 0.70
+  override grid.qLoad3 = 0.15
+  obs grid.theta2
+  obs grid.theta3
+  obs grid.v3
+  obs grid.pSlackW
+  obs grid.pLossW
+  obs grid.lossRate
+  obs grid.undervoltageAlarm
+  obs grid.overvoltageAlarm
+  obs grid.angleStabilityAlarm
+  obs grid.domainViolationAlarm
+  obs grid.pBalanceErrW
+  obs grid.qBalanceErrVar
+}
+
+// 工况 3（重载低压越限工况）：负荷增至 2.40 + j1.15 pu，v3 跌破 0.95 pu 红线，置位 undervoltageAlarm = 1.0 与 domainViolationAlarm = 1.0
+
+task verify_heavy_load_undervoltage_violation_steady : steady (system=ThreeBusGrid) {
+  override grid.pLoad3 = 2.40
+  override grid.qLoad3 = 1.15
+  obs grid.theta2
+  obs grid.theta3
+  obs grid.v3
+  obs grid.vLowMargin
+  obs grid.pLossW
+  obs grid.undervoltageAlarm
+  obs grid.overvoltageAlarm
+  obs grid.angleStabilityAlarm
+  obs grid.domainViolationAlarm
+  obs grid.pBalanceErrW
+  obs grid.qBalanceErrVar
+}
+
+// 工况 4（负基准容量/负电压/非物理阻抗越域护栏回归，显式输出护栏替换值）：显式输出护栏替换值并验证全网能量守恒且 domainViolationAlarm = 1.0
+
+task verify_invalid_param_guard_steady : steady (system=ThreeBusGrid) {
+  override grid.sBase = -5.0e7
+  override grid.v1 = -1.0
+  override grid.g12 = -3.0
+  override grid.b12 = 5.0
+  obs grid.sBaseSafe
+  obs grid.v1Safe
+  obs grid.g12Safe
+  obs grid.b12Safe
+  obs grid.v3
+  obs grid.pLossW
+  obs grid.domainViolationAlarm
+  obs grid.pBalanceErrW
+  obs grid.qBalanceErrVar
+}

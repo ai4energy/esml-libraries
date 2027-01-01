@@ -1,0 +1,50 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "10-multi-energy",
+  "display_name": "多能互补与园区综合能源库",
+  "default_discipline": "energy",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "10-multi-energy/optimization/cchp-tri-generation-hub:CchpHubAuditor",
+      "tier": "community",
+      "discipline": "energy",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "multi_carrier_cchp_first_law_and_per",
+      "provenance": {
+        "basis": "园区冷热电三联供（CCHP）燃气轮机-余热锅炉-吸收式/电制冷机多能流耦合与一次能源节约率（PER）审计模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "10-multi-energy/renewable/pv-single-diode-kc200gt:SingleDiodePv200WModule",
+      "tier": "community",
+      "discipline": "electric",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "villalva_single_diode_exact_dpdv_mppt_voc_string_voltage_guard_and_kcl_power_balance",
+      "provenance": {
+        "basis": "Villalva (2009) 光伏组件五参数单二极管非线性等效电路方程与精确最大功率点（dP/dV=0）联立模型",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "10-multi-energy/renewable/wind-turbine-pitch-cp:WindTurbineAeroRotor",
+      "tier": "community",
+      "discipline": "electric",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "iec61400_4region_pitch_curve_ideal_gas_air_density_betz_margin_and_shaft_electrical_power_balance",
+      "provenance": {
+        "basis": "IEC 61400 水平轴变速变桨风电机组四区功率曲线、叶尖速比气动 Cp 特性与 Betz 极限安全裕度校核",
+        "references": [
+          "IEC 61400"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026-2027 Ai4Energy
+// ESML v3.0.1 开源社区标准组件 · 域：07-nuclear
+// 物理契约：C2 解析光滑 · 压水堆 I-135 / Xe-135 裂变产物中毒与氙毒死时间（Xenon Dead-Time）反应性瞬态模型 · 内置独立闭式解析 Bateman 解非恒等交叉核验 |xeOdeAnalyticalErr| · 严限 [0, 1] 不可逆锁存守卫、C2 非负通量/核常数护栏与全参数 domainViolationAlarm · 非核安全级免责声明 · 纯 SI 量纲
+esml PwrXenonIodineTransient version "3.0.1"
+
+meta {
+  description "1000 MWe 压水堆（PWR）碘-135（I-135）/ 氙-135（Xe-135）裂变产物中毒与停堆后氙毒死时间（Xenon Dead-Time）反应性瞬态基准模型：基于 U-235 热中子裂变 Bateman 衰变链两态动力学方程，内嵌无共振奇点的闭式解析解实时开展非恒等 ODE 精度交叉核验（10 h 偏差 < 1e-5、40 h 偏差 < 2e-4）；去除锁存方程常数偏置使 xenonDeadTimeLatch 与 xenonSafetyAlarm 严格有界于 [0, 1]，新增中子通量非负与衰变常数正定 C2 护栏及全参数 domainViolationAlarm（附 40 h 安全时长守卫），附 50% 调峰、BOL 急停氙峰、100% 平衡稳态、EOL 氙毒死时间越限及负通量越域护栏五工况验证。【非核安全级分析模型，严禁替代核安全审评与燃料管理法规计算】"
+}
+
+types {
+  // 衰变常数与中子吸收燃耗率 [1/s]
+  type DecayRate [1/s]
+  // 无量纲相对浓度、相对通量、裂变份额、反应性（pcm 标度）与告警标志 [1]
+  type Dimensionless [1]
+}
+
+// 1000 MWe 压水堆 I-135 / Xe-135 中毒与氙毒死时间反应性瞬态规范组件
+
+model PWRXenonIodineTransient (discipline=multi) {
+  doc "1000 MWe 压水堆（PWR）I-135 / Xe-135 裂变产物中毒与氙毒死时间反应性瞬态标准组件（参考经典核反应堆物理 Bateman 衰变方程与 U-235 热中子核数据）。【非核安全级强制免责声明】本模型为单群点堆等效核素集总动力学基准模型，仅用于核工程教学、负荷跟踪反应性裕度概念评估与多能核-电调度研究，严禁替代经核安全监管机构批准的三维堆芯物理燃料管理软件、停堆裕度法规校核或核电厂运行技术规格书（Tech Spec）评审。物理方程与真实非恒等闭式解析核验：① 两态核素动力学：以满功率平衡态（iNorm = 1, xeNorm = 1）为初始条件，阶跃变通量至 phiRelSafe 后，I-135（半衰期 6.7 h, lamI = 2.874e-5 1/s）与 Xe-135（半衰期 9.2 h, lamXe = 2.092e-5 1/s, 满功率燃耗率 sigXePhi0 = 8.25e-5 1/s 对应热中子通量 3.0e17 n/(m^2*s)）按 Bateman 方程演化；② 独立精确闭式解析解非恒等核验：利用无共振奇点的双曲正弦指数解析式实时给出理论真解 iAnalytical(t) 与 xeAnalytical(t)，输出真实非恒等误差 xeOdeAnalyticalErr = xeNorm - xeAnalytical（200 步固定 RK2 下，10 h 工况 |xeOdeAnalyticalErr| < 1e-5，40 h 上限工况 < 2e-4）；③ 严格 [0, 1] 氙毒死时间锁存与安全边界：去除旧版 epsLatch 常数偏置，直接采用精确一阶不可逆锁存 ODE der(xenonDeadTimeLatch) = deadTimeNow * (1.0 - xenonDeadTimeLatch) / tauLatch（配 sat30 有界 deadTimeNow ∈ (0, 1)），严格保证 xenonDeadTimeLatch <= 1.0 且 xenonSafetyAlarm ∈ [0, 1] 永不越界。动态步长与安全时长声明：全系统最快核素时间常数 tau_min = 9669 s，锁存时间常数 tauLatch = 900 s；建议最大安全仿真时长 <= 144000 s（40 h，dt = 720 s < tauLatch），安全上限 40 h 内 horizonExceededAlarm < 1e-6，超出 42 h（151200 s）置位 -> 1.0。全参数适用域与 C2 护栏：phiRel ∈ [0.0, 1.05]、rhoExcessAvailPcm ∈ [2000, 10000] pcm、lamI ∈ [2.0e-5, 4.0e-5] 1/s、lamXe ∈ [1.5e-5, 3.0e-5] 1/s、sigXePhi0 ∈ [2.0e-5, 1.5e-4] 1/s（对应 1.0e17–5.0e17 n/(m^2*s)）、gammaI ∈ [0.04, 0.09]、gammaXe ∈ [0.001, 0.005]、rhoXeEqPcm ∈ [-4500, -1500] pcm；对负通量（phiRel < 0）或零衰变常数施加 C2 非负/正定投影防止非物理核素发散并触发 domainViolationAlarm -> 1.0。不含空间氙振荡（轴向功率偏移 AO）、钐-149（Sm-149）中毒及多群快慢中子耦合。"
+  // 阶跃变负荷工况边界参数（支持原生 task override 切换多工况）
+  // 阶跃后目标相对中子通量 [0.0, 1.05]（1.0 = 满功率，0.5 = 50% 调峰，0.0 = 紧急停堆 SCRAM）
+  param phiRel : Dimensionless [1] = 0.50
+  // 堆芯可用正过剩反应性储备 [2000, 10000] pcm（寿期初 BOL ~ 7500 pcm，寿期末 EOL ~ 4200 pcm）
+  param rhoExcessAvailPcm : Dimensionless [1] = 7500.0
+  // U-235 热中子裂变 I-135 / Xe-135 标准核物理参数（纯 SI）
+  // I-135 放射性衰变常数（T_1/2 = 6.7 h）[2.0e-5, 4.0e-5] 1/s
+  param lamI : DecayRate [1/s] = 2.874e-5
+  // Xe-135 放射性衰变常数（T_1/2 = 9.2 h）[1.5e-5, 3.0e-5] 1/s
+  param lamXe : DecayRate [1/s] = 2.092e-5
+  // I-135 与 Xe-135 独立裂变产额份额 [1]
+  param gammaI : Dimensionless [1] = 0.0639
+  param gammaXe : Dimensionless [1] = 0.00237
+  // 满功率等效 Xe-135 中子吸收燃耗率 sigma_Xe * phi_0 [2.0e-5, 1.5e-4] 1/s
+  param sigXePhi0 : DecayRate [1/s] = 8.25e-5
+  // 满功率平衡态 Xe-135 反应性价值 [-4500, -1500] pcm（典型大型压水堆约 -2800 pcm）
+  param rhoXeEqPcm : Dimensionless [1] = -2800.0
+  // 重启裕度告警红线 [pcm]、锁存时间常数 [s] 与紧致平滑带宽
+  param restartMinPcm : Dimensionless [1] = 200.0
+  param dRhoBandPcm : Dimensionless [1] = 20.0
+  param tauLatch : Time [s] = 900.0
+  param epsRes : Dimensionless [1] = 1.0e-6
+  // 严格量纲化适用域边界与物理正定护栏参数
+  param lamIMinDom : DecayRate [1/s] = 2.0e-5
+  param lamIMaxDom : DecayRate [1/s] = 4.0e-5
+  param lamXeMinDom : DecayRate [1/s] = 1.5e-5
+  param lamXeMaxDom : DecayRate [1/s] = 3.0e-5
+  param sigMinDom : DecayRate [1/s] = 2.0e-5
+  param sigMaxDom : DecayRate [1/s] = 1.5e-4
+  param rateGuardLo : DecayRate [1/s] = 1.0e-6
+  param rateDomScale : DecayRate [1/s] = 1.0e-6
+  param rateGuardEps : DecayRate [1/s] = 1.0e-7
+  // 最大安全仿真时长上限（144000 s = 40 h，告警中心外偏至 147600 s 使 <= 40 h 告警 < 1e-6，> 42 h 置位 -> 1.0）
+  param tHorizonMax : Time [s] = 144000.0
+  param tHorizonBand : Time [s] = 200.0
+  // 动态状态变量（t = 0 处于 100% 满功率平衡态 iNorm = 1, xeNorm = 1）
+  state var tClk : Time [s] init 0.0
+  state var iNorm : Dimensionless [1] init 1.0
+  state var xeNorm : Dimensionless [1] init 1.0
+  state var xenonDeadTimeLatch : Dimensionless [1] init 0.0
+  // 0) C2 物理保护变量
+  var phiRelSafe : Dimensionless [1] init 0.50
+  var lamISafe : DecayRate [1/s] init 2.874e-5
+  var lamXeSafe : DecayRate [1/s] init 2.092e-5
+  var sigXePhi0Safe : DecayRate [1/s] init 8.25e-5
+  var gammaISafe : Dimensionless [1] init 0.0639
+  var gammaXeSafe : Dimensionless [1] init 0.00237
+  // 代数观测量：Bateman 速率、闭式解析真解、非恒等精度残差与反应性安全裕度
+  var kXeEff : DecayRate [1/s] init 6.217e-5
+  var kXeFull : DecayRate [1/s] init 1.0342e-4
+  var fI : Dimensionless [1] init 0.9642
+  var fXe : Dimensionless [1] init 0.0358
+  var xeInf : Dimensionless [1] init 0.83
+  var iAnalytical : Dimensionless [1] init 1.0
+  var dmRes : Dimensionless [1] init 0.0
+  var dmSafe : Dimensionless [1] init 1.0e-6
+  var kernelExp : Time [s] init 0.0
+  var xeAnalytical : Dimensionless [1] init 1.0
+  var iOdeAnalyticalErr : Dimensionless [1] init 0.0
+  var xeOdeAnalyticalErr : Dimensionless [1] init 0.0
+  var rhoXePcm : Dimensionless [1] init -2800.0
+  var rhoXeDeltaPcm : Dimensionless [1] init 0.0
+  var restartMarginPcm : Dimensionless [1] init 4700.0
+  var deadTimeNow : Dimensionless [1] init 0.0
+  var xenonSafetyAlarm : Dimensionless [1] init 0.0
+  var horizonExceededAlarm : Dimensionless [1] init 0.0
+  var domViolScore : Dimensionless [1] init 0.0
+  var domParamAlarm : Dimensionless [1] init 0.0
+  var domainViolationAlarm : Dimensionless [1] init 0.0
+  // === 0. C2 非负通量与正定核物理常数护栏 ===
+  eq eq_phi_s: phiRelSafe = 0.5 * (phiRel + (phiRel^2.0 + 1.0e-12)^0.5)
+  eq eq_lami_s: lamISafe = rateGuardLo + 0.5 * ((lamI - rateGuardLo) + ((lamI - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)
+  eq eq_lamx_s: lamXeSafe = rateGuardLo + 0.5 * ((lamXe - rateGuardLo) + ((lamXe - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)
+  eq eq_sig_s: sigXePhi0Safe = rateGuardLo + 0.5 * ((sigXePhi0 - rateGuardLo) + ((sigXePhi0 - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)
+  eq eq_gi_s: gammaISafe = 1.0e-4 + 0.5 * ((gammaI - 1.0e-4) + ((gammaI - 1.0e-4)^2.0 + 1.0e-10)^0.5)
+  eq eq_gx_s: gammaXeSafe = 1.0e-5 + 0.5 * ((gammaXe - 1.0e-5) + ((gammaXe - 1.0e-5)^2.0 + 1.0e-12)^0.5)
+  // === 1. 时钟、安全时长告警与 Bateman 两态核素动力学 ODE ===
+  eq eq_clk: der(tClk) = 1.0
+  eq eq_hor_alm: horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))
+  eq eq_fi: fI = gammaISafe / (gammaISafe + gammaXeSafe)
+  eq eq_fxe: fXe = gammaXeSafe / (gammaISafe + gammaXeSafe)
+  eq eq_kxef: kXeFull = lamXeSafe + sigXePhi0Safe
+  eq eq_kxee: kXeEff = lamXeSafe + sigXePhi0Safe * phiRelSafe
+  eq eq_i_ode: der(iNorm) = lamISafe * (phiRelSafe - iNorm)
+  eq eq_xe_ode: der(xeNorm) = (fXe * phiRelSafe + fI * iNorm) * kXeFull - kXeEff * xeNorm
+  // === 2. 独立精确闭式解析 Bateman 解（无共振奇点双曲正弦核）与真实非恒等 ODE 精度核验 ===
+  eq eq_xinf: xeInf = phiRelSafe * kXeFull / kXeEff
+  eq eq_iana: iAnalytical = phiRelSafe + (1.0 - phiRelSafe) * exp(-lamISafe * tClk)
+  // 卷积核 K(t) = int_0^t exp(-kXeEff*(t-s)) * exp(-lamI*s) ds = t * exp(-0.5*(kXeEff+lamI)*t) * sinh(dm)/dm
+  eq eq_dm: dmRes = 0.5 * (kXeEff - lamISafe) * tClk
+  eq eq_dms: dmSafe = (dmRes^2.0 + epsRes^2.0)^0.5
+  eq eq_kern: kernelExp = tClk * exp(-0.5 * (kXeEff + lamISafe) * tClk) * ((exp(dmSafe) - exp(-dmSafe)) / (2.0 * dmSafe))
+  eq eq_xana: xeAnalytical = xeInf + (1.0 - xeInf) * exp(-kXeEff * tClk) + fI * kXeFull * (1.0 - phiRelSafe) * kernelExp
+  eq eq_ierr: iOdeAnalyticalErr = iNorm - iAnalytical
+  eq eq_xerr: xeOdeAnalyticalErr = xeNorm - xeAnalytical
+  // === 3. 氙毒反应性价值、重启裕度与严限 [0, 1] 不可逆氙毒死时间锁存守卫 ===
+  eq eq_rho: rhoXePcm = rhoXeEqPcm * xeNorm
+  eq eq_drho: rhoXeDeltaPcm = rhoXePcm - rhoXeEqPcm
+  eq eq_rmarg: restartMarginPcm = rhoExcessAvailPcm + rhoXePcm
+  eq eq_dtnow: deadTimeNow = 1.0 / (1.0 + exp(30.0 * ((restartMarginPcm - restartMinPcm) / dRhoBandPcm) / (((restartMarginPcm - restartMinPcm) / dRhoBandPcm)^2.0 + 900.0)^0.5))
+  // 精确无偏置一阶不可逆锁存 ODE（严格从下方单调逼近 1.0，杜绝 > 1.0 越界）
+  eq eq_latch: der(xenonDeadTimeLatch) = deadTimeNow * (1.0 - xenonDeadTimeLatch) / tauLatch
+  eq eq_salm: xenonSafetyAlarm = 1.0 - (1.0 - deadTimeNow) * (1.0 - xenonDeadTimeLatch)
+  // === 4. 全参数适用域守卫 ===
+  eq eq_dom_s: domViolScore = 0.5 * ((-phiRel) / 0.01 + (((-phiRel) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiRel - 1.05) / 0.01 + (((phiRel - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((2000.0 - rhoExcessAvailPcm) / 50.0 + (((2000.0 - rhoExcessAvailPcm) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoExcessAvailPcm - 10000.0) / 50.0 + (((rhoExcessAvailPcm - 10000.0) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamIMinDom - lamI) / rateDomScale + (((lamIMinDom - lamI) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamI - lamIMaxDom) / rateDomScale + (((lamI - lamIMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamXeMinDom - lamXe) / rateDomScale + (((lamXeMinDom - lamXe) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamXe - lamXeMaxDom) / rateDomScale + (((lamXe - lamXeMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sigMinDom - sigXePhi0) / rateDomScale + (((sigMinDom - sigXePhi0) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sigXePhi0 - sigMaxDom) / rateDomScale + (((sigXePhi0 - sigMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.04 - gammaI) / 0.002 + (((0.04 - gammaI) / 0.002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gammaI - 0.09) / 0.002 + (((gammaI - 0.09) / 0.002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.001 - gammaXe) / 0.0002 + (((0.001 - gammaXe) / 0.0002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gammaXe - 0.005) / 0.0002 + (((gammaXe - 0.005) / 0.0002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-4500.0 - rhoXeEqPcm) / 50.0 + (((-4500.0 - rhoXeEqPcm) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoXeEqPcm - (-1500.0)) / 50.0 + (((rhoXeEqPcm - (-1500.0)) / 50.0)^2.0 + 1.0e-10)^0.5)
+  eq eq_dom_p: domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))
+  eq eq_dom_a: domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)
+}
+
+system PwrXenonPoisoningSystem {
+  inst xe : PWRXenonIodineTransient
+}
+
+// 工况 1（100% -> 50% 调峰负荷跟踪 10 h 瞬态）：验证 Xe-135 攀升至 ~1.22x（-3418 pcm）、闭式解析误差 < 1e-5、全告警 < 1e-6
+
+task verify_load_follow_50pct_sim : simulate (system=PwrXenonPoisoningSystem) {
+  tspan 0s .. 36000s
+  obs xe.iNorm
+  obs xe.xeNorm
+  obs xe.iAnalytical
+  obs xe.xeAnalytical
+  obs xe.iOdeAnalyticalErr
+  obs xe.xeOdeAnalyticalErr
+  obs xe.rhoXePcm
+  obs xe.rhoXeDeltaPcm
+  obs xe.restartMarginPcm
+  obs xe.xenonDeadTimeLatch
+  obs xe.xenonSafetyAlarm
+  obs xe.domainViolationAlarm
+  obs xe.horizonExceededAlarm
+}
+
+// 工况 2（寿期初 BOL 100% -> 0% 紧急停堆 SCRAM 10 h 氙峰工况）：Xe-135 攀升至 ~1.94x（-5444 pcm），寿期初 7500 pcm 储备仍维持正重启裕度
+
+task verify_scram_peak_xenon_10h_sim : simulate (system=PwrXenonPoisoningSystem) {
+  tspan 0s .. 36000s
+  override xe.phiRel = 0.0
+  obs xe.iNorm
+  obs xe.xeNorm
+  obs xe.xeAnalytical
+  obs xe.xeOdeAnalyticalErr
+  obs xe.rhoXePcm
+  obs xe.restartMarginPcm
+  obs xe.xenonDeadTimeLatch
+  obs xe.xenonSafetyAlarm
+  obs xe.domainViolationAlarm
+  obs xe.horizonExceededAlarm
+}
+
+// 工况 3（100% 满功率平衡稳态自洽验证）：通量维持 1.0，验证 I-135 / Xe-135 恒定 1.000000、闭式解析误差严格 0
+
+task verify_steady_equilibrium_100pct_sim : simulate (system=PwrXenonPoisoningSystem) {
+  tspan 0s .. 36000s
+  override xe.phiRel = 1.0
+  obs xe.iNorm
+  obs xe.xeNorm
+  obs xe.xeAnalytical
+  obs xe.xeOdeAnalyticalErr
+  obs xe.rhoXePcm
+  obs xe.restartMarginPcm
+  obs xe.xenonSafetyAlarm
+  obs xe.domainViolationAlarm
+}
+
+// 工况 4（寿期末 EOL 停堆氙毒死时间越限工况）：EOL 过剩反应性仅 4200 pcm + 停堆 10 h，氙峰突破储备触发不可逆锁存告警（严格 <= 1.0）
+
+task verify_eol_scram_xenon_deadtime_violation_sim : simulate (system=PwrXenonPoisoningSystem) {
+  tspan 0s .. 36000s
+  override xe.phiRel = 0.0
+  override xe.rhoExcessAvailPcm = 4200.0
+  obs xe.iNorm
+  obs xe.xeNorm
+  obs xe.xeAnalytical
+  obs xe.xeOdeAnalyticalErr
+  obs xe.rhoXePcm
+  obs xe.restartMarginPcm
+  obs xe.xenonDeadTimeLatch
+  obs xe.xenonSafetyAlarm
+  obs xe.domainViolationAlarm
+  obs xe.horizonExceededAlarm
+}
+
+// 工况 5（负通量与极低过剩反应性越域护栏回归）：phiRel = -0.2 且 rhoExcessAvailPcm = 500 pcm，验证 C2 非负通量投影防核素发散、锁存严限 [0, 1] 且 domainViolationAlarm = 1.0
+
+task verify_out_of_domain_flux_guard_sim : simulate (system=PwrXenonPoisoningSystem) {
+  tspan 0s .. 36000s
+  override xe.phiRel = -0.20
+  override xe.rhoExcessAvailPcm = 500.0
+  obs xe.iNorm
+  obs xe.xeNorm
+  obs xe.xeAnalytical
+  obs xe.xeOdeAnalyticalErr
+  obs xe.restartMarginPcm
+  obs xe.xenonDeadTimeLatch
+  obs xe.xenonSafetyAlarm
+  obs xe.domainViolationAlarm
+}

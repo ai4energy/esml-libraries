@@ -1,0 +1,22 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "00-core",
+  "display_name": "核心基础与通用原语库",
+  "default_discipline": "core",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "00-core/examples/harness-thermal-conduction-port-loop:CoreThermalCapacitor",
+      "tier": "community",
+      "discipline": "core",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "fourier_kirchhoff_first_law",
+      "provenance": {
+        "basis": "傅里叶导热定律、集中参数热容微分方程与基尔霍夫热流守恒（传热学经典教材）",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema": "esml.domain-manifest/v4",
+  "domain": "01-power-grid",
+  "display_name": "电力系统与电磁暂态模型库",
+  "default_discipline": "electric",
+  "esml_version": "3.0.1",
+  "components": [
+    {
+      "component_id": "01-power-grid/components/facts-svc-reactive-control:SvcVoltageDroopController",
+      "tier": "community",
+      "discipline": "electric",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "ieee1031_tcr_fc_svc_nonlinear_ac_corridor_phasor_power_balance",
+      "provenance": {
+        "basis": "IEEE Std 1031 静止无功补偿器（TCR+FC）交流非线性潮流与电压-无功下垂控制特性",
+        "references": [
+          "IEEE Std 1031"
+        ]
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "01-power-grid/components/three-bus-ac-powerflow:ThreeBusACPowerFlow",
+      "tier": "community",
+      "discipline": "electric",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "ac_active_reactive_power_balance",
+      "provenance": {
+        "basis": "极坐标节点功率方程与基尔霍夫交流潮流守恒（电力系统分析经典教材）",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    },
+    {
+      "component_id": "01-power-grid/dynamics/smib-swing-eac-cct:SMIBSwingGenerator",
+      "tier": "community",
+      "discipline": "electric",
+      "smoothness": "C2_ANALYTIC",
+      "conservation": "rotor_angular_momentum_true_kinetic_energy_tef_eac_and_analytical_cct",
+      "provenance": {
+        "basis": "单机无穷大母线二阶经典摇摆方程、等面积定则（EAC）与势能边界面（PEBS）暂态稳定分析方法",
+        "references": []
+      },
+      "disclaimer": null,
+      "replaces": []
+    }
+  ]
+}
