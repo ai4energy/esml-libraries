@@ -6,7 +6,7 @@
 <!-- 机理说明：参考 Fenske 最小理论板数、Underwood 饱和液进料精确最小回流比、Molokanov (1972) 解析 Gilliland 关联式、 -->
 <!-- 恒摩尔溢流（CMO）全塔物料/组分/冷凝器与再沸器热力学第一定律能量衡算，以及 Souders-Brown 气速泛塔安全边界 -->
 <!-- 与最小回流夹点告警，严格 SI 量纲自洽。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ChemBinaryDistillationColumn" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="ChemBinaryDistillationColumn" version="3.0.1">
   <metadata>
     <description>二元连续精馏塔（苯-甲苯基准）简捷设计与水力学边界稳态模型（ESML v3.0.1）：耦合 Fenske-Underwood-Gilliland、全塔物料/能量守恒、Souders-Brown 泛塔与三工况验证。</description>
   </metadata>
@@ -18,262 +18,283 @@
     <type name="VolumeFlow" unit="m^3/s"/>
     <type name="MolarGasConstant" unit="J/(mol*K)"/>
   </types>
-  <model name="BinaryDistillationShortcutColumn">
-    <description>参考 Fenske-Underwood-Gilliland (Molokanov 1972 解析形式) 与 Souders-Brown 塔板水力学方法构建的二元连续筛板精馏塔标准组件（苯-甲苯基准分离体系，进料 50 mol/s 饱和/微过冷液相，轻组分进料摩尔分率 z_F=0.50，塔顶馏出纯度 x_D=0.98，塔底残液轻组分 x_B=0.02，塔径 1.80 m）。设计工况：操作压力 101.325 kPa、相对挥发度 alpha=2.45、操作回流比 R=1.90（约为 R_min=1.284 的 1.48 倍），理论板数 16.6 块（实际板数 23.1 块）、泛塔分数 0.684 &lt; 0.80，冷凝器负荷 2.29 MW、再沸器负荷 2.35 MW，全部运行与域告警均 &lt; 1e-6。适用域与效率 (0, 1) 统一汇总域守卫：近理想二元体系（alpha_rel in [1.3, 5.0]），进料流率 F_feed in [5, 200] mol/s，进料组成 z_F in [0.10, 0.90] 且严格满足 x_B + 0.02 &lt;= z_F &lt;= x_D - 0.02（x_D in [0.55, 0.999]、x_B in [0.001, 0.45]），常压至中压 P_col in [0.05, 2.0] MPa，塔板效率 eta_tray in [0.30, 0.98]（C2 严限 (0, 1) 并输出护栏值 eta_tray_safe）；全维边界统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（= spec_invalid_alarm，声明闭域端点 &lt; 1e-6）。规范方法与偏差说明：采用恒摩尔溢流（CMO）与 Molokanov 拟合（相对原始 Gilliland 图表偏差 &lt; 2%），Souders-Brown 系数 C_sb=0.085 m/s 对应常规 0.45 m 板间距筛板；不含非理想活度系数（NRTL/UNIQUAC）、共沸体系与逐板液相效率分布。已知失效模式与不适用情形：回流比逼近或低于 R_min 触发 pinch_reflux_alarm；高进料或高回流引发气速超 80% 泛塔上限触发 flooding_alarm 与 reboiler_overload_alarm；本模型仅用于化工方案级分离估算与教学分析，严禁替代严格逐板模拟与压力容器法定设计。</description>
-    <!-- 进料与分离纯度规格参数（F_feed 范围 [5, 200] mol/s；z_F 范围 [0.1, 0.9]；苯-甲苯基准 alpha=2.45） -->
-    <parameter name="F_feed" type="MolarFlow" unit="mol/s" value="50.0"/>
-    <parameter name="z_F" type="Real" value="0.50"/>
-    <parameter name="x_D" type="Real" value="0.98"/>
-    <parameter name="x_B" type="Real" value="0.02"/>
-    <parameter name="alpha_rel" type="Real" value="2.45"/>
-    <parameter name="R_op" type="Real" value="1.90"/>
-    <parameter name="eta_tray" type="Real" value="0.72"/>
-    <!-- 组分摩尔质量、操作压力、饱和温度与平均潜热/显热物性参数（苯 78.11 g/mol，甲苯 92.14 g/mol） -->
-    <parameter name="M_lk" type="MolarMass" unit="kg/mol" value="0.07811"/>
-    <parameter name="M_hk" type="MolarMass" unit="kg/mol" value="0.09214"/>
-    <parameter name="P_col" type="Pressure" unit="Pa" value="1.01325e5"/>
-    <parameter name="R_gas" type="MolarGasConstant" unit="J/(mol*K)" value="8.3144626"/>
-    <parameter name="T_feed" type="Temperature" unit="K" value="360.15"/>
-    <parameter name="T_bubble_feed" type="Temperature" unit="K" value="365.15"/>
-    <parameter name="T_top" type="Temperature" unit="K" value="353.65"/>
-    <parameter name="T_bot" type="Temperature" unit="K" value="383.25"/>
-    <parameter name="dH_vap" type="MolarEnergy" unit="J/mol" value="3.16e4"/>
-    <parameter name="Cp_liq" type="MolarHeatCapacity" unit="J/(mol*K)" value="152.0"/>
-    <!-- 筛板塔几何、Souders-Brown 泛塔系数、再沸器额定能力与安全边界参数 -->
-    <parameter name="D_col" type="Length" unit="m" value="1.80"/>
-    <parameter name="f_active_area" type="Real" value="0.82"/>
-    <parameter name="rho_L" type="Density" unit="kg/m^3" value="815.0"/>
-    <parameter name="C_sb" type="Velocity" unit="m/s" value="0.085"/>
-    <parameter name="flood_limit" type="Real" value="0.80"/>
-    <parameter name="flood_alarm_band" type="Real" value="0.006"/>
-    <parameter name="Q_reb_max" type="Power" unit="W" value="3.5e6"/>
-    <parameter name="Q_alarm_band" type="Power" unit="W" value="6.0e4"/>
-    <parameter name="X_min_floor" type="Real" value="0.01"/>
-    <parameter name="X_smooth" type="Real" value="0.005"/>
-    <parameter name="F_min_dom" type="MolarFlow" unit="mol/s" value="5.0"/>
-    <parameter name="F_max_dom" type="MolarFlow" unit="mol/s" value="200.0"/>
-    <parameter name="F_dom_band" type="MolarFlow" unit="mol/s" value="0.5"/>
-    <parameter name="alpha_min_lim" type="Real" value="1.30"/>
-    <parameter name="alpha_max_lim" type="Real" value="5.0"/>
-    <parameter name="alpha_band" type="Real" value="0.02"/>
-    <parameter name="P_min_lim" type="Pressure" unit="Pa" value="5.0e4"/>
-    <parameter name="P_max_lim" type="Pressure" unit="Pa" value="2.0e6"/>
-    <parameter name="P_band_lo" type="Pressure" unit="Pa" value="2.0e3"/>
-    <parameter name="P_band_hi" type="Pressure" unit="Pa" value="5.0e4"/>
-    <parameter name="flow_eps" type="MolarFlow" unit="mol/s" value="1.0e-5"/>
-    <parameter name="P_floor" type="Pressure" unit="Pa" value="1.0e4"/>
-    <parameter name="P_pos_eps" type="Pressure" unit="Pa" value="500.0"/>
-    <parameter name="D_floor" type="Length" unit="m" value="0.10"/>
-    <parameter name="D_pos_eps" type="Length" unit="m" value="1.0e-4"/>
-    <parameter name="Q_reb_eps" type="Power" unit="W" value="1.0"/>
-    <parameter name="pi_quarter" type="Real" value="0.7853981633974483"/>
-    <!-- 规格合法性守卫、护栏安全变量、全塔流股、FUG 理论/实际板数、热负荷、水力学泛塔、安全边界与独立守恒核验变量 -->
-    <variable name="F_feed_pos" type="MolarFlow" unit="mol/s" initial="50.0"/>
-    <variable name="P_col_pos" type="Pressure" unit="Pa" initial="1.01325e5"/>
-    <variable name="D_col_pos" type="Length" unit="m" initial="1.80"/>
-    <variable name="R_op_pos" type="Real" initial="1.90"/>
-    <variable name="eta_tray_lo" type="Real" initial="0.72"/>
-    <variable name="eta_tray_safe" type="Real" initial="0.72"/>
-    <variable name="z_F_lo" type="Real" initial="0.50"/>
-    <variable name="z_F_safe" type="Real" initial="0.50"/>
-    <variable name="x_D_lo" type="Real" initial="0.98"/>
-    <variable name="x_D_safe" type="Real" initial="0.98"/>
-    <variable name="x_B_lo" type="Real" initial="0.02"/>
-    <variable name="x_B_safe" type="Real" initial="0.02"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="spec_valid_gate" type="Real" initial="1.0"/>
-    <variable name="spec_invalid_alarm" type="Real" initial="0.0"/>
-    <variable name="alpha_safe" type="Real" initial="2.45"/>
-    <variable name="dx_spec_safe" type="Real" initial="0.96"/>
-    <variable name="D_raw" type="MolarFlow" unit="mol/s" initial="25.0"/>
-    <variable name="D_pos" type="MolarFlow" unit="mol/s" initial="25.0"/>
-    <variable name="D_dist" type="MolarFlow" unit="mol/s" initial="25.0"/>
-    <variable name="B_bot" type="MolarFlow" unit="mol/s" initial="25.0"/>
-    <variable name="L_reflux" type="MolarFlow" unit="mol/s" initial="47.5"/>
-    <variable name="V_boilup" type="MolarFlow" unit="mol/s" initial="72.5"/>
-    <variable name="N_min_raw" type="Real" initial="8.7"/>
-    <variable name="N_min" type="Real" initial="8.7"/>
-    <variable name="R_min_raw" type="Real" initial="1.284"/>
-    <variable name="R_min" type="Real" initial="1.284"/>
-    <variable name="X_gill_raw" type="Real" initial="0.21"/>
-    <variable name="X_gill" type="Real" initial="0.21"/>
-    <variable name="Y_gill" type="Real" initial="0.44"/>
-    <variable name="N_theo" type="Real" initial="16.6"/>
-    <variable name="N_actual" type="Real" initial="23.1"/>
-    <variable name="Q_cond" type="Power" unit="W" initial="2.29e6"/>
-    <variable name="Q_subcool" type="Power" unit="W" initial="3.8e4"/>
-    <variable name="Q_reb_raw" type="Power" unit="W" initial="2.35e6"/>
-    <variable name="Q_reb" type="Power" unit="W" initial="2.35e6"/>
-    <variable name="H_feed_rel" type="Power" unit="W" initial="0.0"/>
-    <variable name="H_dist_rel" type="Power" unit="W" initial="0.0"/>
-    <variable name="H_bot_rel" type="Power" unit="W" initial="0.0"/>
-    <variable name="m_feed" type="MassFlow" unit="kg/s" initial="4.25"/>
-    <variable name="m_dist" type="MassFlow" unit="kg/s" initial="1.96"/>
-    <variable name="m_bot" type="MassFlow" unit="kg/s" initial="2.29"/>
-    <variable name="M_top" type="MolarMass" unit="kg/mol" initial="0.0784"/>
-    <variable name="rho_V" type="Density" unit="kg/m^3" initial="2.70"/>
-    <variable name="Q_vap_vol" type="VolumeFlow" unit="m^3/s" initial="2.10"/>
-    <variable name="A_active" type="Area" unit="m^2" initial="2.09"/>
-    <variable name="u_vap" type="Velocity" unit="m/s" initial="1.00"/>
-    <variable name="u_flood" type="Velocity" unit="m/s" initial="1.47"/>
-    <variable name="flood_frac" type="Real" initial="0.68"/>
-    <variable name="flood_margin" type="Real" initial="0.12"/>
-    <variable name="flooding_alarm" type="Real" initial="0.0"/>
-    <variable name="reflux_margin" type="Real" initial="0.55"/>
-    <variable name="pinch_reflux_alarm" type="Real" initial="0.0"/>
-    <variable name="reboiler_margin" type="Power" unit="W" initial="1.15e6"/>
-    <variable name="reboiler_overload_alarm" type="Real" initial="0.0"/>
-    <variable name="lk_molar_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
-    <variable name="hk_molar_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
-    <variable name="mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
-    <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
-    <!-- 0. 统一汇总规格与适用域守卫（dom_viol_score + sat30）及 C2 正定/效率 (0, 1) 护栏 -->
-    <equation name="eq_fpos">F_feed_pos = 0.5 * (F_feed + sqrt(F_feed * F_feed + flow_eps * flow_eps))</equation>
-    <equation name="eq_ppos">P_col_pos = P_floor + 0.5 * ((P_col - P_floor) + sqrt((P_col - P_floor) * (P_col - P_floor) + P_pos_eps * P_pos_eps))</equation>
-    <equation name="eq_dpos_c">D_col_pos = D_floor + 0.5 * ((D_col - D_floor) + sqrt((D_col - D_floor) * (D_col - D_floor) + D_pos_eps * D_pos_eps))</equation>
-    <equation name="eq_ropp">R_op_pos = 0.05 + 0.5 * ((R_op - 0.05) + sqrt((R_op - 0.05) * (R_op - 0.05) + 1.0e-6))</equation>
-    <equation name="eq_etlo">eta_tray_lo = 0.15 + 0.5 * ((eta_tray - 0.15) + sqrt((eta_tray - 0.15) * (eta_tray - 0.15) + 1.0e-6))</equation>
-    <equation name="eq_etsf">eta_tray_safe = 0.5 * ((eta_tray_lo + 0.99) - sqrt((eta_tray_lo - 0.99) * (eta_tray_lo - 0.99) + 1.0e-6))</equation>
-    <equation name="eq_zflo">z_F_lo = 0.02 + 0.5 * ((z_F - 0.02) + sqrt((z_F - 0.02) * (z_F - 0.02) + 1.0e-8))</equation>
-    <equation name="eq_zfsf">z_F_safe = 0.5 * ((z_F_lo + 0.98) - sqrt((z_F_lo - 0.98) * (z_F_lo - 0.98) + 1.0e-8))</equation>
-    <equation name="eq_xdlo">x_D_lo = 0.51 + 0.5 * ((x_D - 0.51) + sqrt((x_D - 0.51) * (x_D - 0.51) + 1.0e-8))</equation>
-    <equation name="eq_xdsf">x_D_safe = 0.5 * ((x_D_lo + 0.9995) - sqrt((x_D_lo - 0.9995) * (x_D_lo - 0.9995) + 1.0e-8))</equation>
-    <equation name="eq_xblo">x_B_lo = 0.0005 + 0.5 * ((x_B - 0.0005) + sqrt((x_B - 0.0005) * (x_B - 0.0005) + 1.0e-10))</equation>
-    <equation name="eq_xbsf">x_B_safe = 0.5 * ((x_B_lo + 0.49) - sqrt((x_B_lo - 0.49) * (x_B_lo - 0.49) + 1.0e-8))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((F_min_dom - F_feed) / F_dom_band + sqrt(((F_min_dom - F_feed) / F_dom_band) * ((F_min_dom - F_feed) / F_dom_band) + 1.0e-10)) + 0.5 * ((F_feed - F_max_dom) / (10.0 * F_dom_band) + sqrt(((F_feed - F_max_dom) / (10.0 * F_dom_band)) * ((F_feed - F_max_dom) / (10.0 * F_dom_band)) + 1.0e-10)) + 0.5 * ((0.10 - z_F) / 0.01 + sqrt(((0.10 - z_F) / 0.01) * ((0.10 - z_F) / 0.01) + 1.0e-10)) + 0.5 * ((z_F - 0.90) / 0.01 + sqrt(((z_F - 0.90) / 0.01) * ((z_F - 0.90) / 0.01) + 1.0e-10)) + 0.5 * ((0.55 - x_D) / 0.01 + sqrt(((0.55 - x_D) / 0.01) * ((0.55 - x_D) / 0.01) + 1.0e-10)) + 0.5 * ((x_D - 0.999) / 0.0005 + sqrt(((x_D - 0.999) / 0.0005) * ((x_D - 0.999) / 0.0005) + 1.0e-10)) + 0.5 * ((0.001 - x_B) / 0.0005 + sqrt(((0.001 - x_B) / 0.0005) * ((0.001 - x_B) / 0.0005) + 1.0e-10)) + 0.5 * ((x_B - 0.45) / 0.01 + sqrt(((x_B - 0.45) / 0.01) * ((x_B - 0.45) / 0.01) + 1.0e-10)) + 0.5 * ((z_F + 0.02 - x_D) / 0.005 + sqrt(((z_F + 0.02 - x_D) / 0.005) * ((z_F + 0.02 - x_D) / 0.005) + 1.0e-10)) + 0.5 * ((x_B + 0.02 - z_F) / 0.005 + sqrt(((x_B + 0.02 - z_F) / 0.005) * ((x_B + 0.02 - z_F) / 0.005) + 1.0e-10)) + 0.5 * ((alpha_min_lim - alpha_rel) / alpha_band + sqrt(((alpha_min_lim - alpha_rel) / alpha_band) * ((alpha_min_lim - alpha_rel) / alpha_band) + 1.0e-10)) + 0.5 * ((alpha_rel - alpha_max_lim) / (5.0 * alpha_band) + sqrt(((alpha_rel - alpha_max_lim) / (5.0 * alpha_band)) * ((alpha_rel - alpha_max_lim) / (5.0 * alpha_band)) + 1.0e-10)) + 0.5 * ((P_min_lim - P_col) / P_band_lo + sqrt(((P_min_lim - P_col) / P_band_lo) * ((P_min_lim - P_col) / P_band_lo) + 1.0e-10)) + 0.5 * ((P_col - P_max_lim) / P_band_hi + sqrt(((P_col - P_max_lim) / P_band_hi) * ((P_col - P_max_lim) / P_band_hi) + 1.0e-10)) + 0.5 * ((0.30 - eta_tray) / 0.02 + sqrt(((0.30 - eta_tray) / 0.02) * ((0.30 - eta_tray) / 0.02) + 1.0e-10)) + 0.5 * ((eta_tray - 0.98) / 0.01 + sqrt(((eta_tray - 0.98) / 0.01) * ((eta_tray - 0.98) / 0.01) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <equation name="eq_sinv">spec_invalid_alarm = domain_violation_alarm</equation>
-    <equation name="eq_svld">spec_valid_gate = 1.0 - domain_violation_alarm</equation>
-    <equation name="eq_asaf">alpha_safe = 1.05 + 0.5 * ((alpha_rel - 1.05) + sqrt((alpha_rel - 1.05) * (alpha_rel - 1.05) + 1.0e-8))</equation>
-    <equation name="eq_dxsf">dx_spec_safe = 0.01 + 0.5 * ((x_D_safe - x_B_safe - 0.01) + sqrt((x_D_safe - x_B_safe - 0.01) * (x_D_safe - x_B_safe - 0.01) + 1.0e-8))</equation>
-    <!-- 1. 全塔物料平衡（带非负光滑投影，杜绝规格越界时负 D_dist / B_bot）与恒摩尔溢流内部气液流股 -->
-    <equation name="eq_draw">D_raw = F_feed_pos * (z_F_safe - x_B_safe) / dx_spec_safe</equation>
-    <equation name="eq_dpos">D_pos = 0.5 * (D_raw + sqrt(D_raw * D_raw + flow_eps * flow_eps))</equation>
-    <equation name="eq_dist">D_dist = F_feed_pos - 0.5 * ((F_feed_pos - D_pos) + sqrt((F_feed_pos - D_pos) * (F_feed_pos - D_pos) + flow_eps * flow_eps))</equation>
-    <equation name="eq_bot">B_bot = F_feed_pos - D_dist</equation>
-    <equation name="eq_lref">L_reflux = R_op_pos * D_dist</equation>
-    <equation name="eq_vboil">V_boilup = (R_op_pos + 1.0) * D_dist</equation>
-    <!-- 2. Fenske 最小理论板数、Underwood 饱和液进料精确最小回流比与 Molokanov 解析 Gilliland 理论/实际板数 -->
-    <equation name="eq_nminr">N_min_raw = ln((x_D_safe / (1.0 - x_D_safe)) * ((1.0 - x_B_safe) / x_B_safe)) / ln(alpha_safe)</equation>
-    <equation name="eq_nmin">N_min = 0.05 + 0.5 * ((N_min_raw - 0.05) + sqrt((N_min_raw - 0.05) * (N_min_raw - 0.05) + 1.0e-6))</equation>
-    <equation name="eq_rminr">R_min_raw = (1.0 / (alpha_safe - 1.0)) * (x_D_safe / z_F_safe - alpha_safe * (1.0 - x_D_safe) / (1.0 - z_F_safe))</equation>
-    <equation name="eq_rmin">R_min = 0.01 + 0.5 * ((R_min_raw - 0.01) + sqrt((R_min_raw - 0.01) * (R_min_raw - 0.01) + 1.0e-6))</equation>
-    <equation name="eq_xraw">X_gill_raw = (R_op_pos - R_min) / (R_op_pos + 1.0)</equation>
-    <equation name="eq_xgill">X_gill = 0.5 * (X_gill_raw + X_min_floor + sqrt((X_gill_raw - X_min_floor) * (X_gill_raw - X_min_floor) + X_smooth * X_smooth))</equation>
-    <equation name="eq_ygill">Y_gill = 1.0 - exp(((1.0 + 54.4 * X_gill) / (11.0 + 117.2 * X_gill)) * ((X_gill - 1.0) / sqrt(X_gill)))</equation>
-    <equation name="eq_ntheo">N_theo = (N_min + Y_gill) / (1.0 - Y_gill)</equation>
-    <equation name="eq_nact">N_actual = N_theo / eta_tray_safe</equation>
-    <!-- 3. 冷凝器与再沸器热负荷及全塔外包焓流第一定律守恒（以泡点进料温度 T_bubble_feed 为零焓基准，防负再沸器负荷） -->
-    <equation name="eq_qcond">Q_cond = V_boilup * dH_vap</equation>
-    <equation name="eq_qsub">Q_subcool = F_feed_pos * Cp_liq * (T_bubble_feed - T_feed)</equation>
-    <equation name="eq_hfeed">H_feed_rel = F_feed_pos * Cp_liq * (T_feed - T_bubble_feed)</equation>
-    <equation name="eq_hdist">H_dist_rel = D_dist * Cp_liq * (T_top - T_bubble_feed)</equation>
-    <equation name="eq_hbot">H_bot_rel = B_bot * Cp_liq * (T_bot - T_bubble_feed)</equation>
-    <equation name="eq_qrebr">Q_reb_raw = Q_cond + H_dist_rel + H_bot_rel - H_feed_rel</equation>
-    <equation name="eq_qreb">Q_reb = 0.5 * (Q_reb_raw + sqrt(Q_reb_raw * Q_reb_raw + Q_reb_eps * Q_reb_eps))</equation>
-    <!-- 4. 塔顶气相密度与 Souders-Brown 筛板泛塔水力学校核 -->
-    <equation name="eq_mtop">M_top = x_D_safe * M_lk + (1.0 - x_D_safe) * M_hk</equation>
-    <equation name="eq_rhov">rho_V = P_col_pos * M_top / (R_gas * T_top)</equation>
-    <equation name="eq_qvv">Q_vap_vol = V_boilup * R_gas * T_top / P_col_pos</equation>
-    <equation name="eq_aact">A_active = f_active_area * pi_quarter * D_col_pos * D_col_pos</equation>
-    <equation name="eq_uvap">u_vap = Q_vap_vol / A_active</equation>
-    <equation name="eq_ufld">u_flood = C_sb * sqrt((rho_L - rho_V) / rho_V)</equation>
-    <equation name="eq_ffrc">flood_frac = u_vap / u_flood</equation>
-    <!-- 5. 泛塔、最小回流夹点、再沸器负荷与规格越界四重安全边界告警 -->
-    <equation name="eq_fmarg">flood_margin = flood_limit - flood_frac</equation>
-    <equation name="eq_falm">flooding_alarm = 1.0 / (1.0 + exp(flood_margin / flood_alarm_band))</equation>
-    <equation name="eq_rmarg">reflux_margin = R_op_pos - 1.05 * R_min</equation>
-    <equation name="eq_ralm">pinch_reflux_alarm = 1.0 / (1.0 + exp(reflux_margin / 0.03))</equation>
-    <equation name="eq_qmarg">reboiler_margin = Q_reb_max - Q_reb</equation>
-    <equation name="eq_qalm">reboiler_overload_alarm = 1.0 / (1.0 + exp(reboiler_margin / Q_alarm_band))</equation>
-    <!-- 6. 独立轻/重组分摩尔守恒、总质量守恒与全塔总能量平衡核验 -->
-    <equation name="eq_mfeed">m_feed = F_feed_pos * (z_F_safe * M_lk + (1.0 - z_F_safe) * M_hk)</equation>
-    <equation name="eq_mdist">m_dist = D_dist * (x_D_safe * M_lk + (1.0 - x_D_safe) * M_hk)</equation>
-    <equation name="eq_mbot">m_bot = B_bot * (x_B_safe * M_lk + (1.0 - x_B_safe) * M_hk)</equation>
-    <equation name="eq_lkerr">lk_molar_bal_err = F_feed_pos * z_F_safe - (D_dist * x_D_safe + B_bot * x_B_safe)</equation>
-    <equation name="eq_hkerr">hk_molar_bal_err = F_feed_pos * (1.0 - z_F_safe) - (D_dist * (1.0 - x_D_safe) + B_bot * (1.0 - x_B_safe))</equation>
-    <equation name="eq_merr">mass_bal_err = m_feed - (m_dist + m_bot)</equation>
-    <equation name="eq_eerr">energy_bal_err = (H_feed_rel + Q_reb) - (H_dist_rel + H_bot_rel + Q_cond)</equation>
-  </model>
-  <system name="DistillationPlant">
-    <instance name="col" modelRef="BinaryDistillationShortcutColumn"/>
-  </system>
-  <!-- 工况 1（苯-甲苯设计分离工况）：F=50 mol/s，R=1.90（1.48*R_min），泛塔率 0.684 < 0.80，四项告警均为 0 -->
-  <task name="verify_design_benzene_toluene" kind="steady" system="DistillationPlant">
-    <observable path="col.D_dist"/>
-    <observable path="col.B_bot"/>
-    <observable path="col.V_boilup"/>
-    <observable path="col.N_min"/>
-    <observable path="col.R_min"/>
-    <observable path="col.N_theo"/>
-    <observable path="col.N_actual"/>
-    <observable path="col.Q_cond"/>
-    <observable path="col.Q_reb"/>
-    <observable path="col.rho_V"/>
-    <observable path="col.u_vap"/>
-    <observable path="col.u_flood"/>
-    <observable path="col.flood_frac"/>
-    <observable path="col.flood_margin"/>
-    <observable path="col.flooding_alarm"/>
-    <observable path="col.reflux_margin"/>
-    <observable path="col.pinch_reflux_alarm"/>
-    <observable path="col.reboiler_margin"/>
-    <observable path="col.reboiler_overload_alarm"/>
-    <observable path="col.spec_invalid_alarm"/>
-    <observable path="col.domain_violation_alarm"/>
-    <observable path="col.lk_molar_bal_err"/>
-    <observable path="col.hk_molar_bal_err"/>
-    <observable path="col.mass_bal_err"/>
-    <observable path="col.energy_bal_err"/>
-  </task>
-  <!-- 工况 2（非设计低回流夹点越限工况）：R_op=1.20 < R_min=1.284，理论板数陡增并触发回流夹点告警 -->
-  <task name="verify_offdesign_low_reflux_pinch" kind="steady" system="DistillationPlant">
-    <observable path="col.R_min"/>
-    <observable path="col.N_theo"/>
-    <observable path="col.N_actual"/>
-    <observable path="col.reflux_margin"/>
-    <observable path="col.pinch_reflux_alarm"/>
-    <observable path="col.flood_frac"/>
-    <observable path="col.lk_molar_bal_err"/>
-    <observable path="col.mass_bal_err"/>
-    <observable path="col.energy_bal_err"/>
-  </task>
-  <!-- 工况 3（非设计进料过载 + 高回流泛塔越限工况）：F=85 mol/s、R_op=2.50，触发泛塔与再沸器过载双告警 -->
-  <task name="verify_offdesign_feed_overload_flooding" kind="steady" system="DistillationPlant">
-    <observable path="col.V_boilup"/>
-    <observable path="col.Q_cond"/>
-    <observable path="col.Q_reb"/>
-    <observable path="col.u_vap"/>
-    <observable path="col.u_flood"/>
-    <observable path="col.flood_frac"/>
-    <observable path="col.flood_margin"/>
-    <observable path="col.flooding_alarm"/>
-    <observable path="col.reboiler_margin"/>
-    <observable path="col.reboiler_overload_alarm"/>
-    <observable path="col.mass_bal_err"/>
-    <observable path="col.energy_bal_err"/>
-  </task>
-  <!-- 工况 4（PH-40 越界规格合法性守卫工况）：z_F = 0.99 > x_D = 0.98，确保 D_dist/B_bot/Q_reb 严格非负并触发 spec_invalid_alarm -->
-  <task name="verify_offdesign_invalid_spec_guard" kind="steady" system="DistillationPlant">
-    <observable path="col.D_dist"/>
-    <observable path="col.B_bot"/>
-    <observable path="col.Q_reb"/>
-    <observable path="col.flood_frac"/>
-    <observable path="col.spec_invalid_alarm"/>
-    <observable path="col.domain_violation_alarm"/>
-    <observable path="col.mass_bal_err"/>
-    <observable path="col.energy_bal_err"/>
-  </task>
-  <!-- 工况 5（塔板效率超 1 越域护栏回归）：输入 eta_tray = 1.65 时严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_eta_over_unity_guard" kind="steady" system="DistillationPlant">
-    <observable path="col.eta_tray_safe"/>
-    <observable path="col.N_theo"/>
-    <observable path="col.N_actual"/>
-    <observable path="col.domain_violation_alarm"/>
-    <observable path="col.mass_bal_err"/>
-    <observable path="col.energy_bal_err"/>
-  </task>
+  <models>
+    <model name="BinaryDistillationShortcutColumn">
+      <description>参考 Fenske-Underwood-Gilliland (Molokanov 1972 解析形式) 与 Souders-Brown 塔板水力学方法构建的二元连续筛板精馏塔标准组件（苯-甲苯基准分离体系，进料 50 mol/s 饱和/微过冷液相，轻组分进料摩尔分率 z_F=0.50，塔顶馏出纯度 x_D=0.98，塔底残液轻组分 x_B=0.02，塔径 1.80 m）。设计工况：操作压力 101.325 kPa、相对挥发度 alpha=2.45、操作回流比 R=1.90（约为 R_min=1.284 的 1.48 倍），理论板数 16.6 块（实际板数 23.1 块）、泛塔分数 0.684 &lt; 0.80，冷凝器负荷 2.29 MW、再沸器负荷 2.35 MW，全部运行与域告警均 &lt; 1e-6。适用域与效率 (0, 1) 统一汇总域守卫：近理想二元体系（alpha_rel in [1.3, 5.0]），进料流率 F_feed in [5, 200] mol/s，进料组成 z_F in [0.10, 0.90] 且严格满足 x_B + 0.02 &lt;= z_F &lt;= x_D - 0.02（x_D in [0.55, 0.999]、x_B in [0.001, 0.45]），常压至中压 P_col in [0.05, 2.0] MPa，塔板效率 eta_tray in [0.30, 0.98]（C2 严限 (0, 1) 并输出护栏值 eta_tray_safe）；全维边界统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（= spec_invalid_alarm，声明闭域端点 &lt; 1e-6）。规范方法与偏差说明：采用恒摩尔溢流（CMO）与 Molokanov 拟合（相对原始 Gilliland 图表偏差 &lt; 2%），Souders-Brown 系数 C_sb=0.085 m/s 对应常规 0.45 m 板间距筛板；不含非理想活度系数（NRTL/UNIQUAC）、共沸体系与逐板液相效率分布。已知失效模式与不适用情形：回流比逼近或低于 R_min 触发 pinch_reflux_alarm；高进料或高回流引发气速超 80% 泛塔上限触发 flooding_alarm 与 reboiler_overload_alarm；本模型仅用于化工方案级分离估算与教学分析，严禁替代严格逐板模拟与压力容器法定设计。</description>
+      <parameters>
+        <parameter name="F_feed" type="MolarFlow" default="50.0" unit="mol/s"/>
+        <parameter name="z_F" type="Real" default="0.50"/>
+        <parameter name="x_D" type="Real" default="0.98"/>
+        <parameter name="x_B" type="Real" default="0.02"/>
+        <parameter name="alpha_rel" type="Real" default="2.45"/>
+        <parameter name="R_op" type="Real" default="1.90"/>
+        <parameter name="eta_tray" type="Real" default="0.72"/>
+        <parameter name="M_lk" type="MolarMass" default="0.07811" unit="kg/mol"/>
+        <parameter name="M_hk" type="MolarMass" default="0.09214" unit="kg/mol"/>
+        <parameter name="P_col" type="Pressure" default="1.01325e5" unit="Pa"/>
+        <parameter name="R_gas" type="MolarGasConstant" default="8.3144626" unit="J/(mol*K)"/>
+        <parameter name="T_feed" type="Temperature" default="360.15" unit="K"/>
+        <parameter name="T_bubble_feed" type="Temperature" default="365.15" unit="K"/>
+        <parameter name="T_top" type="Temperature" default="353.65" unit="K"/>
+        <parameter name="T_bot" type="Temperature" default="383.25" unit="K"/>
+        <parameter name="dH_vap" type="MolarEnergy" default="3.16e4" unit="J/mol"/>
+        <parameter name="Cp_liq" type="MolarHeatCapacity" default="152.0" unit="J/(mol*K)"/>
+        <parameter name="D_col" type="Length" default="1.80" unit="m"/>
+        <parameter name="f_active_area" type="Real" default="0.82"/>
+        <parameter name="rho_L" type="Density" default="815.0" unit="kg/m^3"/>
+        <parameter name="C_sb" type="Velocity" default="0.085" unit="m/s"/>
+        <parameter name="flood_limit" type="Real" default="0.80"/>
+        <parameter name="flood_alarm_band" type="Real" default="0.006"/>
+        <parameter name="Q_reb_max" type="Power" default="3.5e6" unit="W"/>
+        <parameter name="Q_alarm_band" type="Power" default="6.0e4" unit="W"/>
+        <parameter name="X_min_floor" type="Real" default="0.01"/>
+        <parameter name="X_smooth" type="Real" default="0.005"/>
+        <parameter name="F_min_dom" type="MolarFlow" default="5.0" unit="mol/s"/>
+        <parameter name="F_max_dom" type="MolarFlow" default="200.0" unit="mol/s"/>
+        <parameter name="F_dom_band" type="MolarFlow" default="0.5" unit="mol/s"/>
+        <parameter name="alpha_min_lim" type="Real" default="1.30"/>
+        <parameter name="alpha_max_lim" type="Real" default="5.0"/>
+        <parameter name="alpha_band" type="Real" default="0.02"/>
+        <parameter name="P_min_lim" type="Pressure" default="5.0e4" unit="Pa"/>
+        <parameter name="P_max_lim" type="Pressure" default="2.0e6" unit="Pa"/>
+        <parameter name="P_band_lo" type="Pressure" default="2.0e3" unit="Pa"/>
+        <parameter name="P_band_hi" type="Pressure" default="5.0e4" unit="Pa"/>
+        <parameter name="flow_eps" type="MolarFlow" default="1.0e-5" unit="mol/s"/>
+        <parameter name="P_floor" type="Pressure" default="1.0e4" unit="Pa"/>
+        <parameter name="P_pos_eps" type="Pressure" default="500.0" unit="Pa"/>
+        <parameter name="D_floor" type="Length" default="0.10" unit="m"/>
+        <parameter name="D_pos_eps" type="Length" default="1.0e-4" unit="m"/>
+        <parameter name="Q_reb_eps" type="Power" default="1.0" unit="W"/>
+        <parameter name="pi_quarter" type="Real" default="0.7853981633974483"/>
+      </parameters>
+      <variables>
+        <variable name="F_feed_pos" type="MolarFlow" unit="mol/s" initial="50.0"/>
+        <variable name="P_col_pos" type="Pressure" unit="Pa" initial="1.01325e5"/>
+        <variable name="D_col_pos" type="Length" unit="m" initial="1.80"/>
+        <variable name="R_op_pos" type="Real" initial="1.90"/>
+        <variable name="eta_tray_lo" type="Real" initial="0.72"/>
+        <variable name="eta_tray_safe" type="Real" initial="0.72"/>
+        <variable name="z_F_lo" type="Real" initial="0.50"/>
+        <variable name="z_F_safe" type="Real" initial="0.50"/>
+        <variable name="x_D_lo" type="Real" initial="0.98"/>
+        <variable name="x_D_safe" type="Real" initial="0.98"/>
+        <variable name="x_B_lo" type="Real" initial="0.02"/>
+        <variable name="x_B_safe" type="Real" initial="0.02"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="spec_valid_gate" type="Real" initial="1.0"/>
+        <variable name="spec_invalid_alarm" type="Real" initial="0.0"/>
+        <variable name="alpha_safe" type="Real" initial="2.45"/>
+        <variable name="dx_spec_safe" type="Real" initial="0.96"/>
+        <variable name="D_raw" type="MolarFlow" unit="mol/s" initial="25.0"/>
+        <variable name="D_pos" type="MolarFlow" unit="mol/s" initial="25.0"/>
+        <variable name="D_dist" type="MolarFlow" unit="mol/s" initial="25.0"/>
+        <variable name="B_bot" type="MolarFlow" unit="mol/s" initial="25.0"/>
+        <variable name="L_reflux" type="MolarFlow" unit="mol/s" initial="47.5"/>
+        <variable name="V_boilup" type="MolarFlow" unit="mol/s" initial="72.5"/>
+        <variable name="N_min_raw" type="Real" initial="8.7"/>
+        <variable name="N_min" type="Real" initial="8.7"/>
+        <variable name="R_min_raw" type="Real" initial="1.284"/>
+        <variable name="R_min" type="Real" initial="1.284"/>
+        <variable name="X_gill_raw" type="Real" initial="0.21"/>
+        <variable name="X_gill" type="Real" initial="0.21"/>
+        <variable name="Y_gill" type="Real" initial="0.44"/>
+        <variable name="N_theo" type="Real" initial="16.6"/>
+        <variable name="N_actual" type="Real" initial="23.1"/>
+        <variable name="Q_cond" type="Power" unit="W" initial="2.29e6"/>
+        <variable name="Q_subcool" type="Power" unit="W" initial="3.8e4"/>
+        <variable name="Q_reb_raw" type="Power" unit="W" initial="2.35e6"/>
+        <variable name="Q_reb" type="Power" unit="W" initial="2.35e6"/>
+        <variable name="H_feed_rel" type="Power" unit="W" initial="0.0"/>
+        <variable name="H_dist_rel" type="Power" unit="W" initial="0.0"/>
+        <variable name="H_bot_rel" type="Power" unit="W" initial="0.0"/>
+        <variable name="m_feed" type="MassFlow" unit="kg/s" initial="4.25"/>
+        <variable name="m_dist" type="MassFlow" unit="kg/s" initial="1.96"/>
+        <variable name="m_bot" type="MassFlow" unit="kg/s" initial="2.29"/>
+        <variable name="M_top" type="MolarMass" unit="kg/mol" initial="0.0784"/>
+        <variable name="rho_V" type="Density" unit="kg/m^3" initial="2.70"/>
+        <variable name="Q_vap_vol" type="VolumeFlow" unit="m^3/s" initial="2.10"/>
+        <variable name="A_active" type="Area" unit="m^2" initial="2.09"/>
+        <variable name="u_vap" type="Velocity" unit="m/s" initial="1.00"/>
+        <variable name="u_flood" type="Velocity" unit="m/s" initial="1.47"/>
+        <variable name="flood_frac" type="Real" initial="0.68"/>
+        <variable name="flood_margin" type="Real" initial="0.12"/>
+        <variable name="flooding_alarm" type="Real" initial="0.0"/>
+        <variable name="reflux_margin" type="Real" initial="0.55"/>
+        <variable name="pinch_reflux_alarm" type="Real" initial="0.0"/>
+        <variable name="reboiler_margin" type="Power" unit="W" initial="1.15e6"/>
+        <variable name="reboiler_overload_alarm" type="Real" initial="0.0"/>
+        <variable name="lk_molar_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
+        <variable name="hk_molar_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
+        <variable name="mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+        <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_fpos">F_feed_pos = 0.5 * (F_feed + sqrt(F_feed * F_feed + flow_eps * flow_eps))</equation>
+        <equation name="eq_ppos">P_col_pos = P_floor + 0.5 * ((P_col - P_floor) + sqrt((P_col - P_floor) * (P_col - P_floor) + P_pos_eps * P_pos_eps))</equation>
+        <equation name="eq_dpos_c">D_col_pos = D_floor + 0.5 * ((D_col - D_floor) + sqrt((D_col - D_floor) * (D_col - D_floor) + D_pos_eps * D_pos_eps))</equation>
+        <equation name="eq_ropp">R_op_pos = 0.05 + 0.5 * ((R_op - 0.05) + sqrt((R_op - 0.05) * (R_op - 0.05) + 1.0e-6))</equation>
+        <equation name="eq_etlo">eta_tray_lo = 0.15 + 0.5 * ((eta_tray - 0.15) + sqrt((eta_tray - 0.15) * (eta_tray - 0.15) + 1.0e-6))</equation>
+        <equation name="eq_etsf">eta_tray_safe = 0.5 * ((eta_tray_lo + 0.99) - sqrt((eta_tray_lo - 0.99) * (eta_tray_lo - 0.99) + 1.0e-6))</equation>
+        <equation name="eq_zflo">z_F_lo = 0.02 + 0.5 * ((z_F - 0.02) + sqrt((z_F - 0.02) * (z_F - 0.02) + 1.0e-8))</equation>
+        <equation name="eq_zfsf">z_F_safe = 0.5 * ((z_F_lo + 0.98) - sqrt((z_F_lo - 0.98) * (z_F_lo - 0.98) + 1.0e-8))</equation>
+        <equation name="eq_xdlo">x_D_lo = 0.51 + 0.5 * ((x_D - 0.51) + sqrt((x_D - 0.51) * (x_D - 0.51) + 1.0e-8))</equation>
+        <equation name="eq_xdsf">x_D_safe = 0.5 * ((x_D_lo + 0.9995) - sqrt((x_D_lo - 0.9995) * (x_D_lo - 0.9995) + 1.0e-8))</equation>
+        <equation name="eq_xblo">x_B_lo = 0.0005 + 0.5 * ((x_B - 0.0005) + sqrt((x_B - 0.0005) * (x_B - 0.0005) + 1.0e-10))</equation>
+        <equation name="eq_xbsf">x_B_safe = 0.5 * ((x_B_lo + 0.49) - sqrt((x_B_lo - 0.49) * (x_B_lo - 0.49) + 1.0e-8))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((F_min_dom - F_feed) / F_dom_band + sqrt(((F_min_dom - F_feed) / F_dom_band) * ((F_min_dom - F_feed) / F_dom_band) + 1.0e-10)) + 0.5 * ((F_feed - F_max_dom) / (10.0 * F_dom_band) + sqrt(((F_feed - F_max_dom) / (10.0 * F_dom_band)) * ((F_feed - F_max_dom) / (10.0 * F_dom_band)) + 1.0e-10)) + 0.5 * ((0.10 - z_F) / 0.01 + sqrt(((0.10 - z_F) / 0.01) * ((0.10 - z_F) / 0.01) + 1.0e-10)) + 0.5 * ((z_F - 0.90) / 0.01 + sqrt(((z_F - 0.90) / 0.01) * ((z_F - 0.90) / 0.01) + 1.0e-10)) + 0.5 * ((0.55 - x_D) / 0.01 + sqrt(((0.55 - x_D) / 0.01) * ((0.55 - x_D) / 0.01) + 1.0e-10)) + 0.5 * ((x_D - 0.999) / 0.0005 + sqrt(((x_D - 0.999) / 0.0005) * ((x_D - 0.999) / 0.0005) + 1.0e-10)) + 0.5 * ((0.001 - x_B) / 0.0005 + sqrt(((0.001 - x_B) / 0.0005) * ((0.001 - x_B) / 0.0005) + 1.0e-10)) + 0.5 * ((x_B - 0.45) / 0.01 + sqrt(((x_B - 0.45) / 0.01) * ((x_B - 0.45) / 0.01) + 1.0e-10)) + 0.5 * ((z_F + 0.02 - x_D) / 0.005 + sqrt(((z_F + 0.02 - x_D) / 0.005) * ((z_F + 0.02 - x_D) / 0.005) + 1.0e-10)) + 0.5 * ((x_B + 0.02 - z_F) / 0.005 + sqrt(((x_B + 0.02 - z_F) / 0.005) * ((x_B + 0.02 - z_F) / 0.005) + 1.0e-10)) + 0.5 * ((alpha_min_lim - alpha_rel) / alpha_band + sqrt(((alpha_min_lim - alpha_rel) / alpha_band) * ((alpha_min_lim - alpha_rel) / alpha_band) + 1.0e-10)) + 0.5 * ((alpha_rel - alpha_max_lim) / (5.0 * alpha_band) + sqrt(((alpha_rel - alpha_max_lim) / (5.0 * alpha_band)) * ((alpha_rel - alpha_max_lim) / (5.0 * alpha_band)) + 1.0e-10)) + 0.5 * ((P_min_lim - P_col) / P_band_lo + sqrt(((P_min_lim - P_col) / P_band_lo) * ((P_min_lim - P_col) / P_band_lo) + 1.0e-10)) + 0.5 * ((P_col - P_max_lim) / P_band_hi + sqrt(((P_col - P_max_lim) / P_band_hi) * ((P_col - P_max_lim) / P_band_hi) + 1.0e-10)) + 0.5 * ((0.30 - eta_tray) / 0.02 + sqrt(((0.30 - eta_tray) / 0.02) * ((0.30 - eta_tray) / 0.02) + 1.0e-10)) + 0.5 * ((eta_tray - 0.98) / 0.01 + sqrt(((eta_tray - 0.98) / 0.01) * ((eta_tray - 0.98) / 0.01) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_sinv">spec_invalid_alarm = domain_violation_alarm</equation>
+        <equation name="eq_svld">spec_valid_gate = 1.0 - domain_violation_alarm</equation>
+        <equation name="eq_asaf">alpha_safe = 1.05 + 0.5 * ((alpha_rel - 1.05) + sqrt((alpha_rel - 1.05) * (alpha_rel - 1.05) + 1.0e-8))</equation>
+        <equation name="eq_dxsf">dx_spec_safe = 0.01 + 0.5 * ((x_D_safe - x_B_safe - 0.01) + sqrt((x_D_safe - x_B_safe - 0.01) * (x_D_safe - x_B_safe - 0.01) + 1.0e-8))</equation>
+        <equation name="eq_draw">D_raw = F_feed_pos * (z_F_safe - x_B_safe) / dx_spec_safe</equation>
+        <equation name="eq_dpos">D_pos = 0.5 * (D_raw + sqrt(D_raw * D_raw + flow_eps * flow_eps))</equation>
+        <equation name="eq_dist">D_dist = F_feed_pos - 0.5 * ((F_feed_pos - D_pos) + sqrt((F_feed_pos - D_pos) * (F_feed_pos - D_pos) + flow_eps * flow_eps))</equation>
+        <equation name="eq_bot">B_bot = F_feed_pos - D_dist</equation>
+        <equation name="eq_lref">L_reflux = R_op_pos * D_dist</equation>
+        <equation name="eq_vboil">V_boilup = (R_op_pos + 1.0) * D_dist</equation>
+        <equation name="eq_nminr">N_min_raw = ln((x_D_safe / (1.0 - x_D_safe)) * ((1.0 - x_B_safe) / x_B_safe)) / ln(alpha_safe)</equation>
+        <equation name="eq_nmin">N_min = 0.05 + 0.5 * ((N_min_raw - 0.05) + sqrt((N_min_raw - 0.05) * (N_min_raw - 0.05) + 1.0e-6))</equation>
+        <equation name="eq_rminr">R_min_raw = (1.0 / (alpha_safe - 1.0)) * (x_D_safe / z_F_safe - alpha_safe * (1.0 - x_D_safe) / (1.0 - z_F_safe))</equation>
+        <equation name="eq_rmin">R_min = 0.01 + 0.5 * ((R_min_raw - 0.01) + sqrt((R_min_raw - 0.01) * (R_min_raw - 0.01) + 1.0e-6))</equation>
+        <equation name="eq_xraw">X_gill_raw = (R_op_pos - R_min) / (R_op_pos + 1.0)</equation>
+        <equation name="eq_xgill">X_gill = 0.5 * (X_gill_raw + X_min_floor + sqrt((X_gill_raw - X_min_floor) * (X_gill_raw - X_min_floor) + X_smooth * X_smooth))</equation>
+        <equation name="eq_ygill">Y_gill = 1.0 - exp(((1.0 + 54.4 * X_gill) / (11.0 + 117.2 * X_gill)) * ((X_gill - 1.0) / sqrt(X_gill)))</equation>
+        <equation name="eq_ntheo">N_theo = (N_min + Y_gill) / (1.0 - Y_gill)</equation>
+        <equation name="eq_nact">N_actual = N_theo / eta_tray_safe</equation>
+        <equation name="eq_qcond">Q_cond = V_boilup * dH_vap</equation>
+        <equation name="eq_qsub">Q_subcool = F_feed_pos * Cp_liq * (T_bubble_feed - T_feed)</equation>
+        <equation name="eq_hfeed">H_feed_rel = F_feed_pos * Cp_liq * (T_feed - T_bubble_feed)</equation>
+        <equation name="eq_hdist">H_dist_rel = D_dist * Cp_liq * (T_top - T_bubble_feed)</equation>
+        <equation name="eq_hbot">H_bot_rel = B_bot * Cp_liq * (T_bot - T_bubble_feed)</equation>
+        <equation name="eq_qrebr">Q_reb_raw = Q_cond + H_dist_rel + H_bot_rel - H_feed_rel</equation>
+        <equation name="eq_qreb">Q_reb = 0.5 * (Q_reb_raw + sqrt(Q_reb_raw * Q_reb_raw + Q_reb_eps * Q_reb_eps))</equation>
+        <equation name="eq_mtop">M_top = x_D_safe * M_lk + (1.0 - x_D_safe) * M_hk</equation>
+        <equation name="eq_rhov">rho_V = P_col_pos * M_top / (R_gas * T_top)</equation>
+        <equation name="eq_qvv">Q_vap_vol = V_boilup * R_gas * T_top / P_col_pos</equation>
+        <equation name="eq_aact">A_active = f_active_area * pi_quarter * D_col_pos * D_col_pos</equation>
+        <equation name="eq_uvap">u_vap = Q_vap_vol / A_active</equation>
+        <equation name="eq_ufld">u_flood = C_sb * sqrt((rho_L - rho_V) / rho_V)</equation>
+        <equation name="eq_ffrc">flood_frac = u_vap / u_flood</equation>
+        <equation name="eq_fmarg">flood_margin = flood_limit - flood_frac</equation>
+        <equation name="eq_falm">flooding_alarm = 1.0 / (1.0 + exp(flood_margin / flood_alarm_band))</equation>
+        <equation name="eq_rmarg">reflux_margin = R_op_pos - 1.05 * R_min</equation>
+        <equation name="eq_ralm">pinch_reflux_alarm = 1.0 / (1.0 + exp(reflux_margin / 0.03))</equation>
+        <equation name="eq_qmarg">reboiler_margin = Q_reb_max - Q_reb</equation>
+        <equation name="eq_qalm">reboiler_overload_alarm = 1.0 / (1.0 + exp(reboiler_margin / Q_alarm_band))</equation>
+        <equation name="eq_mfeed">m_feed = F_feed_pos * (z_F_safe * M_lk + (1.0 - z_F_safe) * M_hk)</equation>
+        <equation name="eq_mdist">m_dist = D_dist * (x_D_safe * M_lk + (1.0 - x_D_safe) * M_hk)</equation>
+        <equation name="eq_mbot">m_bot = B_bot * (x_B_safe * M_lk + (1.0 - x_B_safe) * M_hk)</equation>
+        <equation name="eq_lkerr">lk_molar_bal_err = F_feed_pos * z_F_safe - (D_dist * x_D_safe + B_bot * x_B_safe)</equation>
+        <equation name="eq_hkerr">hk_molar_bal_err = F_feed_pos * (1.0 - z_F_safe) - (D_dist * (1.0 - x_D_safe) + B_bot * (1.0 - x_B_safe))</equation>
+        <equation name="eq_merr">mass_bal_err = m_feed - (m_dist + m_bot)</equation>
+        <equation name="eq_eerr">energy_bal_err = (H_feed_rel + Q_reb) - (H_dist_rel + H_bot_rel + Q_cond)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="DistillationPlant">
+      <instances>
+        <instance name="col" model="BinaryDistillationShortcutColumn"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_design_benzene_toluene" kind="steady" system="DistillationPlant">
+      <observables>
+        <observable path="col.D_dist"/>
+        <observable path="col.B_bot"/>
+        <observable path="col.V_boilup"/>
+        <observable path="col.N_min"/>
+        <observable path="col.R_min"/>
+        <observable path="col.N_theo"/>
+        <observable path="col.N_actual"/>
+        <observable path="col.Q_cond"/>
+        <observable path="col.Q_reb"/>
+        <observable path="col.rho_V"/>
+        <observable path="col.u_vap"/>
+        <observable path="col.u_flood"/>
+        <observable path="col.flood_frac"/>
+        <observable path="col.flood_margin"/>
+        <observable path="col.flooding_alarm"/>
+        <observable path="col.reflux_margin"/>
+        <observable path="col.pinch_reflux_alarm"/>
+        <observable path="col.reboiler_margin"/>
+        <observable path="col.reboiler_overload_alarm"/>
+        <observable path="col.spec_invalid_alarm"/>
+        <observable path="col.domain_violation_alarm"/>
+        <observable path="col.lk_molar_bal_err"/>
+        <observable path="col.hk_molar_bal_err"/>
+        <observable path="col.mass_bal_err"/>
+        <observable path="col.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_low_reflux_pinch" kind="steady" system="DistillationPlant">
+      <overrides>
+        <override path="col.R_op" value="1.20"/>
+      </overrides>
+      <observables>
+        <observable path="col.R_min"/>
+        <observable path="col.N_theo"/>
+        <observable path="col.N_actual"/>
+        <observable path="col.reflux_margin"/>
+        <observable path="col.pinch_reflux_alarm"/>
+        <observable path="col.flood_frac"/>
+        <observable path="col.lk_molar_bal_err"/>
+        <observable path="col.mass_bal_err"/>
+        <observable path="col.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_feed_overload_flooding" kind="steady" system="DistillationPlant">
+      <overrides>
+        <override path="col.F_feed" value="85.0"/>
+        <override path="col.R_op" value="2.50"/>
+      </overrides>
+      <observables>
+        <observable path="col.V_boilup"/>
+        <observable path="col.Q_cond"/>
+        <observable path="col.Q_reb"/>
+        <observable path="col.u_vap"/>
+        <observable path="col.u_flood"/>
+        <observable path="col.flood_frac"/>
+        <observable path="col.flood_margin"/>
+        <observable path="col.flooding_alarm"/>
+        <observable path="col.reboiler_margin"/>
+        <observable path="col.reboiler_overload_alarm"/>
+        <observable path="col.mass_bal_err"/>
+        <observable path="col.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_invalid_spec_guard" kind="steady" system="DistillationPlant">
+      <overrides>
+        <override path="col.z_F" value="0.99"/>
+      </overrides>
+      <observables>
+        <observable path="col.D_dist"/>
+        <observable path="col.B_bot"/>
+        <observable path="col.Q_reb"/>
+        <observable path="col.flood_frac"/>
+        <observable path="col.spec_invalid_alarm"/>
+        <observable path="col.domain_violation_alarm"/>
+        <observable path="col.mass_bal_err"/>
+        <observable path="col.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_eta_over_unity_guard" kind="steady" system="DistillationPlant">
+      <overrides>
+        <override path="col.eta_tray" value="1.65"/>
+      </overrides>
+      <observables>
+        <observable path="col.eta_tray_safe"/>
+        <observable path="col.N_theo"/>
+        <observable path="col.N_actual"/>
+        <observable path="col.domain_violation_alarm"/>
+        <observable path="col.mass_bal_err"/>
+        <observable path="col.energy_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

@@ -3,199 +3,207 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：07-nuclear -->
 <!-- 物理契约：C2 解析光滑 · 压水堆 I-135 / Xe-135 裂变产物中毒与氙毒死时间（Xenon Dead-Time）反应性瞬态模型 · 内置独立闭式解析 Bateman 解非恒等交叉核验 |xeOdeAnalyticalErr| · 严限 [0, 1] 不可逆锁存守卫、C2 非负通量/核常数护栏与全参数 domainViolationAlarm · 非核安全级免责声明 · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="PwrXenonIodineTransient" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="PwrXenonIodineTransient" version="3.0.1">
   <metadata>
     <description>1000 MWe 压水堆（PWR）碘-135（I-135）/ 氙-135（Xe-135）裂变产物中毒与停堆后氙毒死时间（Xenon Dead-Time）反应性瞬态基准模型：基于 U-235 热中子裂变 Bateman 衰变链两态动力学方程，内嵌无共振奇点的闭式解析解实时开展非恒等 ODE 精度交叉核验（10 h 偏差 &lt; 1e-5、40 h 偏差 &lt; 2e-4）；去除锁存方程常数偏置使 xenonDeadTimeLatch 与 xenonSafetyAlarm 严格有界于 [0, 1]，新增中子通量非负与衰变常数正定 C2 护栏及全参数 domainViolationAlarm（附 40 h 安全时长守卫），附 50% 调峰、BOL 急停氙峰、100% 平衡稳态、EOL 氙毒死时间越限及负通量越域护栏五工况验证。【非核安全级分析模型，严禁替代核安全审评与燃料管理法规计算】</description>
   </metadata>
   <types>
-    <!-- 衰变常数与中子吸收燃耗率 [1/s] -->
     <type name="DecayRate" unit="1/s"/>
-    <!-- 无量纲相对浓度、相对通量、裂变份额、反应性（pcm 标度）与告警标志 [1] -->
     <type name="Dimensionless" unit="1"/>
   </types>
-  <!-- 1000 MWe 压水堆 I-135 / Xe-135 中毒与氙毒死时间反应性瞬态规范组件 -->
-  <model name="PWRXenonIodineTransient" discipline="multi">
-    <description>1000 MWe 压水堆（PWR）I-135 / Xe-135 裂变产物中毒与氙毒死时间反应性瞬态标准组件（参考经典核反应堆物理 Bateman 衰变方程与 U-235 热中子核数据）。【非核安全级强制免责声明】本模型为单群点堆等效核素集总动力学基准模型，仅用于核工程教学、负荷跟踪反应性裕度概念评估与多能核-电调度研究，严禁替代经核安全监管机构批准的三维堆芯物理燃料管理软件、停堆裕度法规校核或核电厂运行技术规格书（Tech Spec）评审。物理方程与真实非恒等闭式解析核验：① 两态核素动力学：以满功率平衡态（iNorm = 1, xeNorm = 1）为初始条件，阶跃变通量至 phiRelSafe 后，I-135（半衰期 6.7 h, lamI = 2.874e-5 1/s）与 Xe-135（半衰期 9.2 h, lamXe = 2.092e-5 1/s, 满功率燃耗率 sigXePhi0 = 8.25e-5 1/s 对应热中子通量 3.0e17 n/(m^2*s)）按 Bateman 方程演化；② 独立精确闭式解析解非恒等核验：利用无共振奇点的双曲正弦指数解析式实时给出理论真解 iAnalytical(t) 与 xeAnalytical(t)，输出真实非恒等误差 xeOdeAnalyticalErr = xeNorm - xeAnalytical（200 步固定 RK2 下，10 h 工况 |xeOdeAnalyticalErr| &lt; 1e-5，40 h 上限工况 &lt; 2e-4）；③ 严格 [0, 1] 氙毒死时间锁存与安全边界：去除旧版 epsLatch 常数偏置，直接采用精确一阶不可逆锁存 ODE der(xenonDeadTimeLatch) = deadTimeNow * (1.0 - xenonDeadTimeLatch) / tauLatch（配 sat30 有界 deadTimeNow ∈ (0, 1)），严格保证 xenonDeadTimeLatch &lt;= 1.0 且 xenonSafetyAlarm ∈ [0, 1] 永不越界。动态步长与安全时长声明：全系统最快核素时间常数 tau_min = 9669 s，锁存时间常数 tauLatch = 900 s；建议最大安全仿真时长 &lt;= 144000 s（40 h，dt = 720 s &lt; tauLatch），安全上限 40 h 内 horizonExceededAlarm &lt; 1e-6，超出 42 h（151200 s）置位 -&gt; 1.0。全参数适用域与 C2 护栏：phiRel ∈ [0.0, 1.05]、rhoExcessAvailPcm ∈ [2000, 10000] pcm、lamI ∈ [2.0e-5, 4.0e-5] 1/s、lamXe ∈ [1.5e-5, 3.0e-5] 1/s、sigXePhi0 ∈ [2.0e-5, 1.5e-4] 1/s（对应 1.0e17–5.0e17 n/(m^2*s)）、gammaI ∈ [0.04, 0.09]、gammaXe ∈ [0.001, 0.005]、rhoXeEqPcm ∈ [-4500, -1500] pcm；对负通量（phiRel &lt; 0）或零衰变常数施加 C2 非负/正定投影防止非物理核素发散并触发 domainViolationAlarm -&gt; 1.0。不含空间氙振荡（轴向功率偏移 AO）、钐-149（Sm-149）中毒及多群快慢中子耦合。</description>
-    <!-- 阶跃变负荷工况边界参数（支持原生 task override 切换多工况） -->
-    <!-- 阶跃后目标相对中子通量 [0.0, 1.05]（1.0 = 满功率，0.5 = 50% 调峰，0.0 = 紧急停堆 SCRAM） -->
-    <parameter name="phiRel" type="Dimensionless" unit="1" value="0.50"/>
-    <!-- 堆芯可用正过剩反应性储备 [2000, 10000] pcm（寿期初 BOL ~ 7500 pcm，寿期末 EOL ~ 4200 pcm） -->
-    <parameter name="rhoExcessAvailPcm" type="Dimensionless" unit="1" value="7500.0"/>
-    <!-- U-235 热中子裂变 I-135 / Xe-135 标准核物理参数（纯 SI） -->
-    <!-- I-135 放射性衰变常数（T_1/2 = 6.7 h）[2.0e-5, 4.0e-5] 1/s -->
-    <parameter name="lamI" type="DecayRate" unit="1/s" value="2.874e-5"/>
-    <!-- Xe-135 放射性衰变常数（T_1/2 = 9.2 h）[1.5e-5, 3.0e-5] 1/s -->
-    <parameter name="lamXe" type="DecayRate" unit="1/s" value="2.092e-5"/>
-    <!-- I-135 与 Xe-135 独立裂变产额份额 [1] -->
-    <parameter name="gammaI" type="Dimensionless" unit="1" value="0.0639"/>
-    <parameter name="gammaXe" type="Dimensionless" unit="1" value="0.00237"/>
-    <!-- 满功率等效 Xe-135 中子吸收燃耗率 sigma_Xe * phi_0 [2.0e-5, 1.5e-4] 1/s -->
-    <parameter name="sigXePhi0" type="DecayRate" unit="1/s" value="8.25e-5"/>
-    <!-- 满功率平衡态 Xe-135 反应性价值 [-4500, -1500] pcm（典型大型压水堆约 -2800 pcm） -->
-    <parameter name="rhoXeEqPcm" type="Dimensionless" unit="1" value="-2800.0"/>
-    <!-- 重启裕度告警红线 [pcm]、锁存时间常数 [s] 与紧致平滑带宽 -->
-    <parameter name="restartMinPcm" type="Dimensionless" unit="1" value="200.0"/>
-    <parameter name="dRhoBandPcm" type="Dimensionless" unit="1" value="20.0"/>
-    <parameter name="tauLatch" type="Time" unit="s" value="900.0"/>
-    <parameter name="epsRes" type="Dimensionless" unit="1" value="1.0e-6"/>
-    <!-- 严格量纲化适用域边界与物理正定护栏参数 -->
-    <parameter name="lamIMinDom" type="DecayRate" unit="1/s" value="2.0e-5"/>
-    <parameter name="lamIMaxDom" type="DecayRate" unit="1/s" value="4.0e-5"/>
-    <parameter name="lamXeMinDom" type="DecayRate" unit="1/s" value="1.5e-5"/>
-    <parameter name="lamXeMaxDom" type="DecayRate" unit="1/s" value="3.0e-5"/>
-    <parameter name="sigMinDom" type="DecayRate" unit="1/s" value="2.0e-5"/>
-    <parameter name="sigMaxDom" type="DecayRate" unit="1/s" value="1.5e-4"/>
-    <parameter name="rateGuardLo" type="DecayRate" unit="1/s" value="1.0e-6"/>
-    <parameter name="rateDomScale" type="DecayRate" unit="1/s" value="1.0e-6"/>
-    <parameter name="rateGuardEps" type="DecayRate" unit="1/s" value="1.0e-7"/>
-    <!-- 最大安全仿真时长上限（144000 s = 40 h，告警中心外偏至 147600 s 使 <= 40 h 告警 < 1e-6，> 42 h 置位 -> 1.0） -->
-    <parameter name="tHorizonMax" type="Time" unit="s" value="144000.0"/>
-    <parameter name="tHorizonBand" type="Time" unit="s" value="200.0"/>
-    <!-- 动态状态变量（t = 0 处于 100% 满功率平衡态 iNorm = 1, xeNorm = 1） -->
-    <variable name="tClk" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="iNorm" type="Dimensionless" role="state" unit="1" initial="1.0"/>
-    <variable name="xeNorm" type="Dimensionless" role="state" unit="1" initial="1.0"/>
-    <variable name="xenonDeadTimeLatch" type="Dimensionless" role="state" unit="1" initial="0.0"/>
-    <!-- 0) C2 物理保护变量 -->
-    <variable name="phiRelSafe" type="Dimensionless" unit="1" initial="0.50"/>
-    <variable name="lamISafe" type="DecayRate" unit="1/s" initial="2.874e-5"/>
-    <variable name="lamXeSafe" type="DecayRate" unit="1/s" initial="2.092e-5"/>
-    <variable name="sigXePhi0Safe" type="DecayRate" unit="1/s" initial="8.25e-5"/>
-    <variable name="gammaISafe" type="Dimensionless" unit="1" initial="0.0639"/>
-    <variable name="gammaXeSafe" type="Dimensionless" unit="1" initial="0.00237"/>
-    <!-- 代数观测量：Bateman 速率、闭式解析真解、非恒等精度残差与反应性安全裕度 -->
-    <variable name="kXeEff" type="DecayRate" unit="1/s" initial="6.217e-5"/>
-    <variable name="kXeFull" type="DecayRate" unit="1/s" initial="1.0342e-4"/>
-    <variable name="fI" type="Dimensionless" unit="1" initial="0.9642"/>
-    <variable name="fXe" type="Dimensionless" unit="1" initial="0.0358"/>
-    <variable name="xeInf" type="Dimensionless" unit="1" initial="0.83"/>
-    <variable name="iAnalytical" type="Dimensionless" unit="1" initial="1.0"/>
-    <variable name="dmRes" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dmSafe" type="Dimensionless" unit="1" initial="1.0e-6"/>
-    <variable name="kernelExp" type="Time" unit="s" initial="0.0"/>
-    <variable name="xeAnalytical" type="Dimensionless" unit="1" initial="1.0"/>
-    <variable name="iOdeAnalyticalErr" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="xeOdeAnalyticalErr" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="rhoXePcm" type="Dimensionless" unit="1" initial="-2800.0"/>
-    <variable name="rhoXeDeltaPcm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="restartMarginPcm" type="Dimensionless" unit="1" initial="4700.0"/>
-    <variable name="deadTimeNow" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="xenonSafetyAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="horizonExceededAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domViolScore" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domParamAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <!-- === 0. C2 非负通量与正定核物理常数护栏 === -->
-    <equation name="eq_phi_s">phiRelSafe = 0.5 * (phiRel + (phiRel^2.0 + 1.0e-12)^0.5)</equation>
-    <equation name="eq_lami_s">lamISafe = rateGuardLo + 0.5 * ((lamI - rateGuardLo) + ((lamI - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_lamx_s">lamXeSafe = rateGuardLo + 0.5 * ((lamXe - rateGuardLo) + ((lamXe - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_sig_s">sigXePhi0Safe = rateGuardLo + 0.5 * ((sigXePhi0 - rateGuardLo) + ((sigXePhi0 - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_gi_s">gammaISafe = 1.0e-4 + 0.5 * ((gammaI - 1.0e-4) + ((gammaI - 1.0e-4)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_gx_s">gammaXeSafe = 1.0e-5 + 0.5 * ((gammaXe - 1.0e-5) + ((gammaXe - 1.0e-5)^2.0 + 1.0e-12)^0.5)</equation>
-    <!-- === 1. 时钟、安全时长告警与 Bateman 两态核素动力学 ODE === -->
-    <equation name="eq_clk">der(tClk) = 1.0</equation>
-    <equation name="eq_hor_alm">horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_fi">fI = gammaISafe / (gammaISafe + gammaXeSafe)</equation>
-    <equation name="eq_fxe">fXe = gammaXeSafe / (gammaISafe + gammaXeSafe)</equation>
-    <equation name="eq_kxef">kXeFull = lamXeSafe + sigXePhi0Safe</equation>
-    <equation name="eq_kxee">kXeEff = lamXeSafe + sigXePhi0Safe * phiRelSafe</equation>
-    <equation name="eq_i_ode">der(iNorm) = lamISafe * (phiRelSafe - iNorm)</equation>
-    <equation name="eq_xe_ode">der(xeNorm) = (fXe * phiRelSafe + fI * iNorm) * kXeFull - kXeEff * xeNorm</equation>
-    <!-- === 2. 独立精确闭式解析 Bateman 解（无共振奇点双曲正弦核）与真实非恒等 ODE 精度核验 === -->
-    <equation name="eq_xinf">xeInf = phiRelSafe * kXeFull / kXeEff</equation>
-    <equation name="eq_iana">iAnalytical = phiRelSafe + (1.0 - phiRelSafe) * exp(-lamISafe * tClk)</equation>
-    <!-- 卷积核 K(t) = int_0^t exp(-kXeEff*(t-s)) * exp(-lamI*s) ds = t * exp(-0.5*(kXeEff+lamI)*t) * sinh(dm)/dm -->
-    <equation name="eq_dm">dmRes = 0.5 * (kXeEff - lamISafe) * tClk</equation>
-    <equation name="eq_dms">dmSafe = (dmRes^2.0 + epsRes^2.0)^0.5</equation>
-    <equation name="eq_kern">kernelExp = tClk * exp(-0.5 * (kXeEff + lamISafe) * tClk) * ((exp(dmSafe) - exp(-dmSafe)) / (2.0 * dmSafe))</equation>
-    <equation name="eq_xana">xeAnalytical = xeInf + (1.0 - xeInf) * exp(-kXeEff * tClk) + fI * kXeFull * (1.0 - phiRelSafe) * kernelExp</equation>
-    <equation name="eq_ierr">iOdeAnalyticalErr = iNorm - iAnalytical</equation>
-    <equation name="eq_xerr">xeOdeAnalyticalErr = xeNorm - xeAnalytical</equation>
-    <!-- === 3. 氙毒反应性价值、重启裕度与严限 [0, 1] 不可逆氙毒死时间锁存守卫 === -->
-    <equation name="eq_rho">rhoXePcm = rhoXeEqPcm * xeNorm</equation>
-    <equation name="eq_drho">rhoXeDeltaPcm = rhoXePcm - rhoXeEqPcm</equation>
-    <equation name="eq_rmarg">restartMarginPcm = rhoExcessAvailPcm + rhoXePcm</equation>
-    <equation name="eq_dtnow">deadTimeNow = 1.0 / (1.0 + exp(30.0 * ((restartMarginPcm - restartMinPcm) / dRhoBandPcm) / (((restartMarginPcm - restartMinPcm) / dRhoBandPcm)^2.0 + 900.0)^0.5))</equation>
-    <!-- 精确无偏置一阶不可逆锁存 ODE（严格从下方单调逼近 1.0，杜绝 > 1.0 越界） -->
-    <equation name="eq_latch">der(xenonDeadTimeLatch) = deadTimeNow * (1.0 - xenonDeadTimeLatch) / tauLatch</equation>
-    <equation name="eq_salm">xenonSafetyAlarm = 1.0 - (1.0 - deadTimeNow) * (1.0 - xenonDeadTimeLatch)</equation>
-    <!-- === 4. 全参数适用域守卫 === -->
-    <equation name="eq_dom_s">domViolScore = 0.5 * ((-phiRel) / 0.01 + (((-phiRel) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiRel - 1.05) / 0.01 + (((phiRel - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((2000.0 - rhoExcessAvailPcm) / 50.0 + (((2000.0 - rhoExcessAvailPcm) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoExcessAvailPcm - 10000.0) / 50.0 + (((rhoExcessAvailPcm - 10000.0) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamIMinDom - lamI) / rateDomScale + (((lamIMinDom - lamI) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamI - lamIMaxDom) / rateDomScale + (((lamI - lamIMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamXeMinDom - lamXe) / rateDomScale + (((lamXeMinDom - lamXe) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamXe - lamXeMaxDom) / rateDomScale + (((lamXe - lamXeMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sigMinDom - sigXePhi0) / rateDomScale + (((sigMinDom - sigXePhi0) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sigXePhi0 - sigMaxDom) / rateDomScale + (((sigXePhi0 - sigMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.04 - gammaI) / 0.002 + (((0.04 - gammaI) / 0.002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gammaI - 0.09) / 0.002 + (((gammaI - 0.09) / 0.002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.001 - gammaXe) / 0.0002 + (((0.001 - gammaXe) / 0.0002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gammaXe - 0.005) / 0.0002 + (((gammaXe - 0.005) / 0.0002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-4500.0 - rhoXeEqPcm) / 50.0 + (((-4500.0 - rhoXeEqPcm) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoXeEqPcm - (-1500.0)) / 50.0 + (((rhoXeEqPcm - (-1500.0)) / 50.0)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_p">domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_dom_a">domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)</equation>
-  </model>
-  <system name="PwrXenonPoisoningSystem">
-    <instance name="xe" modelRef="PWRXenonIodineTransient"/>
-  </system>
-  <!-- 工况 1（100% -> 50% 调峰负荷跟踪 10 h 瞬态）：验证 Xe-135 攀升至 ~1.22x（-3418 pcm）、闭式解析误差 < 1e-5、全告警 < 1e-6 -->
-  <task name="verify_load_follow_50pct_sim" kind="simulate" system="PwrXenonPoisoningSystem">
-    <tspan start="0s" end="36000s"/>
-    <observable path="xe.iNorm"/>
-    <observable path="xe.xeNorm"/>
-    <observable path="xe.iAnalytical"/>
-    <observable path="xe.xeAnalytical"/>
-    <observable path="xe.iOdeAnalyticalErr"/>
-    <observable path="xe.xeOdeAnalyticalErr"/>
-    <observable path="xe.rhoXePcm"/>
-    <observable path="xe.rhoXeDeltaPcm"/>
-    <observable path="xe.restartMarginPcm"/>
-    <observable path="xe.xenonDeadTimeLatch"/>
-    <observable path="xe.xenonSafetyAlarm"/>
-    <observable path="xe.domainViolationAlarm"/>
-    <observable path="xe.horizonExceededAlarm"/>
-  </task>
-  <!-- 工况 2（寿期初 BOL 100% -> 0% 紧急停堆 SCRAM 10 h 氙峰工况）：Xe-135 攀升至 ~1.94x（-5444 pcm），寿期初 7500 pcm 储备仍维持正重启裕度 -->
-  <task name="verify_scram_peak_xenon_10h_sim" kind="simulate" system="PwrXenonPoisoningSystem">
-    <tspan start="0s" end="36000s"/>
-    <observable path="xe.iNorm"/>
-    <observable path="xe.xeNorm"/>
-    <observable path="xe.xeAnalytical"/>
-    <observable path="xe.xeOdeAnalyticalErr"/>
-    <observable path="xe.rhoXePcm"/>
-    <observable path="xe.restartMarginPcm"/>
-    <observable path="xe.xenonDeadTimeLatch"/>
-    <observable path="xe.xenonSafetyAlarm"/>
-    <observable path="xe.domainViolationAlarm"/>
-    <observable path="xe.horizonExceededAlarm"/>
-  </task>
-  <!-- 工况 3（100% 满功率平衡稳态自洽验证）：通量维持 1.0，验证 I-135 / Xe-135 恒定 1.000000、闭式解析误差严格 0 -->
-  <task name="verify_steady_equilibrium_100pct_sim" kind="simulate" system="PwrXenonPoisoningSystem">
-    <tspan start="0s" end="36000s"/>
-    <observable path="xe.iNorm"/>
-    <observable path="xe.xeNorm"/>
-    <observable path="xe.xeAnalytical"/>
-    <observable path="xe.xeOdeAnalyticalErr"/>
-    <observable path="xe.rhoXePcm"/>
-    <observable path="xe.restartMarginPcm"/>
-    <observable path="xe.xenonSafetyAlarm"/>
-    <observable path="xe.domainViolationAlarm"/>
-  </task>
-  <!-- 工况 4（寿期末 EOL 停堆氙毒死时间越限工况）：EOL 过剩反应性仅 4200 pcm + 停堆 10 h，氙峰突破储备触发不可逆锁存告警（严格 <= 1.0） -->
-  <task name="verify_eol_scram_xenon_deadtime_violation_sim" kind="simulate" system="PwrXenonPoisoningSystem">
-    <tspan start="0s" end="36000s"/>
-    <observable path="xe.iNorm"/>
-    <observable path="xe.xeNorm"/>
-    <observable path="xe.xeAnalytical"/>
-    <observable path="xe.xeOdeAnalyticalErr"/>
-    <observable path="xe.rhoXePcm"/>
-    <observable path="xe.restartMarginPcm"/>
-    <observable path="xe.xenonDeadTimeLatch"/>
-    <observable path="xe.xenonSafetyAlarm"/>
-    <observable path="xe.domainViolationAlarm"/>
-    <observable path="xe.horizonExceededAlarm"/>
-  </task>
-  <!-- 工况 5（负通量与极低过剩反应性越域护栏回归）：phiRel = -0.2 且 rhoExcessAvailPcm = 500 pcm，验证 C2 非负通量投影防核素发散、锁存严限 [0, 1] 且 domainViolationAlarm = 1.0 -->
-  <task name="verify_out_of_domain_flux_guard_sim" kind="simulate" system="PwrXenonPoisoningSystem">
-    <tspan start="0s" end="36000s"/>
-    <observable path="xe.iNorm"/>
-    <observable path="xe.xeNorm"/>
-    <observable path="xe.xeAnalytical"/>
-    <observable path="xe.xeOdeAnalyticalErr"/>
-    <observable path="xe.restartMarginPcm"/>
-    <observable path="xe.xenonDeadTimeLatch"/>
-    <observable path="xe.xenonSafetyAlarm"/>
-    <observable path="xe.domainViolationAlarm"/>
-  </task>
+  <models>
+    <model name="PWRXenonIodineTransient" discipline="multi">
+      <description>1000 MWe 压水堆（PWR）I-135 / Xe-135 裂变产物中毒与氙毒死时间反应性瞬态标准组件（参考经典核反应堆物理 Bateman 衰变方程与 U-235 热中子核数据）。【非核安全级强制免责声明】本模型为单群点堆等效核素集总动力学基准模型，仅用于核工程教学、负荷跟踪反应性裕度概念评估与多能核-电调度研究，严禁替代经核安全监管机构批准的三维堆芯物理燃料管理软件、停堆裕度法规校核或核电厂运行技术规格书（Tech Spec）评审。物理方程与真实非恒等闭式解析核验：① 两态核素动力学：以满功率平衡态（iNorm = 1, xeNorm = 1）为初始条件，阶跃变通量至 phiRelSafe 后，I-135（半衰期 6.7 h, lamI = 2.874e-5 1/s）与 Xe-135（半衰期 9.2 h, lamXe = 2.092e-5 1/s, 满功率燃耗率 sigXePhi0 = 8.25e-5 1/s 对应热中子通量 3.0e17 n/(m^2*s)）按 Bateman 方程演化；② 独立精确闭式解析解非恒等核验：利用无共振奇点的双曲正弦指数解析式实时给出理论真解 iAnalytical(t) 与 xeAnalytical(t)，输出真实非恒等误差 xeOdeAnalyticalErr = xeNorm - xeAnalytical（200 步固定 RK2 下，10 h 工况 |xeOdeAnalyticalErr| &lt; 1e-5，40 h 上限工况 &lt; 2e-4）；③ 严格 [0, 1] 氙毒死时间锁存与安全边界：去除旧版 epsLatch 常数偏置，直接采用精确一阶不可逆锁存 ODE der(xenonDeadTimeLatch) = deadTimeNow * (1.0 - xenonDeadTimeLatch) / tauLatch（配 sat30 有界 deadTimeNow ∈ (0, 1)），严格保证 xenonDeadTimeLatch &lt;= 1.0 且 xenonSafetyAlarm ∈ [0, 1] 永不越界。动态步长与安全时长声明：全系统最快核素时间常数 tau_min = 9669 s，锁存时间常数 tauLatch = 900 s；建议最大安全仿真时长 &lt;= 144000 s（40 h，dt = 720 s &lt; tauLatch），安全上限 40 h 内 horizonExceededAlarm &lt; 1e-6，超出 42 h（151200 s）置位 -&gt; 1.0。全参数适用域与 C2 护栏：phiRel ∈ [0.0, 1.05]、rhoExcessAvailPcm ∈ [2000, 10000] pcm、lamI ∈ [2.0e-5, 4.0e-5] 1/s、lamXe ∈ [1.5e-5, 3.0e-5] 1/s、sigXePhi0 ∈ [2.0e-5, 1.5e-4] 1/s（对应 1.0e17–5.0e17 n/(m^2*s)）、gammaI ∈ [0.04, 0.09]、gammaXe ∈ [0.001, 0.005]、rhoXeEqPcm ∈ [-4500, -1500] pcm；对负通量（phiRel &lt; 0）或零衰变常数施加 C2 非负/正定投影防止非物理核素发散并触发 domainViolationAlarm -&gt; 1.0。不含空间氙振荡（轴向功率偏移 AO）、钐-149（Sm-149）中毒及多群快慢中子耦合。</description>
+      <parameters>
+        <parameter name="phiRel" type="Dimensionless" default="0.50" unit="1"/>
+        <parameter name="rhoExcessAvailPcm" type="Dimensionless" default="7500.0" unit="1"/>
+        <parameter name="lamI" type="DecayRate" default="2.874e-5" unit="1/s"/>
+        <parameter name="lamXe" type="DecayRate" default="2.092e-5" unit="1/s"/>
+        <parameter name="gammaI" type="Dimensionless" default="0.0639" unit="1"/>
+        <parameter name="gammaXe" type="Dimensionless" default="0.00237" unit="1"/>
+        <parameter name="sigXePhi0" type="DecayRate" default="8.25e-5" unit="1/s"/>
+        <parameter name="rhoXeEqPcm" type="Dimensionless" default="-2800.0" unit="1"/>
+        <parameter name="restartMinPcm" type="Dimensionless" default="200.0" unit="1"/>
+        <parameter name="dRhoBandPcm" type="Dimensionless" default="20.0" unit="1"/>
+        <parameter name="tauLatch" type="Time" default="900.0" unit="s"/>
+        <parameter name="epsRes" type="Dimensionless" default="1.0e-6" unit="1"/>
+        <parameter name="lamIMinDom" type="DecayRate" default="2.0e-5" unit="1/s"/>
+        <parameter name="lamIMaxDom" type="DecayRate" default="4.0e-5" unit="1/s"/>
+        <parameter name="lamXeMinDom" type="DecayRate" default="1.5e-5" unit="1/s"/>
+        <parameter name="lamXeMaxDom" type="DecayRate" default="3.0e-5" unit="1/s"/>
+        <parameter name="sigMinDom" type="DecayRate" default="2.0e-5" unit="1/s"/>
+        <parameter name="sigMaxDom" type="DecayRate" default="1.5e-4" unit="1/s"/>
+        <parameter name="rateGuardLo" type="DecayRate" default="1.0e-6" unit="1/s"/>
+        <parameter name="rateDomScale" type="DecayRate" default="1.0e-6" unit="1/s"/>
+        <parameter name="rateGuardEps" type="DecayRate" default="1.0e-7" unit="1/s"/>
+        <parameter name="tHorizonMax" type="Time" default="144000.0" unit="s"/>
+        <parameter name="tHorizonBand" type="Time" default="200.0" unit="s"/>
+      </parameters>
+      <variables>
+        <variable name="tClk" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="iNorm" type="Dimensionless" role="state" unit="1" initial="1.0"/>
+        <variable name="xeNorm" type="Dimensionless" role="state" unit="1" initial="1.0"/>
+        <variable name="xenonDeadTimeLatch" type="Dimensionless" role="state" unit="1" initial="0.0"/>
+        <variable name="phiRelSafe" type="Dimensionless" unit="1" initial="0.50"/>
+        <variable name="lamISafe" type="DecayRate" unit="1/s" initial="2.874e-5"/>
+        <variable name="lamXeSafe" type="DecayRate" unit="1/s" initial="2.092e-5"/>
+        <variable name="sigXePhi0Safe" type="DecayRate" unit="1/s" initial="8.25e-5"/>
+        <variable name="gammaISafe" type="Dimensionless" unit="1" initial="0.0639"/>
+        <variable name="gammaXeSafe" type="Dimensionless" unit="1" initial="0.00237"/>
+        <variable name="kXeEff" type="DecayRate" unit="1/s" initial="6.217e-5"/>
+        <variable name="kXeFull" type="DecayRate" unit="1/s" initial="1.0342e-4"/>
+        <variable name="fI" type="Dimensionless" unit="1" initial="0.9642"/>
+        <variable name="fXe" type="Dimensionless" unit="1" initial="0.0358"/>
+        <variable name="xeInf" type="Dimensionless" unit="1" initial="0.83"/>
+        <variable name="iAnalytical" type="Dimensionless" unit="1" initial="1.0"/>
+        <variable name="dmRes" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dmSafe" type="Dimensionless" unit="1" initial="1.0e-6"/>
+        <variable name="kernelExp" type="Time" unit="s" initial="0.0"/>
+        <variable name="xeAnalytical" type="Dimensionless" unit="1" initial="1.0"/>
+        <variable name="iOdeAnalyticalErr" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="xeOdeAnalyticalErr" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="rhoXePcm" type="Dimensionless" unit="1" initial="-2800.0"/>
+        <variable name="rhoXeDeltaPcm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="restartMarginPcm" type="Dimensionless" unit="1" initial="4700.0"/>
+        <variable name="deadTimeNow" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="xenonSafetyAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="horizonExceededAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domViolScore" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domParamAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_phi_s">phiRelSafe = 0.5 * (phiRel + (phiRel^2.0 + 1.0e-12)^0.5)</equation>
+        <equation name="eq_lami_s">lamISafe = rateGuardLo + 0.5 * ((lamI - rateGuardLo) + ((lamI - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_lamx_s">lamXeSafe = rateGuardLo + 0.5 * ((lamXe - rateGuardLo) + ((lamXe - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_sig_s">sigXePhi0Safe = rateGuardLo + 0.5 * ((sigXePhi0 - rateGuardLo) + ((sigXePhi0 - rateGuardLo)^2.0 + rateGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_gi_s">gammaISafe = 1.0e-4 + 0.5 * ((gammaI - 1.0e-4) + ((gammaI - 1.0e-4)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_gx_s">gammaXeSafe = 1.0e-5 + 0.5 * ((gammaXe - 1.0e-5) + ((gammaXe - 1.0e-5)^2.0 + 1.0e-12)^0.5)</equation>
+        <equation name="eq_clk">der(tClk) = 1.0</equation>
+        <equation name="eq_hor_alm">horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_fi">fI = gammaISafe / (gammaISafe + gammaXeSafe)</equation>
+        <equation name="eq_fxe">fXe = gammaXeSafe / (gammaISafe + gammaXeSafe)</equation>
+        <equation name="eq_kxef">kXeFull = lamXeSafe + sigXePhi0Safe</equation>
+        <equation name="eq_kxee">kXeEff = lamXeSafe + sigXePhi0Safe * phiRelSafe</equation>
+        <equation name="eq_i_ode">der(iNorm) = lamISafe * (phiRelSafe - iNorm)</equation>
+        <equation name="eq_xe_ode">der(xeNorm) = (fXe * phiRelSafe + fI * iNorm) * kXeFull - kXeEff * xeNorm</equation>
+        <equation name="eq_xinf">xeInf = phiRelSafe * kXeFull / kXeEff</equation>
+        <equation name="eq_iana">iAnalytical = phiRelSafe + (1.0 - phiRelSafe) * exp(-lamISafe * tClk)</equation>
+        <equation name="eq_dm">dmRes = 0.5 * (kXeEff - lamISafe) * tClk</equation>
+        <equation name="eq_dms">dmSafe = (dmRes^2.0 + epsRes^2.0)^0.5</equation>
+        <equation name="eq_kern">kernelExp = tClk * exp(-0.5 * (kXeEff + lamISafe) * tClk) * ((exp(dmSafe) - exp(-dmSafe)) / (2.0 * dmSafe))</equation>
+        <equation name="eq_xana">xeAnalytical = xeInf + (1.0 - xeInf) * exp(-kXeEff * tClk) + fI * kXeFull * (1.0 - phiRelSafe) * kernelExp</equation>
+        <equation name="eq_ierr">iOdeAnalyticalErr = iNorm - iAnalytical</equation>
+        <equation name="eq_xerr">xeOdeAnalyticalErr = xeNorm - xeAnalytical</equation>
+        <equation name="eq_rho">rhoXePcm = rhoXeEqPcm * xeNorm</equation>
+        <equation name="eq_drho">rhoXeDeltaPcm = rhoXePcm - rhoXeEqPcm</equation>
+        <equation name="eq_rmarg">restartMarginPcm = rhoExcessAvailPcm + rhoXePcm</equation>
+        <equation name="eq_dtnow">deadTimeNow = 1.0 / (1.0 + exp(30.0 * ((restartMarginPcm - restartMinPcm) / dRhoBandPcm) / (((restartMarginPcm - restartMinPcm) / dRhoBandPcm)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_latch">der(xenonDeadTimeLatch) = deadTimeNow * (1.0 - xenonDeadTimeLatch) / tauLatch</equation>
+        <equation name="eq_salm">xenonSafetyAlarm = 1.0 - (1.0 - deadTimeNow) * (1.0 - xenonDeadTimeLatch)</equation>
+        <equation name="eq_dom_s">domViolScore = 0.5 * ((-phiRel) / 0.01 + (((-phiRel) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiRel - 1.05) / 0.01 + (((phiRel - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((2000.0 - rhoExcessAvailPcm) / 50.0 + (((2000.0 - rhoExcessAvailPcm) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoExcessAvailPcm - 10000.0) / 50.0 + (((rhoExcessAvailPcm - 10000.0) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamIMinDom - lamI) / rateDomScale + (((lamIMinDom - lamI) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamI - lamIMaxDom) / rateDomScale + (((lamI - lamIMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamXeMinDom - lamXe) / rateDomScale + (((lamXeMinDom - lamXe) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lamXe - lamXeMaxDom) / rateDomScale + (((lamXe - lamXeMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sigMinDom - sigXePhi0) / rateDomScale + (((sigMinDom - sigXePhi0) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sigXePhi0 - sigMaxDom) / rateDomScale + (((sigXePhi0 - sigMaxDom) / rateDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.04 - gammaI) / 0.002 + (((0.04 - gammaI) / 0.002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gammaI - 0.09) / 0.002 + (((gammaI - 0.09) / 0.002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.001 - gammaXe) / 0.0002 + (((0.001 - gammaXe) / 0.0002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gammaXe - 0.005) / 0.0002 + (((gammaXe - 0.005) / 0.0002)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-4500.0 - rhoXeEqPcm) / 50.0 + (((-4500.0 - rhoXeEqPcm) / 50.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhoXeEqPcm - (-1500.0)) / 50.0 + (((rhoXeEqPcm - (-1500.0)) / 50.0)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_p">domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_a">domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="PwrXenonPoisoningSystem">
+      <instances>
+        <instance name="xe" model="PWRXenonIodineTransient"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_load_follow_50pct_sim" kind="simulate" system="PwrXenonPoisoningSystem">
+      <tspan start="0s" end="36000s"/>
+      <observables>
+        <observable path="xe.iNorm"/>
+        <observable path="xe.xeNorm"/>
+        <observable path="xe.iAnalytical"/>
+        <observable path="xe.xeAnalytical"/>
+        <observable path="xe.iOdeAnalyticalErr"/>
+        <observable path="xe.xeOdeAnalyticalErr"/>
+        <observable path="xe.rhoXePcm"/>
+        <observable path="xe.rhoXeDeltaPcm"/>
+        <observable path="xe.restartMarginPcm"/>
+        <observable path="xe.xenonDeadTimeLatch"/>
+        <observable path="xe.xenonSafetyAlarm"/>
+        <observable path="xe.domainViolationAlarm"/>
+        <observable path="xe.horizonExceededAlarm"/>
+      </observables>
+    </task>
+    <task name="verify_scram_peak_xenon_10h_sim" kind="simulate" system="PwrXenonPoisoningSystem">
+      <tspan start="0s" end="36000s"/>
+      <overrides>
+        <override path="xe.phiRel" value="0.0"/>
+      </overrides>
+      <observables>
+        <observable path="xe.iNorm"/>
+        <observable path="xe.xeNorm"/>
+        <observable path="xe.xeAnalytical"/>
+        <observable path="xe.xeOdeAnalyticalErr"/>
+        <observable path="xe.rhoXePcm"/>
+        <observable path="xe.restartMarginPcm"/>
+        <observable path="xe.xenonDeadTimeLatch"/>
+        <observable path="xe.xenonSafetyAlarm"/>
+        <observable path="xe.domainViolationAlarm"/>
+        <observable path="xe.horizonExceededAlarm"/>
+      </observables>
+    </task>
+    <task name="verify_steady_equilibrium_100pct_sim" kind="simulate" system="PwrXenonPoisoningSystem">
+      <tspan start="0s" end="36000s"/>
+      <overrides>
+        <override path="xe.phiRel" value="1.0"/>
+      </overrides>
+      <observables>
+        <observable path="xe.iNorm"/>
+        <observable path="xe.xeNorm"/>
+        <observable path="xe.xeAnalytical"/>
+        <observable path="xe.xeOdeAnalyticalErr"/>
+        <observable path="xe.rhoXePcm"/>
+        <observable path="xe.restartMarginPcm"/>
+        <observable path="xe.xenonSafetyAlarm"/>
+        <observable path="xe.domainViolationAlarm"/>
+      </observables>
+    </task>
+    <task name="verify_eol_scram_xenon_deadtime_violation_sim" kind="simulate" system="PwrXenonPoisoningSystem">
+      <tspan start="0s" end="36000s"/>
+      <overrides>
+        <override path="xe.phiRel" value="0.0"/>
+        <override path="xe.rhoExcessAvailPcm" value="4200.0"/>
+      </overrides>
+      <observables>
+        <observable path="xe.iNorm"/>
+        <observable path="xe.xeNorm"/>
+        <observable path="xe.xeAnalytical"/>
+        <observable path="xe.xeOdeAnalyticalErr"/>
+        <observable path="xe.rhoXePcm"/>
+        <observable path="xe.restartMarginPcm"/>
+        <observable path="xe.xenonDeadTimeLatch"/>
+        <observable path="xe.xenonSafetyAlarm"/>
+        <observable path="xe.domainViolationAlarm"/>
+        <observable path="xe.horizonExceededAlarm"/>
+      </observables>
+    </task>
+    <task name="verify_out_of_domain_flux_guard_sim" kind="simulate" system="PwrXenonPoisoningSystem">
+      <tspan start="0s" end="36000s"/>
+      <overrides>
+        <override path="xe.phiRel" value="-0.20"/>
+        <override path="xe.rhoExcessAvailPcm" value="500.0"/>
+      </overrides>
+      <observables>
+        <observable path="xe.iNorm"/>
+        <observable path="xe.xeNorm"/>
+        <observable path="xe.xeAnalytical"/>
+        <observable path="xe.xeOdeAnalyticalErr"/>
+        <observable path="xe.restartMarginPcm"/>
+        <observable path="xe.xenonDeadTimeLatch"/>
+        <observable path="xe.xenonSafetyAlarm"/>
+        <observable path="xe.domainViolationAlarm"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

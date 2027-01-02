@@ -3,347 +3,336 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac -->
 <!-- 物理契约：C2 解析光滑 · 严格 ISO 13790:2008 完整 5R1C 建筑热网络（5 热导 + 1 热容 + 操感温度） · 分层声明可维持室温无告警域 [-10, +25] degC 与可计算满载欠温区 [-25, -10) degC · 增量状态接线 tMassInit · 全参数 C2 物理保护与适用域守卫 domainViolationAlarm · 室外温度相关热泵经验 COP 与低温制热能力衰减曲线 · 独立多支路积分能量一致性审计 · 安全仿真步长申报 · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="Building5r1cDynamicTasks" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="Building5r1cDynamicTasks" version="3.0.1">
   <metadata>
     <description>严格 ISO 13790:2008 完整 5R1C 建筑热网络与空气源热泵 PI 闭环供暖动态基准模型：完整构建 5 个热阻与 1 个集中热容真实拓扑，解析求解内表面与室内空气双代数节点及 ISO 13790 操感温度，通过增量状态 dTMass 真实接线初始蓄热体温度 tMassInit；耦合经验室外温度相关热泵变工况 COP 与低温可用制热量衰减曲线（7 degC 额定 12 kW，经验衰减 1.5%/K，-10 degC 约 8.94 kW，-25 degC 约 6.29 kW，须以制造厂样本核对）及 C2 双侧出力限幅；严格区分可维持 21 degC 设定室温的无告警正常适用域（默认 12 kW 热泵为室外 -10 至 +25 degC，端点 overloadAlarm 与 domainViolationAlarm 均 &lt; 1e-6，并给出热泵按负荷选配判别式）与可计算但供暖能力受限区（-25 至 -10 degC，显式置位满载与域告警）；全参数 C2 物理正定护栏并显式输出护栏替换后的实际计算值（tOutSafe / hVeSafe / cMassSafe / tMassInitSafe），附冬季标准、严寒满载欠温告警、温和过渡季关停及负参/极寒越域护栏回归四工况验证。</description>
   </metadata>
   <types>
-    <!-- 建筑蓄热体集总热容 [J/K] -->
     <type name="HeatCapacity" unit="J/K"/>
-    <!-- 围护传热与通风热导 [W/K] -->
     <type name="ThermalConductance" unit="W/K"/>
-    <!-- 无量纲能效比、分摊系数与告警量 [1] -->
     <type name="Ratio" unit="1"/>
-    <!-- 热泵 COP 随室外温度变化系数 [1/K] -->
     <type name="InvTemperature" unit="1/K"/>
   </types>
-  <!-- 严格 ISO 13790:2008 5R1C 建筑热网络与空气源热泵 PI 供暖闭环模型 -->
-  <model name="Building5R1CDynamicHP" discipline="thermal">
-    <description>严格遵循 ISO 13790:2008 附录 C 的完整 5R1C 建筑热网络模型（5 个传热/通风热导 H_ve / H_tr_w / H_tr_is / H_tr_ms / H_tr_em + 1 个蓄热体热容 C_m）。室内空气节点（tAir）与内表面节点（tSup）满足无热容实时代数热平衡，输出室内操感温度 tOp = 0.3*tAir + 0.7*tSup，并耦合空气源热泵 PI 室温控制、室外温度相关变工况 COP 曲线与低温可用制热量衰减曲线（注：kCapTemp = 0.015 1/K 与 kCopTemp = 0.025 1/K 为空气源热泵工程经验拟合取值，未对照 EN 14511 具体样本表格，实际工程选型须以制造厂低温性能样本曲线核对填写：7 degC 额定 12 kW，0 degC 约 10.74 kW，-10 degC 约 8.94 kW，-25 degC 约 6.29 kW 约占额定 52%，平滑下限保护 50%）。适用范围分层与热泵选配判别式（第 47–49 条）：（1）可维持设定室温的无告警正常适用域（默认 200 m^2 围护 + 12 kW 热泵）：室外温度 tOut 263.15–298.15 K（-10 至 +25 degC，在 -10 degC 闭域下端点 4 h 末室温维持 21.03 degC、overloadAlarm &lt; 1e-6、domainViolationAlarm &lt; 1e-6）、室内设定温度 tSet 288.15–298.15 K、内部得热 0–5000 W、太阳得热 0–8000 W、蓄热体热容 1.0e7–4.0e7 J/K、初始热质温度 tMassInit 285.15–295.15 K、五热导位于铭牌合理区间、热泵额定出力 6–25 kW、额定 COP 2.8–4.5、时长 &lt;= 8 h；若需在更低室外温度下维持室温，热泵选型须满足稳态热负荷判别式 qHeatAvail(tOut) &gt;= H_eff * (tSet - tOut) - (phiInt + phiSol)，其中围护总等效传热系数 H_eff = hVe + hTrW + (hTrEm * hTrMs) / (hTrEm + hTrMs)（默认约 346.6 W/K）；（2）可计算但供暖能力受限/欠温告警区：默认 12 kW 热泵在室外温度 248.15–263.15 K（-25 至 -10 degC）区间内，5R1C 传热方程与能量守恒仍精确可解，但热泵满载输出不足以维持 21 degC（例如 -15 degC 室温 18.9 degC、-25 degC 室温 13.4 degC），模型显式触发 overloadAlarm = 1.0 与 domainViolationAlarm = 1.0，提醒使用者该点已超出默认机组的正常供暖保障能力。初值接线与物理保护：采用增量状态 state var dTMass init 0.0 与 tMass = tMassInitSafe + dTMass 真实接线初始蓄热体温度 tMassInit，任意覆写初温均真实驱动 5R1C 全节点动态响应且同方程组多支路 ODE 积分一致性校验残差 energyBalErr 保持 &lt; 1e-4 J（注：energyBalErr 为内部积分一致性审计量）；对热容、五热导、热泵额定容量/COP、PI 参数及气象输入全量施加 C2 物理正定护栏，并在越域回归任务中显式输出替换后的计算输入 tOutSafe / hVeSafe / cMassSafe / tMassInitSafe。动态步长与安全仿真时长声明：系统最快动态时间常数为 PI 积分器时间常数 tau_min = tiRoom = 900 s（建筑热质时间常数 tau_mass ~ 53500 s）；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限为 tHorizonMax = 28800 s（8 h，dt &lt;= 144 s &lt;= 0.16*tau_min，sat30 外偏 18 倍带宽，8 h 端点 horizonExceededAlarm &lt; 1e-6，超限时显式置位 -&gt; 1.0）。不适用：多区气流耦合、除霜循环瞬态、建筑结露潜热与夏季制冷除湿工况（夏季除湿请选用 moist-air-dehumidification-ahu.esml）。</description>
-    <!-- 外部气象与室温设定边界参数（支持原生 task override 切换多工况） -->
-    <!-- 室外环境干球温度：默认 12 kW 热泵可维持室温无告警域 [263.15, 298.15] K（-10 至 +25 degC），可计算满载告警区 [248.15, 263.15) K（-25 至 -10 degC）；冬季标准工况 273.15 K (0 degC) -->
-    <parameter name="tOut" type="Temperature" unit="K" value="273.15"/>
-    <!-- 室内空气目标设定温度 [288.15, 298.15] K，额定 294.15 K (21 degC) -->
-    <parameter name="tSet" type="Temperature" unit="K" value="294.15"/>
-    <!-- 室内总内部得热（人员/照明/设备）[0.0, 5000.0] W，额定 1200.0 W -->
-    <parameter name="phiInt" type="Power" unit="W" value="1200.0"/>
-    <!-- 透射进入室内的太阳辐射总得热 [0.0, 8000.0] W，冬季晴天典型取 1500.0 W -->
-    <parameter name="phiSol" type="Power" unit="W" value="1500.0"/>
-    <!-- ISO 13790 5R1C 围护结构与蓄热体铭牌参数（典型 200 m^2 节能办公/住宅区，严格 SI 单位） -->
-    <!-- 1C：建筑结构有效热质热容 C_m [1.0e7, 4.0e7] J/K，额定 1.8e7 J/K -->
-    <parameter name="cMass" type="HeatCapacity" unit="J/K" value="1.8e7"/>
-    <!-- 热质节点初始温度 [285.15, 295.15] K（已通过 dTMass 真实接线至状态初值），额定 290.15 K (17 degC) -->
-    <parameter name="tMassInit" type="Temperature" unit="K" value="290.15"/>
-    <!-- 5R 之 1：通风与新风渗透热导 H_ve [60.0, 300.0] W/K，额定 120.0 W/K -->
-    <parameter name="hVe" type="ThermalConductance" unit="W/K" value="120.0"/>
-    <!-- 5R 之 2：外窗与透明围护传热热导 H_tr_w [40.0, 200.0] W/K，额定 95.0 W/K -->
-    <parameter name="hTrW" type="ThermalConductance" unit="W/K" value="95.0"/>
-    <!-- 5R 之 3：室内空气与内表面对流辐射耦合热导 H_tr_is = 3.45 * A_tot [1500.0, 4500.0] W/K，额定 3100.0 W/K -->
-    <parameter name="hTrIs" type="ThermalConductance" unit="W/K" value="3100.0"/>
-    <!-- 5R 之 4：内表面与蓄热体有效质量面耦合热导 H_tr_ms = 9.1 * A_m [1200.0, 4000.0] W/K，额定 2200.0 W/K -->
-    <parameter name="hTrMs" type="ThermalConductance" unit="W/K" value="2200.0"/>
-    <!-- 5R 之 5：蓄热体至室外不透明围护传热热导 H_tr_em [60.0, 260.0] W/K，额定 140.0 W/K -->
-    <parameter name="hTrEm" type="ThermalConductance" unit="W/K" value="140.0"/>
-    <!-- ISO 13790 得热节点分摊系数（空气 0.5*phiInt；表面与热质按 A_m/A_tot = 0.556 分摊） -->
-    <parameter name="fIntAir" type="Ratio" unit="1" value="0.50"/>
-    <parameter name="fMassRatio" type="Ratio" unit="1" value="0.556"/>
-    <!-- 空气源热泵铭牌、变工况 COP、低温制热量衰减与 PI 控制器参数 -->
-    <!-- 热泵额定工况（7 degC 室外）最大制热出力 [6000.0, 25000.0] W，额定 12000.0 W (12 kW) -->
-    <parameter name="qHeatMax" type="Power" unit="W" value="12000.0"/>
-    <!-- 热泵额定工况（7 degC 室外）制热 COP [2.8, 4.5]，额定 3.80 -->
-    <parameter name="copRated" type="Ratio" unit="1" value="3.80"/>
-    <parameter name="tOutRated" type="Temperature" unit="K" value="280.15"/>
-    <!-- 室外温度每变化 1 K 的 COP 线性衰减斜率 [0.015, 0.035] 1/K，额定 0.025 1/K -->
-    <parameter name="kCopTemp" type="InvTemperature" unit="1/K" value="0.025"/>
-    <parameter name="copMin" type="Ratio" unit="1" value="1.50"/>
-    <!-- 室外温度每变化 1 K 的可用制热量经验衰减斜率 [0.010, 0.022] 1/K（工程经验拟合值，须按制造厂低温样本曲线核对，-25 degC 约衰减至 52%） -->
-    <parameter name="kCapTemp" type="InvTemperature" unit="1/K" value="0.015"/>
-    <parameter name="fCapMin" type="Ratio" unit="1" value="0.50"/>
-    <parameter name="fCapMax" type="Ratio" unit="1" value="1.05"/>
-    <!-- PI 室温控制器比例增益与积分时间常数 -->
-    <parameter name="kpRoom" type="ThermalConductance" unit="W/K" value="1800.0"/>
-    <parameter name="tiRoom" type="Time" unit="s" value="900.0"/>
-    <!-- 低温欠温舒适度容忍阈值（允许低于设定值 2.0 K） -->
-    <parameter name="dTComfortTol" type="Temperature" unit="K" value="2.0"/>
-    <!-- C2 光滑限幅正则化尺度 -->
-    <parameter name="qSmoothEps" type="Power" unit="W" value="20.0"/>
-    <parameter name="epsCop" type="Ratio" unit="1" value="0.05"/>
-    <parameter name="epsCap" type="Ratio" unit="1" value="0.02"/>
-    <!-- 最大安全仿真时长上限（8 h = 28800 s）与 sat30 告警带宽 -->
-    <parameter name="tHorizonMax" type="Time" unit="s" value="28800.0"/>
-    <parameter name="tHorizonBand" type="Time" unit="s" value="60.0"/>
-    <!-- 适用域边界与物理保护护栏参数（tOutMinDom = 263.15 K = -10 degC 对应默认 12 kW 热泵可维持室温无告警下限） -->
-    <parameter name="tOutMinDom" type="Temperature" unit="K" value="263.15"/>
-    <parameter name="tOutMaxDom" type="Temperature" unit="K" value="298.15"/>
-    <parameter name="tOutGuardLo" type="Temperature" unit="K" value="220.0"/>
-    <parameter name="tOutGuardHi" type="Temperature" unit="K" value="340.0"/>
-    <parameter name="tSetMinDom" type="Temperature" unit="K" value="288.15"/>
-    <parameter name="tSetMaxDom" type="Temperature" unit="K" value="298.15"/>
-    <parameter name="tSetGuardLo" type="Temperature" unit="K" value="275.0"/>
-    <parameter name="tSetGuardHi" type="Temperature" unit="K" value="310.0"/>
-    <parameter name="phiIntMaxDom" type="Power" unit="W" value="5000.0"/>
-    <parameter name="phiSolMaxDom" type="Power" unit="W" value="8000.0"/>
-    <parameter name="cMassMinDom" type="HeatCapacity" unit="J/K" value="1.0e7"/>
-    <parameter name="cMassMaxDom" type="HeatCapacity" unit="J/K" value="4.0e7"/>
-    <parameter name="cMassGuardLo" type="HeatCapacity" unit="J/K" value="1.0e6"/>
-    <parameter name="tMassInitMinDom" type="Temperature" unit="K" value="285.15"/>
-    <parameter name="tMassInitMaxDom" type="Temperature" unit="K" value="295.15"/>
-    <parameter name="tMassGuardLo" type="Temperature" unit="K" value="260.0"/>
-    <parameter name="tMassGuardHi" type="Temperature" unit="K" value="320.0"/>
-    <parameter name="hVeMinDom" type="ThermalConductance" unit="W/K" value="60.0"/>
-    <parameter name="hVeMaxDom" type="ThermalConductance" unit="W/K" value="300.0"/>
-    <parameter name="hTrWMinDom" type="ThermalConductance" unit="W/K" value="40.0"/>
-    <parameter name="hTrWMaxDom" type="ThermalConductance" unit="W/K" value="200.0"/>
-    <parameter name="hTrIsMinDom" type="ThermalConductance" unit="W/K" value="1500.0"/>
-    <parameter name="hTrIsMaxDom" type="ThermalConductance" unit="W/K" value="4500.0"/>
-    <parameter name="hTrMsMinDom" type="ThermalConductance" unit="W/K" value="1200.0"/>
-    <parameter name="hTrMsMaxDom" type="ThermalConductance" unit="W/K" value="4000.0"/>
-    <parameter name="hTrEmMinDom" type="ThermalConductance" unit="W/K" value="60.0"/>
-    <parameter name="hTrEmMaxDom" type="ThermalConductance" unit="W/K" value="260.0"/>
-    <parameter name="qHeatMinDom" type="Power" unit="W" value="6000.0"/>
-    <parameter name="qHeatMaxDom" type="Power" unit="W" value="25000.0"/>
-    <parameter name="copMinDom" type="Ratio" unit="1" value="2.80"/>
-    <parameter name="copMaxDom" type="Ratio" unit="1" value="4.50"/>
-    <parameter name="hSmallGuardLo" type="ThermalConductance" unit="W/K" value="5.0"/>
-    <parameter name="hBigGuardLo" type="ThermalConductance" unit="W/K" value="50.0"/>
-    <parameter name="qMaxGuardLo" type="Power" unit="W" value="500.0"/>
-    <parameter name="copGuardLo" type="Ratio" unit="1" value="1.10"/>
-    <parameter name="kpGuardLo" type="ThermalConductance" unit="W/K" value="50.0"/>
-    <parameter name="tiGuardLo" type="Time" unit="s" value="60.0"/>
-    <parameter name="tDomScale" type="Temperature" unit="K" value="2.0"/>
-    <parameter name="phiDomScale" type="Power" unit="W" value="200.0"/>
-    <parameter name="cMassDomScale" type="HeatCapacity" unit="J/K" value="1.0e6"/>
-    <parameter name="hSmallDomScale" type="ThermalConductance" unit="W/K" value="10.0"/>
-    <parameter name="hBigDomScale" type="ThermalConductance" unit="W/K" value="100.0"/>
-    <parameter name="tGuardEps" type="Temperature" unit="K" value="0.05"/>
-    <parameter name="hGuardEps" type="ThermalConductance" unit="W/K" value="0.1"/>
-    <parameter name="cGuardEps" type="HeatCapacity" unit="J/K" value="1.0e3"/>
-    <parameter name="pGuardEps" type="Power" unit="W" value="1.0"/>
-    <parameter name="tiGuardEps" type="Time" unit="s" value="0.1"/>
-    <!-- 1C 核心热态状态变量（增量状态 dTMass 真实接线 tMassInit）、时钟、PI 积分器及各独立物理能量通量累计积分 -->
-    <variable name="tClk" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="dTMass" type="Temperature" role="state" unit="K" initial="0.0"/>
-    <variable name="qInt" type="Power" role="state" unit="W" initial="5000.0"/>
-    <variable name="eHeatCum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="eElecCum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="eGainCum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="eLossVeCum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="eLossTrWCum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="eLossTrEmCum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <!-- C2 物理保护中间变量 -->
-    <variable name="tOutLo" type="Temperature" unit="K" initial="273.15"/>
-    <variable name="tOutSafe" type="Temperature" unit="K" initial="273.15"/>
-    <variable name="tSetLo" type="Temperature" unit="K" initial="294.15"/>
-    <variable name="tSetSafe" type="Temperature" unit="K" initial="294.15"/>
-    <variable name="tMassInitLo" type="Temperature" unit="K" initial="290.15"/>
-    <variable name="tMassInitSafe" type="Temperature" unit="K" initial="290.15"/>
-    <variable name="phiIntSafe" type="Power" unit="W" initial="1200.0"/>
-    <variable name="phiSolSafe" type="Power" unit="W" initial="1500.0"/>
-    <variable name="cMassSafe" type="HeatCapacity" unit="J/K" initial="1.8e7"/>
-    <variable name="hVeSafe" type="ThermalConductance" unit="W/K" initial="120.0"/>
-    <variable name="hTrWSafe" type="ThermalConductance" unit="W/K" initial="95.0"/>
-    <variable name="hTrIsSafe" type="ThermalConductance" unit="W/K" initial="3100.0"/>
-    <variable name="hTrMsSafe" type="ThermalConductance" unit="W/K" initial="2200.0"/>
-    <variable name="hTrEmSafe" type="ThermalConductance" unit="W/K" initial="140.0"/>
-    <variable name="qHeatMaxSafe" type="Power" unit="W" initial="12000.0"/>
-    <variable name="copRatedSafe" type="Ratio" unit="1" initial="3.80"/>
-    <variable name="copMinSafe" type="Ratio" unit="1" initial="1.50"/>
-    <variable name="kpRoomSafe" type="ThermalConductance" unit="W/K" initial="1800.0"/>
-    <variable name="tiRoomSafe" type="Time" unit="s" initial="900.0"/>
-    <variable name="fIntAirLo" type="Ratio" unit="1" initial="0.50"/>
-    <variable name="fIntAirSafe" type="Ratio" unit="1" initial="0.50"/>
-    <variable name="fMassRatioLo" type="Ratio" unit="1" initial="0.556"/>
-    <variable name="fMassRatioSafe" type="Ratio" unit="1" initial="0.556"/>
-    <!-- ISO 13790 5R1C 节点分摊得热、代数节点温度与热泵闭环观测量 -->
-    <variable name="tMass" type="Temperature" unit="K" initial="290.15"/>
-    <variable name="phiIa" type="Power" unit="W" initial="600.0"/>
-    <variable name="phiM" type="Power" unit="W" initial="1167.6"/>
-    <variable name="phiSt" type="Power" unit="W" initial="932.4"/>
-    <variable name="copRaw" type="Ratio" unit="1" initial="3.135"/>
-    <variable name="copHeat" type="Ratio" unit="1" initial="3.135"/>
-    <variable name="fCapRaw" type="Ratio" unit="1" initial="0.895"/>
-    <variable name="fCapLow" type="Ratio" unit="1" initial="0.895"/>
-    <variable name="capDerateRatio" type="Ratio" unit="1" initial="0.895"/>
-    <variable name="qHeatAvail" type="Power" unit="W" initial="10740.0"/>
-    <!-- 基于当前状态与等效并联导纳解析求解的 5R1C 代数节点温度（含 PI 比例反馈闭环解析消元，100% 精确显式） -->
-    <variable name="aAir" type="ThermalConductance" unit="W/K" initial="3220.0"/>
-    <variable name="aSup" type="ThermalConductance" unit="W/K" initial="5395.0"/>
-    <variable name="det5r" type="Ratio" unit="1" initial="1.0"/>
-    <variable name="tAirOpen" type="Temperature" unit="K" initial="291.5"/>
-    <variable name="uRaw" type="Power" unit="W" initial="9800.0"/>
-    <variable name="qPos" type="Power" unit="W" initial="9800.0"/>
-    <variable name="qHeat" type="Power" unit="W" initial="9800.0"/>
-    <variable name="pElec" type="Power" unit="W" initial="3126.0"/>
-    <variable name="tSup" type="Temperature" unit="K" initial="291.8"/>
-    <variable name="tAir" type="Temperature" unit="K" initial="292.6"/>
-    <variable name="tOp" type="Temperature" unit="K" initial="292.0"/>
-    <variable name="errT" type="Temperature" unit="K" initial="1.55"/>
-    <!-- 各边界瞬时热损失、节点代数平衡残差与独立全局能量一致性审计 -->
-    <variable name="qLossVe" type="Power" unit="W" initial="2334.0"/>
-    <variable name="qLossTrW" type="Power" unit="W" initial="1772.0"/>
-    <variable name="qLossTrEm" type="Power" unit="W" initial="2380.0"/>
-    <variable name="airNodeBalErr" type="Power" unit="W" initial="0.0"/>
-    <variable name="surfNodeBalErr" type="Power" unit="W" initial="0.0"/>
-    <variable name="eMassDelta" type="Energy" unit="J" initial="0.0"/>
-    <variable name="energyBalErr" type="Energy" unit="J" initial="0.0"/>
-    <!-- 安全与舒适度边界观测量及全参数适用域守卫 -->
-    <variable name="heatCapMargin" type="Power" unit="W" initial="2200.0"/>
-    <variable name="overloadAlarm" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="comfortMargin" type="Temperature" unit="K" initial="0.45"/>
-    <variable name="copAvg" type="Ratio" unit="1" initial="3.135"/>
-    <variable name="horizonExceededAlarm" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="domViolScore" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="domParamAlarm" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="Ratio" unit="1" initial="0.0"/>
-    <!-- === 0. C2 全参数物理护栏、时钟与安全时长守卫（sat30 外偏 18 倍带宽） === -->
-    <equation name="eq_tolo">tOutLo = tOutGuardLo + 0.5 * ((tOut - tOutGuardLo) + ((tOut - tOutGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_tosafe">tOutSafe = 0.5 * ((tOutLo + tOutGuardHi) - ((tOutLo - tOutGuardHi)^2.0 + tGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_tslo">tSetLo = tSetGuardLo + 0.5 * ((tSet - tSetGuardLo) + ((tSet - tSetGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_tssafe">tSetSafe = 0.5 * ((tSetLo + tSetGuardHi) - ((tSetLo - tSetGuardHi)^2.0 + tGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_tmlo">tMassInitLo = tMassGuardLo + 0.5 * ((tMassInit - tMassGuardLo) + ((tMassInit - tMassGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_tmsafe">tMassInitSafe = 0.5 * ((tMassInitLo + tMassGuardHi) - ((tMassInitLo - tMassGuardHi)^2.0 + tGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_pisafe">phiIntSafe = 0.5 * (phiInt + (phiInt^2.0 + pGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_pssafe">phiSolSafe = 0.5 * (phiSol + (phiSol^2.0 + pGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_cmsafe">cMassSafe = cMassGuardLo + 0.5 * ((cMass - cMassGuardLo) + ((cMass - cMassGuardLo)^2.0 + cGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_hvesafe">hVeSafe = hSmallGuardLo + 0.5 * ((hVe - hSmallGuardLo) + ((hVe - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_htrwsafe">hTrWSafe = hSmallGuardLo + 0.5 * ((hTrW - hSmallGuardLo) + ((hTrW - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_htrissafe">hTrIsSafe = hBigGuardLo + 0.5 * ((hTrIs - hBigGuardLo) + ((hTrIs - hBigGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_htrmssafe">hTrMsSafe = hBigGuardLo + 0.5 * ((hTrMs - hBigGuardLo) + ((hTrMs - hBigGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_htremsafe">hTrEmSafe = hSmallGuardLo + 0.5 * ((hTrEm - hSmallGuardLo) + ((hTrEm - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_qhmsafe">qHeatMaxSafe = qMaxGuardLo + 0.5 * ((qHeatMax - qMaxGuardLo) + ((qHeatMax - qMaxGuardLo)^2.0 + pGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_coprsafe">copRatedSafe = copGuardLo + 0.5 * ((copRated - copGuardLo) + ((copRated - copGuardLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_copmsafe">copMinSafe = copGuardLo + 0.5 * ((copMin - copGuardLo) + ((copMin - copGuardLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_kpsafe">kpRoomSafe = kpGuardLo + 0.5 * ((kpRoom - kpGuardLo) + ((kpRoom - kpGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_tisafe">tiRoomSafe = tiGuardLo + 0.5 * ((tiRoom - tiGuardLo) + ((tiRoom - tiGuardLo)^2.0 + tiGuardEps^2.0)^0.5)</equation>
-    <equation name="eq_fialo">fIntAirLo = 0.05 + 0.5 * ((fIntAir - 0.05) + ((fIntAir - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_fiasafe">fIntAirSafe = 0.5 * ((fIntAirLo + 0.95) - ((fIntAirLo - 0.95)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_fmlo">fMassRatioLo = 0.05 + 0.5 * ((fMassRatio - 0.05) + ((fMassRatio - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_fmsafe">fMassRatioSafe = 0.5 * ((fMassRatioLo + 0.95) - ((fMassRatioLo - 0.95)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_clk">der(tClk) = 1.0</equation>
-    <equation name="eq_hor_alm">horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))</equation>
-    <!-- === 1. 增量状态热质温度重构与 ISO 13790 得热三节点分摊 === -->
-    <equation name="eq_tmass_val">tMass = tMassInitSafe + dTMass</equation>
-    <equation name="eq_phi_ia">phiIa = fIntAirSafe * phiIntSafe</equation>
-    <equation name="eq_phi_m">phiM = fMassRatioSafe * ((1.0 - fIntAirSafe) * phiIntSafe + phiSolSafe)</equation>
-    <equation name="eq_phi_st">phiSt = (1.0 - fMassRatioSafe) * ((1.0 - fIntAirSafe) * phiIntSafe + phiSolSafe)</equation>
-    <!-- === 2. 室外温度相关热泵变工况 COP 与低温可用制热量衰减曲线（C2 双侧光滑限幅） === -->
-    <equation name="eq_cop_raw">copRaw = copRatedSafe * (1.0 + kCopTemp * (tOutSafe - tOutRated))</equation>
-    <equation name="eq_cop">copHeat = copMinSafe + 0.5 * ((copRaw - copMinSafe) + ((copRaw - copMinSafe)^2.0 + epsCop^2.0)^0.5)</equation>
-    <equation name="eq_fcap_raw">fCapRaw = 1.0 + kCapTemp * (tOutSafe - tOutRated)</equation>
-    <equation name="eq_fcap_low">fCapLow = fCapMin + 0.5 * ((fCapRaw - fCapMin) + ((fCapRaw - fCapMin)^2.0 + epsCap^2.0)^0.5)</equation>
-    <equation name="eq_fcap_avail">capDerateRatio = 0.5 * (fCapLow + fCapMax - ((fCapLow - fCapMax)^2.0 + epsCap^2.0)^0.5)</equation>
-    <equation name="eq_qavail">qHeatAvail = qHeatMaxSafe * capDerateRatio</equation>
-    <!-- === 3. 5R1C 空气-内表面双代数节点闭环解析求解 === -->
-    <equation name="eq_aair">aAir = hVeSafe + hTrIsSafe</equation>
-    <equation name="eq_asup">aSup = hTrIsSafe + hTrWSafe + hTrMsSafe</equation>
-    <equation name="eq_det">det5r = (aAir * aSup - hTrIsSafe * hTrIsSafe) / (hTrIsSafe * hTrIsSafe)</equation>
-    <equation name="eq_tair_open">tAirOpen = (aSup * (hVeSafe * tOutSafe + phiIa + qInt + kpRoomSafe * tSetSafe) + hTrIsSafe * (hTrWSafe * tOutSafe + hTrMsSafe * tMass + phiSt)) / ((aAir + kpRoomSafe) * aSup - hTrIsSafe * hTrIsSafe)</equation>
-    <equation name="eq_uraw">uRaw = kpRoomSafe * (tSetSafe - tAirOpen) + qInt</equation>
-    <equation name="eq_qpos">qPos = 0.5 * (uRaw + (uRaw^2.0 + qSmoothEps^2.0)^0.5)</equation>
-    <equation name="eq_qheat">qHeat = 0.5 * (qPos + qHeatAvail - ((qPos - qHeatAvail)^2.0 + qSmoothEps^2.0)^0.5)</equation>
-    <equation name="eq_pelec">pElec = qHeat / copHeat</equation>
-    <!-- === 4. 将实际限幅后供热量 qHeat 代入严格 ISO 13790 5R1C 双代数节点线性方程组求精确 tSup 与 tAir === -->
-    <equation name="eq_tsup">tSup = (aAir * (hTrWSafe * tOutSafe + hTrMsSafe * tMass + phiSt) + hTrIsSafe * (hVeSafe * tOutSafe + phiIa + qHeat)) / (aAir * aSup - hTrIsSafe * hTrIsSafe)</equation>
-    <equation name="eq_tair">tAir = (hVeSafe * tOutSafe + hTrIsSafe * tSup + phiIa + qHeat) / aAir</equation>
-    <equation name="eq_top">tOp = 0.3 * tAir + 0.7 * tSup</equation>
-    <equation name="eq_errt">errT = tSetSafe - tAir</equation>
-    <equation name="eq_air_bal">airNodeBalErr = hVeSafe * (tOutSafe - tAir) + hTrIsSafe * (tSup - tAir) + qHeat + phiIa</equation>
-    <equation name="eq_sup_bal">surfNodeBalErr = hTrIsSafe * (tAir - tSup) + hTrWSafe * (tOutSafe - tSup) + hTrMsSafe * (tMass - tSup) + phiSt</equation>
-    <!-- === 5. 1C 蓄热体显式增量微分方程与抗积分饱和 PI 控制器 === -->
-    <equation name="eq_mass_ode">der(dTMass) = (hTrMsSafe * (tSup - tMass) + hTrEmSafe * (tOutSafe - tMass) + phiM) / cMassSafe</equation>
-    <equation name="eq_pi_int">der(qInt) = (kpRoomSafe / tiRoomSafe) * errT + (qHeat - uRaw) / tiRoomSafe</equation>
-    <!-- === 6. 多支路物理通量积分与全局热力学第一定律一致性审计 === -->
-    <equation name="eq_qve">qLossVe = hVeSafe * (tAir - tOutSafe)</equation>
-    <equation name="eq_qtrw">qLossTrW = hTrWSafe * (tSup - tOutSafe)</equation>
-    <equation name="eq_qtrem">qLossTrEm = hTrEmSafe * (tMass - tOutSafe)</equation>
-    <equation name="eq_eheat">der(eHeatCum) = qHeat</equation>
-    <equation name="eq_eelec">der(eElecCum) = pElec</equation>
-    <equation name="eq_egain">der(eGainCum) = phiIa + phiSt + phiM</equation>
-    <equation name="eq_eve">der(eLossVeCum) = qLossVe</equation>
-    <equation name="eq_etrw">der(eLossTrWCum) = qLossTrW</equation>
-    <equation name="eq_etrem">der(eLossTrEmCum) = qLossTrEm</equation>
-    <equation name="eq_emass">eMassDelta = cMassSafe * dTMass</equation>
-    <equation name="eq_ebal">energyBalErr = (eHeatCum + eGainCum) - (eMassDelta + eLossVeCum + eLossTrWCum + eLossTrEmCum)</equation>
-    <!-- === 7. 安全/舒适边界观测量、周期等效 COP 与全参数适用域守卫（sat30 严限 [0, 1]） === -->
-    <equation name="eq_capm">heatCapMargin = qHeatAvail - qHeat</equation>
-    <equation name="eq_ovalm">overloadAlarm = 1.0 / (1.0 + exp(-30.0 * (6.0 * (uRaw - qHeatAvail) / (10.0 * qSmoothEps)) / ((6.0 * (uRaw - qHeatAvail) / (10.0 * qSmoothEps))^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_comfm">comfortMargin = tAir - (tSetSafe - dTComfortTol)</equation>
-    <equation name="eq_copavg">copAvg = (eHeatCum + 1.0e-3 * qHeatMaxSafe * tiRoomSafe) / (eElecCum + 1.0e-3 * qHeatMaxSafe * tiRoomSafe / copHeat)</equation>
-    <equation name="eq_dom_s">domViolScore = 0.5 * ((tOutMinDom - tOut) / tDomScale + (((tOutMinDom - tOut) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tOut - tOutMaxDom) / tDomScale + (((tOut - tOutMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tSetMinDom - tSet) / tDomScale + (((tSetMinDom - tSet) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tSet - tSetMaxDom) / tDomScale + (((tSet - tSetMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-phiInt) / phiDomScale + (((-phiInt) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiInt - phiIntMaxDom) / phiDomScale + (((phiInt - phiIntMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-phiSol) / phiDomScale + (((-phiSol) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiSol - phiSolMaxDom) / phiDomScale + (((phiSol - phiSolMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cMassMinDom - cMass) / cMassDomScale + (((cMassMinDom - cMass) / cMassDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cMass - cMassMaxDom) / cMassDomScale + (((cMass - cMassMaxDom) / cMassDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMassInitMinDom - tMassInit) / tDomScale + (((tMassInitMinDom - tMassInit) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMassInit - tMassInitMaxDom) / tDomScale + (((tMassInit - tMassInitMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hVeMinDom - hVe) / hSmallDomScale + (((hVeMinDom - hVe) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hVe - hVeMaxDom) / hSmallDomScale + (((hVe - hVeMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrWMinDom - hTrW) / hSmallDomScale + (((hTrWMinDom - hTrW) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrW - hTrWMaxDom) / hSmallDomScale + (((hTrW - hTrWMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrIsMinDom - hTrIs) / hBigDomScale + (((hTrIsMinDom - hTrIs) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrIs - hTrIsMaxDom) / hBigDomScale + (((hTrIs - hTrIsMaxDom) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrMsMinDom - hTrMs) / hBigDomScale + (((hTrMsMinDom - hTrMs) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrMs - hTrMsMaxDom) / hBigDomScale + (((hTrMs - hTrMsMaxDom) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrEmMinDom - hTrEm) / hSmallDomScale + (((hTrEmMinDom - hTrEm) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrEm - hTrEmMaxDom) / hSmallDomScale + (((hTrEm - hTrEmMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qHeatMinDom - qHeatMax) / phiDomScale + (((qHeatMinDom - qHeatMax) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qHeatMax - qHeatMaxDom) / phiDomScale + (((qHeatMax - qHeatMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copMinDom - copRated) / 0.1 + (((copMinDom - copRated) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copRated - copMaxDom) / 0.1 + (((copRated - copMaxDom) / 0.1)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_p">domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_dom_a">domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)</equation>
-  </model>
-  <system name="BuildingHvacZone">
-    <instance name="zone" modelRef="Building5R1CDynamicHP"/>
-  </system>
-  <!-- 任务 1：冬季标准 0 degC 室外 4 小时（14400 s）5R1C 供暖预热闭环与独立能量一致性核验 -->
-  <task name="hvac_warmup_sim" kind="simulate" system="BuildingHvacZone">
-    <tspan start="0s" end="14400s"/>
-    <observable path="zone.tAir"/>
-    <observable path="zone.tSup"/>
-    <observable path="zone.tMass"/>
-    <observable path="zone.tOp"/>
-    <observable path="zone.errT"/>
-    <observable path="zone.copHeat"/>
-    <observable path="zone.capDerateRatio"/>
-    <observable path="zone.qHeatAvail"/>
-    <observable path="zone.qHeat"/>
-    <observable path="zone.pElec"/>
-    <observable path="zone.heatCapMargin"/>
-    <observable path="zone.overloadAlarm"/>
-    <observable path="zone.comfortMargin"/>
-    <observable path="zone.airNodeBalErr"/>
-    <observable path="zone.surfNodeBalErr"/>
-    <observable path="zone.eHeatCum"/>
-    <observable path="zone.eElecCum"/>
-    <observable path="zone.horizonExceededAlarm"/>
-    <observable path="zone.domainViolationAlarm"/>
-    <observable path="zone.energyBalErr"/>
-  </task>
-  <!-- 任务 2：可计算但供暖能力受限的严寒寒潮告警工况（室外 -25 degC / 加大渗透风与无太阳辐射，处于默认 12 kW 热泵可维持室温域 [-10, +25] degC 之外，验证低温可用出力衰减至 ~6.3 kW 饱和、COP 跌落、欠温且同步触发 overloadAlarm = 1.0 与 domainViolationAlarm = 1.0，同时能量守恒闭合） -->
-  <task name="hvac_severe_cold_overload_sim" kind="simulate" system="BuildingHvacZone">
-    <tspan start="0s" end="14400s"/>
-    <observable path="zone.tAir"/>
-    <observable path="zone.tSup"/>
-    <observable path="zone.tMass"/>
-    <observable path="zone.tOp"/>
-    <observable path="zone.copHeat"/>
-    <observable path="zone.capDerateRatio"/>
-    <observable path="zone.qHeatAvail"/>
-    <observable path="zone.qHeat"/>
-    <observable path="zone.pElec"/>
-    <observable path="zone.heatCapMargin"/>
-    <observable path="zone.overloadAlarm"/>
-    <observable path="zone.comfortMargin"/>
-    <observable path="zone.domainViolationAlarm"/>
-    <observable path="zone.energyBalErr"/>
-  </task>
-  <!-- 任务 3：温和过渡季工况（室外 21.5 degC，验证内热源与太阳得热维持室温、热泵平滑归零不反向制冷） -->
-  <task name="hvac_mild_shoulder_sim" kind="simulate" system="BuildingHvacZone">
-    <tspan start="0s" end="14400s"/>
-    <observable path="zone.tAir"/>
-    <observable path="zone.tSup"/>
-    <observable path="zone.tMass"/>
-    <observable path="zone.qHeat"/>
-    <observable path="zone.pElec"/>
-    <observable path="zone.comfortMargin"/>
-    <observable path="zone.domainViolationAlarm"/>
-    <observable path="zone.energyBalErr"/>
-  </task>
-  <!-- 任务 4（越域与初温接线回归）：极寒 -40 degC、负通风热导 hVe = -50 W/K、负热容 cMass = -1e6 J/K 且覆写 tMassInit = 294.15 K，显式输出护栏替换值 tOutSafe / hVeSafe / cMassSafe / tMassInitSafe，验证 C2 护栏维持有界物理状态、积分能量一致性闭合且 domainViolationAlarm = 1.0 -->
-  <task name="hvac_out_of_domain_guard_sim" kind="simulate" system="BuildingHvacZone">
-    <tspan start="0s" end="14400s"/>
-    <observable path="zone.tOutSafe"/>
-    <observable path="zone.hVeSafe"/>
-    <observable path="zone.cMassSafe"/>
-    <observable path="zone.tMassInitSafe"/>
-    <observable path="zone.tAir"/>
-    <observable path="zone.tMass"/>
-    <observable path="zone.copHeat"/>
-    <observable path="zone.qHeat"/>
-    <observable path="zone.domainViolationAlarm"/>
-    <observable path="zone.energyBalErr"/>
-  </task>
+  <models>
+    <model name="Building5R1CDynamicHP" discipline="thermal">
+      <description>严格遵循 ISO 13790:2008 附录 C 的完整 5R1C 建筑热网络模型（5 个传热/通风热导 H_ve / H_tr_w / H_tr_is / H_tr_ms / H_tr_em + 1 个蓄热体热容 C_m）。室内空气节点（tAir）与内表面节点（tSup）满足无热容实时代数热平衡，输出室内操感温度 tOp = 0.3*tAir + 0.7*tSup，并耦合空气源热泵 PI 室温控制、室外温度相关变工况 COP 曲线与低温可用制热量衰减曲线（注：kCapTemp = 0.015 1/K 与 kCopTemp = 0.025 1/K 为空气源热泵工程经验拟合取值，未对照 EN 14511 具体样本表格，实际工程选型须以制造厂低温性能样本曲线核对填写：7 degC 额定 12 kW，0 degC 约 10.74 kW，-10 degC 约 8.94 kW，-25 degC 约 6.29 kW 约占额定 52%，平滑下限保护 50%）。适用范围分层与热泵选配判别式（第 47–49 条）：（1）可维持设定室温的无告警正常适用域（默认 200 m^2 围护 + 12 kW 热泵）：室外温度 tOut 263.15–298.15 K（-10 至 +25 degC，在 -10 degC 闭域下端点 4 h 末室温维持 21.03 degC、overloadAlarm &lt; 1e-6、domainViolationAlarm &lt; 1e-6）、室内设定温度 tSet 288.15–298.15 K、内部得热 0–5000 W、太阳得热 0–8000 W、蓄热体热容 1.0e7–4.0e7 J/K、初始热质温度 tMassInit 285.15–295.15 K、五热导位于铭牌合理区间、热泵额定出力 6–25 kW、额定 COP 2.8–4.5、时长 &lt;= 8 h；若需在更低室外温度下维持室温，热泵选型须满足稳态热负荷判别式 qHeatAvail(tOut) &gt;= H_eff * (tSet - tOut) - (phiInt + phiSol)，其中围护总等效传热系数 H_eff = hVe + hTrW + (hTrEm * hTrMs) / (hTrEm + hTrMs)（默认约 346.6 W/K）；（2）可计算但供暖能力受限/欠温告警区：默认 12 kW 热泵在室外温度 248.15–263.15 K（-25 至 -10 degC）区间内，5R1C 传热方程与能量守恒仍精确可解，但热泵满载输出不足以维持 21 degC（例如 -15 degC 室温 18.9 degC、-25 degC 室温 13.4 degC），模型显式触发 overloadAlarm = 1.0 与 domainViolationAlarm = 1.0，提醒使用者该点已超出默认机组的正常供暖保障能力。初值接线与物理保护：采用增量状态 state var dTMass init 0.0 与 tMass = tMassInitSafe + dTMass 真实接线初始蓄热体温度 tMassInit，任意覆写初温均真实驱动 5R1C 全节点动态响应且同方程组多支路 ODE 积分一致性校验残差 energyBalErr 保持 &lt; 1e-4 J（注：energyBalErr 为内部积分一致性审计量）；对热容、五热导、热泵额定容量/COP、PI 参数及气象输入全量施加 C2 物理正定护栏，并在越域回归任务中显式输出替换后的计算输入 tOutSafe / hVeSafe / cMassSafe / tMassInitSafe。动态步长与安全仿真时长声明：系统最快动态时间常数为 PI 积分器时间常数 tau_min = tiRoom = 900 s（建筑热质时间常数 tau_mass ~ 53500 s）；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限为 tHorizonMax = 28800 s（8 h，dt &lt;= 144 s &lt;= 0.16*tau_min，sat30 外偏 18 倍带宽，8 h 端点 horizonExceededAlarm &lt; 1e-6，超限时显式置位 -&gt; 1.0）。不适用：多区气流耦合、除霜循环瞬态、建筑结露潜热与夏季制冷除湿工况（夏季除湿请选用 moist-air-dehumidification-ahu.esml）。</description>
+      <parameters>
+        <parameter name="tOut" type="Temperature" default="273.15" unit="K"/>
+        <parameter name="tSet" type="Temperature" default="294.15" unit="K"/>
+        <parameter name="phiInt" type="Power" default="1200.0" unit="W"/>
+        <parameter name="phiSol" type="Power" default="1500.0" unit="W"/>
+        <parameter name="cMass" type="HeatCapacity" default="1.8e7" unit="J/K"/>
+        <parameter name="tMassInit" type="Temperature" default="290.15" unit="K"/>
+        <parameter name="hVe" type="ThermalConductance" default="120.0" unit="W/K"/>
+        <parameter name="hTrW" type="ThermalConductance" default="95.0" unit="W/K"/>
+        <parameter name="hTrIs" type="ThermalConductance" default="3100.0" unit="W/K"/>
+        <parameter name="hTrMs" type="ThermalConductance" default="2200.0" unit="W/K"/>
+        <parameter name="hTrEm" type="ThermalConductance" default="140.0" unit="W/K"/>
+        <parameter name="fIntAir" type="Ratio" default="0.50" unit="1"/>
+        <parameter name="fMassRatio" type="Ratio" default="0.556" unit="1"/>
+        <parameter name="qHeatMax" type="Power" default="12000.0" unit="W"/>
+        <parameter name="copRated" type="Ratio" default="3.80" unit="1"/>
+        <parameter name="tOutRated" type="Temperature" default="280.15" unit="K"/>
+        <parameter name="kCopTemp" type="InvTemperature" default="0.025" unit="1/K"/>
+        <parameter name="copMin" type="Ratio" default="1.50" unit="1"/>
+        <parameter name="kCapTemp" type="InvTemperature" default="0.015" unit="1/K"/>
+        <parameter name="fCapMin" type="Ratio" default="0.50" unit="1"/>
+        <parameter name="fCapMax" type="Ratio" default="1.05" unit="1"/>
+        <parameter name="kpRoom" type="ThermalConductance" default="1800.0" unit="W/K"/>
+        <parameter name="tiRoom" type="Time" default="900.0" unit="s"/>
+        <parameter name="dTComfortTol" type="Temperature" default="2.0" unit="K"/>
+        <parameter name="qSmoothEps" type="Power" default="20.0" unit="W"/>
+        <parameter name="epsCop" type="Ratio" default="0.05" unit="1"/>
+        <parameter name="epsCap" type="Ratio" default="0.02" unit="1"/>
+        <parameter name="tHorizonMax" type="Time" default="28800.0" unit="s"/>
+        <parameter name="tHorizonBand" type="Time" default="60.0" unit="s"/>
+        <parameter name="tOutMinDom" type="Temperature" default="263.15" unit="K"/>
+        <parameter name="tOutMaxDom" type="Temperature" default="298.15" unit="K"/>
+        <parameter name="tOutGuardLo" type="Temperature" default="220.0" unit="K"/>
+        <parameter name="tOutGuardHi" type="Temperature" default="340.0" unit="K"/>
+        <parameter name="tSetMinDom" type="Temperature" default="288.15" unit="K"/>
+        <parameter name="tSetMaxDom" type="Temperature" default="298.15" unit="K"/>
+        <parameter name="tSetGuardLo" type="Temperature" default="275.0" unit="K"/>
+        <parameter name="tSetGuardHi" type="Temperature" default="310.0" unit="K"/>
+        <parameter name="phiIntMaxDom" type="Power" default="5000.0" unit="W"/>
+        <parameter name="phiSolMaxDom" type="Power" default="8000.0" unit="W"/>
+        <parameter name="cMassMinDom" type="HeatCapacity" default="1.0e7" unit="J/K"/>
+        <parameter name="cMassMaxDom" type="HeatCapacity" default="4.0e7" unit="J/K"/>
+        <parameter name="cMassGuardLo" type="HeatCapacity" default="1.0e6" unit="J/K"/>
+        <parameter name="tMassInitMinDom" type="Temperature" default="285.15" unit="K"/>
+        <parameter name="tMassInitMaxDom" type="Temperature" default="295.15" unit="K"/>
+        <parameter name="tMassGuardLo" type="Temperature" default="260.0" unit="K"/>
+        <parameter name="tMassGuardHi" type="Temperature" default="320.0" unit="K"/>
+        <parameter name="hVeMinDom" type="ThermalConductance" default="60.0" unit="W/K"/>
+        <parameter name="hVeMaxDom" type="ThermalConductance" default="300.0" unit="W/K"/>
+        <parameter name="hTrWMinDom" type="ThermalConductance" default="40.0" unit="W/K"/>
+        <parameter name="hTrWMaxDom" type="ThermalConductance" default="200.0" unit="W/K"/>
+        <parameter name="hTrIsMinDom" type="ThermalConductance" default="1500.0" unit="W/K"/>
+        <parameter name="hTrIsMaxDom" type="ThermalConductance" default="4500.0" unit="W/K"/>
+        <parameter name="hTrMsMinDom" type="ThermalConductance" default="1200.0" unit="W/K"/>
+        <parameter name="hTrMsMaxDom" type="ThermalConductance" default="4000.0" unit="W/K"/>
+        <parameter name="hTrEmMinDom" type="ThermalConductance" default="60.0" unit="W/K"/>
+        <parameter name="hTrEmMaxDom" type="ThermalConductance" default="260.0" unit="W/K"/>
+        <parameter name="qHeatMinDom" type="Power" default="6000.0" unit="W"/>
+        <parameter name="qHeatMaxDom" type="Power" default="25000.0" unit="W"/>
+        <parameter name="copMinDom" type="Ratio" default="2.80" unit="1"/>
+        <parameter name="copMaxDom" type="Ratio" default="4.50" unit="1"/>
+        <parameter name="hSmallGuardLo" type="ThermalConductance" default="5.0" unit="W/K"/>
+        <parameter name="hBigGuardLo" type="ThermalConductance" default="50.0" unit="W/K"/>
+        <parameter name="qMaxGuardLo" type="Power" default="500.0" unit="W"/>
+        <parameter name="copGuardLo" type="Ratio" default="1.10" unit="1"/>
+        <parameter name="kpGuardLo" type="ThermalConductance" default="50.0" unit="W/K"/>
+        <parameter name="tiGuardLo" type="Time" default="60.0" unit="s"/>
+        <parameter name="tDomScale" type="Temperature" default="2.0" unit="K"/>
+        <parameter name="phiDomScale" type="Power" default="200.0" unit="W"/>
+        <parameter name="cMassDomScale" type="HeatCapacity" default="1.0e6" unit="J/K"/>
+        <parameter name="hSmallDomScale" type="ThermalConductance" default="10.0" unit="W/K"/>
+        <parameter name="hBigDomScale" type="ThermalConductance" default="100.0" unit="W/K"/>
+        <parameter name="tGuardEps" type="Temperature" default="0.05" unit="K"/>
+        <parameter name="hGuardEps" type="ThermalConductance" default="0.1" unit="W/K"/>
+        <parameter name="cGuardEps" type="HeatCapacity" default="1.0e3" unit="J/K"/>
+        <parameter name="pGuardEps" type="Power" default="1.0" unit="W"/>
+        <parameter name="tiGuardEps" type="Time" default="0.1" unit="s"/>
+      </parameters>
+      <variables>
+        <variable name="tClk" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="dTMass" type="Temperature" role="state" unit="K" initial="0.0"/>
+        <variable name="qInt" type="Power" role="state" unit="W" initial="5000.0"/>
+        <variable name="eHeatCum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="eElecCum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="eGainCum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="eLossVeCum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="eLossTrWCum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="eLossTrEmCum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="tOutLo" type="Temperature" unit="K" initial="273.15"/>
+        <variable name="tOutSafe" type="Temperature" unit="K" initial="273.15"/>
+        <variable name="tSetLo" type="Temperature" unit="K" initial="294.15"/>
+        <variable name="tSetSafe" type="Temperature" unit="K" initial="294.15"/>
+        <variable name="tMassInitLo" type="Temperature" unit="K" initial="290.15"/>
+        <variable name="tMassInitSafe" type="Temperature" unit="K" initial="290.15"/>
+        <variable name="phiIntSafe" type="Power" unit="W" initial="1200.0"/>
+        <variable name="phiSolSafe" type="Power" unit="W" initial="1500.0"/>
+        <variable name="cMassSafe" type="HeatCapacity" unit="J/K" initial="1.8e7"/>
+        <variable name="hVeSafe" type="ThermalConductance" unit="W/K" initial="120.0"/>
+        <variable name="hTrWSafe" type="ThermalConductance" unit="W/K" initial="95.0"/>
+        <variable name="hTrIsSafe" type="ThermalConductance" unit="W/K" initial="3100.0"/>
+        <variable name="hTrMsSafe" type="ThermalConductance" unit="W/K" initial="2200.0"/>
+        <variable name="hTrEmSafe" type="ThermalConductance" unit="W/K" initial="140.0"/>
+        <variable name="qHeatMaxSafe" type="Power" unit="W" initial="12000.0"/>
+        <variable name="copRatedSafe" type="Ratio" unit="1" initial="3.80"/>
+        <variable name="copMinSafe" type="Ratio" unit="1" initial="1.50"/>
+        <variable name="kpRoomSafe" type="ThermalConductance" unit="W/K" initial="1800.0"/>
+        <variable name="tiRoomSafe" type="Time" unit="s" initial="900.0"/>
+        <variable name="fIntAirLo" type="Ratio" unit="1" initial="0.50"/>
+        <variable name="fIntAirSafe" type="Ratio" unit="1" initial="0.50"/>
+        <variable name="fMassRatioLo" type="Ratio" unit="1" initial="0.556"/>
+        <variable name="fMassRatioSafe" type="Ratio" unit="1" initial="0.556"/>
+        <variable name="tMass" type="Temperature" unit="K" initial="290.15"/>
+        <variable name="phiIa" type="Power" unit="W" initial="600.0"/>
+        <variable name="phiM" type="Power" unit="W" initial="1167.6"/>
+        <variable name="phiSt" type="Power" unit="W" initial="932.4"/>
+        <variable name="copRaw" type="Ratio" unit="1" initial="3.135"/>
+        <variable name="copHeat" type="Ratio" unit="1" initial="3.135"/>
+        <variable name="fCapRaw" type="Ratio" unit="1" initial="0.895"/>
+        <variable name="fCapLow" type="Ratio" unit="1" initial="0.895"/>
+        <variable name="capDerateRatio" type="Ratio" unit="1" initial="0.895"/>
+        <variable name="qHeatAvail" type="Power" unit="W" initial="10740.0"/>
+        <variable name="aAir" type="ThermalConductance" unit="W/K" initial="3220.0"/>
+        <variable name="aSup" type="ThermalConductance" unit="W/K" initial="5395.0"/>
+        <variable name="det5r" type="Ratio" unit="1" initial="1.0"/>
+        <variable name="tAirOpen" type="Temperature" unit="K" initial="291.5"/>
+        <variable name="uRaw" type="Power" unit="W" initial="9800.0"/>
+        <variable name="qPos" type="Power" unit="W" initial="9800.0"/>
+        <variable name="qHeat" type="Power" unit="W" initial="9800.0"/>
+        <variable name="pElec" type="Power" unit="W" initial="3126.0"/>
+        <variable name="tSup" type="Temperature" unit="K" initial="291.8"/>
+        <variable name="tAir" type="Temperature" unit="K" initial="292.6"/>
+        <variable name="tOp" type="Temperature" unit="K" initial="292.0"/>
+        <variable name="errT" type="Temperature" unit="K" initial="1.55"/>
+        <variable name="qLossVe" type="Power" unit="W" initial="2334.0"/>
+        <variable name="qLossTrW" type="Power" unit="W" initial="1772.0"/>
+        <variable name="qLossTrEm" type="Power" unit="W" initial="2380.0"/>
+        <variable name="airNodeBalErr" type="Power" unit="W" initial="0.0"/>
+        <variable name="surfNodeBalErr" type="Power" unit="W" initial="0.0"/>
+        <variable name="eMassDelta" type="Energy" unit="J" initial="0.0"/>
+        <variable name="energyBalErr" type="Energy" unit="J" initial="0.0"/>
+        <variable name="heatCapMargin" type="Power" unit="W" initial="2200.0"/>
+        <variable name="overloadAlarm" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="comfortMargin" type="Temperature" unit="K" initial="0.45"/>
+        <variable name="copAvg" type="Ratio" unit="1" initial="3.135"/>
+        <variable name="horizonExceededAlarm" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="domViolScore" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="domParamAlarm" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="Ratio" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_tolo">tOutLo = tOutGuardLo + 0.5 * ((tOut - tOutGuardLo) + ((tOut - tOutGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_tosafe">tOutSafe = 0.5 * ((tOutLo + tOutGuardHi) - ((tOutLo - tOutGuardHi)^2.0 + tGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_tslo">tSetLo = tSetGuardLo + 0.5 * ((tSet - tSetGuardLo) + ((tSet - tSetGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_tssafe">tSetSafe = 0.5 * ((tSetLo + tSetGuardHi) - ((tSetLo - tSetGuardHi)^2.0 + tGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_tmlo">tMassInitLo = tMassGuardLo + 0.5 * ((tMassInit - tMassGuardLo) + ((tMassInit - tMassGuardLo)^2.0 + tGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_tmsafe">tMassInitSafe = 0.5 * ((tMassInitLo + tMassGuardHi) - ((tMassInitLo - tMassGuardHi)^2.0 + tGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_pisafe">phiIntSafe = 0.5 * (phiInt + (phiInt^2.0 + pGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_pssafe">phiSolSafe = 0.5 * (phiSol + (phiSol^2.0 + pGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_cmsafe">cMassSafe = cMassGuardLo + 0.5 * ((cMass - cMassGuardLo) + ((cMass - cMassGuardLo)^2.0 + cGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_hvesafe">hVeSafe = hSmallGuardLo + 0.5 * ((hVe - hSmallGuardLo) + ((hVe - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_htrwsafe">hTrWSafe = hSmallGuardLo + 0.5 * ((hTrW - hSmallGuardLo) + ((hTrW - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_htrissafe">hTrIsSafe = hBigGuardLo + 0.5 * ((hTrIs - hBigGuardLo) + ((hTrIs - hBigGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_htrmssafe">hTrMsSafe = hBigGuardLo + 0.5 * ((hTrMs - hBigGuardLo) + ((hTrMs - hBigGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_htremsafe">hTrEmSafe = hSmallGuardLo + 0.5 * ((hTrEm - hSmallGuardLo) + ((hTrEm - hSmallGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_qhmsafe">qHeatMaxSafe = qMaxGuardLo + 0.5 * ((qHeatMax - qMaxGuardLo) + ((qHeatMax - qMaxGuardLo)^2.0 + pGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_coprsafe">copRatedSafe = copGuardLo + 0.5 * ((copRated - copGuardLo) + ((copRated - copGuardLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_copmsafe">copMinSafe = copGuardLo + 0.5 * ((copMin - copGuardLo) + ((copMin - copGuardLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_kpsafe">kpRoomSafe = kpGuardLo + 0.5 * ((kpRoom - kpGuardLo) + ((kpRoom - kpGuardLo)^2.0 + hGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_tisafe">tiRoomSafe = tiGuardLo + 0.5 * ((tiRoom - tiGuardLo) + ((tiRoom - tiGuardLo)^2.0 + tiGuardEps^2.0)^0.5)</equation>
+        <equation name="eq_fialo">fIntAirLo = 0.05 + 0.5 * ((fIntAir - 0.05) + ((fIntAir - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_fiasafe">fIntAirSafe = 0.5 * ((fIntAirLo + 0.95) - ((fIntAirLo - 0.95)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_fmlo">fMassRatioLo = 0.05 + 0.5 * ((fMassRatio - 0.05) + ((fMassRatio - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_fmsafe">fMassRatioSafe = 0.5 * ((fMassRatioLo + 0.95) - ((fMassRatioLo - 0.95)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_clk">der(tClk) = 1.0</equation>
+        <equation name="eq_hor_alm">horizonExceededAlarm = 1.0 / (1.0 + exp(-30.0 * ((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand) / (((tClk - (tHorizonMax + 18.0 * tHorizonBand)) / tHorizonBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_tmass_val">tMass = tMassInitSafe + dTMass</equation>
+        <equation name="eq_phi_ia">phiIa = fIntAirSafe * phiIntSafe</equation>
+        <equation name="eq_phi_m">phiM = fMassRatioSafe * ((1.0 - fIntAirSafe) * phiIntSafe + phiSolSafe)</equation>
+        <equation name="eq_phi_st">phiSt = (1.0 - fMassRatioSafe) * ((1.0 - fIntAirSafe) * phiIntSafe + phiSolSafe)</equation>
+        <equation name="eq_cop_raw">copRaw = copRatedSafe * (1.0 + kCopTemp * (tOutSafe - tOutRated))</equation>
+        <equation name="eq_cop">copHeat = copMinSafe + 0.5 * ((copRaw - copMinSafe) + ((copRaw - copMinSafe)^2.0 + epsCop^2.0)^0.5)</equation>
+        <equation name="eq_fcap_raw">fCapRaw = 1.0 + kCapTemp * (tOutSafe - tOutRated)</equation>
+        <equation name="eq_fcap_low">fCapLow = fCapMin + 0.5 * ((fCapRaw - fCapMin) + ((fCapRaw - fCapMin)^2.0 + epsCap^2.0)^0.5)</equation>
+        <equation name="eq_fcap_avail">capDerateRatio = 0.5 * (fCapLow + fCapMax - ((fCapLow - fCapMax)^2.0 + epsCap^2.0)^0.5)</equation>
+        <equation name="eq_qavail">qHeatAvail = qHeatMaxSafe * capDerateRatio</equation>
+        <equation name="eq_aair">aAir = hVeSafe + hTrIsSafe</equation>
+        <equation name="eq_asup">aSup = hTrIsSafe + hTrWSafe + hTrMsSafe</equation>
+        <equation name="eq_det">det5r = (aAir * aSup - hTrIsSafe * hTrIsSafe) / (hTrIsSafe * hTrIsSafe)</equation>
+        <equation name="eq_tair_open">tAirOpen = (aSup * (hVeSafe * tOutSafe + phiIa + qInt + kpRoomSafe * tSetSafe) + hTrIsSafe * (hTrWSafe * tOutSafe + hTrMsSafe * tMass + phiSt)) / ((aAir + kpRoomSafe) * aSup - hTrIsSafe * hTrIsSafe)</equation>
+        <equation name="eq_uraw">uRaw = kpRoomSafe * (tSetSafe - tAirOpen) + qInt</equation>
+        <equation name="eq_qpos">qPos = 0.5 * (uRaw + (uRaw^2.0 + qSmoothEps^2.0)^0.5)</equation>
+        <equation name="eq_qheat">qHeat = 0.5 * (qPos + qHeatAvail - ((qPos - qHeatAvail)^2.0 + qSmoothEps^2.0)^0.5)</equation>
+        <equation name="eq_pelec">pElec = qHeat / copHeat</equation>
+        <equation name="eq_tsup">tSup = (aAir * (hTrWSafe * tOutSafe + hTrMsSafe * tMass + phiSt) + hTrIsSafe * (hVeSafe * tOutSafe + phiIa + qHeat)) / (aAir * aSup - hTrIsSafe * hTrIsSafe)</equation>
+        <equation name="eq_tair">tAir = (hVeSafe * tOutSafe + hTrIsSafe * tSup + phiIa + qHeat) / aAir</equation>
+        <equation name="eq_top">tOp = 0.3 * tAir + 0.7 * tSup</equation>
+        <equation name="eq_errt">errT = tSetSafe - tAir</equation>
+        <equation name="eq_air_bal">airNodeBalErr = hVeSafe * (tOutSafe - tAir) + hTrIsSafe * (tSup - tAir) + qHeat + phiIa</equation>
+        <equation name="eq_sup_bal">surfNodeBalErr = hTrIsSafe * (tAir - tSup) + hTrWSafe * (tOutSafe - tSup) + hTrMsSafe * (tMass - tSup) + phiSt</equation>
+        <equation name="eq_mass_ode">der(dTMass) = (hTrMsSafe * (tSup - tMass) + hTrEmSafe * (tOutSafe - tMass) + phiM) / cMassSafe</equation>
+        <equation name="eq_pi_int">der(qInt) = (kpRoomSafe / tiRoomSafe) * errT + (qHeat - uRaw) / tiRoomSafe</equation>
+        <equation name="eq_qve">qLossVe = hVeSafe * (tAir - tOutSafe)</equation>
+        <equation name="eq_qtrw">qLossTrW = hTrWSafe * (tSup - tOutSafe)</equation>
+        <equation name="eq_qtrem">qLossTrEm = hTrEmSafe * (tMass - tOutSafe)</equation>
+        <equation name="eq_eheat">der(eHeatCum) = qHeat</equation>
+        <equation name="eq_eelec">der(eElecCum) = pElec</equation>
+        <equation name="eq_egain">der(eGainCum) = phiIa + phiSt + phiM</equation>
+        <equation name="eq_eve">der(eLossVeCum) = qLossVe</equation>
+        <equation name="eq_etrw">der(eLossTrWCum) = qLossTrW</equation>
+        <equation name="eq_etrem">der(eLossTrEmCum) = qLossTrEm</equation>
+        <equation name="eq_emass">eMassDelta = cMassSafe * dTMass</equation>
+        <equation name="eq_ebal">energyBalErr = (eHeatCum + eGainCum) - (eMassDelta + eLossVeCum + eLossTrWCum + eLossTrEmCum)</equation>
+        <equation name="eq_capm">heatCapMargin = qHeatAvail - qHeat</equation>
+        <equation name="eq_ovalm">overloadAlarm = 1.0 / (1.0 + exp(-30.0 * (6.0 * (uRaw - qHeatAvail) / (10.0 * qSmoothEps)) / ((6.0 * (uRaw - qHeatAvail) / (10.0 * qSmoothEps))^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_comfm">comfortMargin = tAir - (tSetSafe - dTComfortTol)</equation>
+        <equation name="eq_copavg">copAvg = (eHeatCum + 1.0e-3 * qHeatMaxSafe * tiRoomSafe) / (eElecCum + 1.0e-3 * qHeatMaxSafe * tiRoomSafe / copHeat)</equation>
+        <equation name="eq_dom_s">domViolScore = 0.5 * ((tOutMinDom - tOut) / tDomScale + (((tOutMinDom - tOut) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tOut - tOutMaxDom) / tDomScale + (((tOut - tOutMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tSetMinDom - tSet) / tDomScale + (((tSetMinDom - tSet) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tSet - tSetMaxDom) / tDomScale + (((tSet - tSetMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-phiInt) / phiDomScale + (((-phiInt) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiInt - phiIntMaxDom) / phiDomScale + (((phiInt - phiIntMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-phiSol) / phiDomScale + (((-phiSol) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((phiSol - phiSolMaxDom) / phiDomScale + (((phiSol - phiSolMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cMassMinDom - cMass) / cMassDomScale + (((cMassMinDom - cMass) / cMassDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cMass - cMassMaxDom) / cMassDomScale + (((cMass - cMassMaxDom) / cMassDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMassInitMinDom - tMassInit) / tDomScale + (((tMassInitMinDom - tMassInit) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMassInit - tMassInitMaxDom) / tDomScale + (((tMassInit - tMassInitMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hVeMinDom - hVe) / hSmallDomScale + (((hVeMinDom - hVe) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hVe - hVeMaxDom) / hSmallDomScale + (((hVe - hVeMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrWMinDom - hTrW) / hSmallDomScale + (((hTrWMinDom - hTrW) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrW - hTrWMaxDom) / hSmallDomScale + (((hTrW - hTrWMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrIsMinDom - hTrIs) / hBigDomScale + (((hTrIsMinDom - hTrIs) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrIs - hTrIsMaxDom) / hBigDomScale + (((hTrIs - hTrIsMaxDom) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrMsMinDom - hTrMs) / hBigDomScale + (((hTrMsMinDom - hTrMs) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrMs - hTrMsMaxDom) / hBigDomScale + (((hTrMs - hTrMsMaxDom) / hBigDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrEmMinDom - hTrEm) / hSmallDomScale + (((hTrEmMinDom - hTrEm) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((hTrEm - hTrEmMaxDom) / hSmallDomScale + (((hTrEm - hTrEmMaxDom) / hSmallDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qHeatMinDom - qHeatMax) / phiDomScale + (((qHeatMinDom - qHeatMax) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qHeatMax - qHeatMaxDom) / phiDomScale + (((qHeatMax - qHeatMaxDom) / phiDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copMinDom - copRated) / 0.1 + (((copMinDom - copRated) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copRated - copMaxDom) / 0.1 + (((copRated - copMaxDom) / 0.1)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_p">domParamAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_a">domainViolationAlarm = 1.0 - (1.0 - domParamAlarm) * (1.0 - horizonExceededAlarm)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="BuildingHvacZone">
+      <instances>
+        <instance name="zone" model="Building5R1CDynamicHP"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="hvac_warmup_sim" kind="simulate" system="BuildingHvacZone">
+      <tspan start="0s" end="14400s"/>
+      <observables>
+        <observable path="zone.tAir"/>
+        <observable path="zone.tSup"/>
+        <observable path="zone.tMass"/>
+        <observable path="zone.tOp"/>
+        <observable path="zone.errT"/>
+        <observable path="zone.copHeat"/>
+        <observable path="zone.capDerateRatio"/>
+        <observable path="zone.qHeatAvail"/>
+        <observable path="zone.qHeat"/>
+        <observable path="zone.pElec"/>
+        <observable path="zone.heatCapMargin"/>
+        <observable path="zone.overloadAlarm"/>
+        <observable path="zone.comfortMargin"/>
+        <observable path="zone.airNodeBalErr"/>
+        <observable path="zone.surfNodeBalErr"/>
+        <observable path="zone.eHeatCum"/>
+        <observable path="zone.eElecCum"/>
+        <observable path="zone.horizonExceededAlarm"/>
+        <observable path="zone.domainViolationAlarm"/>
+        <observable path="zone.energyBalErr"/>
+      </observables>
+    </task>
+    <task name="hvac_severe_cold_overload_sim" kind="simulate" system="BuildingHvacZone">
+      <tspan start="0s" end="14400s"/>
+      <overrides>
+        <override path="zone.tOut" value="248.15"/>
+        <override path="zone.hVe" value="260.0"/>
+        <override path="zone.phiSol" value="0.0"/>
+      </overrides>
+      <observables>
+        <observable path="zone.tAir"/>
+        <observable path="zone.tSup"/>
+        <observable path="zone.tMass"/>
+        <observable path="zone.tOp"/>
+        <observable path="zone.copHeat"/>
+        <observable path="zone.capDerateRatio"/>
+        <observable path="zone.qHeatAvail"/>
+        <observable path="zone.qHeat"/>
+        <observable path="zone.pElec"/>
+        <observable path="zone.heatCapMargin"/>
+        <observable path="zone.overloadAlarm"/>
+        <observable path="zone.comfortMargin"/>
+        <observable path="zone.domainViolationAlarm"/>
+        <observable path="zone.energyBalErr"/>
+      </observables>
+    </task>
+    <task name="hvac_mild_shoulder_sim" kind="simulate" system="BuildingHvacZone">
+      <tspan start="0s" end="14400s"/>
+      <overrides>
+        <override path="zone.tOut" value="294.65"/>
+      </overrides>
+      <observables>
+        <observable path="zone.tAir"/>
+        <observable path="zone.tSup"/>
+        <observable path="zone.tMass"/>
+        <observable path="zone.qHeat"/>
+        <observable path="zone.pElec"/>
+        <observable path="zone.comfortMargin"/>
+        <observable path="zone.domainViolationAlarm"/>
+        <observable path="zone.energyBalErr"/>
+      </observables>
+    </task>
+    <task name="hvac_out_of_domain_guard_sim" kind="simulate" system="BuildingHvacZone">
+      <tspan start="0s" end="14400s"/>
+      <overrides>
+        <override path="zone.tOut" value="233.15"/>
+        <override path="zone.hVe" value="-50.0"/>
+        <override path="zone.cMass" value="-1.0e6"/>
+        <override path="zone.tMassInit" value="294.15"/>
+      </overrides>
+      <observables>
+        <observable path="zone.tOutSafe"/>
+        <observable path="zone.hVeSafe"/>
+        <observable path="zone.cMassSafe"/>
+        <observable path="zone.tMassInitSafe"/>
+        <observable path="zone.tAir"/>
+        <observable path="zone.tMass"/>
+        <observable path="zone.copHeat"/>
+        <observable path="zone.qHeat"/>
+        <observable path="zone.domainViolationAlarm"/>
+        <observable path="zone.energyBalErr"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

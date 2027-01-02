@@ -6,7 +6,7 @@
 <!-- 机理说明：联立离心泵二次扬程与 (0, 1) 严格有界效率特性曲线、出口节流调节阀局部阻力、并联双支路 Haaland 显式 -->
 <!-- 摩阻系数与 Darcy-Weisbach 沿程压降、NPSHa 汽蚀余量校核、四重工程安全告警（汽蚀/高流速/低效/统一汇总域守卫） -->
 <!-- 及节点流量/压头/轴功三重守恒验证，严格 SI 量纲自洽。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="FluidCentrifugalPumpPipeLoop" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="FluidCentrifugalPumpPipeLoop" version="3.0.1">
   <metadata>
     <description>工业离心泵-调节阀-并联双支路管网稳态水力闭环标准模型（ESML v3.0.1）：耦合有界泵性能曲线、Haaland 显式摩阻、NPSH 汽蚀与统一域守卫及三工况验证。</description>
   </metadata>
@@ -17,199 +17,210 @@
     <type name="Acceleration" unit="m/s^2"/>
     <type name="PumpHeadSlope" unit="s^2/m^5"/>
   </types>
-  <model name="CentrifugalPumpDarcyLoop">
-    <description>离心泵-调节阀-并联双管支路水力闭环标准组件：求解工作点流量、并联分流、沿程/局部阻力分配、泵轴功率与汽蚀安全余量。效率物理护栏与统一适用域守卫：对额定效率 eta_bep 与运行效率 eta_pump 施加 C2 严格 (0, 1) 上下界护栏（杜绝 eta_bep &gt; 1 输出超 100% 伪效率），对密度/黏度/阀门开度施加正定保护；适用域涵盖 rho in [700, 1400] kg/m^3、mu in [2e-4, 5e-2] Pa*s、H_0 in [15, 120] m、eta_bep in [0.40, 0.95]、u_valve in [0.10, 1.0]、dz_lift in [0, 50] m、P_suc in [5e4, 5e5] Pa，经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 &lt; 1e-6，设计工况四重告警全灭）。已知失效模式：阀门深度节流引发低效率告警；低吸入压触发汽蚀告警；泵效率超 1 或参数越域触发 domain_violation_alarm = 1.0。</description>
-    <!-- 输送介质（20 degC 工业循环水）与重力加速度参数 -->
-    <parameter name="rho" type="Density" unit="kg/m^3" value="998.0"/>
-    <parameter name="mu" type="DynamicViscosity" unit="Pa*s" value="1.002e-3"/>
-    <parameter name="g" type="Acceleration" unit="m/s^2" value="9.80665"/>
-    <!-- 离心泵二次扬程曲线、效率曲线与吸入端汽蚀校核参数（eta_bep [0.40, 0.95]） -->
-    <parameter name="H_0" type="Length" unit="m" value="58.0"/>
-    <parameter name="k_pump" type="PumpHeadSlope" unit="s^2/m^5" value="2200.0"/>
-    <parameter name="eta_bep" type="Real" value="0.82"/>
-    <parameter name="Q_bep" type="VolumeFlow" unit="m^3/s" value="0.090"/>
-    <parameter name="c_eta" type="Real" value="0.55"/>
-    <parameter name="P_suc" type="Pressure" unit="Pa" value="1.45e5"/>
-    <parameter name="P_vap" type="Pressure" unit="Pa" value="2338.0"/>
-    <parameter name="h_f_suc" type="Length" unit="m" value="0.65"/>
-    <parameter name="npsh_r" type="Length" unit="m" value="3.20"/>
-    <!-- 管网静压头抬升与出口调节阀参数（DN250 阀门，78% 开度，u_valve [0.10, 1.0]） -->
-    <parameter name="dz_lift" type="Length" unit="m" value="22.0"/>
-    <parameter name="D_valve" type="Length" unit="m" value="0.25"/>
-    <parameter name="u_valve" type="Real" value="0.78"/>
-    <parameter name="zeta_v0" type="Real" value="1.80"/>
-    <!-- 并联双碳钢管支路几何与绝对粗糙度参数（支路 1：DN200×400 m；支路 2：DN150×600 m） -->
-    <parameter name="L_1" type="Length" unit="m" value="400.0"/>
-    <parameter name="D_1" type="Length" unit="m" value="0.20"/>
-    <parameter name="eps_1" type="Length" unit="m" value="4.5e-5"/>
-    <parameter name="L_2" type="Length" unit="m" value="600.0"/>
-    <parameter name="D_2" type="Length" unit="m" value="0.15"/>
-    <parameter name="eps_2" type="Length" unit="m" value="4.5e-5"/>
-    <parameter name="pi_quarter" type="Real" value="0.7853981633974483"/>
-    <parameter name="ln10" type="Real" value="2.302585092994046"/>
-    <!-- 安全边界告警与域守卫尺度参数 -->
-    <parameter name="npsh_buf_lim" type="Length" unit="m" value="0.60"/>
-    <parameter name="npsh_alarm_band" type="Length" unit="m" value="0.15"/>
-    <parameter name="v_max_lim" type="Velocity" unit="m/s" value="3.0"/>
-    <parameter name="v_alarm_band" type="Velocity" unit="m/s" value="0.03"/>
-    <parameter name="eta_min_warn" type="Real" value="0.50"/>
-    <parameter name="eta_alarm_band" type="Real" value="0.015"/>
-    <parameter name="rho_unit" type="Density" unit="kg/m^3" value="1.0"/>
-    <parameter name="mu_unit" type="DynamicViscosity" unit="Pa*s" value="1.0e-3"/>
-    <parameter name="L_unit" type="Length" unit="m" value="1.0"/>
-    <parameter name="P_unit" type="Pressure" unit="Pa" value="1.0e5"/>
-    <parameter name="v_unit" type="Velocity" unit="m/s" value="1.0"/>
-    <!-- 正定与 (0, 1) 保护变量、水力工作点、并联支路状态、泵功率、汽蚀余量、四重告警及守恒校核变量 -->
-    <variable name="rho_safe" type="Density" unit="kg/m^3" initial="998.0"/>
-    <variable name="mu_safe" type="DynamicViscosity" unit="Pa*s" initial="1.002e-3"/>
-    <variable name="u_valve_lo" type="Real" initial="0.78"/>
-    <variable name="u_valve_safe" type="Real" initial="0.78"/>
-    <variable name="eta_bep_lo" type="Real" initial="0.82"/>
-    <variable name="eta_bep_safe" type="Real" initial="0.82"/>
-    <variable name="A_v" type="Area" unit="m^2" initial="0.04909"/>
-    <variable name="A_1" type="Area" unit="m^2" initial="0.03142"/>
-    <variable name="A_2" type="Area" unit="m^2" initial="0.01767"/>
-    <variable name="Q_1" type="VolumeFlow" unit="m^3/s" initial="0.068"/>
-    <variable name="Q_2" type="VolumeFlow" unit="m^3/s" initial="0.031"/>
-    <variable name="Q_tot" type="VolumeFlow" unit="m^3/s" initial="0.099"/>
-    <variable name="v_v" type="Velocity" unit="m/s" initial="2.0"/>
-    <variable name="v_1" type="Velocity" unit="m/s" initial="2.16"/>
-    <variable name="v_2" type="Velocity" unit="m/s" initial="1.75"/>
-    <variable name="v_branch_max" type="Velocity" unit="m/s" initial="2.16"/>
-    <variable name="Re_1" type="Real" initial="4.3e5"/>
-    <variable name="Re_2" type="Real" initial="2.6e5"/>
-    <variable name="inv_sqrt_f1" type="Real" initial="7.7"/>
-    <variable name="inv_sqrt_f2" type="Real" initial="7.4"/>
-    <variable name="f_1" type="Real" initial="0.0168"/>
-    <variable name="f_2" type="Real" initial="0.0182"/>
-    <variable name="H_pump" type="Length" unit="m" initial="36.4"/>
-    <variable name="eta_pump_raw" type="Real" initial="0.815"/>
-    <variable name="eta_pump_lo" type="Real" initial="0.815"/>
-    <variable name="eta_pump" type="Real" initial="0.815"/>
-    <variable name="dP_pump" type="Pressure" unit="Pa" initial="3.56e5"/>
-    <variable name="dP_static" type="Pressure" unit="Pa" initial="2.153e5"/>
-    <variable name="dP_valve" type="Pressure" unit="Pa" initial="6.0e3"/>
-    <variable name="dP_branch" type="Pressure" unit="Pa" initial="1.35e5"/>
-    <variable name="P_hyd" type="Power" unit="W" initial="3.5e4"/>
-    <variable name="P_shaft" type="Power" unit="W" initial="4.3e4"/>
-    <variable name="P_loss_pump" type="Power" unit="W" initial="8.0e3"/>
-    <variable name="npsh_a" type="Length" unit="m" initial="13.9"/>
-    <variable name="npsh_margin" type="Length" unit="m" initial="10.7"/>
-    <variable name="cavitation_alarm" type="Real" initial="0.0"/>
-    <variable name="high_velocity_alarm" type="Real" initial="0.0"/>
-    <variable name="low_efficiency_alarm" type="Real" initial="0.0"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="flow_bal_err" type="VolumeFlow" unit="m^3/s" initial="0.0"/>
-    <variable name="head_bal_err" type="Pressure" unit="Pa" initial="0.0"/>
-    <variable name="power_bal_err" type="Power" unit="W" initial="0.0"/>
-    <!-- 0. 正定输入保护与效率/开度 C2 严格 (0, 1) 边界护栏（彻底杜绝 eta_bep > 1 伪效率） -->
-    <equation name="eq_rhos">rho_safe = 500.0 * rho_unit + 0.5 * ((rho - 500.0 * rho_unit) + sqrt((rho - 500.0 * rho_unit) * (rho - 500.0 * rho_unit) + 1.0 * rho_unit * rho_unit))</equation>
-    <equation name="eq_mus">mu_safe = 0.1 * mu_unit + 0.5 * ((mu - 0.1 * mu_unit) + sqrt((mu - 0.1 * mu_unit) * (mu - 0.1 * mu_unit) + 1.0e-4 * mu_unit * mu_unit))</equation>
-    <equation name="eq_uvl">u_valve_lo = 0.05 + 0.5 * ((u_valve - 0.05) + sqrt((u_valve - 0.05) * (u_valve - 0.05) + 1.0e-6))</equation>
-    <equation name="eq_uvs">u_valve_safe = 0.5 * ((u_valve_lo + 1.05) - sqrt((u_valve_lo - 1.05) * (u_valve_lo - 1.05) + 1.0e-6))</equation>
-    <equation name="eq_ebl">eta_bep_lo = 0.15 + 0.5 * ((eta_bep - 0.15) + sqrt((eta_bep - 0.15) * (eta_bep - 0.15) + 1.0e-6))</equation>
-    <equation name="eq_ebs">eta_bep_safe = 0.5 * ((eta_bep_lo + 0.96) - sqrt((eta_bep_lo - 0.96) * (eta_bep_lo - 0.96) + 1.0e-6))</equation>
-    <!-- 1. 管段与阀门流通截面积 -->
-    <equation name="eq_av">A_v = pi_quarter * D_valve * D_valve</equation>
-    <equation name="eq_a1">A_1 = pi_quarter * D_1 * D_1</equation>
-    <equation name="eq_a2">A_2 = pi_quarter * D_2 * D_2</equation>
-    <!-- 2. 节点流量守恒与断面流速、雷诺数 -->
-    <equation name="eq_qtot">Q_tot = Q_1 + Q_2</equation>
-    <equation name="eq_vv">v_v = Q_tot / A_v</equation>
-    <equation name="eq_v1">v_1 = Q_1 / A_1</equation>
-    <equation name="eq_v2">v_2 = Q_2 / A_2</equation>
-    <equation name="eq_vmax">v_branch_max = 0.5 * ((v_1 + v_2) + v_unit * sqrt(((v_1 - v_2) / v_unit) * ((v_1 - v_2) / v_unit) + 1.0e-6))</equation>
-    <equation name="eq_re1">Re_1 = rho_safe * v_1 * D_1 / mu_safe</equation>
-    <equation name="eq_re2">Re_2 = rho_safe * v_2 * D_2 / mu_safe</equation>
-    <!-- 3. Haaland 显式 Colebrook-White 摩阻系数关联式（C2 光滑解析） -->
-    <equation name="eq_isf1">inv_sqrt_f1 = -1.8 * ln((eps_1 / (3.7 * D_1))^1.11 + 6.9 / Re_1) / ln10</equation>
-    <equation name="eq_isf2">inv_sqrt_f2 = -1.8 * ln((eps_2 / (3.7 * D_2))^1.11 + 6.9 / Re_2) / ln10</equation>
-    <equation name="eq_f1">f_1 = 1.0 / (inv_sqrt_f1 * inv_sqrt_f1)</equation>
-    <equation name="eq_f2">f_2 = 1.0 / (inv_sqrt_f2 * inv_sqrt_f2)</equation>
-    <!-- 4. 并联双支路 Darcy-Weisbach 压降相等与主干调节阀局部压损 -->
-    <equation name="eq_dp1">dP_branch = f_1 * (L_1 / D_1) * 0.5 * rho_safe * v_1 * v_1</equation>
-    <equation name="eq_dp2">dP_branch = f_2 * (L_2 / D_2) * 0.5 * rho_safe * v_2 * v_2</equation>
-    <equation name="eq_dpv">dP_valve = (zeta_v0 / (u_valve_safe * u_valve_safe)) * 0.5 * rho_safe * v_v * v_v</equation>
-    <equation name="eq_dpst">dP_static = rho_safe * g * dz_lift</equation>
-    <!-- 5. 离心泵扬程-严格有界效率特性曲线与管网压头闭环平衡 -->
-    <equation name="eq_hpump">H_pump = H_0 - k_pump * Q_tot * Q_tot</equation>
-    <equation name="eq_dppump">dP_pump = rho_safe * g * H_pump</equation>
-    <equation name="eq_loop_bal">dP_pump = dP_static + dP_valve + dP_branch</equation>
-    <equation name="eq_etapr">eta_pump_raw = eta_bep_safe * (1.0 - c_eta * ((Q_tot - Q_bep) / Q_bep) * ((Q_tot - Q_bep) / Q_bep))</equation>
-    <equation name="eq_etapl">eta_pump_lo = 0.10 + 0.5 * ((eta_pump_raw - 0.10) + sqrt((eta_pump_raw - 0.10) * (eta_pump_raw - 0.10) + 1.0e-6))</equation>
-    <equation name="eq_etap">eta_pump = 0.5 * ((eta_pump_lo + 0.96) - sqrt((eta_pump_lo - 0.96) * (eta_pump_lo - 0.96) + 1.0e-6))</equation>
-    <!-- 6. 有效水力功率、泵轴功率、汽蚀余量、四重工程告警与三重守恒残差校核 -->
-    <equation name="eq_phyd">P_hyd = dP_pump * Q_tot</equation>
-    <equation name="eq_pshaft">P_shaft = P_hyd / eta_pump</equation>
-    <equation name="eq_ploss">P_loss_pump = P_shaft - P_hyd</equation>
-    <equation name="eq_npsha">npsh_a = (P_suc - P_vap) / (rho_safe * g) - h_f_suc</equation>
-    <equation name="eq_npshm">npsh_margin = npsh_a - npsh_r</equation>
-    <equation name="eq_calm">cavitation_alarm = 1.0 / (1.0 + exp((npsh_margin - npsh_buf_lim) / npsh_alarm_band))</equation>
-    <equation name="eq_valm">high_velocity_alarm = 1.0 / (1.0 + exp((v_max_lim - v_branch_max) / v_alarm_band))</equation>
-    <equation name="eq_ealm">low_efficiency_alarm = 1.0 / (1.0 + exp((eta_pump - eta_min_warn) / eta_alarm_band))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((700.0 * rho_unit - rho) / (20.0 * rho_unit) + sqrt(((700.0 * rho_unit - rho) / (20.0 * rho_unit)) * ((700.0 * rho_unit - rho) / (20.0 * rho_unit)) + 1.0e-10)) + 0.5 * ((rho - 1400.0 * rho_unit) / (20.0 * rho_unit) + sqrt(((rho - 1400.0 * rho_unit) / (20.0 * rho_unit)) * ((rho - 1400.0 * rho_unit) / (20.0 * rho_unit)) + 1.0e-10)) + 0.5 * ((0.2 * mu_unit - mu) / (0.05 * mu_unit) + sqrt(((0.2 * mu_unit - mu) / (0.05 * mu_unit)) * ((0.2 * mu_unit - mu) / (0.05 * mu_unit)) + 1.0e-10)) + 0.5 * ((mu - 50.0 * mu_unit) / (2.0 * mu_unit) + sqrt(((mu - 50.0 * mu_unit) / (2.0 * mu_unit)) * ((mu - 50.0 * mu_unit) / (2.0 * mu_unit)) + 1.0e-10)) + 0.5 * ((15.0 * L_unit - H_0) / (2.0 * L_unit) + sqrt(((15.0 * L_unit - H_0) / (2.0 * L_unit)) * ((15.0 * L_unit - H_0) / (2.0 * L_unit)) + 1.0e-10)) + 0.5 * ((H_0 - 120.0 * L_unit) / (5.0 * L_unit) + sqrt(((H_0 - 120.0 * L_unit) / (5.0 * L_unit)) * ((H_0 - 120.0 * L_unit) / (5.0 * L_unit)) + 1.0e-10)) + 0.5 * ((0.40 - eta_bep) / 0.02 + sqrt(((0.40 - eta_bep) / 0.02) * ((0.40 - eta_bep) / 0.02) + 1.0e-10)) + 0.5 * ((eta_bep - 0.95) / 0.02 + sqrt(((eta_bep - 0.95) / 0.02) * ((eta_bep - 0.95) / 0.02) + 1.0e-10)) + 0.5 * ((0.10 - u_valve) / 0.02 + sqrt(((0.10 - u_valve) / 0.02) * ((0.10 - u_valve) / 0.02) + 1.0e-10)) + 0.5 * ((u_valve - 1.0) / 0.02 + sqrt(((u_valve - 1.0) / 0.02) * ((u_valve - 1.0) / 0.02) + 1.0e-10)) + 0.5 * ((-dz_lift) / (1.0 * L_unit) + sqrt(((-dz_lift) / (1.0 * L_unit)) * ((-dz_lift) / (1.0 * L_unit)) + 1.0e-10)) + 0.5 * ((dz_lift - 50.0 * L_unit) / (2.0 * L_unit) + sqrt(((dz_lift - 50.0 * L_unit) / (2.0 * L_unit)) * ((dz_lift - 50.0 * L_unit) / (2.0 * L_unit)) + 1.0e-10)) + 0.5 * ((0.50 * P_unit - P_suc) / (0.05 * P_unit) + sqrt(((0.50 * P_unit - P_suc) / (0.05 * P_unit)) * ((0.50 * P_unit - P_suc) / (0.05 * P_unit)) + 1.0e-10)) + 0.5 * ((P_suc - 5.0 * P_unit) / (0.20 * P_unit) + sqrt(((P_suc - 5.0 * P_unit) / (0.20 * P_unit)) * ((P_suc - 5.0 * P_unit) / (0.20 * P_unit)) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <equation name="eq_ferr">flow_bal_err = Q_tot - (Q_1 + Q_2)</equation>
-    <equation name="eq_herr">head_bal_err = dP_pump - (dP_static + dP_valve + dP_branch)</equation>
-    <equation name="eq_perr">power_bal_err = P_shaft - (P_hyd + P_loss_pump)</equation>
-  </model>
-  <system name="PumpPipeNetwork">
-    <instance name="loop" modelRef="CentrifugalPumpDarcyLoop"/>
-  </system>
-  <!-- 工况 1（20 degC 循环水额定工作点）：四重告警全灭，三重守恒闭合 -->
-  <task name="verify_operating_point" kind="steady" system="PumpPipeNetwork">
-    <observable path="loop.Q_tot"/>
-    <observable path="loop.Q_1"/>
-    <observable path="loop.Q_2"/>
-    <observable path="loop.v_1"/>
-    <observable path="loop.v_2"/>
-    <observable path="loop.v_branch_max"/>
-    <observable path="loop.Re_1"/>
-    <observable path="loop.Re_2"/>
-    <observable path="loop.f_1"/>
-    <observable path="loop.f_2"/>
-    <observable path="loop.H_pump"/>
-    <observable path="loop.eta_pump"/>
-    <observable path="loop.dP_pump"/>
-    <observable path="loop.dP_static"/>
-    <observable path="loop.dP_valve"/>
-    <observable path="loop.dP_branch"/>
-    <observable path="loop.P_hyd"/>
-    <observable path="loop.P_shaft"/>
-    <observable path="loop.npsh_a"/>
-    <observable path="loop.npsh_margin"/>
-    <observable path="loop.cavitation_alarm"/>
-    <observable path="loop.high_velocity_alarm"/>
-    <observable path="loop.low_efficiency_alarm"/>
-    <observable path="loop.domain_violation_alarm"/>
-    <observable path="loop.flow_bal_err"/>
-    <observable path="loop.head_bal_err"/>
-    <observable path="loop.power_bal_err"/>
-  </task>
-  <!-- 工况 2（非设计深度节流与低吸入压汽蚀告警验证）：阀门关至 6% 且吸入压降至 0.35 bar 触发低效、汽蚀与域告警 -->
-  <task name="verify_offdesign_throttled_cavitation" kind="steady" system="PumpPipeNetwork">
-    <observable path="loop.Q_tot"/>
-    <observable path="loop.H_pump"/>
-    <observable path="loop.eta_pump"/>
-    <observable path="loop.npsh_a"/>
-    <observable path="loop.npsh_margin"/>
-    <observable path="loop.cavitation_alarm"/>
-    <observable path="loop.low_efficiency_alarm"/>
-    <observable path="loop.domain_violation_alarm"/>
-    <observable path="loop.flow_bal_err"/>
-    <observable path="loop.head_bal_err"/>
-  </task>
-  <!-- 工况 3（效率超 1 越域护栏回归）：输入 eta_bep = 1.64 时严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_eta_over_unity_guard" kind="steady" system="PumpPipeNetwork">
-    <observable path="loop.eta_bep_safe"/>
-    <observable path="loop.eta_pump"/>
-    <observable path="loop.P_hyd"/>
-    <observable path="loop.P_shaft"/>
-    <observable path="loop.P_loss_pump"/>
-    <observable path="loop.domain_violation_alarm"/>
-    <observable path="loop.power_bal_err"/>
-  </task>
+  <models>
+    <model name="CentrifugalPumpDarcyLoop">
+      <description>离心泵-调节阀-并联双管支路水力闭环标准组件：求解工作点流量、并联分流、沿程/局部阻力分配、泵轴功率与汽蚀安全余量。效率物理护栏与统一适用域守卫：对额定效率 eta_bep 与运行效率 eta_pump 施加 C2 严格 (0, 1) 上下界护栏（杜绝 eta_bep &gt; 1 输出超 100% 伪效率），对密度/黏度/阀门开度施加正定保护；适用域涵盖 rho in [700, 1400] kg/m^3、mu in [2e-4, 5e-2] Pa*s、H_0 in [15, 120] m、eta_bep in [0.40, 0.95]、u_valve in [0.10, 1.0]、dz_lift in [0, 50] m、P_suc in [5e4, 5e5] Pa，经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 &lt; 1e-6，设计工况四重告警全灭）。已知失效模式：阀门深度节流引发低效率告警；低吸入压触发汽蚀告警；泵效率超 1 或参数越域触发 domain_violation_alarm = 1.0。</description>
+      <parameters>
+        <parameter name="rho" type="Density" default="998.0" unit="kg/m^3"/>
+        <parameter name="mu" type="DynamicViscosity" default="1.002e-3" unit="Pa*s"/>
+        <parameter name="g" type="Acceleration" default="9.80665" unit="m/s^2"/>
+        <parameter name="H_0" type="Length" default="58.0" unit="m"/>
+        <parameter name="k_pump" type="PumpHeadSlope" default="2200.0" unit="s^2/m^5"/>
+        <parameter name="eta_bep" type="Real" default="0.82"/>
+        <parameter name="Q_bep" type="VolumeFlow" default="0.090" unit="m^3/s"/>
+        <parameter name="c_eta" type="Real" default="0.55"/>
+        <parameter name="P_suc" type="Pressure" default="1.45e5" unit="Pa"/>
+        <parameter name="P_vap" type="Pressure" default="2338.0" unit="Pa"/>
+        <parameter name="h_f_suc" type="Length" default="0.65" unit="m"/>
+        <parameter name="npsh_r" type="Length" default="3.20" unit="m"/>
+        <parameter name="dz_lift" type="Length" default="22.0" unit="m"/>
+        <parameter name="D_valve" type="Length" default="0.25" unit="m"/>
+        <parameter name="u_valve" type="Real" default="0.78"/>
+        <parameter name="zeta_v0" type="Real" default="1.80"/>
+        <parameter name="L_1" type="Length" default="400.0" unit="m"/>
+        <parameter name="D_1" type="Length" default="0.20" unit="m"/>
+        <parameter name="eps_1" type="Length" default="4.5e-5" unit="m"/>
+        <parameter name="L_2" type="Length" default="600.0" unit="m"/>
+        <parameter name="D_2" type="Length" default="0.15" unit="m"/>
+        <parameter name="eps_2" type="Length" default="4.5e-5" unit="m"/>
+        <parameter name="pi_quarter" type="Real" default="0.7853981633974483"/>
+        <parameter name="ln10" type="Real" default="2.302585092994046"/>
+        <parameter name="npsh_buf_lim" type="Length" default="0.60" unit="m"/>
+        <parameter name="npsh_alarm_band" type="Length" default="0.15" unit="m"/>
+        <parameter name="v_max_lim" type="Velocity" default="3.0" unit="m/s"/>
+        <parameter name="v_alarm_band" type="Velocity" default="0.03" unit="m/s"/>
+        <parameter name="eta_min_warn" type="Real" default="0.50"/>
+        <parameter name="eta_alarm_band" type="Real" default="0.015"/>
+        <parameter name="rho_unit" type="Density" default="1.0" unit="kg/m^3"/>
+        <parameter name="mu_unit" type="DynamicViscosity" default="1.0e-3" unit="Pa*s"/>
+        <parameter name="L_unit" type="Length" default="1.0" unit="m"/>
+        <parameter name="P_unit" type="Pressure" default="1.0e5" unit="Pa"/>
+        <parameter name="v_unit" type="Velocity" default="1.0" unit="m/s"/>
+      </parameters>
+      <variables>
+        <variable name="rho_safe" type="Density" unit="kg/m^3" initial="998.0"/>
+        <variable name="mu_safe" type="DynamicViscosity" unit="Pa*s" initial="1.002e-3"/>
+        <variable name="u_valve_lo" type="Real" initial="0.78"/>
+        <variable name="u_valve_safe" type="Real" initial="0.78"/>
+        <variable name="eta_bep_lo" type="Real" initial="0.82"/>
+        <variable name="eta_bep_safe" type="Real" initial="0.82"/>
+        <variable name="A_v" type="Area" unit="m^2" initial="0.04909"/>
+        <variable name="A_1" type="Area" unit="m^2" initial="0.03142"/>
+        <variable name="A_2" type="Area" unit="m^2" initial="0.01767"/>
+        <variable name="Q_1" type="VolumeFlow" unit="m^3/s" initial="0.068"/>
+        <variable name="Q_2" type="VolumeFlow" unit="m^3/s" initial="0.031"/>
+        <variable name="Q_tot" type="VolumeFlow" unit="m^3/s" initial="0.099"/>
+        <variable name="v_v" type="Velocity" unit="m/s" initial="2.0"/>
+        <variable name="v_1" type="Velocity" unit="m/s" initial="2.16"/>
+        <variable name="v_2" type="Velocity" unit="m/s" initial="1.75"/>
+        <variable name="v_branch_max" type="Velocity" unit="m/s" initial="2.16"/>
+        <variable name="Re_1" type="Real" initial="4.3e5"/>
+        <variable name="Re_2" type="Real" initial="2.6e5"/>
+        <variable name="inv_sqrt_f1" type="Real" initial="7.7"/>
+        <variable name="inv_sqrt_f2" type="Real" initial="7.4"/>
+        <variable name="f_1" type="Real" initial="0.0168"/>
+        <variable name="f_2" type="Real" initial="0.0182"/>
+        <variable name="H_pump" type="Length" unit="m" initial="36.4"/>
+        <variable name="eta_pump_raw" type="Real" initial="0.815"/>
+        <variable name="eta_pump_lo" type="Real" initial="0.815"/>
+        <variable name="eta_pump" type="Real" initial="0.815"/>
+        <variable name="dP_pump" type="Pressure" unit="Pa" initial="3.56e5"/>
+        <variable name="dP_static" type="Pressure" unit="Pa" initial="2.153e5"/>
+        <variable name="dP_valve" type="Pressure" unit="Pa" initial="6.0e3"/>
+        <variable name="dP_branch" type="Pressure" unit="Pa" initial="1.35e5"/>
+        <variable name="P_hyd" type="Power" unit="W" initial="3.5e4"/>
+        <variable name="P_shaft" type="Power" unit="W" initial="4.3e4"/>
+        <variable name="P_loss_pump" type="Power" unit="W" initial="8.0e3"/>
+        <variable name="npsh_a" type="Length" unit="m" initial="13.9"/>
+        <variable name="npsh_margin" type="Length" unit="m" initial="10.7"/>
+        <variable name="cavitation_alarm" type="Real" initial="0.0"/>
+        <variable name="high_velocity_alarm" type="Real" initial="0.0"/>
+        <variable name="low_efficiency_alarm" type="Real" initial="0.0"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="flow_bal_err" type="VolumeFlow" unit="m^3/s" initial="0.0"/>
+        <variable name="head_bal_err" type="Pressure" unit="Pa" initial="0.0"/>
+        <variable name="power_bal_err" type="Power" unit="W" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_rhos">rho_safe = 500.0 * rho_unit + 0.5 * ((rho - 500.0 * rho_unit) + sqrt((rho - 500.0 * rho_unit) * (rho - 500.0 * rho_unit) + 1.0 * rho_unit * rho_unit))</equation>
+        <equation name="eq_mus">mu_safe = 0.1 * mu_unit + 0.5 * ((mu - 0.1 * mu_unit) + sqrt((mu - 0.1 * mu_unit) * (mu - 0.1 * mu_unit) + 1.0e-4 * mu_unit * mu_unit))</equation>
+        <equation name="eq_uvl">u_valve_lo = 0.05 + 0.5 * ((u_valve - 0.05) + sqrt((u_valve - 0.05) * (u_valve - 0.05) + 1.0e-6))</equation>
+        <equation name="eq_uvs">u_valve_safe = 0.5 * ((u_valve_lo + 1.05) - sqrt((u_valve_lo - 1.05) * (u_valve_lo - 1.05) + 1.0e-6))</equation>
+        <equation name="eq_ebl">eta_bep_lo = 0.15 + 0.5 * ((eta_bep - 0.15) + sqrt((eta_bep - 0.15) * (eta_bep - 0.15) + 1.0e-6))</equation>
+        <equation name="eq_ebs">eta_bep_safe = 0.5 * ((eta_bep_lo + 0.96) - sqrt((eta_bep_lo - 0.96) * (eta_bep_lo - 0.96) + 1.0e-6))</equation>
+        <equation name="eq_av">A_v = pi_quarter * D_valve * D_valve</equation>
+        <equation name="eq_a1">A_1 = pi_quarter * D_1 * D_1</equation>
+        <equation name="eq_a2">A_2 = pi_quarter * D_2 * D_2</equation>
+        <equation name="eq_qtot">Q_tot = Q_1 + Q_2</equation>
+        <equation name="eq_vv">v_v = Q_tot / A_v</equation>
+        <equation name="eq_v1">v_1 = Q_1 / A_1</equation>
+        <equation name="eq_v2">v_2 = Q_2 / A_2</equation>
+        <equation name="eq_vmax">v_branch_max = 0.5 * ((v_1 + v_2) + v_unit * sqrt(((v_1 - v_2) / v_unit) * ((v_1 - v_2) / v_unit) + 1.0e-6))</equation>
+        <equation name="eq_re1">Re_1 = rho_safe * v_1 * D_1 / mu_safe</equation>
+        <equation name="eq_re2">Re_2 = rho_safe * v_2 * D_2 / mu_safe</equation>
+        <equation name="eq_isf1">inv_sqrt_f1 = -1.8 * ln((eps_1 / (3.7 * D_1))^1.11 + 6.9 / Re_1) / ln10</equation>
+        <equation name="eq_isf2">inv_sqrt_f2 = -1.8 * ln((eps_2 / (3.7 * D_2))^1.11 + 6.9 / Re_2) / ln10</equation>
+        <equation name="eq_f1">f_1 = 1.0 / (inv_sqrt_f1 * inv_sqrt_f1)</equation>
+        <equation name="eq_f2">f_2 = 1.0 / (inv_sqrt_f2 * inv_sqrt_f2)</equation>
+        <equation name="eq_dp1">dP_branch = f_1 * (L_1 / D_1) * 0.5 * rho_safe * v_1 * v_1</equation>
+        <equation name="eq_dp2">dP_branch = f_2 * (L_2 / D_2) * 0.5 * rho_safe * v_2 * v_2</equation>
+        <equation name="eq_dpv">dP_valve = (zeta_v0 / (u_valve_safe * u_valve_safe)) * 0.5 * rho_safe * v_v * v_v</equation>
+        <equation name="eq_dpst">dP_static = rho_safe * g * dz_lift</equation>
+        <equation name="eq_hpump">H_pump = H_0 - k_pump * Q_tot * Q_tot</equation>
+        <equation name="eq_dppump">dP_pump = rho_safe * g * H_pump</equation>
+        <equation name="eq_loop_bal">dP_pump = dP_static + dP_valve + dP_branch</equation>
+        <equation name="eq_etapr">eta_pump_raw = eta_bep_safe * (1.0 - c_eta * ((Q_tot - Q_bep) / Q_bep) * ((Q_tot - Q_bep) / Q_bep))</equation>
+        <equation name="eq_etapl">eta_pump_lo = 0.10 + 0.5 * ((eta_pump_raw - 0.10) + sqrt((eta_pump_raw - 0.10) * (eta_pump_raw - 0.10) + 1.0e-6))</equation>
+        <equation name="eq_etap">eta_pump = 0.5 * ((eta_pump_lo + 0.96) - sqrt((eta_pump_lo - 0.96) * (eta_pump_lo - 0.96) + 1.0e-6))</equation>
+        <equation name="eq_phyd">P_hyd = dP_pump * Q_tot</equation>
+        <equation name="eq_pshaft">P_shaft = P_hyd / eta_pump</equation>
+        <equation name="eq_ploss">P_loss_pump = P_shaft - P_hyd</equation>
+        <equation name="eq_npsha">npsh_a = (P_suc - P_vap) / (rho_safe * g) - h_f_suc</equation>
+        <equation name="eq_npshm">npsh_margin = npsh_a - npsh_r</equation>
+        <equation name="eq_calm">cavitation_alarm = 1.0 / (1.0 + exp((npsh_margin - npsh_buf_lim) / npsh_alarm_band))</equation>
+        <equation name="eq_valm">high_velocity_alarm = 1.0 / (1.0 + exp((v_max_lim - v_branch_max) / v_alarm_band))</equation>
+        <equation name="eq_ealm">low_efficiency_alarm = 1.0 / (1.0 + exp((eta_pump - eta_min_warn) / eta_alarm_band))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((700.0 * rho_unit - rho) / (20.0 * rho_unit) + sqrt(((700.0 * rho_unit - rho) / (20.0 * rho_unit)) * ((700.0 * rho_unit - rho) / (20.0 * rho_unit)) + 1.0e-10)) + 0.5 * ((rho - 1400.0 * rho_unit) / (20.0 * rho_unit) + sqrt(((rho - 1400.0 * rho_unit) / (20.0 * rho_unit)) * ((rho - 1400.0 * rho_unit) / (20.0 * rho_unit)) + 1.0e-10)) + 0.5 * ((0.2 * mu_unit - mu) / (0.05 * mu_unit) + sqrt(((0.2 * mu_unit - mu) / (0.05 * mu_unit)) * ((0.2 * mu_unit - mu) / (0.05 * mu_unit)) + 1.0e-10)) + 0.5 * ((mu - 50.0 * mu_unit) / (2.0 * mu_unit) + sqrt(((mu - 50.0 * mu_unit) / (2.0 * mu_unit)) * ((mu - 50.0 * mu_unit) / (2.0 * mu_unit)) + 1.0e-10)) + 0.5 * ((15.0 * L_unit - H_0) / (2.0 * L_unit) + sqrt(((15.0 * L_unit - H_0) / (2.0 * L_unit)) * ((15.0 * L_unit - H_0) / (2.0 * L_unit)) + 1.0e-10)) + 0.5 * ((H_0 - 120.0 * L_unit) / (5.0 * L_unit) + sqrt(((H_0 - 120.0 * L_unit) / (5.0 * L_unit)) * ((H_0 - 120.0 * L_unit) / (5.0 * L_unit)) + 1.0e-10)) + 0.5 * ((0.40 - eta_bep) / 0.02 + sqrt(((0.40 - eta_bep) / 0.02) * ((0.40 - eta_bep) / 0.02) + 1.0e-10)) + 0.5 * ((eta_bep - 0.95) / 0.02 + sqrt(((eta_bep - 0.95) / 0.02) * ((eta_bep - 0.95) / 0.02) + 1.0e-10)) + 0.5 * ((0.10 - u_valve) / 0.02 + sqrt(((0.10 - u_valve) / 0.02) * ((0.10 - u_valve) / 0.02) + 1.0e-10)) + 0.5 * ((u_valve - 1.0) / 0.02 + sqrt(((u_valve - 1.0) / 0.02) * ((u_valve - 1.0) / 0.02) + 1.0e-10)) + 0.5 * ((-dz_lift) / (1.0 * L_unit) + sqrt(((-dz_lift) / (1.0 * L_unit)) * ((-dz_lift) / (1.0 * L_unit)) + 1.0e-10)) + 0.5 * ((dz_lift - 50.0 * L_unit) / (2.0 * L_unit) + sqrt(((dz_lift - 50.0 * L_unit) / (2.0 * L_unit)) * ((dz_lift - 50.0 * L_unit) / (2.0 * L_unit)) + 1.0e-10)) + 0.5 * ((0.50 * P_unit - P_suc) / (0.05 * P_unit) + sqrt(((0.50 * P_unit - P_suc) / (0.05 * P_unit)) * ((0.50 * P_unit - P_suc) / (0.05 * P_unit)) + 1.0e-10)) + 0.5 * ((P_suc - 5.0 * P_unit) / (0.20 * P_unit) + sqrt(((P_suc - 5.0 * P_unit) / (0.20 * P_unit)) * ((P_suc - 5.0 * P_unit) / (0.20 * P_unit)) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_ferr">flow_bal_err = Q_tot - (Q_1 + Q_2)</equation>
+        <equation name="eq_herr">head_bal_err = dP_pump - (dP_static + dP_valve + dP_branch)</equation>
+        <equation name="eq_perr">power_bal_err = P_shaft - (P_hyd + P_loss_pump)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="PumpPipeNetwork">
+      <instances>
+        <instance name="loop" model="CentrifugalPumpDarcyLoop"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_operating_point" kind="steady" system="PumpPipeNetwork">
+      <observables>
+        <observable path="loop.Q_tot"/>
+        <observable path="loop.Q_1"/>
+        <observable path="loop.Q_2"/>
+        <observable path="loop.v_1"/>
+        <observable path="loop.v_2"/>
+        <observable path="loop.v_branch_max"/>
+        <observable path="loop.Re_1"/>
+        <observable path="loop.Re_2"/>
+        <observable path="loop.f_1"/>
+        <observable path="loop.f_2"/>
+        <observable path="loop.H_pump"/>
+        <observable path="loop.eta_pump"/>
+        <observable path="loop.dP_pump"/>
+        <observable path="loop.dP_static"/>
+        <observable path="loop.dP_valve"/>
+        <observable path="loop.dP_branch"/>
+        <observable path="loop.P_hyd"/>
+        <observable path="loop.P_shaft"/>
+        <observable path="loop.npsh_a"/>
+        <observable path="loop.npsh_margin"/>
+        <observable path="loop.cavitation_alarm"/>
+        <observable path="loop.high_velocity_alarm"/>
+        <observable path="loop.low_efficiency_alarm"/>
+        <observable path="loop.domain_violation_alarm"/>
+        <observable path="loop.flow_bal_err"/>
+        <observable path="loop.head_bal_err"/>
+        <observable path="loop.power_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_throttled_cavitation" kind="steady" system="PumpPipeNetwork">
+      <overrides>
+        <override path="loop.u_valve" value="0.06"/>
+        <override path="loop.P_suc" value="3.5e4"/>
+      </overrides>
+      <observables>
+        <observable path="loop.Q_tot"/>
+        <observable path="loop.H_pump"/>
+        <observable path="loop.eta_pump"/>
+        <observable path="loop.npsh_a"/>
+        <observable path="loop.npsh_margin"/>
+        <observable path="loop.cavitation_alarm"/>
+        <observable path="loop.low_efficiency_alarm"/>
+        <observable path="loop.domain_violation_alarm"/>
+        <observable path="loop.flow_bal_err"/>
+        <observable path="loop.head_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_eta_over_unity_guard" kind="steady" system="PumpPipeNetwork">
+      <overrides>
+        <override path="loop.eta_bep" value="1.64"/>
+      </overrides>
+      <observables>
+        <observable path="loop.eta_bep_safe"/>
+        <observable path="loop.eta_pump"/>
+        <observable path="loop.P_hyd"/>
+        <observable path="loop.P_shaft"/>
+        <observable path="loop.P_loss_pump"/>
+        <observable path="loop.domain_violation_alarm"/>
+        <observable path="loop.power_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

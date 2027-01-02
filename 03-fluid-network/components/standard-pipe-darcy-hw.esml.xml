@@ -7,7 +7,7 @@
 <!-- 动力黏度 mu(T_water)（20 degC 精确 1.002e-3 Pa*s、60 degC 约 4.63e-4 Pa*s），统一 Darcy-Weisbach 精确公式 -->
 <!-- （内置层流 64/Re 与湍流 Haaland 显式 Colebrook-White 的 C2 光滑过渡）及 Hazen-Williams 精确 SI 10.67 关联式， -->
 <!-- 并以壁面剪应力积分功率 vs 沿程压降功率独立交叉校核能量耗散守恒。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="FluidStandardPressurePipe" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="FluidStandardPressurePipe" version="3.0.1">
   <metadata>
     <description>工业标准承压管段水力模型（ESML v3.0.1）：接入 IAPWS-IF97 水密度与 VFT 变温黏度、Darcy-Weisbach、Hazen-Williams 及四组回归基线。</description>
   </metadata>
@@ -17,250 +17,274 @@
     <type name="DynamicViscosity" unit="Pa*s"/>
     <type name="Acceleration" unit="m/s^2"/>
   </types>
-  <model name="StandardPressurePipe">
-    <description>工业标准承压圆管水力组件（默认 DN100×100 m，PN16，按 ESML v3.0.1 规范全新重构替代历史遗留旧版圆管模型）。设计工况：20 degC（293.15 K）清水，D=0.10 m、L=100 m、Q=0.010 m^3/s（10 L/s）、eps=0.1 mm、C_hw=100。物性模型：采用原生 IAPWS-IF97 水密度与饱和蒸气压 P_vap(T) 及 VFT 温度相关黏度公式（278-363 K 全温域自动更新黏度，相对 NIST 液态水黏度偏差 &lt; 1%，彻底解决恒定 20 degC 黏度在 60 degC 偏高 4.5% 的问题）。适用域分层声明与耦合汽蚀/负压护栏（第 48-49 条）：1) 单项输入范围：满管单相不可压缩清水/稀释水溶液，温度 278.15-363.15 K，管径 0.015-2.0 m，管长 1-50000 m，绝对粗糙度 1e-6 至 0.01 m，流量 1e-5 至 5.0 m^3/s，入口压力 0.1-1.6 MPa，C_hw 60-150；2) 耦合水力可行域与负压/汽蚀护栏：上述单项边界与无闪蒸单相条件 P_out_raw = P_in_safe - dP_dw &gt;= P_vap(T_water) 联合构成真实单相液流有效域（例如默认 DN100×100 m、P_in=0.4 MPa 时单相不汽蚀流量上限约 0.048 m^3/s），全维边界统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明相容闭域端点 &lt; 1e-6）；当沿程压降超入口余压导致 P_out_raw &lt; P_vap 时，C2 护栏将物理出口压力 P_out 严守于饱和蒸气压以上（P_out &gt;= P_vap &gt; 0，彻底杜绝负绝对压力），同时保留暴露 P_out_raw 与 cavitation_margin 并满额拉响 cavitation_alarm = 1.0 与 domain_violation_alarm = 1.0；3) 经济流速运行窗口：v_flow &lt;= 3.0 m/s（越限触发 vel_alarm）。已知失效模式与不适用情形：Hazen-Williams 仅适用于 15-25 degC 清水湍流；本模型不适用于非满管明渠、高黏非牛顿浆液、两相气液段塞流或瞬态水锤弹性波；仅用于工程水力计算与教学分析，不替代压力管道特种设备法定校核。</description>
-    <!-- 水温、重力与 VFT 变温黏度参数（T_water 范围 [278.15, 363.15] K，自动计算 IAPWS-IF97 密度与 VFT 动力黏度） -->
-    <parameter name="T_water" type="Temperature" unit="K" value="293.15"/>
-    <parameter name="g" type="Acceleration" unit="m/s^2" value="9.80665"/>
-    <parameter name="mu_vft_a" type="DynamicViscosity" unit="Pa*s" value="2.414e-5"/>
-    <parameter name="T_vft_b" type="Temperature" unit="K" value="247.8"/>
-    <parameter name="T_vft_c" type="Temperature" unit="K" value="140.0"/>
-    <!-- 管段铭牌几何与粗糙度参数（L 范围 [1, 5e4] m；D 范围 [0.015, 2.0] m；eps 范围 [1e-6, 0.01] m；C_hw 范围 [60, 150]） -->
-    <parameter name="L" type="Length" unit="m" value="100.0"/>
-    <parameter name="D" type="Length" unit="m" value="0.10"/>
-    <parameter name="eps" type="Length" unit="m" value="1.0e-4"/>
-    <parameter name="C_hw" type="Real" value="100.0"/>
-    <parameter name="f_ref" type="Real" value="0.02"/>
-    <!-- 边界工况、安全上限与严格 SI 无量纲化基准（Q 范围 [1e-5, 5.0] m^3/s；P_in 范围 [1e5, 1.6e6] Pa） -->
-    <parameter name="Q" type="VolumeFlow" unit="m^3/s" value="0.010"/>
-    <parameter name="P_in" type="Pressure" unit="Pa" value="4.0e5"/>
-    <parameter name="P_rating" type="Pressure" unit="Pa" value="1.6e6"/>
-    <parameter name="v_max" type="Velocity" unit="m/s" value="3.0"/>
-    <parameter name="v_alarm_band" type="Velocity" unit="m/s" value="0.10"/>
-    <parameter name="Q_ref" type="VolumeFlow" unit="m^3/s" value="1.0"/>
-    <parameter name="D_ref" type="Length" unit="m" value="1.0"/>
-    <parameter name="L_ref" type="Length" unit="m" value="1.0"/>
-    <parameter name="pi_val" type="Real" value="3.141592653589793"/>
-    <parameter name="pi_quarter" type="Real" value="0.7853981633974483"/>
-    <parameter name="ln10" type="Real" value="2.302585092994046"/>
-    <parameter name="T_min_dom" type="Temperature" unit="K" value="278.15"/>
-    <parameter name="T_max_dom" type="Temperature" unit="K" value="363.15"/>
-    <parameter name="T_dom_band" type="Temperature" unit="K" value="0.5"/>
-    <parameter name="Q_min_dom" type="VolumeFlow" unit="m^3/s" value="1.0e-5"/>
-    <parameter name="Q_max_dom" type="VolumeFlow" unit="m^3/s" value="5.0"/>
-    <parameter name="Q_lo_band" type="VolumeFlow" unit="m^3/s" value="5.0e-7"/>
-    <parameter name="Q_hi_band" type="VolumeFlow" unit="m^3/s" value="0.05"/>
-    <parameter name="P_min_dom" type="Pressure" unit="Pa" value="1.0e5"/>
-    <parameter name="P_dom_band" type="Pressure" unit="Pa" value="2.0e3"/>
-    <parameter name="D_min_dom" type="Length" unit="m" value="0.015"/>
-    <parameter name="D_max_dom" type="Length" unit="m" value="2.0"/>
-    <parameter name="D_lo_band" type="Length" unit="m" value="0.0005"/>
-    <parameter name="D_hi_band" type="Length" unit="m" value="0.02"/>
-    <parameter name="L_min_dom" type="Length" unit="m" value="1.0"/>
-    <parameter name="L_max_dom" type="Length" unit="m" value="5.0e4"/>
-    <parameter name="L_lo_band" type="Length" unit="m" value="0.05"/>
-    <parameter name="L_hi_band" type="Length" unit="m" value="500.0"/>
-    <parameter name="eps_min_dom" type="Length" unit="m" value="1.0e-6"/>
-    <parameter name="eps_max_dom" type="Length" unit="m" value="0.01"/>
-    <parameter name="eps_lo_band" type="Length" unit="m" value="5.0e-8"/>
-    <parameter name="eps_hi_band" type="Length" unit="m" value="2.0e-4"/>
-    <parameter name="Q_pos_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-7"/>
-    <parameter name="D_pos_eps" type="Length" unit="m" value="1.0e-4"/>
-    <parameter name="eps_pos_eps" type="Length" unit="m" value="1.0e-7"/>
-    <parameter name="T_pos_eps" type="Temperature" unit="K" value="0.05"/>
-    <parameter name="P_pos_eps" type="Pressure" unit="Pa" value="500.0"/>
-    <parameter name="T_safe_lo" type="Temperature" unit="K" value="274.0"/>
-    <parameter name="T_safe_hi" type="Temperature" unit="K" value="370.0"/>
-    <parameter name="P_safe_lo" type="Pressure" unit="Pa" value="5.0e4"/>
-    <parameter name="D_floor" type="Length" unit="m" value="0.005"/>
-    <parameter name="L_floor" type="Length" unit="m" value="0.1"/>
-    <!-- 实时物性、断面水力、摩阻系数、Darcy/Hazen-Williams 水头与压降、壁面剪切、汽蚀保护、独立耗散校核与安全边界变量 -->
-    <variable name="T_water_lo" type="Temperature" unit="K" initial="293.15"/>
-    <variable name="T_water_safe" type="Temperature" unit="K" initial="293.15"/>
-    <variable name="P_in_safe" type="Pressure" unit="Pa" initial="4.0e5"/>
-    <variable name="Q_pos" type="VolumeFlow" unit="m^3/s" initial="0.010"/>
-    <variable name="D_pos" type="Length" unit="m" initial="0.10"/>
-    <variable name="L_pos" type="Length" unit="m" initial="100.0"/>
-    <variable name="eps_pos" type="Length" unit="m" initial="1.0e-4"/>
-    <variable name="C_hw_pos" type="Real" initial="100.0"/>
-    <variable name="rho_eff" type="Density" unit="kg/m^3" initial="998.2"/>
-    <variable name="P_vap" type="Pressure" unit="Pa" initial="2338.0"/>
-    <variable name="mu_eff" type="DynamicViscosity" unit="Pa*s" initial="1.002e-3"/>
-    <variable name="A_pipe" type="Area" unit="m^2" initial="7.854e-3"/>
-    <variable name="v_flow" type="Velocity" unit="m/s" initial="1.273"/>
-    <variable name="Re" type="Real" initial="1.27e5"/>
-    <variable name="f_lam" type="Real" initial="5.0e-4"/>
-    <variable name="inv_sqrt_ft" type="Real" initial="6.8"/>
-    <variable name="f_turb" type="Real" initial="0.0217"/>
-    <variable name="f_darcy" type="Real" initial="0.0217"/>
-    <variable name="h_dw" type="Length" unit="m" initial="1.78"/>
-    <variable name="h_dw_fixed_f" type="Length" unit="m" initial="1.653"/>
-    <variable name="q_nd" type="Real" initial="0.010"/>
-    <variable name="d_nd" type="Real" initial="0.10"/>
-    <variable name="l_nd" type="Real" initial="100.0"/>
-    <variable name="h_hw" type="Length" unit="m" initial="3.09"/>
-    <variable name="dP_dw" type="Pressure" unit="Pa" initial="1.74e4"/>
-    <variable name="dP_hw" type="Pressure" unit="Pa" initial="3.03e4"/>
-    <variable name="P_out_raw" type="Pressure" unit="Pa" initial="3.82e5"/>
-    <variable name="P_out" type="Pressure" unit="Pa" initial="3.82e5"/>
-    <variable name="tau_wall" type="Pressure" unit="Pa" initial="4.35"/>
-    <variable name="P_fric" type="Power" unit="W" initial="174.0"/>
-    <variable name="P_wall_shear" type="Power" unit="W" initial="174.0"/>
-    <variable name="vel_margin" type="Velocity" unit="m/s" initial="1.727"/>
-    <variable name="vel_alarm" type="Real" initial="0.0"/>
-    <variable name="pressure_margin" type="Pressure" unit="Pa" initial="1.2e6"/>
-    <variable name="cavitation_margin" type="Pressure" unit="Pa" initial="3.8e5"/>
-    <variable name="cavitation_alarm" type="Real" initial="0.0"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
-    <!-- 0. 输入 C2 正定保护与液态水物性安全温压钳位（杜绝 Q < 0 产生负流速与非法 ln） -->
-    <equation name="eq_twlo">T_water_lo = 0.5 * (T_water + T_safe_lo + sqrt((T_water - T_safe_lo) * (T_water - T_safe_lo) + T_pos_eps * T_pos_eps))</equation>
-    <equation name="eq_twsf">T_water_safe = 0.5 * (T_water_lo + T_safe_hi - sqrt((T_water_lo - T_safe_hi) * (T_water_lo - T_safe_hi) + T_pos_eps * T_pos_eps))</equation>
-    <equation name="eq_pinsf">P_in_safe = P_safe_lo + 0.5 * ((P_in - P_safe_lo) + sqrt((P_in - P_safe_lo) * (P_in - P_safe_lo) + P_pos_eps * P_pos_eps))</equation>
-    <equation name="eq_qpos">Q_pos = 0.5 * (Q + sqrt(Q * Q + Q_pos_eps * Q_pos_eps))</equation>
-    <equation name="eq_dpos">D_pos = D_floor + 0.5 * ((D - D_floor) + sqrt((D - D_floor) * (D - D_floor) + D_pos_eps * D_pos_eps))</equation>
-    <equation name="eq_lpos">L_pos = L_floor + 0.5 * ((L - L_floor) + sqrt((L - L_floor) * (L - L_floor) + D_pos_eps * D_pos_eps))</equation>
-    <equation name="eq_epos">eps_pos = 0.5 * (eps + sqrt(eps * eps + eps_pos_eps * eps_pos_eps))</equation>
-    <equation name="eq_chwpos">C_hw_pos = 10.0 + 0.5 * ((C_hw - 10.0) + sqrt((C_hw - 10.0) * (C_hw - 10.0) + 1.0e-4))</equation>
-    <!-- 1. 实时温度-压力相关水物性（IAPWS-IF97 密度与饱和蒸气压 + VFT 动力黏度） -->
-    <equation name="eq_rho">rho_eff = props.tp_water_mass_density(T_water_safe, P_in_safe)</equation>
-    <equation name="eq_pvap">P_vap = props.tx_water_pressure(T_water_safe, 0.0)</equation>
-    <equation name="eq_mu">mu_eff = mu_vft_a * exp(ln10 * (T_vft_b / (T_water_safe - T_vft_c)))</equation>
-    <!-- 2. 过流断面面积、断面平均流速与雷诺数（彻底杜绝漏除 A^2 与负流量异常） -->
-    <equation name="eq_area">A_pipe = pi_quarter * D_pos * D_pos</equation>
-    <equation name="eq_vel">v_flow = Q_pos / A_pipe</equation>
-    <equation name="eq_re">Re = rho_eff * v_flow * D_pos / mu_eff</equation>
-    <!-- 3. 层流 (64/Re) 与湍流 Haaland (显式 Colebrook-White) 的 C2 光滑全雷诺数摩阻模型 -->
-    <equation name="eq_flam">f_lam = 64.0 / Re</equation>
-    <equation name="eq_isft">inv_sqrt_ft = -1.8 * ln((eps_pos / (3.7 * D_pos))^1.11 + 6.9 / Re) / ln10</equation>
-    <equation name="eq_fturb">f_turb = 1.0 / (inv_sqrt_ft * inv_sqrt_ft)</equation>
-    <equation name="eq_fdarcy">f_darcy = (f_lam^8.0 + f_turb^8.0)^0.125</equation>
-    <!-- 4. Darcy-Weisbach 精确水头损失（含定 f_ref 基线对照）与 Hazen-Williams 精确 SI 10.67 关联式 -->
-    <equation name="eq_hdw">h_dw = f_darcy * (L_pos / D_pos) * (v_flow * v_flow) / (2.0 * g)</equation>
-    <equation name="eq_hdw_ref">h_dw_fixed_f = f_ref * (L_pos / D_pos) * (v_flow * v_flow) / (2.0 * g)</equation>
-    <equation name="eq_qnd">q_nd = Q_pos / Q_ref</equation>
-    <equation name="eq_dnd">d_nd = D_pos / D_ref</equation>
-    <equation name="eq_lnd">l_nd = L_pos / L_ref</equation>
-    <equation name="eq_hhw">h_hw = L_ref * 10.67 * l_nd * (q_nd^1.852) / ((C_hw_pos^1.852) * (d_nd^4.8704))</equation>
-    <!-- 5. 沿程压降、汽蚀防负压出口压力护栏、壁面切应力与独立动量-剪切耗散功率交叉核验 -->
-    <equation name="eq_dpdw">dP_dw = rho_eff * g * h_dw</equation>
-    <equation name="eq_dphw">dP_hw = rho_eff * g * h_hw</equation>
-    <equation name="eq_poutr">P_out_raw = P_in_safe - dP_dw</equation>
-    <equation name="eq_pout">P_out = P_vap + 0.5 * ((P_out_raw - P_vap) + sqrt((P_out_raw - P_vap) * (P_out_raw - P_vap) + P_pos_eps * P_pos_eps))</equation>
-    <equation name="eq_tauw">tau_wall = f_darcy * 0.125 * rho_eff * v_flow * v_flow</equation>
-    <equation name="eq_pfric">P_fric = dP_dw * Q_pos</equation>
-    <equation name="eq_pwall">P_wall_shear = tau_wall * (pi_val * D_pos * L_pos) * v_flow</equation>
-    <!-- 6. 流速冲蚀安全边界、承压等级余量、汽蚀防负压告警、统一汇总域守卫与压降功-壁面剪应力功代数一致性审计残差 -->
-    <equation name="eq_vmarg">vel_margin = v_max - v_flow</equation>
-    <equation name="eq_valarm">vel_alarm = 1.0 / (1.0 + exp((v_max - v_flow) / v_alarm_band))</equation>
-    <equation name="eq_pmarg">pressure_margin = P_rating - P_in</equation>
-    <equation name="eq_cmarg">cavitation_margin = P_out_raw - P_vap</equation>
-    <equation name="eq_calm">cavitation_alarm = 1.0 / (1.0 + exp(cavitation_margin / P_dom_band))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((T_min_dom - T_water) / T_dom_band + sqrt(((T_min_dom - T_water) / T_dom_band) * ((T_min_dom - T_water) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_water - T_max_dom) / T_dom_band + sqrt(((T_water - T_max_dom) / T_dom_band) * ((T_water - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((Q_min_dom - Q) / Q_lo_band + sqrt(((Q_min_dom - Q) / Q_lo_band) * ((Q_min_dom - Q) / Q_lo_band) + 1.0e-10)) + 0.5 * ((Q - Q_max_dom) / Q_hi_band + sqrt(((Q - Q_max_dom) / Q_hi_band) * ((Q - Q_max_dom) / Q_hi_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / P_dom_band + sqrt(((P_min_dom - P_in) / P_dom_band) * ((P_min_dom - P_in) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_in - P_rating) / P_dom_band + sqrt(((P_in - P_rating) / P_dom_band) * ((P_in - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((D_min_dom - D) / D_lo_band + sqrt(((D_min_dom - D) / D_lo_band) * ((D_min_dom - D) / D_lo_band) + 1.0e-10)) + 0.5 * ((D - D_max_dom) / D_hi_band + sqrt(((D - D_max_dom) / D_hi_band) * ((D - D_max_dom) / D_hi_band) + 1.0e-10)) + 0.5 * ((L_min_dom - L) / L_lo_band + sqrt(((L_min_dom - L) / L_lo_band) * ((L_min_dom - L) / L_lo_band) + 1.0e-10)) + 0.5 * ((L - L_max_dom) / L_hi_band + sqrt(((L - L_max_dom) / L_hi_band) * ((L - L_max_dom) / L_hi_band) + 1.0e-10)) + 0.5 * ((eps_min_dom - eps) / eps_lo_band + sqrt(((eps_min_dom - eps) / eps_lo_band) * ((eps_min_dom - eps) / eps_lo_band) + 1.0e-10)) + 0.5 * ((eps - eps_max_dom) / eps_hi_band + sqrt(((eps - eps_max_dom) / eps_hi_band) * ((eps - eps_max_dom) / eps_hi_band) + 1.0e-10)) + 0.5 * ((60.0 - C_hw) / 1.0 + sqrt(((60.0 - C_hw) / 1.0) * ((60.0 - C_hw) / 1.0) + 1.0e-10)) + 0.5 * ((C_hw - 150.0) / 1.0 + sqrt(((C_hw - 150.0) / 1.0) * ((C_hw - 150.0) / 1.0) + 1.0e-10)) + 0.5 * ((P_vap - P_out_raw) / P_dom_band + sqrt(((P_vap - P_out_raw) / P_dom_band) * ((P_vap - P_out_raw) / P_dom_band) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <equation name="eq_eerr">energy_bal_err = P_fric - P_wall_shear</equation>
-  </model>
-  <system name="StandardPipeBench">
-    <instance name="pipe" modelRef="StandardPressurePipe"/>
-  </system>
-  <!-- 基线 1（手算回归基线）：20 degC 清水，DN100, L=100 m, Q=10 L/s, f_ref=0.02 -> h_dw_fixed_f = 1.6531 m -->
-  <task name="verify_dn100_darcy_baseline" kind="steady" system="StandardPipeBench">
-    <observable path="pipe.rho_eff"/>
-    <observable path="pipe.mu_eff"/>
-    <observable path="pipe.A_pipe"/>
-    <observable path="pipe.v_flow"/>
-    <observable path="pipe.Re"/>
-    <observable path="pipe.f_darcy"/>
-    <observable path="pipe.h_dw"/>
-    <observable path="pipe.h_dw_fixed_f"/>
-    <observable path="pipe.h_hw"/>
-    <observable path="pipe.dP_dw"/>
-    <observable path="pipe.dP_hw"/>
-    <observable path="pipe.P_out"/>
-    <observable path="pipe.tau_wall"/>
-    <observable path="pipe.P_fric"/>
-    <observable path="pipe.vel_margin"/>
-    <observable path="pipe.vel_alarm"/>
-    <observable path="pipe.pressure_margin"/>
-    <observable path="pipe.cavitation_margin"/>
-    <observable path="pipe.cavitation_alarm"/>
-    <observable path="pipe.domain_violation_alarm"/>
-    <observable path="pipe.energy_bal_err"/>
-  </task>
-  <!-- 基线 2（EPANET Net1 Pipe-10 Hazen-Williams 回归基线）：D=0.4572 m (18 in), L=3209.544 m, C_hw=100, Q=0.1177 m^3/s -->
-  <task name="verify_epanet_net1_hw_baseline" kind="steady" system="StandardPipeBench">
-    <observable path="pipe.rho_eff"/>
-    <observable path="pipe.mu_eff"/>
-    <observable path="pipe.A_pipe"/>
-    <observable path="pipe.v_flow"/>
-    <observable path="pipe.Re"/>
-    <observable path="pipe.f_darcy"/>
-    <observable path="pipe.h_dw"/>
-    <observable path="pipe.h_dw_fixed_f"/>
-    <observable path="pipe.h_hw"/>
-    <observable path="pipe.dP_dw"/>
-    <observable path="pipe.dP_hw"/>
-    <observable path="pipe.P_out"/>
-    <observable path="pipe.tau_wall"/>
-    <observable path="pipe.P_fric"/>
-    <observable path="pipe.vel_margin"/>
-    <observable path="pipe.vel_alarm"/>
-    <observable path="pipe.pressure_margin"/>
-    <observable path="pipe.cavitation_margin"/>
-    <observable path="pipe.cavitation_alarm"/>
-    <observable path="pipe.domain_violation_alarm"/>
-    <observable path="pipe.energy_bal_err"/>
-  </task>
-  <!-- 基线 3（60 degC 热水变黏度验证）：DN100, L=100 m, Q=10 L/s, T=333.15 K -> mu 降至 ~4.63e-4 Pa*s, h_dw 降至 ~1.702 m -->
-  <task name="verify_hot_water_60c" kind="steady" system="StandardPipeBench">
-    <observable path="pipe.rho_eff"/>
-    <observable path="pipe.mu_eff"/>
-    <observable path="pipe.Re"/>
-    <observable path="pipe.f_darcy"/>
-    <observable path="pipe.h_dw"/>
-    <observable path="pipe.dP_dw"/>
-    <observable path="pipe.P_out"/>
-    <observable path="pipe.P_fric"/>
-    <observable path="pipe.energy_bal_err"/>
-  </task>
-  <!-- 基线 4（非设计超载冲蚀工况）：DN100 通流 30 L/s（300% 流量），v=3.82 m/s 触发冲蚀告警 -->
-  <task name="verify_offdesign_overload" kind="steady" system="StandardPipeBench">
-    <observable path="pipe.rho_eff"/>
-    <observable path="pipe.mu_eff"/>
-    <observable path="pipe.A_pipe"/>
-    <observable path="pipe.v_flow"/>
-    <observable path="pipe.Re"/>
-    <observable path="pipe.f_darcy"/>
-    <observable path="pipe.h_dw"/>
-    <observable path="pipe.h_dw_fixed_f"/>
-    <observable path="pipe.h_hw"/>
-    <observable path="pipe.dP_dw"/>
-    <observable path="pipe.dP_hw"/>
-    <observable path="pipe.P_out"/>
-    <observable path="pipe.tau_wall"/>
-    <observable path="pipe.P_fric"/>
-    <observable path="pipe.vel_margin"/>
-    <observable path="pipe.vel_alarm"/>
-    <observable path="pipe.pressure_margin"/>
-    <observable path="pipe.cavitation_margin"/>
-    <observable path="pipe.cavitation_alarm"/>
-    <observable path="pipe.domain_violation_alarm"/>
-    <observable path="pipe.energy_bal_err"/>
-  </task>
-  <!-- 基线 5（超压降防负绝对压力与耦合汽蚀域守卫回归）：DN100×100 m、P_in=0.4 MPa 下强行通流 55 L/s，P_out_raw 跌为负值，验证 P_out >= P_vap > 0 且 cavitation_alarm = domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_cavitating_neg_pout_guard" kind="steady" system="StandardPipeBench">
-    <observable path="pipe.v_flow"/>
-    <observable path="pipe.dP_dw"/>
-    <observable path="pipe.P_vap"/>
-    <observable path="pipe.P_out_raw"/>
-    <observable path="pipe.P_out"/>
-    <observable path="pipe.cavitation_margin"/>
-    <observable path="pipe.cavitation_alarm"/>
-    <observable path="pipe.vel_alarm"/>
-    <observable path="pipe.domain_violation_alarm"/>
-    <observable path="pipe.energy_bal_err"/>
-  </task>
+  <models>
+    <model name="StandardPressurePipe">
+      <description>工业标准承压圆管水力组件（默认 DN100×100 m，PN16，按 ESML v3.0.1 规范全新重构替代历史遗留旧版圆管模型）。设计工况：20 degC（293.15 K）清水，D=0.10 m、L=100 m、Q=0.010 m^3/s（10 L/s）、eps=0.1 mm、C_hw=100。物性模型：采用原生 IAPWS-IF97 水密度与饱和蒸气压 P_vap(T) 及 VFT 温度相关黏度公式（278-363 K 全温域自动更新黏度，相对 NIST 液态水黏度偏差 &lt; 1%，彻底解决恒定 20 degC 黏度在 60 degC 偏高 4.5% 的问题）。适用域分层声明与耦合汽蚀/负压护栏（第 48-49 条）：1) 单项输入范围：满管单相不可压缩清水/稀释水溶液，温度 278.15-363.15 K，管径 0.015-2.0 m，管长 1-50000 m，绝对粗糙度 1e-6 至 0.01 m，流量 1e-5 至 5.0 m^3/s，入口压力 0.1-1.6 MPa，C_hw 60-150；2) 耦合水力可行域与负压/汽蚀护栏：上述单项边界与无闪蒸单相条件 P_out_raw = P_in_safe - dP_dw &gt;= P_vap(T_water) 联合构成真实单相液流有效域（例如默认 DN100×100 m、P_in=0.4 MPa 时单相不汽蚀流量上限约 0.048 m^3/s），全维边界统一经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明相容闭域端点 &lt; 1e-6）；当沿程压降超入口余压导致 P_out_raw &lt; P_vap 时，C2 护栏将物理出口压力 P_out 严守于饱和蒸气压以上（P_out &gt;= P_vap &gt; 0，彻底杜绝负绝对压力），同时保留暴露 P_out_raw 与 cavitation_margin 并满额拉响 cavitation_alarm = 1.0 与 domain_violation_alarm = 1.0；3) 经济流速运行窗口：v_flow &lt;= 3.0 m/s（越限触发 vel_alarm）。已知失效模式与不适用情形：Hazen-Williams 仅适用于 15-25 degC 清水湍流；本模型不适用于非满管明渠、高黏非牛顿浆液、两相气液段塞流或瞬态水锤弹性波；仅用于工程水力计算与教学分析，不替代压力管道特种设备法定校核。</description>
+      <parameters>
+        <parameter name="T_water" type="Temperature" default="293.15" unit="K"/>
+        <parameter name="g" type="Acceleration" default="9.80665" unit="m/s^2"/>
+        <parameter name="mu_vft_a" type="DynamicViscosity" default="2.414e-5" unit="Pa*s"/>
+        <parameter name="T_vft_b" type="Temperature" default="247.8" unit="K"/>
+        <parameter name="T_vft_c" type="Temperature" default="140.0" unit="K"/>
+        <parameter name="L" type="Length" default="100.0" unit="m"/>
+        <parameter name="D" type="Length" default="0.10" unit="m"/>
+        <parameter name="eps" type="Length" default="1.0e-4" unit="m"/>
+        <parameter name="C_hw" type="Real" default="100.0"/>
+        <parameter name="f_ref" type="Real" default="0.02"/>
+        <parameter name="Q" type="VolumeFlow" default="0.010" unit="m^3/s"/>
+        <parameter name="P_in" type="Pressure" default="4.0e5" unit="Pa"/>
+        <parameter name="P_rating" type="Pressure" default="1.6e6" unit="Pa"/>
+        <parameter name="v_max" type="Velocity" default="3.0" unit="m/s"/>
+        <parameter name="v_alarm_band" type="Velocity" default="0.10" unit="m/s"/>
+        <parameter name="Q_ref" type="VolumeFlow" default="1.0" unit="m^3/s"/>
+        <parameter name="D_ref" type="Length" default="1.0" unit="m"/>
+        <parameter name="L_ref" type="Length" default="1.0" unit="m"/>
+        <parameter name="pi_val" type="Real" default="3.141592653589793"/>
+        <parameter name="pi_quarter" type="Real" default="0.7853981633974483"/>
+        <parameter name="ln10" type="Real" default="2.302585092994046"/>
+        <parameter name="T_min_dom" type="Temperature" default="278.15" unit="K"/>
+        <parameter name="T_max_dom" type="Temperature" default="363.15" unit="K"/>
+        <parameter name="T_dom_band" type="Temperature" default="0.5" unit="K"/>
+        <parameter name="Q_min_dom" type="VolumeFlow" default="1.0e-5" unit="m^3/s"/>
+        <parameter name="Q_max_dom" type="VolumeFlow" default="5.0" unit="m^3/s"/>
+        <parameter name="Q_lo_band" type="VolumeFlow" default="5.0e-7" unit="m^3/s"/>
+        <parameter name="Q_hi_band" type="VolumeFlow" default="0.05" unit="m^3/s"/>
+        <parameter name="P_min_dom" type="Pressure" default="1.0e5" unit="Pa"/>
+        <parameter name="P_dom_band" type="Pressure" default="2.0e3" unit="Pa"/>
+        <parameter name="D_min_dom" type="Length" default="0.015" unit="m"/>
+        <parameter name="D_max_dom" type="Length" default="2.0" unit="m"/>
+        <parameter name="D_lo_band" type="Length" default="0.0005" unit="m"/>
+        <parameter name="D_hi_band" type="Length" default="0.02" unit="m"/>
+        <parameter name="L_min_dom" type="Length" default="1.0" unit="m"/>
+        <parameter name="L_max_dom" type="Length" default="5.0e4" unit="m"/>
+        <parameter name="L_lo_band" type="Length" default="0.05" unit="m"/>
+        <parameter name="L_hi_band" type="Length" default="500.0" unit="m"/>
+        <parameter name="eps_min_dom" type="Length" default="1.0e-6" unit="m"/>
+        <parameter name="eps_max_dom" type="Length" default="0.01" unit="m"/>
+        <parameter name="eps_lo_band" type="Length" default="5.0e-8" unit="m"/>
+        <parameter name="eps_hi_band" type="Length" default="2.0e-4" unit="m"/>
+        <parameter name="Q_pos_eps" type="VolumeFlow" default="1.0e-7" unit="m^3/s"/>
+        <parameter name="D_pos_eps" type="Length" default="1.0e-4" unit="m"/>
+        <parameter name="eps_pos_eps" type="Length" default="1.0e-7" unit="m"/>
+        <parameter name="T_pos_eps" type="Temperature" default="0.05" unit="K"/>
+        <parameter name="P_pos_eps" type="Pressure" default="500.0" unit="Pa"/>
+        <parameter name="T_safe_lo" type="Temperature" default="274.0" unit="K"/>
+        <parameter name="T_safe_hi" type="Temperature" default="370.0" unit="K"/>
+        <parameter name="P_safe_lo" type="Pressure" default="5.0e4" unit="Pa"/>
+        <parameter name="D_floor" type="Length" default="0.005" unit="m"/>
+        <parameter name="L_floor" type="Length" default="0.1" unit="m"/>
+      </parameters>
+      <variables>
+        <variable name="T_water_lo" type="Temperature" unit="K" initial="293.15"/>
+        <variable name="T_water_safe" type="Temperature" unit="K" initial="293.15"/>
+        <variable name="P_in_safe" type="Pressure" unit="Pa" initial="4.0e5"/>
+        <variable name="Q_pos" type="VolumeFlow" unit="m^3/s" initial="0.010"/>
+        <variable name="D_pos" type="Length" unit="m" initial="0.10"/>
+        <variable name="L_pos" type="Length" unit="m" initial="100.0"/>
+        <variable name="eps_pos" type="Length" unit="m" initial="1.0e-4"/>
+        <variable name="C_hw_pos" type="Real" initial="100.0"/>
+        <variable name="rho_eff" type="Density" unit="kg/m^3" initial="998.2"/>
+        <variable name="P_vap" type="Pressure" unit="Pa" initial="2338.0"/>
+        <variable name="mu_eff" type="DynamicViscosity" unit="Pa*s" initial="1.002e-3"/>
+        <variable name="A_pipe" type="Area" unit="m^2" initial="7.854e-3"/>
+        <variable name="v_flow" type="Velocity" unit="m/s" initial="1.273"/>
+        <variable name="Re" type="Real" initial="1.27e5"/>
+        <variable name="f_lam" type="Real" initial="5.0e-4"/>
+        <variable name="inv_sqrt_ft" type="Real" initial="6.8"/>
+        <variable name="f_turb" type="Real" initial="0.0217"/>
+        <variable name="f_darcy" type="Real" initial="0.0217"/>
+        <variable name="h_dw" type="Length" unit="m" initial="1.78"/>
+        <variable name="h_dw_fixed_f" type="Length" unit="m" initial="1.653"/>
+        <variable name="q_nd" type="Real" initial="0.010"/>
+        <variable name="d_nd" type="Real" initial="0.10"/>
+        <variable name="l_nd" type="Real" initial="100.0"/>
+        <variable name="h_hw" type="Length" unit="m" initial="3.09"/>
+        <variable name="dP_dw" type="Pressure" unit="Pa" initial="1.74e4"/>
+        <variable name="dP_hw" type="Pressure" unit="Pa" initial="3.03e4"/>
+        <variable name="P_out_raw" type="Pressure" unit="Pa" initial="3.82e5"/>
+        <variable name="P_out" type="Pressure" unit="Pa" initial="3.82e5"/>
+        <variable name="tau_wall" type="Pressure" unit="Pa" initial="4.35"/>
+        <variable name="P_fric" type="Power" unit="W" initial="174.0"/>
+        <variable name="P_wall_shear" type="Power" unit="W" initial="174.0"/>
+        <variable name="vel_margin" type="Velocity" unit="m/s" initial="1.727"/>
+        <variable name="vel_alarm" type="Real" initial="0.0"/>
+        <variable name="pressure_margin" type="Pressure" unit="Pa" initial="1.2e6"/>
+        <variable name="cavitation_margin" type="Pressure" unit="Pa" initial="3.8e5"/>
+        <variable name="cavitation_alarm" type="Real" initial="0.0"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_twlo">T_water_lo = 0.5 * (T_water + T_safe_lo + sqrt((T_water - T_safe_lo) * (T_water - T_safe_lo) + T_pos_eps * T_pos_eps))</equation>
+        <equation name="eq_twsf">T_water_safe = 0.5 * (T_water_lo + T_safe_hi - sqrt((T_water_lo - T_safe_hi) * (T_water_lo - T_safe_hi) + T_pos_eps * T_pos_eps))</equation>
+        <equation name="eq_pinsf">P_in_safe = P_safe_lo + 0.5 * ((P_in - P_safe_lo) + sqrt((P_in - P_safe_lo) * (P_in - P_safe_lo) + P_pos_eps * P_pos_eps))</equation>
+        <equation name="eq_qpos">Q_pos = 0.5 * (Q + sqrt(Q * Q + Q_pos_eps * Q_pos_eps))</equation>
+        <equation name="eq_dpos">D_pos = D_floor + 0.5 * ((D - D_floor) + sqrt((D - D_floor) * (D - D_floor) + D_pos_eps * D_pos_eps))</equation>
+        <equation name="eq_lpos">L_pos = L_floor + 0.5 * ((L - L_floor) + sqrt((L - L_floor) * (L - L_floor) + D_pos_eps * D_pos_eps))</equation>
+        <equation name="eq_epos">eps_pos = 0.5 * (eps + sqrt(eps * eps + eps_pos_eps * eps_pos_eps))</equation>
+        <equation name="eq_chwpos">C_hw_pos = 10.0 + 0.5 * ((C_hw - 10.0) + sqrt((C_hw - 10.0) * (C_hw - 10.0) + 1.0e-4))</equation>
+        <equation name="eq_rho">rho_eff = props.tp_water_mass_density(T_water_safe, P_in_safe)</equation>
+        <equation name="eq_pvap">P_vap = props.tx_water_pressure(T_water_safe, 0.0)</equation>
+        <equation name="eq_mu">mu_eff = mu_vft_a * exp(ln10 * (T_vft_b / (T_water_safe - T_vft_c)))</equation>
+        <equation name="eq_area">A_pipe = pi_quarter * D_pos * D_pos</equation>
+        <equation name="eq_vel">v_flow = Q_pos / A_pipe</equation>
+        <equation name="eq_re">Re = rho_eff * v_flow * D_pos / mu_eff</equation>
+        <equation name="eq_flam">f_lam = 64.0 / Re</equation>
+        <equation name="eq_isft">inv_sqrt_ft = -1.8 * ln((eps_pos / (3.7 * D_pos))^1.11 + 6.9 / Re) / ln10</equation>
+        <equation name="eq_fturb">f_turb = 1.0 / (inv_sqrt_ft * inv_sqrt_ft)</equation>
+        <equation name="eq_fdarcy">f_darcy = (f_lam^8.0 + f_turb^8.0)^0.125</equation>
+        <equation name="eq_hdw">h_dw = f_darcy * (L_pos / D_pos) * (v_flow * v_flow) / (2.0 * g)</equation>
+        <equation name="eq_hdw_ref">h_dw_fixed_f = f_ref * (L_pos / D_pos) * (v_flow * v_flow) / (2.0 * g)</equation>
+        <equation name="eq_qnd">q_nd = Q_pos / Q_ref</equation>
+        <equation name="eq_dnd">d_nd = D_pos / D_ref</equation>
+        <equation name="eq_lnd">l_nd = L_pos / L_ref</equation>
+        <equation name="eq_hhw">h_hw = L_ref * 10.67 * l_nd * (q_nd^1.852) / ((C_hw_pos^1.852) * (d_nd^4.8704))</equation>
+        <equation name="eq_dpdw">dP_dw = rho_eff * g * h_dw</equation>
+        <equation name="eq_dphw">dP_hw = rho_eff * g * h_hw</equation>
+        <equation name="eq_poutr">P_out_raw = P_in_safe - dP_dw</equation>
+        <equation name="eq_pout">P_out = P_vap + 0.5 * ((P_out_raw - P_vap) + sqrt((P_out_raw - P_vap) * (P_out_raw - P_vap) + P_pos_eps * P_pos_eps))</equation>
+        <equation name="eq_tauw">tau_wall = f_darcy * 0.125 * rho_eff * v_flow * v_flow</equation>
+        <equation name="eq_pfric">P_fric = dP_dw * Q_pos</equation>
+        <equation name="eq_pwall">P_wall_shear = tau_wall * (pi_val * D_pos * L_pos) * v_flow</equation>
+        <equation name="eq_vmarg">vel_margin = v_max - v_flow</equation>
+        <equation name="eq_valarm">vel_alarm = 1.0 / (1.0 + exp((v_max - v_flow) / v_alarm_band))</equation>
+        <equation name="eq_pmarg">pressure_margin = P_rating - P_in</equation>
+        <equation name="eq_cmarg">cavitation_margin = P_out_raw - P_vap</equation>
+        <equation name="eq_calm">cavitation_alarm = 1.0 / (1.0 + exp(cavitation_margin / P_dom_band))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((T_min_dom - T_water) / T_dom_band + sqrt(((T_min_dom - T_water) / T_dom_band) * ((T_min_dom - T_water) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_water - T_max_dom) / T_dom_band + sqrt(((T_water - T_max_dom) / T_dom_band) * ((T_water - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((Q_min_dom - Q) / Q_lo_band + sqrt(((Q_min_dom - Q) / Q_lo_band) * ((Q_min_dom - Q) / Q_lo_band) + 1.0e-10)) + 0.5 * ((Q - Q_max_dom) / Q_hi_band + sqrt(((Q - Q_max_dom) / Q_hi_band) * ((Q - Q_max_dom) / Q_hi_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / P_dom_band + sqrt(((P_min_dom - P_in) / P_dom_band) * ((P_min_dom - P_in) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_in - P_rating) / P_dom_band + sqrt(((P_in - P_rating) / P_dom_band) * ((P_in - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((D_min_dom - D) / D_lo_band + sqrt(((D_min_dom - D) / D_lo_band) * ((D_min_dom - D) / D_lo_band) + 1.0e-10)) + 0.5 * ((D - D_max_dom) / D_hi_band + sqrt(((D - D_max_dom) / D_hi_band) * ((D - D_max_dom) / D_hi_band) + 1.0e-10)) + 0.5 * ((L_min_dom - L) / L_lo_band + sqrt(((L_min_dom - L) / L_lo_band) * ((L_min_dom - L) / L_lo_band) + 1.0e-10)) + 0.5 * ((L - L_max_dom) / L_hi_band + sqrt(((L - L_max_dom) / L_hi_band) * ((L - L_max_dom) / L_hi_band) + 1.0e-10)) + 0.5 * ((eps_min_dom - eps) / eps_lo_band + sqrt(((eps_min_dom - eps) / eps_lo_band) * ((eps_min_dom - eps) / eps_lo_band) + 1.0e-10)) + 0.5 * ((eps - eps_max_dom) / eps_hi_band + sqrt(((eps - eps_max_dom) / eps_hi_band) * ((eps - eps_max_dom) / eps_hi_band) + 1.0e-10)) + 0.5 * ((60.0 - C_hw) / 1.0 + sqrt(((60.0 - C_hw) / 1.0) * ((60.0 - C_hw) / 1.0) + 1.0e-10)) + 0.5 * ((C_hw - 150.0) / 1.0 + sqrt(((C_hw - 150.0) / 1.0) * ((C_hw - 150.0) / 1.0) + 1.0e-10)) + 0.5 * ((P_vap - P_out_raw) / P_dom_band + sqrt(((P_vap - P_out_raw) / P_dom_band) * ((P_vap - P_out_raw) / P_dom_band) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_eerr">energy_bal_err = P_fric - P_wall_shear</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="StandardPipeBench">
+      <instances>
+        <instance name="pipe" model="StandardPressurePipe"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_dn100_darcy_baseline" kind="steady" system="StandardPipeBench">
+      <observables>
+        <observable path="pipe.rho_eff"/>
+        <observable path="pipe.mu_eff"/>
+        <observable path="pipe.A_pipe"/>
+        <observable path="pipe.v_flow"/>
+        <observable path="pipe.Re"/>
+        <observable path="pipe.f_darcy"/>
+        <observable path="pipe.h_dw"/>
+        <observable path="pipe.h_dw_fixed_f"/>
+        <observable path="pipe.h_hw"/>
+        <observable path="pipe.dP_dw"/>
+        <observable path="pipe.dP_hw"/>
+        <observable path="pipe.P_out"/>
+        <observable path="pipe.tau_wall"/>
+        <observable path="pipe.P_fric"/>
+        <observable path="pipe.vel_margin"/>
+        <observable path="pipe.vel_alarm"/>
+        <observable path="pipe.pressure_margin"/>
+        <observable path="pipe.cavitation_margin"/>
+        <observable path="pipe.cavitation_alarm"/>
+        <observable path="pipe.domain_violation_alarm"/>
+        <observable path="pipe.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_epanet_net1_hw_baseline" kind="steady" system="StandardPipeBench">
+      <overrides>
+        <override path="pipe.L" value="3209.544"/>
+        <override path="pipe.D" value="0.4572"/>
+        <override path="pipe.C_hw" value="100.0"/>
+        <override path="pipe.Q" value="0.1177"/>
+        <override path="pipe.eps" value="2.6e-4"/>
+      </overrides>
+      <observables>
+        <observable path="pipe.rho_eff"/>
+        <observable path="pipe.mu_eff"/>
+        <observable path="pipe.A_pipe"/>
+        <observable path="pipe.v_flow"/>
+        <observable path="pipe.Re"/>
+        <observable path="pipe.f_darcy"/>
+        <observable path="pipe.h_dw"/>
+        <observable path="pipe.h_dw_fixed_f"/>
+        <observable path="pipe.h_hw"/>
+        <observable path="pipe.dP_dw"/>
+        <observable path="pipe.dP_hw"/>
+        <observable path="pipe.P_out"/>
+        <observable path="pipe.tau_wall"/>
+        <observable path="pipe.P_fric"/>
+        <observable path="pipe.vel_margin"/>
+        <observable path="pipe.vel_alarm"/>
+        <observable path="pipe.pressure_margin"/>
+        <observable path="pipe.cavitation_margin"/>
+        <observable path="pipe.cavitation_alarm"/>
+        <observable path="pipe.domain_violation_alarm"/>
+        <observable path="pipe.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_hot_water_60c" kind="steady" system="StandardPipeBench">
+      <overrides>
+        <override path="pipe.T_water" value="333.15"/>
+      </overrides>
+      <observables>
+        <observable path="pipe.rho_eff"/>
+        <observable path="pipe.mu_eff"/>
+        <observable path="pipe.Re"/>
+        <observable path="pipe.f_darcy"/>
+        <observable path="pipe.h_dw"/>
+        <observable path="pipe.dP_dw"/>
+        <observable path="pipe.P_out"/>
+        <observable path="pipe.P_fric"/>
+        <observable path="pipe.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_overload" kind="steady" system="StandardPipeBench">
+      <overrides>
+        <override path="pipe.Q" value="0.030"/>
+      </overrides>
+      <observables>
+        <observable path="pipe.rho_eff"/>
+        <observable path="pipe.mu_eff"/>
+        <observable path="pipe.A_pipe"/>
+        <observable path="pipe.v_flow"/>
+        <observable path="pipe.Re"/>
+        <observable path="pipe.f_darcy"/>
+        <observable path="pipe.h_dw"/>
+        <observable path="pipe.h_dw_fixed_f"/>
+        <observable path="pipe.h_hw"/>
+        <observable path="pipe.dP_dw"/>
+        <observable path="pipe.dP_hw"/>
+        <observable path="pipe.P_out"/>
+        <observable path="pipe.tau_wall"/>
+        <observable path="pipe.P_fric"/>
+        <observable path="pipe.vel_margin"/>
+        <observable path="pipe.vel_alarm"/>
+        <observable path="pipe.pressure_margin"/>
+        <observable path="pipe.cavitation_margin"/>
+        <observable path="pipe.cavitation_alarm"/>
+        <observable path="pipe.domain_violation_alarm"/>
+        <observable path="pipe.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_cavitating_neg_pout_guard" kind="steady" system="StandardPipeBench">
+      <overrides>
+        <override path="pipe.Q" value="0.055"/>
+      </overrides>
+      <observables>
+        <observable path="pipe.v_flow"/>
+        <observable path="pipe.dP_dw"/>
+        <observable path="pipe.P_vap"/>
+        <observable path="pipe.P_out_raw"/>
+        <observable path="pipe.P_out"/>
+        <observable path="pipe.cavitation_margin"/>
+        <observable path="pipe.cavitation_alarm"/>
+        <observable path="pipe.vel_alarm"/>
+        <observable path="pipe.domain_violation_alarm"/>
+        <observable path="pipe.energy_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

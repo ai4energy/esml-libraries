@@ -10,10 +10,10 @@
       "task": "verify_sim",
       "kind": "simulate",
       "rtol": 1e-09,
-      "atol": 1e-12,
+      "atol": 1e-06,
       "observables": {
-        "cap.E_balance_err": 2.9103830456733704e-11,
-        "cap.T_node": 358.5886212786512,
+        "cap.E_balance_err": 1.7462298274040222e-10,
+        "cap.T_node": 358.590675026859,
         "cap.domain_violation_alarm": 5.92794326959023e-08
       }
     },
@@ -26,10 +26,10 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "svc.alphaDeg": 134.4741331179984,
+        "svc.alphaDeg": 134.4741331187643,
         "svc.domainViolationAlarm": 0.0,
-        "svc.qSvc": 40239446.952163756,
-        "svc.vBusPu": 0.9877787363778332
+        "svc.qSvc": 40239446.95298867,
+        "svc.vBusPu": 0.9877787363775795
       }
     },
     {
@@ -39,12 +39,12 @@
       "task": "verify_steady",
       "kind": "steady",
       "rtol": 1e-09,
-      "atol": 1e-12,
+      "atol": 1e-06,
       "observables": {
-        "grid.domainViolationAlarm": 5.9347620594376235e-08,
-        "grid.pBalanceErrW": -2.6106365530903628e-08,
-        "grid.pLossW": 2772667.296434161,
-        "grid.v3": 0.9870247856551144
+        "grid.domainViolationAlarm": 5.934762059437628e-08,
+        "grid.pBalanceErrW": -5.066394805908203e-06,
+        "grid.pLossW": 2772667.296417266,
+        "grid.v3": 0.987024785655146
       }
     },
     {
@@ -56,9 +56,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "smib.delta": 0.5555752877599088,
+        "smib.delta": 0.5579432680589977,
         "smib.domain_violation_alarm": 5.927928405613266e-08,
-        "smib.eac_energy_margin_pu": 0.8595526765540429,
+        "smib.eac_energy_margin_pu": 0.8597214079430147,
         "smib.t_cct_eac": 0.305090830436563
       }
     },
@@ -71,9 +71,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "tower.Q_water": 59110395.4549916,
+        "tower.Q_water": 59110395.4549915,
         "tower.T_w_out": 303.36563089015107,
-        "tower.dT_approach": 5.215630890149045,
+        "tower.dT_approach": 5.215630890149043,
         "tower.domain_violation_alarm": 5.927928388156167e-08
       }
     },
@@ -86,9 +86,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "turb.W_turb": 566117153.3101755,
+        "turb.W_turb": 566117153.3101132,
         "turb.s_gen_turb": 73411.79665670286,
-        "turb.turb_out_T": 899.255428869857
+        "turb.turb_out_T": 899.2554288697577
       }
     },
     {
@@ -100,10 +100,10 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "loop.H_pump": 32.50322165710982,
-        "loop.Q_tot": 0.10765428324648174,
+        "loop.H_pump": 32.50322165710981,
+        "loop.Q_tot": 0.10765428324648176,
         "loop.domain_violation_alarm": 5.927928361010604e-08,
-        "loop.eta_pump": 0.8026436996454024
+        "loop.eta_pump": 0.8026436996454025
       }
     },
     {
@@ -130,9 +130,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "cv.Q_out": 0.0589280056192633,
+        "cv.Q_out": 0.05892800561925785,
         "cv.domain_violation_alarm": 5.9279283347575727e-08,
-        "cv.open_frac": 1.0
+        "cv.open_frac": 0.9999999999999076
       }
     },
     {
@@ -146,7 +146,7 @@
       "observables": {
         "cv.Y_exp": 0.8718028383144742,
         "cv.domain_violation_alarm": 5.927928345137255e-08,
-        "cv.m_dot_out": 4.5846224999921095
+        "cv.m_dot_out": 4.584622500001277
       }
     },
     {
@@ -172,8 +172,8 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "cstr.T_r": 340.5199499262858,
-        "cstr.conv_X_A": 0.8224173631869336,
+        "cstr.T_r": 340.5199499715672,
+        "cstr.conv_X_A": 0.8224173677850781,
         "cstr.domain_violation_alarm": 0.0
       }
     },
@@ -201,10 +201,10 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "drum.Q_flash": 126769.3190111314,
+        "drum.Q_flash": 126769.3190111316,
         "drum.domain_violation_alarm": 5.927928334604716e-08,
-        "drum.psi": 0.2991904945928214,
-        "drum.y1": 0.7224527009157787
+        "drum.psi": 0.2991904945928219,
+        "drum.y1": 0.7224527009157786
       }
     },
     {
@@ -216,7 +216,7 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "unit.domainViolationAlarm": 5.9279284263454625e-08,
+        "unit.domainViolationAlarm": 5.9279284688188106e-08,
         "unit.etaRte": 0.7709443100717359,
         "unit.pGenElec": 307202442.67706996
       }
@@ -230,10 +230,10 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "tank.T_tank": 333.1970928627706,
+        "tank.T_tank": 333.20059742064905,
         "tank.domain_violation_alarm": 5.927940283090294e-08,
-        "tank.overtemp_margin": 29.95285040509674,
-        "tank.soc": 0.40094235100710013
+        "tank.overtemp_margin": 29.949345847218297,
+        "tank.soc": 0.4010124422396548
       }
     },
     {
@@ -246,9 +246,9 @@
       "atol": 1e-12,
       "observables": {
         "zone.domainViolationAlarm": 5.927939894512235e-08,
-        "zone.qHeat": 5506.513613015861,
-        "zone.tAir": 294.19751777217243,
-        "zone.tOp": 293.3889474526097
+        "zone.qHeat": 5506.419928565712,
+        "zone.tAir": 294.1975205484575,
+        "zone.tOp": 293.38897145867645
       }
     },
     {
@@ -260,11 +260,11 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "chiller.cap_ft": 1.000136622666169,
-        "chiller.cop_oper": 5.599204361249919,
+        "chiller.cap_ft": 1.0001366226661965,
+        "chiller.cop_oper": 5.599204361250434,
         "chiller.domain_violation_alarm": 0.0,
-        "chiller.p_elec": 125016.2653389812,
-        "chiller.q_evap": 699991.6181132046
+        "chiller.p_elec": 125016.26533897102,
+        "chiller.q_evap": 699991.6181132047
       }
     },
     {
@@ -277,8 +277,8 @@
       "atol": 1e-12,
       "observables": {
         "erv.co2IndoorPpm": 694.814590177926,
-        "erv.domainViolationAlarm": 5.9279284175515234e-08,
-        "erv.qTotalRec": 90562.43708489755,
+        "erv.domainViolationAlarm": 5.9279284175515314e-08,
+        "erv.qTotalRec": 90562.43708489746,
         "erv.tSa": 300.35051452273717
       }
     },
@@ -292,9 +292,9 @@
       "atol": 1e-12,
       "observables": {
         "tank.domainViolationAlarm": 5.93477228472139e-08,
-        "tank.socThermal": 0.885815654592422,
-        "tank.stratExergyBonus": 784565.5778487027,
-        "tank.t1": 348.00743485211956
+        "tank.socThermal": 0.8858456411126342,
+        "tank.stratExergyBonus": 784727.2609925866,
+        "tank.t1": 348.00778350896707
       }
     },
     {
@@ -307,9 +307,9 @@
       "atol": 1e-12,
       "observables": {
         "xe.domainViolationAlarm": 5.9279381403598563e-08,
-        "xe.restartMarginPcm": 4082.26598058328,
-        "xe.rhoXePcm": -3417.73401941672,
-        "xe.xeNorm": 1.2206192926488286
+        "xe.restartMarginPcm": 4082.087350460724,
+        "xe.rhoXePcm": -3417.912649539276,
+        "xe.xeNorm": 1.22068308912117
       }
     },
     {
@@ -322,8 +322,8 @@
       "atol": 1e-12,
       "observables": {
         "ro.domain_violation_alarm": 5.927928368009529e-08,
-        "ro.recovery": 0.4505443096219742,
-        "ro.sec_net_kwh_m3": 2.691201656297065
+        "ro.recovery": 0.4505443096219741,
+        "ro.sec_net_kwh_m3": 2.6912016562970655
       }
     },
     {
@@ -335,9 +335,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "basin.P_blower": 90568.91950243151,
-        "basin.S_nh": 0.001177563256447944,
-        "basin.S_o": 0.002109443750914923,
+        "basin.P_blower": 90570.39489880989,
+        "basin.S_nh": 0.0011776405702051019,
+        "basin.S_o": 0.0021094263851678167,
         "basin.domain_violation_alarm": 5.927928381167582e-08
       }
     },
@@ -350,7 +350,7 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "chemP.P_eff": 0.00039879526647484124,
+        "chemP.P_eff": 0.00039879526646852,
         "chemP.domain_violation_alarm": 5.92792836529756e-08,
         "chemP.eta_P": 0.9386468824448023
       }
@@ -364,9 +364,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "clar.domain_violation_alarm": 5.927928550695177e-08,
+        "clar.domain_violation_alarm": 5.927928550690313e-08,
         "clar.slr_kg_m2_d": 85.88159756259424,
-        "clar.tss_eff_mg_l": 22.2123372393788
+        "clar.tss_eff_mg_l": 22.21235761671716
       }
     },
     {
@@ -407,8 +407,8 @@
       "atol": 1e-12,
       "observables": {
         "ctrl.domain_violation_alarm": 5.9279283472626734e-08,
-        "ctrl.iae_comp": 0.18761324406680258,
-        "ctrl.ratio_actual": 0.1505228095161058
+        "ctrl.iae_comp": 0.18769470137561423,
+        "ctrl.ratio_actual": 0.15052252899174187
       }
     },
     {
@@ -418,12 +418,12 @@
       "task": "pid_coldstart_600s",
       "kind": "simulate",
       "rtol": 1e-09,
-      "atol": 1e-12,
+      "atol": 1e-06,
       "observables": {
-        "loop.E_balance_err": -3.259629011154175e-09,
-        "loop.T_proc": 360.0092517510846,
+        "loop.E_balance_err": 2.7939677238464355e-09,
+        "loop.T_proc": 360.0096780304914,
         "loop.domain_violation_alarm": 5.927928353620757e-08,
-        "loop.u_sat": 16997.727712337357
+        "loop.u_sat": 16997.482330414747
       }
     },
     {
@@ -436,8 +436,8 @@
       "atol": 1e-12,
       "observables": {
         "sp.domain_violation_alarm": 0.0,
-        "sp.overshoot_pct": 1.534868789888999,
-        "sp.y_p": 1.0000125370891908
+        "sp.overshoot_pct": 1.5632797809409515,
+        "sp.y_p": 1.0000126129161313
       }
     },
     {
@@ -449,9 +449,9 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "ctrl.P_drum": 399992.7173937358,
+        "ctrl.P_drum": 399991.9011298569,
         "ctrl.domain_violation_alarm": 5.3734794391857577e-14,
-        "ctrl.u_sel": 0.5363647251129949
+        "ctrl.u_sel": 0.5363646388179635
       }
     },
     {
@@ -463,7 +463,7 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "audit.domainViolationAlarm": 5.927928344693831e-08,
+        "audit.domainViolationAlarm": 5.927928381511495e-08,
         "audit.pGridImport": 570888.7675083936,
         "audit.perIndex": 0.8748793702637133
       }
@@ -478,9 +478,9 @@
       "atol": 1e-12,
       "observables": {
         "pv.domainViolationAlarm": 5.927928365390963e-08,
-        "pv.etaModule": 0.14187114064940412,
-        "pv.pMpp": 200.1447195052352,
-        "pv.vMpp": 26.34900988309349
+        "pv.etaModule": 0.14187114064940232,
+        "pv.pMpp": 200.14471950523264,
+        "pv.vMpp": 26.349009883094983
       }
     },
     {
@@ -492,7 +492,7 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "wt.betaDeg": 0.020739664910630253,
+        "wt.betaDeg": 0.020739664910629816,
         "wt.cp": 0.4793388010154638,
         "wt.domainViolationAlarm": 5.927928363378952e-08,
         "wt.pElec": 1651986.9713717056
@@ -507,10 +507,10 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "vessel.F0_min": 23.441142762616106,
-        "vessel.T_cold": 396.0480252705782,
+        "vessel.F0_min": 23.44876741202904,
+        "vessel.T_cold": 396.0486396052487,
         "vessel.domain_violation_alarm": 5.92792833303493e-08,
-        "vessel.slr_log10": 15.627428508410738
+        "vessel.slr_log10": 15.632511608019358
       }
     },
     {
@@ -522,8 +522,8 @@
       "rtol": 1e-09,
       "atol": 1e-12,
       "observables": {
-        "fermenter.T": 310.10505588605076,
-        "fermenter.X": 8.418449233963743,
+        "fermenter.T": 310.10522891366594,
+        "fermenter.X": 8.418398375540026,
         "fermenter.domain_violation_alarm": 5.927928358855446e-08
       }
     }

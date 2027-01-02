@@ -3,237 +3,246 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：10-multi-energy -->
 <!-- 物理契约：C2 解析光滑 · Villalva 五参数单二极管隐式方程 + 严格 dP/dV = 0 真实最大功率点（MPPT）联立求解 · 全参数 C2 物理保护与三重 sat30 告警（dcOvervoltageAlarm / overtempAlarm / domainViolationAlarm） · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="PvSingleDiode200W" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="PvSingleDiode200W" version="3.0.1">
   <metadata>
     <description>200 Wp 级 54 片串联多晶硅光伏组件五参数单二极管非线性隐式与真实最大功率点（MPPT）联立求解基准模型：基于 Villalva (2009) 公开标定五参数电路方程，在任意辐照度与电池温度下联立求解最大功率点充要条件 dP/dV = 0 及精确开路电压 Voc；新增全参数 C2 物理保护（严防负辐照、零开尔文、负串联/并联电阻或负受光面积）与三重 sat30 告警（dcOvervoltageAlarm / overtempAlarm / domainViolationAlarm），并按严格分层声明 24 块串联 900 V 逆变器组串的正常无告警温度域（-5 至 +85 degC）与极寒可计算过压告警区（-40 至 -5 degC）；附 STC 额定、高温低辐照、极寒过压越限及负参数越域护栏回归四工况验证。</description>
   </metadata>
   <types>
-    <!-- 太阳辐照度 [W/m^2] -->
     <type name="Irradiance" unit="W/m^2"/>
-    <!-- 电流温度系数 [A/K] -->
     <type name="CurrentTempCoeff" unit="A/K"/>
-    <!-- 电压温度系数与热电压系数 kB/q [V/K] -->
     <type name="VoltageTempCoeff" unit="V/K"/>
-    <!-- 串联/并联等效电阻 [V/A] -->
     <type name="ElectricalResistance" unit="V/A"/>
-    <!-- 二极管动态电导与总等效电导 [A/V] -->
     <type name="ElectricalConductance" unit="A/V"/>
-    <!-- 组件有效受光面积 [m^2] -->
     <type name="Area" unit="m^2"/>
-    <!-- 无量纲系数、填充因子、光电转换效率与告警标志 [1] -->
     <type name="Dimensionless" unit="1"/>
   </types>
-  <!-- 54 片串联 200 Wp 多晶硅光伏组件五参数单二极管真实 MPPT 模型 -->
-  <model name="SingleDiodePv200WModule" discipline="electrical">
-    <description>典型 54 片串联 200 Wp 多晶硅光伏组件五参数单二极管隐式电路与真实最大功率点追踪（MPPT）标准模型（五参数采用 Villalva et al., IEEE Trans. Power Electron. 2009 公开标定基准，通用物理仿真口径）。联立非线性基尔霍夫方程与最大功率点精确导数条件 dP/dV = I + V*(dI/dV) = 0，同步求解精确开路电压 vocActual、串联组串直流耐压裕度与三重 sat30 安全告警（dcOvervoltageAlarm / overtempAlarm / domainViolationAlarm）。适用域严格分层：默认 24 块串联配 900 V 直流逆变器下，结果可信无告警域为辐照度 G = 50–1300 W/m^2、电池结温 T = 268.15–358.15 K（-5 至 +85 degC，含 1300 W/m^2 强辐照在内全闭域角点告警均 &lt; 1e-6；高寒站址选型须满足组串耐压判别式 nSeries * Voc(T_min, G_max) &lt;= vDcMax）；T = 233.15–268.15 K（-40 至 -5 degC）划为可计算但 24 串直流过压告警区（dcOvervoltageAlarm 与 domainViolationAlarm 同步置位 1.0）。不适用：局部阴影多峰 I-V 曲线、旁路二极管导通与雪崩击穿热斑动态。</description>
-    <!-- 平面总太阳辐照度 [50.0, 1300.0] W/m^2，STC 额定 1000.0 W/m^2 -->
-    <parameter name="G" type="Irradiance" unit="W/m^2" value="1000.0"/>
-    <parameter name="Gn" type="Irradiance" unit="W/m^2" value="1000.0"/>
-    <!-- 光伏电池工作结温：默认 24 串无告警域 [268.15, 358.15] K (-5 至 +85 degC)，STC 额定 298.15 K (25 degC) -->
-    <parameter name="T" type="Temperature" unit="K" value="298.15"/>
-    <parameter name="Tn" type="Temperature" unit="K" value="298.15"/>
-    <!-- Villalva (2009) 公开标定五参数（54 片串联，200 Wp 基准） -->
-    <parameter name="iscN" type="Current" unit="A" value="8.21"/>
-    <parameter name="vocN" type="Voltage" unit="V" value="32.9"/>
-    <parameter name="rs" type="ElectricalResistance" unit="V/A" value="0.221"/>
-    <parameter name="rp" type="ElectricalResistance" unit="V/A" value="415.405"/>
-    <parameter name="kI" type="CurrentTempCoeff" unit="A/K" value="0.0032"/>
-    <parameter name="kV" type="VoltageTempCoeff" unit="V/K" value="-0.1230"/>
-    <parameter name="kBoverQ" type="VoltageTempCoeff" unit="V/K" value="8.61733238496e-5"/>
-    <parameter name="ideality" type="Dimensionless" unit="1" value="1.3"/>
-    <parameter name="nCells" type="Dimensionless" unit="1" value="54.0"/>
-    <!-- 组件几何外形面积（1.425 m x 0.990 m） -->
-    <parameter name="areaPanel" type="Area" unit="m^2" value="1.41075"/>
-    <!-- 组串工程配置与安全边界参数：串联块数 24 块，逆变器直流最大耐压 900 V，组件最高结温 85 degC (358.15 K) -->
-    <parameter name="nSeries" type="Dimensionless" unit="1" value="24.0"/>
-    <parameter name="vDcMax" type="Voltage" unit="V" value="900.0"/>
-    <parameter name="tCellMax" type="Temperature" unit="K" value="358.15"/>
-    <!-- 适用域边界与归一化尺度常量 -->
-    <parameter name="gMinDom" type="Irradiance" unit="W/m^2" value="50.0"/>
-    <parameter name="gMaxDom" type="Irradiance" unit="W/m^2" value="1300.0"/>
-    <parameter name="gSc" type="Irradiance" unit="W/m^2" value="10.0"/>
-    <parameter name="tMinDom" type="Temperature" unit="K" value="268.15"/>
-    <parameter name="tMaxDom" type="Temperature" unit="K" value="358.15"/>
-    <parameter name="tSc" type="Temperature" unit="K" value="1.0"/>
-    <parameter name="rsMinDom" type="ElectricalResistance" unit="V/A" value="0.05"/>
-    <parameter name="rsMaxDom" type="ElectricalResistance" unit="V/A" value="1.50"/>
-    <parameter name="rpMinDom" type="ElectricalResistance" unit="V/A" value="50.0"/>
-    <parameter name="rpMaxDom" type="ElectricalResistance" unit="V/A" value="5000.0"/>
-    <parameter name="rSc" type="ElectricalResistance" unit="V/A" value="0.05"/>
-    <parameter name="rpSc" type="ElectricalResistance" unit="V/A" value="10.0"/>
-    <parameter name="areaMinDom" type="Area" unit="m^2" value="0.50"/>
-    <parameter name="areaMaxDom" type="Area" unit="m^2" value="3.00"/>
-    <parameter name="areaSc" type="Area" unit="m^2" value="0.05"/>
-    <parameter name="vAlarmShift" type="Voltage" unit="V" value="1.8"/>
-    <parameter name="vAlarmBand" type="Voltage" unit="V" value="0.1"/>
-    <parameter name="vDomSc" type="Voltage" unit="V" value="2.0"/>
-    <parameter name="tAlarmShift" type="Temperature" unit="K" value="0.9"/>
-    <parameter name="tAlarmBand" type="Temperature" unit="K" value="0.05"/>
-    <!-- C2 物理保护变量 -->
-    <variable name="gSafe" type="Irradiance" unit="W/m^2" initial="1000.0"/>
-    <variable name="tLo" type="Temperature" unit="K" initial="298.15"/>
-    <variable name="tSafe" type="Temperature" unit="K" initial="298.15"/>
-    <variable name="rsSafe" type="ElectricalResistance" unit="V/A" initial="0.221"/>
-    <variable name="rpSafe" type="ElectricalResistance" unit="V/A" initial="415.405"/>
-    <variable name="areaSafe" type="Area" unit="m^2" initial="1.41075"/>
-    <variable name="nSeriesSafe" type="Dimensionless" unit="1" initial="24.0"/>
-    <variable name="idLo" type="Dimensionless" unit="1" initial="1.3"/>
-    <variable name="idealitySafe" type="Dimensionless" unit="1" initial="1.3"/>
-    <!-- 隐式耦合状态、真实 MPPT 求解量与电气/安全观测量 -->
-    <variable name="vtCell" type="Voltage" unit="V" initial="0.0257"/>
-    <variable name="vThMod" type="Voltage" unit="V" initial="1.803"/>
-    <variable name="ipv" type="Current" unit="A" initial="8.214"/>
-    <variable name="i0" type="Current" unit="A" initial="9.8e-8"/>
-    <variable name="vMpp" type="Voltage" unit="V" initial="26.35"/>
-    <variable name="iMpp" type="Current" unit="A" initial="7.60"/>
-    <variable name="vJunction" type="Voltage" unit="V" initial="28.03"/>
-    <variable name="iDiode" type="Current" unit="A" initial="0.55"/>
-    <variable name="iShunt" type="Current" unit="A" initial="0.067"/>
-    <variable name="gDiode" type="ElectricalConductance" unit="A/V" initial="0.30"/>
-    <variable name="gTotal" type="ElectricalConductance" unit="A/V" initial="0.302"/>
-    <variable name="dPdVResidual" type="Current" unit="A" initial="0.0"/>
-    <variable name="vocActual" type="Voltage" unit="V" initial="32.88"/>
-    <variable name="iscActual" type="Current" unit="A" initial="8.21"/>
-    <variable name="pMpp" type="Power" unit="W" initial="200.14"/>
-    <variable name="pRsLoss" type="Power" unit="W" initial="12.75"/>
-    <variable name="pRpLoss" type="Power" unit="W" initial="1.89"/>
-    <variable name="pSolarIn" type="Power" unit="W" initial="1410.75"/>
-    <variable name="etaModule" type="Dimensionless" unit="1" initial="0.1419"/>
-    <variable name="fillFactor" type="Dimensionless" unit="1" initial="0.741"/>
-    <variable name="vStringMpp" type="Voltage" unit="V" initial="632.4"/>
-    <variable name="vStringVoc" type="Voltage" unit="V" initial="789.2"/>
-    <variable name="vDcVoltageMargin" type="Voltage" unit="V" initial="110.8"/>
-    <variable name="tCellMargin" type="Temperature" unit="K" initial="60.0"/>
-    <variable name="kclErr" type="Current" unit="A" initial="0.0"/>
-    <variable name="powerBalErr" type="Power" unit="W" initial="0.0"/>
-    <variable name="dcOvervoltageAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="overtempAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domViolScore" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <!-- 0. C2 物理保护变量（严防负辐照、超低温/高温溢出、负电阻或负面积） -->
-    <equation name="eq_gsf">gSafe = 2.0 * gSc + 0.5 * ((G - 2.0 * gSc) + ((G - 2.0 * gSc)^2.0 + 1.0e-4 * gSc^2.0)^0.5)</equation>
-    <equation name="eq_tlo">tLo = 220.0 * tSc + 0.5 * ((T - 220.0 * tSc) + ((T - 220.0 * tSc)^2.0 + 1.0e-4 * tSc^2.0)^0.5)</equation>
-    <equation name="eq_tsf">tSafe = 400.0 * tSc - 0.5 * ((400.0 * tSc - tLo) + ((400.0 * tSc - tLo)^2.0 + 1.0e-4 * tSc^2.0)^0.5)</equation>
-    <equation name="eq_rssf">rsSafe = 0.2 * rSc + 0.5 * ((rs - 0.2 * rSc) + ((rs - 0.2 * rSc)^2.0 + 1.0e-4 * rSc^2.0)^0.5)</equation>
-    <equation name="eq_rpsf">rpSafe = 2.0 * rpSc + 0.5 * ((rp - 2.0 * rpSc) + ((rp - 2.0 * rpSc)^2.0 + 1.0e-4 * rpSc^2.0)^0.5)</equation>
-    <equation name="eq_arsf">areaSafe = 4.0 * areaSc + 0.5 * ((areaPanel - 4.0 * areaSc) + ((areaPanel - 4.0 * areaSc)^2.0 + 1.0e-4 * areaSc^2.0)^0.5)</equation>
-    <equation name="eq_nssf">nSeriesSafe = 1.0 + 0.5 * ((nSeries - 1.0) + ((nSeries - 1.0)^2.0 + 1.0e-6)^0.5)</equation>
-    <equation name="eq_idlo">idLo = 0.8 + 0.5 * ((ideality - 0.8) + ((ideality - 0.8)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_idsf">idealitySafe = 2.5 - 0.5 * ((2.5 - idLo) + ((2.5 - idLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <!-- 1. 单片电池热电压、组件总热电压、光生电流与反向饱和暗电流 -->
-    <equation name="eq_vt">vtCell = kBoverQ * tSafe</equation>
-    <equation name="eq_vth">vThMod = nCells * idealitySafe * vtCell</equation>
-    <equation name="eq_ipv">ipv = ((rpSafe + rsSafe) / rpSafe * iscN + kI * (tSafe - Tn)) * (gSafe / Gn)</equation>
-    <equation name="eq_i0">i0 = (iscN + kI * (tSafe - Tn)) / (exp((vocN + kV * (tSafe - Tn)) / vThMod) - 1.0)</equation>
-    <!-- 2. 内部 PN 结电压、二极管支路电流与并联漏电流（非线性隐式耦合） -->
-    <equation name="eq_vj">vJunction = vMpp + iMpp * rsSafe</equation>
-    <equation name="eq_id">iDiode = i0 * (exp(vJunction / vThMod) - 1.0)</equation>
-    <equation name="eq_ish">iShunt = vJunction / rpSafe</equation>
-    <equation name="eq_impp">iMpp = ipv - iDiode - iShunt</equation>
-    <!-- 3. 严格最大功率点充要条件 dP/dV = 0：I*(1 + Rs*(Gd + 1/Rp)) = V*(Gd + 1/Rp) -->
-    <equation name="eq_gd">gDiode = (i0 / vThMod) * exp(vJunction / vThMod)</equation>
-    <equation name="eq_gtot">gTotal = gDiode + 1.0 / rpSafe</equation>
-    <equation name="eq_mppt">iMpp * (1.0 + rsSafe * gTotal) = vMpp * gTotal</equation>
-    <equation name="eq_dpdv">dPdVResidual = iMpp - vMpp * gTotal / (1.0 + rsSafe * gTotal)</equation>
-    <!-- 4. 精确开路电压 Voc（I = 0）与短路电流 Isc（V = 0）联立求解 -->
-    <equation name="eq_voc">ipv = i0 * (exp(vocActual / vThMod) - 1.0) + vocActual / rpSafe</equation>
-    <equation name="eq_isc">iscActual = ipv - i0 * (exp((iscActual * rsSafe) / vThMod) - 1.0) - (iscActual * rsSafe) / rpSafe</equation>
-    <!-- 5. 最大输出功率、欧姆焦耳损耗、光电效率与填充因子 -->
-    <equation name="eq_pmpp">pMpp = vMpp * iMpp</equation>
-    <equation name="eq_prs">pRsLoss = iMpp * iMpp * rsSafe</equation>
-    <equation name="eq_prp">pRpLoss = vJunction * iShunt</equation>
-    <equation name="eq_psolar">pSolarIn = gSafe * areaSafe</equation>
-    <equation name="eq_eta">etaModule = pMpp / pSolarIn</equation>
-    <equation name="eq_ff">fillFactor = pMpp / (vocActual * iscActual)</equation>
-    <!-- 6. 组串直流电压、安全裕度与三重 sat30 告警 -->
-    <equation name="eq_vstr_mpp">vStringMpp = nSeriesSafe * vMpp</equation>
-    <equation name="eq_vstr_voc">vStringVoc = nSeriesSafe * vocActual</equation>
-    <equation name="eq_vdc_m">vDcVoltageMargin = vDcMax - vStringVoc</equation>
-    <equation name="eq_tcell_m">tCellMargin = tCellMax - T</equation>
-    <equation name="eq_ov_al">dcOvervoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vDcVoltageMargin + vAlarmShift) / vAlarmBand) / (((vDcVoltageMargin + vAlarmShift) / vAlarmBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_ot_al">overtempAlarm = 1.0 / (1.0 + exp(30.0 * ((tCellMargin + tAlarmShift) / tAlarmBand) / (((tCellMargin + tAlarmShift) / tAlarmBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_dom_s">domViolScore = 0.5 * ((gMinDom - G) / gSc + (((gMinDom - G) / gSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((G - gMaxDom) / gSc + (((G - gMaxDom) / gSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMinDom - T) / tSc + (((tMinDom - T) / tSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T - tMaxDom) / tSc + (((T - tMaxDom) / tSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rsMinDom - rs) / rSc + (((rsMinDom - rs) / rSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rs - rsMaxDom) / rSc + (((rs - rsMaxDom) / rSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rpMinDom - rp) / rpSc + (((rpMinDom - rp) / rpSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rp - rpMaxDom) / rpSc + (((rp - rpMaxDom) / rpSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((areaMinDom - areaPanel) / areaSc + (((areaMinDom - areaPanel) / areaSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((areaPanel - areaMaxDom) / areaSc + (((areaPanel - areaMaxDom) / areaSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.0 - nSeries) / 1.0 + (((1.0 - nSeries) / 1.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((nSeries - 30.0) / 1.0 + (((nSeries - 30.0) / 1.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.0 - ideality) / 0.05 + (((1.0 - ideality) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((ideality - 2.0) / 0.05 + (((ideality - 2.0) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vDcVoltageMargin) / vDomSc + (((-vDcVoltageMargin) / vDomSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-tCellMargin) / tSc + (((-tCellMargin) / tSc)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-    <!-- 7. 内部节点基尔霍夫电流守恒（KCL）与结功率守恒核验 -->
-    <equation name="eq_kcl">kclErr = ipv - iDiode - iShunt - iMpp</equation>
-    <equation name="eq_pbal">powerBalErr = vJunction * (ipv - iDiode) - (pMpp + pRsLoss + pRpLoss)</equation>
-  </model>
-  <system name="StcMppOperatingPoint">
-    <instance name="pv" modelRef="SingleDiodePv200WModule"/>
-  </system>
-  <!-- 工况 1（STC 标准测试工况）：1000 W/m^2, 25 degC，vMpp = 26.35 V, pMpp = 200.14 W，三重告警全 < 1e-6 -->
-  <task name="verify_stc_mpp" kind="steady" system="StcMppOperatingPoint">
-    <observable path="pv.vtCell"/>
-    <observable path="pv.ipv"/>
-    <observable path="pv.i0"/>
-    <observable path="pv.vMpp"/>
-    <observable path="pv.iMpp"/>
-    <observable path="pv.pMpp"/>
-    <observable path="pv.dPdVResidual"/>
-    <observable path="pv.vocActual"/>
-    <observable path="pv.iscActual"/>
-    <observable path="pv.fillFactor"/>
-    <observable path="pv.pRsLoss"/>
-    <observable path="pv.pRpLoss"/>
-    <observable path="pv.etaModule"/>
-    <observable path="pv.vStringVoc"/>
-    <observable path="pv.vDcVoltageMargin"/>
-    <observable path="pv.tCellMargin"/>
-    <observable path="pv.dcOvervoltageAlarm"/>
-    <observable path="pv.overtempAlarm"/>
-    <observable path="pv.domainViolationAlarm"/>
-    <observable path="pv.kclErr"/>
-    <observable path="pv.powerBalErr"/>
-  </task>
-  <!-- 工况 2（夏季高温低辐照非设计工况）：600 W/m^2, 65 degC，MPPT 电压自动追踪下降且三重告警全 < 1e-6 -->
-  <task name="verify_hot_low_irrad_mpp" kind="steady" system="StcMppOperatingPoint">
-    <observable path="pv.vMpp"/>
-    <observable path="pv.iMpp"/>
-    <observable path="pv.pMpp"/>
-    <observable path="pv.dPdVResidual"/>
-    <observable path="pv.vocActual"/>
-    <observable path="pv.etaModule"/>
-    <observable path="pv.fillFactor"/>
-    <observable path="pv.vStringMpp"/>
-    <observable path="pv.vDcVoltageMargin"/>
-    <observable path="pv.tCellMargin"/>
-    <observable path="pv.dcOvervoltageAlarm"/>
-    <observable path="pv.overtempAlarm"/>
-    <observable path="pv.domainViolationAlarm"/>
-    <observable path="pv.kclErr"/>
-    <observable path="pv.powerBalErr"/>
-  </task>
-  <!-- 工况 3（极寒高辐照组串直流过压越限工况）：1200 W/m^2, -25 degC，24 串开路电压达 943.4 V > 900 V，同步置位 dcOvervoltageAlarm = 1.0 与 domainViolationAlarm = 1.0 -->
-  <task name="verify_cold_overvoltage_violation_mpp" kind="steady" system="StcMppOperatingPoint">
-    <observable path="pv.vMpp"/>
-    <observable path="pv.iMpp"/>
-    <observable path="pv.pMpp"/>
-    <observable path="pv.dPdVResidual"/>
-    <observable path="pv.vocActual"/>
-    <observable path="pv.vStringMpp"/>
-    <observable path="pv.vStringVoc"/>
-    <observable path="pv.vDcVoltageMargin"/>
-    <observable path="pv.tCellMargin"/>
-    <observable path="pv.dcOvervoltageAlarm"/>
-    <observable path="pv.overtempAlarm"/>
-    <observable path="pv.domainViolationAlarm"/>
-    <observable path="pv.kclErr"/>
-  </task>
-  <!-- 工况 4（负辐照/超低温/负电阻/负面积越域护栏回归，显式输出护栏替换值）：显式输出护栏替换值并验证效率与填充因子位于 (0, 1)、守恒残差 = 0 且 domainViolationAlarm = 1.0 -->
-  <task name="verify_invalid_param_guard_mpp" kind="steady" system="StcMppOperatingPoint">
-    <observable path="pv.gSafe"/>
-    <observable path="pv.tSafe"/>
-    <observable path="pv.rsSafe"/>
-    <observable path="pv.rpSafe"/>
-    <observable path="pv.areaSafe"/>
-    <observable path="pv.vMpp"/>
-    <observable path="pv.pMpp"/>
-    <observable path="pv.etaModule"/>
-    <observable path="pv.fillFactor"/>
-    <observable path="pv.domainViolationAlarm"/>
-    <observable path="pv.kclErr"/>
-    <observable path="pv.powerBalErr"/>
-  </task>
+  <models>
+    <model name="SingleDiodePv200WModule" discipline="electrical">
+      <description>典型 54 片串联 200 Wp 多晶硅光伏组件五参数单二极管隐式电路与真实最大功率点追踪（MPPT）标准模型（五参数采用 Villalva et al., IEEE Trans. Power Electron. 2009 公开标定基准，通用物理仿真口径）。联立非线性基尔霍夫方程与最大功率点精确导数条件 dP/dV = I + V*(dI/dV) = 0，同步求解精确开路电压 vocActual、串联组串直流耐压裕度与三重 sat30 安全告警（dcOvervoltageAlarm / overtempAlarm / domainViolationAlarm）。适用域严格分层：默认 24 块串联配 900 V 直流逆变器下，结果可信无告警域为辐照度 G = 50–1300 W/m^2、电池结温 T = 268.15–358.15 K（-5 至 +85 degC，含 1300 W/m^2 强辐照在内全闭域角点告警均 &lt; 1e-6；高寒站址选型须满足组串耐压判别式 nSeries * Voc(T_min, G_max) &lt;= vDcMax）；T = 233.15–268.15 K（-40 至 -5 degC）划为可计算但 24 串直流过压告警区（dcOvervoltageAlarm 与 domainViolationAlarm 同步置位 1.0）。不适用：局部阴影多峰 I-V 曲线、旁路二极管导通与雪崩击穿热斑动态。</description>
+      <parameters>
+        <parameter name="G" type="Irradiance" default="1000.0" unit="W/m^2"/>
+        <parameter name="Gn" type="Irradiance" default="1000.0" unit="W/m^2"/>
+        <parameter name="T" type="Temperature" default="298.15" unit="K"/>
+        <parameter name="Tn" type="Temperature" default="298.15" unit="K"/>
+        <parameter name="iscN" type="Current" default="8.21" unit="A"/>
+        <parameter name="vocN" type="Voltage" default="32.9" unit="V"/>
+        <parameter name="rs" type="ElectricalResistance" default="0.221" unit="V/A"/>
+        <parameter name="rp" type="ElectricalResistance" default="415.405" unit="V/A"/>
+        <parameter name="kI" type="CurrentTempCoeff" default="0.0032" unit="A/K"/>
+        <parameter name="kV" type="VoltageTempCoeff" default="-0.1230" unit="V/K"/>
+        <parameter name="kBoverQ" type="VoltageTempCoeff" default="8.61733238496e-5" unit="V/K"/>
+        <parameter name="ideality" type="Dimensionless" default="1.3" unit="1"/>
+        <parameter name="nCells" type="Dimensionless" default="54.0" unit="1"/>
+        <parameter name="areaPanel" type="Area" default="1.41075" unit="m^2"/>
+        <parameter name="nSeries" type="Dimensionless" default="24.0" unit="1"/>
+        <parameter name="vDcMax" type="Voltage" default="900.0" unit="V"/>
+        <parameter name="tCellMax" type="Temperature" default="358.15" unit="K"/>
+        <parameter name="gMinDom" type="Irradiance" default="50.0" unit="W/m^2"/>
+        <parameter name="gMaxDom" type="Irradiance" default="1300.0" unit="W/m^2"/>
+        <parameter name="gSc" type="Irradiance" default="10.0" unit="W/m^2"/>
+        <parameter name="tMinDom" type="Temperature" default="268.15" unit="K"/>
+        <parameter name="tMaxDom" type="Temperature" default="358.15" unit="K"/>
+        <parameter name="tSc" type="Temperature" default="1.0" unit="K"/>
+        <parameter name="rsMinDom" type="ElectricalResistance" default="0.05" unit="V/A"/>
+        <parameter name="rsMaxDom" type="ElectricalResistance" default="1.50" unit="V/A"/>
+        <parameter name="rpMinDom" type="ElectricalResistance" default="50.0" unit="V/A"/>
+        <parameter name="rpMaxDom" type="ElectricalResistance" default="5000.0" unit="V/A"/>
+        <parameter name="rSc" type="ElectricalResistance" default="0.05" unit="V/A"/>
+        <parameter name="rpSc" type="ElectricalResistance" default="10.0" unit="V/A"/>
+        <parameter name="areaMinDom" type="Area" default="0.50" unit="m^2"/>
+        <parameter name="areaMaxDom" type="Area" default="3.00" unit="m^2"/>
+        <parameter name="areaSc" type="Area" default="0.05" unit="m^2"/>
+        <parameter name="vAlarmShift" type="Voltage" default="1.8" unit="V"/>
+        <parameter name="vAlarmBand" type="Voltage" default="0.1" unit="V"/>
+        <parameter name="vDomSc" type="Voltage" default="2.0" unit="V"/>
+        <parameter name="tAlarmShift" type="Temperature" default="0.9" unit="K"/>
+        <parameter name="tAlarmBand" type="Temperature" default="0.05" unit="K"/>
+      </parameters>
+      <variables>
+        <variable name="gSafe" type="Irradiance" unit="W/m^2" initial="1000.0"/>
+        <variable name="tLo" type="Temperature" unit="K" initial="298.15"/>
+        <variable name="tSafe" type="Temperature" unit="K" initial="298.15"/>
+        <variable name="rsSafe" type="ElectricalResistance" unit="V/A" initial="0.221"/>
+        <variable name="rpSafe" type="ElectricalResistance" unit="V/A" initial="415.405"/>
+        <variable name="areaSafe" type="Area" unit="m^2" initial="1.41075"/>
+        <variable name="nSeriesSafe" type="Dimensionless" unit="1" initial="24.0"/>
+        <variable name="idLo" type="Dimensionless" unit="1" initial="1.3"/>
+        <variable name="idealitySafe" type="Dimensionless" unit="1" initial="1.3"/>
+        <variable name="vtCell" type="Voltage" unit="V" initial="0.0257"/>
+        <variable name="vThMod" type="Voltage" unit="V" initial="1.803"/>
+        <variable name="ipv" type="Current" unit="A" initial="8.214"/>
+        <variable name="i0" type="Current" unit="A" initial="9.8e-8"/>
+        <variable name="vMpp" type="Voltage" unit="V" initial="26.35"/>
+        <variable name="iMpp" type="Current" unit="A" initial="7.60"/>
+        <variable name="vJunction" type="Voltage" unit="V" initial="28.03"/>
+        <variable name="iDiode" type="Current" unit="A" initial="0.55"/>
+        <variable name="iShunt" type="Current" unit="A" initial="0.067"/>
+        <variable name="gDiode" type="ElectricalConductance" unit="A/V" initial="0.30"/>
+        <variable name="gTotal" type="ElectricalConductance" unit="A/V" initial="0.302"/>
+        <variable name="dPdVResidual" type="Current" unit="A" initial="0.0"/>
+        <variable name="vocActual" type="Voltage" unit="V" initial="32.88"/>
+        <variable name="iscActual" type="Current" unit="A" initial="8.21"/>
+        <variable name="pMpp" type="Power" unit="W" initial="200.14"/>
+        <variable name="pRsLoss" type="Power" unit="W" initial="12.75"/>
+        <variable name="pRpLoss" type="Power" unit="W" initial="1.89"/>
+        <variable name="pSolarIn" type="Power" unit="W" initial="1410.75"/>
+        <variable name="etaModule" type="Dimensionless" unit="1" initial="0.1419"/>
+        <variable name="fillFactor" type="Dimensionless" unit="1" initial="0.741"/>
+        <variable name="vStringMpp" type="Voltage" unit="V" initial="632.4"/>
+        <variable name="vStringVoc" type="Voltage" unit="V" initial="789.2"/>
+        <variable name="vDcVoltageMargin" type="Voltage" unit="V" initial="110.8"/>
+        <variable name="tCellMargin" type="Temperature" unit="K" initial="60.0"/>
+        <variable name="kclErr" type="Current" unit="A" initial="0.0"/>
+        <variable name="powerBalErr" type="Power" unit="W" initial="0.0"/>
+        <variable name="dcOvervoltageAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="overtempAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domViolScore" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_gsf">gSafe = 2.0 * gSc + 0.5 * ((G - 2.0 * gSc) + ((G - 2.0 * gSc)^2.0 + 1.0e-4 * gSc^2.0)^0.5)</equation>
+        <equation name="eq_tlo">tLo = 220.0 * tSc + 0.5 * ((T - 220.0 * tSc) + ((T - 220.0 * tSc)^2.0 + 1.0e-4 * tSc^2.0)^0.5)</equation>
+        <equation name="eq_tsf">tSafe = 400.0 * tSc - 0.5 * ((400.0 * tSc - tLo) + ((400.0 * tSc - tLo)^2.0 + 1.0e-4 * tSc^2.0)^0.5)</equation>
+        <equation name="eq_rssf">rsSafe = 0.2 * rSc + 0.5 * ((rs - 0.2 * rSc) + ((rs - 0.2 * rSc)^2.0 + 1.0e-4 * rSc^2.0)^0.5)</equation>
+        <equation name="eq_rpsf">rpSafe = 2.0 * rpSc + 0.5 * ((rp - 2.0 * rpSc) + ((rp - 2.0 * rpSc)^2.0 + 1.0e-4 * rpSc^2.0)^0.5)</equation>
+        <equation name="eq_arsf">areaSafe = 4.0 * areaSc + 0.5 * ((areaPanel - 4.0 * areaSc) + ((areaPanel - 4.0 * areaSc)^2.0 + 1.0e-4 * areaSc^2.0)^0.5)</equation>
+        <equation name="eq_nssf">nSeriesSafe = 1.0 + 0.5 * ((nSeries - 1.0) + ((nSeries - 1.0)^2.0 + 1.0e-6)^0.5)</equation>
+        <equation name="eq_idlo">idLo = 0.8 + 0.5 * ((ideality - 0.8) + ((ideality - 0.8)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_idsf">idealitySafe = 2.5 - 0.5 * ((2.5 - idLo) + ((2.5 - idLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_vt">vtCell = kBoverQ * tSafe</equation>
+        <equation name="eq_vth">vThMod = nCells * idealitySafe * vtCell</equation>
+        <equation name="eq_ipv">ipv = ((rpSafe + rsSafe) / rpSafe * iscN + kI * (tSafe - Tn)) * (gSafe / Gn)</equation>
+        <equation name="eq_i0">i0 = (iscN + kI * (tSafe - Tn)) / (exp((vocN + kV * (tSafe - Tn)) / vThMod) - 1.0)</equation>
+        <equation name="eq_vj">vJunction = vMpp + iMpp * rsSafe</equation>
+        <equation name="eq_id">iDiode = i0 * (exp(vJunction / vThMod) - 1.0)</equation>
+        <equation name="eq_ish">iShunt = vJunction / rpSafe</equation>
+        <equation name="eq_impp">iMpp = ipv - iDiode - iShunt</equation>
+        <equation name="eq_gd">gDiode = (i0 / vThMod) * exp(vJunction / vThMod)</equation>
+        <equation name="eq_gtot">gTotal = gDiode + 1.0 / rpSafe</equation>
+        <equation name="eq_mppt">iMpp * (1.0 + rsSafe * gTotal) = vMpp * gTotal</equation>
+        <equation name="eq_dpdv">dPdVResidual = iMpp - vMpp * gTotal / (1.0 + rsSafe * gTotal)</equation>
+        <equation name="eq_voc">ipv = i0 * (exp(vocActual / vThMod) - 1.0) + vocActual / rpSafe</equation>
+        <equation name="eq_isc">iscActual = ipv - i0 * (exp((iscActual * rsSafe) / vThMod) - 1.0) - (iscActual * rsSafe) / rpSafe</equation>
+        <equation name="eq_pmpp">pMpp = vMpp * iMpp</equation>
+        <equation name="eq_prs">pRsLoss = iMpp * iMpp * rsSafe</equation>
+        <equation name="eq_prp">pRpLoss = vJunction * iShunt</equation>
+        <equation name="eq_psolar">pSolarIn = gSafe * areaSafe</equation>
+        <equation name="eq_eta">etaModule = pMpp / pSolarIn</equation>
+        <equation name="eq_ff">fillFactor = pMpp / (vocActual * iscActual)</equation>
+        <equation name="eq_vstr_mpp">vStringMpp = nSeriesSafe * vMpp</equation>
+        <equation name="eq_vstr_voc">vStringVoc = nSeriesSafe * vocActual</equation>
+        <equation name="eq_vdc_m">vDcVoltageMargin = vDcMax - vStringVoc</equation>
+        <equation name="eq_tcell_m">tCellMargin = tCellMax - T</equation>
+        <equation name="eq_ov_al">dcOvervoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vDcVoltageMargin + vAlarmShift) / vAlarmBand) / (((vDcVoltageMargin + vAlarmShift) / vAlarmBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_ot_al">overtempAlarm = 1.0 / (1.0 + exp(30.0 * ((tCellMargin + tAlarmShift) / tAlarmBand) / (((tCellMargin + tAlarmShift) / tAlarmBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_s">domViolScore = 0.5 * ((gMinDom - G) / gSc + (((gMinDom - G) / gSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((G - gMaxDom) / gSc + (((G - gMaxDom) / gSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tMinDom - T) / tSc + (((tMinDom - T) / tSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T - tMaxDom) / tSc + (((T - tMaxDom) / tSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rsMinDom - rs) / rSc + (((rsMinDom - rs) / rSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rs - rsMaxDom) / rSc + (((rs - rsMaxDom) / rSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rpMinDom - rp) / rpSc + (((rpMinDom - rp) / rpSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rp - rpMaxDom) / rpSc + (((rp - rpMaxDom) / rpSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((areaMinDom - areaPanel) / areaSc + (((areaMinDom - areaPanel) / areaSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((areaPanel - areaMaxDom) / areaSc + (((areaPanel - areaMaxDom) / areaSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.0 - nSeries) / 1.0 + (((1.0 - nSeries) / 1.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((nSeries - 30.0) / 1.0 + (((nSeries - 30.0) / 1.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.0 - ideality) / 0.05 + (((1.0 - ideality) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((ideality - 2.0) / 0.05 + (((ideality - 2.0) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vDcVoltageMargin) / vDomSc + (((-vDcVoltageMargin) / vDomSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-tCellMargin) / tSc + (((-tCellMargin) / tSc)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_kcl">kclErr = ipv - iDiode - iShunt - iMpp</equation>
+        <equation name="eq_pbal">powerBalErr = vJunction * (ipv - iDiode) - (pMpp + pRsLoss + pRpLoss)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="StcMppOperatingPoint">
+      <instances>
+        <instance name="pv" model="SingleDiodePv200WModule"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_stc_mpp" kind="steady" system="StcMppOperatingPoint">
+      <observables>
+        <observable path="pv.vtCell"/>
+        <observable path="pv.ipv"/>
+        <observable path="pv.i0"/>
+        <observable path="pv.vMpp"/>
+        <observable path="pv.iMpp"/>
+        <observable path="pv.pMpp"/>
+        <observable path="pv.dPdVResidual"/>
+        <observable path="pv.vocActual"/>
+        <observable path="pv.iscActual"/>
+        <observable path="pv.fillFactor"/>
+        <observable path="pv.pRsLoss"/>
+        <observable path="pv.pRpLoss"/>
+        <observable path="pv.etaModule"/>
+        <observable path="pv.vStringVoc"/>
+        <observable path="pv.vDcVoltageMargin"/>
+        <observable path="pv.tCellMargin"/>
+        <observable path="pv.dcOvervoltageAlarm"/>
+        <observable path="pv.overtempAlarm"/>
+        <observable path="pv.domainViolationAlarm"/>
+        <observable path="pv.kclErr"/>
+        <observable path="pv.powerBalErr"/>
+      </observables>
+    </task>
+    <task name="verify_hot_low_irrad_mpp" kind="steady" system="StcMppOperatingPoint">
+      <overrides>
+        <override path="pv.G" value="600.0"/>
+        <override path="pv.T" value="338.15"/>
+      </overrides>
+      <observables>
+        <observable path="pv.vMpp"/>
+        <observable path="pv.iMpp"/>
+        <observable path="pv.pMpp"/>
+        <observable path="pv.dPdVResidual"/>
+        <observable path="pv.vocActual"/>
+        <observable path="pv.etaModule"/>
+        <observable path="pv.fillFactor"/>
+        <observable path="pv.vStringMpp"/>
+        <observable path="pv.vDcVoltageMargin"/>
+        <observable path="pv.tCellMargin"/>
+        <observable path="pv.dcOvervoltageAlarm"/>
+        <observable path="pv.overtempAlarm"/>
+        <observable path="pv.domainViolationAlarm"/>
+        <observable path="pv.kclErr"/>
+        <observable path="pv.powerBalErr"/>
+      </observables>
+    </task>
+    <task name="verify_cold_overvoltage_violation_mpp" kind="steady" system="StcMppOperatingPoint">
+      <overrides>
+        <override path="pv.G" value="1200.0"/>
+        <override path="pv.T" value="248.15"/>
+      </overrides>
+      <observables>
+        <observable path="pv.vMpp"/>
+        <observable path="pv.iMpp"/>
+        <observable path="pv.pMpp"/>
+        <observable path="pv.dPdVResidual"/>
+        <observable path="pv.vocActual"/>
+        <observable path="pv.vStringMpp"/>
+        <observable path="pv.vStringVoc"/>
+        <observable path="pv.vDcVoltageMargin"/>
+        <observable path="pv.tCellMargin"/>
+        <observable path="pv.dcOvervoltageAlarm"/>
+        <observable path="pv.overtempAlarm"/>
+        <observable path="pv.domainViolationAlarm"/>
+        <observable path="pv.kclErr"/>
+      </observables>
+    </task>
+    <task name="verify_invalid_param_guard_mpp" kind="steady" system="StcMppOperatingPoint">
+      <overrides>
+        <override path="pv.G" value="-500.0"/>
+        <override path="pv.T" value="100.0"/>
+        <override path="pv.rs" value="-0.5"/>
+        <override path="pv.rp" value="-10.0"/>
+        <override path="pv.areaPanel" value="-1.0"/>
+      </overrides>
+      <observables>
+        <observable path="pv.gSafe"/>
+        <observable path="pv.tSafe"/>
+        <observable path="pv.rsSafe"/>
+        <observable path="pv.rpSafe"/>
+        <observable path="pv.areaSafe"/>
+        <observable path="pv.vMpp"/>
+        <observable path="pv.pMpp"/>
+        <observable path="pv.etaModule"/>
+        <observable path="pv.fillFactor"/>
+        <observable path="pv.domainViolationAlarm"/>
+        <observable path="pv.kclErr"/>
+        <observable path="pv.powerBalErr"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

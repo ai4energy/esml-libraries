@@ -3,263 +3,307 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：10-multi-energy -->
 <!-- 物理契约：C2 解析光滑 · 燃机+余热锅炉+吸收式制冷+电制冷多能流单源端口耦合 · 全站热力学第一定律守恒 · 全 5 组件效率/分流比严限 (0, 1) C2 保护与三重 sat30 告警（D23） · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="CchpTriGenerationHub" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="CchpTriGenerationHub" version="3.0.1">
   <metadata>
     <description>园区冷热电三联供（CCHP）多能流能源枢纽标准基准（D23）：模块化集成燃气轮机、余热锅炉、双效吸收式制冷机、互补电制冷机与全站能效审计器，冷负荷单源端口互联避免双端失配，全 5 子模型零符号撞名（D23 零碰撞）；全部效率与分流比经 C2 护栏严限 (0, 1) 且内置 gridImportAlarm、coolingSurplusAlarm 与统一 sat30 domainViolationAlarm 三重告警，附设计、冬季热优先、峰值外购电越限及超 1 效率/负燃料越域护栏回归四工况验证。</description>
   </metadata>
   <types>
-    <!-- 无量纲效率 [1] -->
     <type name="Efficiency" unit="1"/>
-    <!-- 无量纲分流份额与告警标志 [1] -->
     <type name="Fraction" unit="1"/>
-    <!-- 无量纲制冷能效比 COP 与一次能源利用率 PER [1] -->
     <type name="PerformanceCoeff" unit="1"/>
-    <!-- 燃料低位发热量 [J/kg] -->
     <type name="HeatingValue" unit="J/kg"/>
   </types>
-  <!-- 1. 燃气轮机发电与排烟组件（效率与和值严格 (0, 1) C2 护栏） -->
-  <model name="GasTurbineChp" discipline="multi">
-    <description>园区 CCHP 燃气轮机发电与排烟组件（D23）：声明适用域为天然气流量 0.08–0.50 kg/s、低位热值 35–55 MJ/kg、发电效率 0.22–0.45、散热与机械损失份额 0.02–0.15 且 etaElec + etaLoss &lt;= 0.70（C2 护栏严保发电与损失总份额 &lt; 0.85，确保排烟余热恒非负）。</description>
-    <parameter name="mGas" type="MassFlow" unit="kg/s" value="0.24"/>
-    <parameter name="lhvGas" type="HeatingValue" unit="J/kg" value="5.0e7"/>
-    <parameter name="etaElec" type="Efficiency" unit="1" value="0.34"/>
-    <parameter name="etaLoss" type="Efficiency" unit="1" value="0.06"/>
-    <parameter name="gtMMin" type="MassFlow" unit="kg/s" value="0.08"/>
-    <parameter name="gtMMax" type="MassFlow" unit="kg/s" value="0.50"/>
-    <parameter name="gtMSc" type="MassFlow" unit="kg/s" value="0.01"/>
-    <parameter name="gtLhvMin" type="HeatingValue" unit="J/kg" value="3.5e7"/>
-    <parameter name="gtLhvMax" type="HeatingValue" unit="J/kg" value="5.5e7"/>
-    <parameter name="gtLhvSc" type="HeatingValue" unit="J/kg" value="5.0e5"/>
-    <variable name="mGasSafe" type="MassFlow" unit="kg/s" initial="0.24"/>
-    <variable name="lhvGasSafe" type="HeatingValue" unit="J/kg" initial="5.0e7"/>
-    <variable name="etaElecLo" type="Efficiency" unit="1" initial="0.34"/>
-    <variable name="etaElecSafe" type="Efficiency" unit="1" initial="0.34"/>
-    <variable name="etaLossLo" type="Efficiency" unit="1" initial="0.06"/>
-    <variable name="etaLossSafe" type="Efficiency" unit="1" initial="0.06"/>
-    <variable name="gtQFuel" type="Power" unit="W" initial="1.2e7"/>
-    <variable name="gtPElecOut" type="Power" unit="W" initial="4.08e6"/>
-    <variable name="gtQExhOut" type="Power" unit="W" initial="7.2e6"/>
-    <variable name="gtQLoss" type="Power" unit="W" initial="7.2e5"/>
-    <variable name="gtDomScore" type="Fraction" unit="1" initial="0.0"/>
-    <equation name="eq_gt_msf">mGasSafe = 1.0 * gtMSc + 0.5 * ((mGas - 1.0 * gtMSc) + ((mGas - 1.0 * gtMSc)^2.0 + 1.0e-4 * gtMSc^2.0)^0.5)</equation>
-    <equation name="eq_gt_lsf">lhvGasSafe = 20.0 * gtLhvSc + 0.5 * ((lhvGas - 20.0 * gtLhvSc) + ((lhvGas - 20.0 * gtLhvSc)^2.0 + 1.0e-4 * gtLhvSc^2.0)^0.5)</equation>
-    <equation name="eq_gt_eelo">etaElecLo = 0.10 + 0.5 * ((etaElec - 0.10) + ((etaElec - 0.10)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_gt_eesf">etaElecSafe = 0.60 - 0.5 * ((0.60 - etaElecLo) + ((0.60 - etaElecLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_gt_ello">etaLossLo = 0.005 + 0.5 * ((etaLoss - 0.005) + ((etaLoss - 0.005)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_gt_elsf">etaLossSafe = 0.25 - 0.5 * ((0.25 - etaLossLo) + ((0.25 - etaLossLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_gt_fuel">gtQFuel = mGasSafe * lhvGasSafe</equation>
-    <equation name="eq_gt_elec">gtPElecOut = etaElecSafe * gtQFuel</equation>
-    <equation name="eq_gt_loss">gtQLoss = etaLossSafe * gtQFuel</equation>
-    <!-- 燃气轮机能量守恒：燃料化学能 = 发电功率 + 排烟余热 + 散热与机械损失 -->
-    <equation name="eq_gt_exh">gtQExhOut = gtQFuel - gtPElecOut - gtQLoss</equation>
-    <equation name="eq_gt_dom">gtDomScore = 0.5 * ((gtMMin - mGas) / gtMSc + (((gtMMin - mGas) / gtMSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mGas - gtMMax) / gtMSc + (((mGas - gtMMax) / gtMSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gtLhvMin - lhvGas) / gtLhvSc + (((gtLhvMin - lhvGas) / gtLhvSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhvGas - gtLhvMax) / gtLhvSc + (((lhvGas - gtLhvMax) / gtLhvSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.22 - etaElec) / 0.01 + (((0.22 - etaElec) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaElec - 0.45) / 0.01 + (((etaElec - 0.45) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.02 - etaLoss) / 0.005 + (((0.02 - etaLoss) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaLoss - 0.15) / 0.005 + (((etaLoss - 0.15) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * (((etaElec + etaLoss) - 0.70) / 0.01 + ((((etaElec + etaLoss) - 0.70) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 2. 余热锅炉与热能分配组件 -->
-  <model name="WasteHeatBoiler" discipline="thermal">
-    <description>余热锅炉与热冷分流分配组件（D23）：声明适用域为余热回收效率 0.65–0.92（C2 严限 [0.20, 0.96] ⊂ (0, 1)）、制冷驱动分流比 alphaCoolSplit 0.0–1.0（C2 严限 [0.0, 1.0]）。</description>
-    <parameter name="etaHrsg" type="Efficiency" unit="1" value="0.82"/>
-    <parameter name="alphaCoolSplit" type="Fraction" unit="1" value="0.45"/>
-    <variable name="etaHrsgLo" type="Efficiency" unit="1" initial="0.82"/>
-    <variable name="etaHrsgSafe" type="Efficiency" unit="1" initial="0.82"/>
-    <variable name="alphaSplitLo" type="Fraction" unit="1" initial="0.45"/>
-    <variable name="alphaSplitSafe" type="Fraction" unit="1" initial="0.45"/>
-    <variable name="hrsgQExhIn" type="Power" unit="W" initial="7.2e6"/>
-    <variable name="hrsgQRecovered" type="Power" unit="W" initial="5.904e6"/>
-    <variable name="hrsgQStackLoss" type="Power" unit="W" initial="1.296e6"/>
-    <variable name="hrsgQAbsGenOut" type="Power" unit="W" initial="2.6568e6"/>
-    <variable name="hrsgQHeatOut" type="Power" unit="W" initial="3.2472e6"/>
-    <variable name="hrsgDomScore" type="Fraction" unit="1" initial="0.0"/>
-    <equation name="eq_hr_elo">etaHrsgLo = 0.20 + 0.5 * ((etaHrsg - 0.20) + ((etaHrsg - 0.20)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_hr_esf">etaHrsgSafe = 0.96 - 0.5 * ((0.96 - etaHrsgLo) + ((0.96 - etaHrsgLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_hr_alo">alphaSplitLo = 0.5 * (alphaCoolSplit + (alphaCoolSplit^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_hr_asf">alphaSplitSafe = 1.0 - 0.5 * ((1.0 - alphaSplitLo) + ((1.0 - alphaSplitLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_hr_rec">hrsgQRecovered = etaHrsgSafe * hrsgQExhIn</equation>
-    <equation name="eq_hr_stk">hrsgQStackLoss = hrsgQExhIn - hrsgQRecovered</equation>
-    <equation name="eq_hr_abs">hrsgQAbsGenOut = alphaSplitSafe * hrsgQRecovered</equation>
-    <equation name="eq_hr_ht">hrsgQHeatOut = hrsgQRecovered - hrsgQAbsGenOut</equation>
-    <equation name="eq_hr_dom">hrsgDomScore = 0.5 * ((0.65 - etaHrsg) / 0.01 + (((0.65 - etaHrsg) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaHrsg - 0.92) / 0.01 + (((etaHrsg - 0.92) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.0 - alphaCoolSplit) / 0.01 + (((0.0 - alphaCoolSplit) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((alphaCoolSplit - 1.0) / 0.01 + (((alphaCoolSplit - 1.0) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 3. 双效溴化锂吸收式制冷机组件（含冷却塔排热闭环） -->
-  <model name="DoubleEffectAbsChiller" discipline="thermal">
-    <description>双效溴化锂吸收式制冷机标准组件（D23）：声明适用域为吸收制冷 COP 0.60–1.60（工程典型参考区间，须按制造厂样本核对）。</description>
-    <parameter name="copAbs" type="PerformanceCoeff" unit="1" value="1.25"/>
-    <variable name="copAbsLo" type="PerformanceCoeff" unit="1" initial="1.25"/>
-    <variable name="copAbsSafe" type="PerformanceCoeff" unit="1" initial="1.25"/>
-    <variable name="absQGenIn" type="Power" unit="W" initial="2.6568e6"/>
-    <variable name="absQCoolOut" type="Power" unit="W" initial="3.321e6"/>
-    <variable name="absQRejectOut" type="Power" unit="W" initial="5.9778e6"/>
-    <variable name="absDomScore" type="Fraction" unit="1" initial="0.0"/>
-    <equation name="eq_ab_clo">copAbsLo = 0.20 + 0.5 * ((copAbs - 0.20) + ((copAbs - 0.20)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ab_csf">copAbsSafe = 2.0 - 0.5 * ((2.0 - copAbsLo) + ((2.0 - copAbsLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ab_cl">absQCoolOut = copAbsSafe * absQGenIn</equation>
-    <equation name="eq_ab_rj">absQRejectOut = absQGenIn + absQCoolOut</equation>
-    <equation name="eq_ab_dom">absDomScore = 0.5 * ((0.60 - copAbs) / 0.02 + (((0.60 - copAbs) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copAbs - 1.60) / 0.02 + (((copAbs - 1.60) / 0.02)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 4. 互补电动离心制冷机组件（单源冷负荷定义 + 非负补冷 C2 保护） -->
-  <model name="ElectricChiller" discipline="multi">
-    <description>互补电动离心制冷机标准组件（D23）：单源持有园区冷负荷 qCoolLoad，对不足部分采用 C2 光滑非负补冷（杜绝吸收制冷过剩时电制冷反向发电），并输出冷量裕度 ecCoolShortfallMargin。声明适用域：园区冷负荷 0.5–6.0 MW、电制冷 COP 2.5–7.0。</description>
-    <parameter name="qCoolLoad" type="Power" unit="W" value="4.0e6"/>
-    <parameter name="copElec" type="PerformanceCoeff" unit="1" value="4.5"/>
-    <parameter name="ecQMin" type="Power" unit="W" value="5.0e5"/>
-    <parameter name="ecQMax" type="Power" unit="W" value="6.0e6"/>
-    <parameter name="ecQSc" type="Power" unit="W" value="1.0e5"/>
-    <variable name="qCoolLoadSafe" type="Power" unit="W" initial="4.0e6"/>
-    <variable name="copElecLo" type="PerformanceCoeff" unit="1" initial="4.5"/>
-    <variable name="copElecSafe" type="PerformanceCoeff" unit="1" initial="4.5"/>
-    <variable name="ecQCoolAbsIn" type="Power" unit="W" initial="3.321e6"/>
-    <variable name="ecQCoolNetNeed" type="Power" unit="W" initial="6.79e5"/>
-    <variable name="ecQCoolElecOut" type="Power" unit="W" initial="6.79e5"/>
-    <variable name="ecQCoolSupplied" type="Power" unit="W" initial="4.0e6"/>
-    <variable name="ecPElecIn" type="Power" unit="W" initial="1.5089e5"/>
-    <variable name="ecQRejectOut" type="Power" unit="W" initial="8.2989e5"/>
-    <variable name="ecDomScore" type="Fraction" unit="1" initial="0.0"/>
-    <equation name="eq_ec_qsf">qCoolLoadSafe = 0.5 * (qCoolLoad + (qCoolLoad^2.0 + 1.0e-4 * ecQSc^2.0)^0.5)</equation>
-    <equation name="eq_ec_clo">copElecLo = 1.0 + 0.5 * ((copElec - 1.0) + ((copElec - 1.0)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ec_csf">copElecSafe = 9.0 - 0.5 * ((9.0 - copElecLo) + ((9.0 - copElecLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <!-- 冷负荷平衡：不足部分由电制冷机 C2 非负补足 -->
-    <equation name="eq_ec_need">ecQCoolNetNeed = qCoolLoadSafe - ecQCoolAbsIn</equation>
-    <equation name="eq_ec_out">ecQCoolElecOut = 0.5 * (ecQCoolNetNeed + (ecQCoolNetNeed^2.0 + 1.0e-12 * ecQSc^2.0)^0.5)</equation>
-    <equation name="eq_ec_sup">ecQCoolSupplied = ecQCoolAbsIn + ecQCoolElecOut</equation>
-    <equation name="eq_ec_pel">ecPElecIn = ecQCoolElecOut / copElecSafe</equation>
-    <equation name="eq_ec_rej">ecQRejectOut = ecPElecIn + ecQCoolElecOut</equation>
-    <equation name="eq_ec_dom">ecDomScore = 0.5 * ((ecQMin - qCoolLoad) / ecQSc + (((ecQMin - qCoolLoad) / ecQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qCoolLoad - ecQMax) / ecQSc + (((qCoolLoad - ecQMax) / ecQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((2.5 - copElec) / 0.1 + (((2.5 - copElec) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copElec - 7.0) / 0.1 + (((copElec - 7.0) / 0.1)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 5. 园区 CCHP 综合能效、热力学第一定律闭环与三重 sat30 安全守卫审计器 -->
-  <model name="CchpHubAuditor" discipline="multi">
-    <description>园区 CCHP 综合能效与全站热力学第一定律审计器（D23）：核算园区外购电功率、折合一次能源总输入、综合一次能源利用率 PER 与全站总控制体热力学第一定律闭合残差（理论值严格 0 W），输出 gridImportAlarm（外购电超联络线容量 pGridImportMax = 3.0 MW）、coolingSurplusAlarm（吸收制冷超园区冷负荷）与统一 sat30 domainViolationAlarm（覆盖全 5 组件全部声明参数盒、效率 (0, 1) 与联络线/冷平衡耦合边界，无告警可行域全角点 &lt; 1e-6，越界 -&gt; 1.0）。声明适用域：园区电负荷 1.0–6.5 MW、电网参考供电效率 0.28–0.55（严限 (0.15, 0.95)）；联络线外购电 &lt;= 3.0 MW 且吸收制冷 &lt;= 冷负荷。</description>
-    <parameter name="pElecLoad" type="Power" unit="W" value="4.5e6"/>
-    <parameter name="etaGridRef" type="Efficiency" unit="1" value="0.40"/>
-    <parameter name="pGridImportMax" type="Power" unit="W" value="3.0e6"/>
-    <parameter name="audPMin" type="Power" unit="W" value="1.0e6"/>
-    <parameter name="audPMax" type="Power" unit="W" value="6.5e6"/>
-    <parameter name="audPSc" type="Power" unit="W" value="1.0e5"/>
-    <parameter name="audAlarmShift" type="Power" unit="W" value="4.5e4"/>
-    <parameter name="audAlarmBand" type="Power" unit="W" value="2.5e3"/>
-    <variable name="pElecLoadSafe" type="Power" unit="W" initial="4.5e6"/>
-    <variable name="etaGridLo" type="Efficiency" unit="1" initial="0.40"/>
-    <variable name="etaGridRefSafe" type="Efficiency" unit="1" initial="0.40"/>
-    <variable name="audQFuel" type="Power" unit="W" initial="1.2e7"/>
-    <variable name="audPGtElec" type="Power" unit="W" initial="4.08e6"/>
-    <variable name="audQGtLoss" type="Power" unit="W" initial="7.2e5"/>
-    <variable name="audQStackLoss" type="Power" unit="W" initial="1.296e6"/>
-    <variable name="audQHeatSupply" type="Power" unit="W" initial="3.2472e6"/>
-    <variable name="audQCoolAbs" type="Power" unit="W" initial="3.321e6"/>
-    <variable name="audQCoolElec" type="Power" unit="W" initial="6.79e5"/>
-    <variable name="audQCoolSupplied" type="Power" unit="W" initial="4.0e6"/>
-    <variable name="audQCoolNetNeed" type="Power" unit="W" initial="6.79e5"/>
-    <variable name="audQAbsReject" type="Power" unit="W" initial="5.9778e6"/>
-    <variable name="audQElecReject" type="Power" unit="W" initial="8.2989e5"/>
-    <variable name="audPChillerElec" type="Power" unit="W" initial="1.5089e5"/>
-    <variable name="audDomGt" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="audDomHrsg" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="audDomAbs" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="audDomEc" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="pGridImport" type="Power" unit="W" initial="5.7089e5"/>
-    <variable name="qPrimaryTotal" type="Power" unit="W" initial="1.3427e7"/>
-    <variable name="perIndex" type="PerformanceCoeff" unit="1" initial="0.875"/>
-    <variable name="firstLawErr" type="Power" unit="W" initial="0.0"/>
-    <variable name="gridImportMargin" type="Power" unit="W" initial="2.43e6"/>
-    <variable name="gridImportAlarm" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="coolingSurplusAlarm" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="domViolScore" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="Fraction" unit="1" initial="0.0"/>
-    <equation name="eq_au_psf">pElecLoadSafe = 0.5 * (pElecLoad + (pElecLoad^2.0 + 1.0e-4 * audPSc^2.0)^0.5)</equation>
-    <equation name="eq_au_eglo">etaGridLo = 0.15 + 0.5 * ((etaGridRef - 0.15) + ((etaGridRef - 0.15)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_au_egsf">etaGridRefSafe = 0.95 - 0.5 * ((0.95 - etaGridLo) + ((0.95 - etaGridLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <!-- 园区母线电平衡、折合一次能源输入与综合一次能源利用率 PER -->
-    <equation name="eq_au_grid">pGridImport = pElecLoadSafe + audPChillerElec - audPGtElec</equation>
-    <equation name="eq_au_qprm">qPrimaryTotal = audQFuel + pGridImport / etaGridRefSafe</equation>
-    <equation name="eq_au_per">perIndex = (pElecLoadSafe + audQHeatSupply + audQCoolSupplied) / (qPrimaryTotal + 1.0e-6 * audPSc)</equation>
-    <!-- 全站总控制体热力学第一定律守恒（理论值严格 0 W） -->
-    <equation name="eq_au_flaw">firstLawErr = (audQFuel + pGridImport + audQCoolAbs + audQCoolElec) - (pElecLoadSafe + audQHeatSupply + audQGtLoss + audQStackLoss + audQAbsReject + audQElecReject)</equation>
-    <!-- 三重 sat30 告警 -->
-    <equation name="eq_au_gmarg">gridImportMargin = pGridImportMax - pGridImport</equation>
-    <equation name="eq_au_gal">gridImportAlarm = 1.0 / (1.0 + exp(30.0 * ((gridImportMargin + audAlarmShift) / audAlarmBand) / (((gridImportMargin + audAlarmShift) / audAlarmBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_au_csal">coolingSurplusAlarm = 1.0 / (1.0 + exp(30.0 * ((audQCoolNetNeed + audAlarmShift) / audAlarmBand) / (((audQCoolNetNeed + audAlarmShift) / audAlarmBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_au_doms">domViolScore = audDomGt + audDomHrsg + audDomAbs + audDomEc + 0.5 * ((audPMin - pElecLoad) / audPSc + (((audPMin - pElecLoad) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pElecLoad - audPMax) / audPSc + (((pElecLoad - audPMax) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.28 - etaGridRef) / 0.01 + (((0.28 - etaGridRef) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaGridRef - 0.55) / 0.01 + (((etaGridRef - 0.55) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-gridImportMargin) / audPSc + (((-gridImportMargin) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-audQCoolNetNeed) / audPSc + (((-audQCoolNetNeed) / audPSc)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_au_doma">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-  </model>
-  <system name="CchpParkEnergyHub">
-    <instance name="gt" modelRef="GasTurbineChp"/>
-    <instance name="hrsg" modelRef="WasteHeatBoiler"/>
-    <instance name="absChiller" modelRef="DoubleEffectAbsChiller"/>
-    <instance name="elecChiller" modelRef="ElectricChiller"/>
-    <instance name="audit" modelRef="CchpHubAuditor"/>
-    <!-- 多能流端口互联：燃机排烟 -> 余热锅炉 -> 吸收式制冷 -> 电制冷补冷 -->
-    <connection name="c_gt_hrsg" from="gt.gtQExhOut" to="hrsg.hrsgQExhIn"/>
-    <connection name="c_hrsg_abs" from="hrsg.hrsgQAbsGenOut" to="absChiller.absQGenIn"/>
-    <connection name="c_abs_ec" from="absChiller.absQCoolOut" to="elecChiller.ecQCoolAbsIn"/>
-    <!-- 全站审计与五组件域守卫信号连接 -->
-    <connection name="c_aud_fuel" from="gt.gtQFuel" to="audit.audQFuel"/>
-    <connection name="c_aud_pgt" from="gt.gtPElecOut" to="audit.audPGtElec"/>
-    <connection name="c_aud_gtl" from="gt.gtQLoss" to="audit.audQGtLoss"/>
-    <connection name="c_aud_stk" from="hrsg.hrsgQStackLoss" to="audit.audQStackLoss"/>
-    <connection name="c_aud_heat" from="hrsg.hrsgQHeatOut" to="audit.audQHeatSupply"/>
-    <connection name="c_aud_ca" from="absChiller.absQCoolOut" to="audit.audQCoolAbs"/>
-    <connection name="c_aud_ce" from="elecChiller.ecQCoolElecOut" to="audit.audQCoolElec"/>
-    <connection name="c_aud_csup" from="elecChiller.ecQCoolSupplied" to="audit.audQCoolSupplied"/>
-    <connection name="c_aud_cneed" from="elecChiller.ecQCoolNetNeed" to="audit.audQCoolNetNeed"/>
-    <connection name="c_aud_ar" from="absChiller.absQRejectOut" to="audit.audQAbsReject"/>
-    <connection name="c_aud_er" from="elecChiller.ecQRejectOut" to="audit.audQElecReject"/>
-    <connection name="c_aud_pe" from="elecChiller.ecPElecIn" to="audit.audPChillerElec"/>
-    <connection name="c_aud_dgt" from="gt.gtDomScore" to="audit.audDomGt"/>
-    <connection name="c_aud_dhr" from="hrsg.hrsgDomScore" to="audit.audDomHrsg"/>
-    <connection name="c_aud_dab" from="absChiller.absDomScore" to="audit.audDomAbs"/>
-    <connection name="c_aud_dec" from="elecChiller.ecDomScore" to="audit.audDomEc"/>
-  </system>
-  <!-- 工况 1（园区 CCHP 额定设计工况）：PER = 0.8749、外购电 570.9 kW、三重告警全 < 1e-6 -->
-  <task name="verify_steady" kind="steady" system="CchpParkEnergyHub">
-    <observable path="gt.gtQFuel"/>
-    <observable path="gt.gtPElecOut"/>
-    <observable path="hrsg.hrsgQRecovered"/>
-    <observable path="hrsg.hrsgQHeatOut"/>
-    <observable path="absChiller.absQCoolOut"/>
-    <observable path="elecChiller.ecQCoolElecOut"/>
-    <observable path="elecChiller.ecPElecIn"/>
-    <observable path="audit.pGridImport"/>
-    <observable path="audit.perIndex"/>
-    <observable path="audit.gridImportAlarm"/>
-    <observable path="audit.coolingSurplusAlarm"/>
-    <observable path="audit.domainViolationAlarm"/>
-    <observable path="audit.firstLawErr"/>
-  </task>
-  <!-- 工况 2（冬季热优先非设计工况）：降低制冷分流至 0.20、冷负荷 2.0 MW，大幅提升供热输出且三重告警全 < 1e-6 -->
-  <task name="verify_winter_heat_priority_steady" kind="steady" system="CchpParkEnergyHub">
-    <observable path="hrsg.hrsgQHeatOut"/>
-    <observable path="absChiller.absQCoolOut"/>
-    <observable path="elecChiller.ecQCoolElecOut"/>
-    <observable path="audit.pGridImport"/>
-    <observable path="audit.perIndex"/>
-    <observable path="audit.gridImportAlarm"/>
-    <observable path="audit.coolingSurplusAlarm"/>
-    <observable path="audit.domainViolationAlarm"/>
-    <observable path="audit.firstLawErr"/>
-  </task>
-  <!-- 工况 3（夏季峰值负荷联络线外购电越限工况）：电负荷 7.5 MW、冷负荷 6.5 MW，外购电突破 3.0 MW 红线，置位 gridImportAlarm = 1.0 与 domainViolationAlarm = 1.0 -->
-  <task name="verify_peak_grid_import_violation_steady" kind="steady" system="CchpParkEnergyHub">
-    <observable path="elecChiller.ecPElecIn"/>
-    <observable path="audit.pGridImport"/>
-    <observable path="audit.gridImportMargin"/>
-    <observable path="audit.perIndex"/>
-    <observable path="audit.gridImportAlarm"/>
-    <observable path="audit.coolingSurplusAlarm"/>
-    <observable path="audit.domainViolationAlarm"/>
-    <observable path="audit.firstLawErr"/>
-  </task>
-  <!-- 工况 4（超 1 效率、越界分流比与负燃料越域护栏回归，显式输出护栏替换值）：显式输出各组件护栏替换值并验证排烟余热/烟囱热损非负、全站第一定律闭合且 domainViolationAlarm = 1.0 -->
-  <task name="verify_invalid_param_guard_steady" kind="steady" system="CchpParkEnergyHub">
-    <observable path="gt.mGasSafe"/>
-    <observable path="gt.etaElecSafe"/>
-    <observable path="gt.gtQExhOut"/>
-    <observable path="hrsg.etaHrsgSafe"/>
-    <observable path="hrsg.alphaSplitSafe"/>
-    <observable path="hrsg.hrsgQStackLoss"/>
-    <observable path="elecChiller.copElecSafe"/>
-    <observable path="audit.etaGridRefSafe"/>
-    <observable path="audit.perIndex"/>
-    <observable path="audit.domainViolationAlarm"/>
-    <observable path="audit.firstLawErr"/>
-  </task>
+  <models>
+    <model name="GasTurbineChp" discipline="multi">
+      <description>园区 CCHP 燃气轮机发电与排烟组件（D23）：声明适用域为天然气流量 0.08–0.50 kg/s、低位热值 35–55 MJ/kg、发电效率 0.22–0.45、散热与机械损失份额 0.02–0.15 且 etaElec + etaLoss &lt;= 0.70（C2 护栏严保发电与损失总份额 &lt; 0.85，确保排烟余热恒非负）。</description>
+      <parameters>
+        <parameter name="mGas" type="MassFlow" default="0.24" unit="kg/s"/>
+        <parameter name="lhvGas" type="HeatingValue" default="5.0e7" unit="J/kg"/>
+        <parameter name="etaElec" type="Efficiency" default="0.34" unit="1"/>
+        <parameter name="etaLoss" type="Efficiency" default="0.06" unit="1"/>
+        <parameter name="gtMMin" type="MassFlow" default="0.08" unit="kg/s"/>
+        <parameter name="gtMMax" type="MassFlow" default="0.50" unit="kg/s"/>
+        <parameter name="gtMSc" type="MassFlow" default="0.01" unit="kg/s"/>
+        <parameter name="gtLhvMin" type="HeatingValue" default="3.5e7" unit="J/kg"/>
+        <parameter name="gtLhvMax" type="HeatingValue" default="5.5e7" unit="J/kg"/>
+        <parameter name="gtLhvSc" type="HeatingValue" default="5.0e5" unit="J/kg"/>
+      </parameters>
+      <variables>
+        <variable name="mGasSafe" type="MassFlow" unit="kg/s" initial="0.24"/>
+        <variable name="lhvGasSafe" type="HeatingValue" unit="J/kg" initial="5.0e7"/>
+        <variable name="etaElecLo" type="Efficiency" unit="1" initial="0.34"/>
+        <variable name="etaElecSafe" type="Efficiency" unit="1" initial="0.34"/>
+        <variable name="etaLossLo" type="Efficiency" unit="1" initial="0.06"/>
+        <variable name="etaLossSafe" type="Efficiency" unit="1" initial="0.06"/>
+        <variable name="gtQFuel" type="Power" unit="W" initial="1.2e7"/>
+        <variable name="gtPElecOut" type="Power" unit="W" initial="4.08e6"/>
+        <variable name="gtQExhOut" type="Power" unit="W" initial="7.2e6"/>
+        <variable name="gtQLoss" type="Power" unit="W" initial="7.2e5"/>
+        <variable name="gtDomScore" type="Fraction" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_gt_msf">mGasSafe = 1.0 * gtMSc + 0.5 * ((mGas - 1.0 * gtMSc) + ((mGas - 1.0 * gtMSc)^2.0 + 1.0e-4 * gtMSc^2.0)^0.5)</equation>
+        <equation name="eq_gt_lsf">lhvGasSafe = 20.0 * gtLhvSc + 0.5 * ((lhvGas - 20.0 * gtLhvSc) + ((lhvGas - 20.0 * gtLhvSc)^2.0 + 1.0e-4 * gtLhvSc^2.0)^0.5)</equation>
+        <equation name="eq_gt_eelo">etaElecLo = 0.10 + 0.5 * ((etaElec - 0.10) + ((etaElec - 0.10)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_gt_eesf">etaElecSafe = 0.60 - 0.5 * ((0.60 - etaElecLo) + ((0.60 - etaElecLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_gt_ello">etaLossLo = 0.005 + 0.5 * ((etaLoss - 0.005) + ((etaLoss - 0.005)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_gt_elsf">etaLossSafe = 0.25 - 0.5 * ((0.25 - etaLossLo) + ((0.25 - etaLossLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_gt_fuel">gtQFuel = mGasSafe * lhvGasSafe</equation>
+        <equation name="eq_gt_elec">gtPElecOut = etaElecSafe * gtQFuel</equation>
+        <equation name="eq_gt_loss">gtQLoss = etaLossSafe * gtQFuel</equation>
+        <equation name="eq_gt_exh">gtQExhOut = gtQFuel - gtPElecOut - gtQLoss</equation>
+        <equation name="eq_gt_dom">gtDomScore = 0.5 * ((gtMMin - mGas) / gtMSc + (((gtMMin - mGas) / gtMSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mGas - gtMMax) / gtMSc + (((mGas - gtMMax) / gtMSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gtLhvMin - lhvGas) / gtLhvSc + (((gtLhvMin - lhvGas) / gtLhvSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhvGas - gtLhvMax) / gtLhvSc + (((lhvGas - gtLhvMax) / gtLhvSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.22 - etaElec) / 0.01 + (((0.22 - etaElec) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaElec - 0.45) / 0.01 + (((etaElec - 0.45) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.02 - etaLoss) / 0.005 + (((0.02 - etaLoss) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaLoss - 0.15) / 0.005 + (((etaLoss - 0.15) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * (((etaElec + etaLoss) - 0.70) / 0.01 + ((((etaElec + etaLoss) - 0.70) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="WasteHeatBoiler" discipline="thermal">
+      <description>余热锅炉与热冷分流分配组件（D23）：声明适用域为余热回收效率 0.65–0.92（C2 严限 [0.20, 0.96] ⊂ (0, 1)）、制冷驱动分流比 alphaCoolSplit 0.0–1.0（C2 严限 [0.0, 1.0]）。</description>
+      <parameters>
+        <parameter name="etaHrsg" type="Efficiency" default="0.82" unit="1"/>
+        <parameter name="alphaCoolSplit" type="Fraction" default="0.45" unit="1"/>
+      </parameters>
+      <variables>
+        <variable name="etaHrsgLo" type="Efficiency" unit="1" initial="0.82"/>
+        <variable name="etaHrsgSafe" type="Efficiency" unit="1" initial="0.82"/>
+        <variable name="alphaSplitLo" type="Fraction" unit="1" initial="0.45"/>
+        <variable name="alphaSplitSafe" type="Fraction" unit="1" initial="0.45"/>
+        <variable name="hrsgQExhIn" type="Power" unit="W" initial="7.2e6"/>
+        <variable name="hrsgQRecovered" type="Power" unit="W" initial="5.904e6"/>
+        <variable name="hrsgQStackLoss" type="Power" unit="W" initial="1.296e6"/>
+        <variable name="hrsgQAbsGenOut" type="Power" unit="W" initial="2.6568e6"/>
+        <variable name="hrsgQHeatOut" type="Power" unit="W" initial="3.2472e6"/>
+        <variable name="hrsgDomScore" type="Fraction" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_hr_elo">etaHrsgLo = 0.20 + 0.5 * ((etaHrsg - 0.20) + ((etaHrsg - 0.20)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_hr_esf">etaHrsgSafe = 0.96 - 0.5 * ((0.96 - etaHrsgLo) + ((0.96 - etaHrsgLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_hr_alo">alphaSplitLo = 0.5 * (alphaCoolSplit + (alphaCoolSplit^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_hr_asf">alphaSplitSafe = 1.0 - 0.5 * ((1.0 - alphaSplitLo) + ((1.0 - alphaSplitLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_hr_rec">hrsgQRecovered = etaHrsgSafe * hrsgQExhIn</equation>
+        <equation name="eq_hr_stk">hrsgQStackLoss = hrsgQExhIn - hrsgQRecovered</equation>
+        <equation name="eq_hr_abs">hrsgQAbsGenOut = alphaSplitSafe * hrsgQRecovered</equation>
+        <equation name="eq_hr_ht">hrsgQHeatOut = hrsgQRecovered - hrsgQAbsGenOut</equation>
+        <equation name="eq_hr_dom">hrsgDomScore = 0.5 * ((0.65 - etaHrsg) / 0.01 + (((0.65 - etaHrsg) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaHrsg - 0.92) / 0.01 + (((etaHrsg - 0.92) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.0 - alphaCoolSplit) / 0.01 + (((0.0 - alphaCoolSplit) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((alphaCoolSplit - 1.0) / 0.01 + (((alphaCoolSplit - 1.0) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="DoubleEffectAbsChiller" discipline="thermal">
+      <description>双效溴化锂吸收式制冷机标准组件（D23）：声明适用域为吸收制冷 COP 0.60–1.60（工程典型参考区间，须按制造厂样本核对）。</description>
+      <parameters>
+        <parameter name="copAbs" type="PerformanceCoeff" default="1.25" unit="1"/>
+      </parameters>
+      <variables>
+        <variable name="copAbsLo" type="PerformanceCoeff" unit="1" initial="1.25"/>
+        <variable name="copAbsSafe" type="PerformanceCoeff" unit="1" initial="1.25"/>
+        <variable name="absQGenIn" type="Power" unit="W" initial="2.6568e6"/>
+        <variable name="absQCoolOut" type="Power" unit="W" initial="3.321e6"/>
+        <variable name="absQRejectOut" type="Power" unit="W" initial="5.9778e6"/>
+        <variable name="absDomScore" type="Fraction" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_ab_clo">copAbsLo = 0.20 + 0.5 * ((copAbs - 0.20) + ((copAbs - 0.20)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ab_csf">copAbsSafe = 2.0 - 0.5 * ((2.0 - copAbsLo) + ((2.0 - copAbsLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ab_cl">absQCoolOut = copAbsSafe * absQGenIn</equation>
+        <equation name="eq_ab_rj">absQRejectOut = absQGenIn + absQCoolOut</equation>
+        <equation name="eq_ab_dom">absDomScore = 0.5 * ((0.60 - copAbs) / 0.02 + (((0.60 - copAbs) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copAbs - 1.60) / 0.02 + (((copAbs - 1.60) / 0.02)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="ElectricChiller" discipline="multi">
+      <description>互补电动离心制冷机标准组件（D23）：单源持有园区冷负荷 qCoolLoad，对不足部分采用 C2 光滑非负补冷（杜绝吸收制冷过剩时电制冷反向发电），并输出冷量裕度 ecCoolShortfallMargin。声明适用域：园区冷负荷 0.5–6.0 MW、电制冷 COP 2.5–7.0。</description>
+      <parameters>
+        <parameter name="qCoolLoad" type="Power" default="4.0e6" unit="W"/>
+        <parameter name="copElec" type="PerformanceCoeff" default="4.5" unit="1"/>
+        <parameter name="ecQMin" type="Power" default="5.0e5" unit="W"/>
+        <parameter name="ecQMax" type="Power" default="6.0e6" unit="W"/>
+        <parameter name="ecQSc" type="Power" default="1.0e5" unit="W"/>
+      </parameters>
+      <variables>
+        <variable name="qCoolLoadSafe" type="Power" unit="W" initial="4.0e6"/>
+        <variable name="copElecLo" type="PerformanceCoeff" unit="1" initial="4.5"/>
+        <variable name="copElecSafe" type="PerformanceCoeff" unit="1" initial="4.5"/>
+        <variable name="ecQCoolAbsIn" type="Power" unit="W" initial="3.321e6"/>
+        <variable name="ecQCoolNetNeed" type="Power" unit="W" initial="6.79e5"/>
+        <variable name="ecQCoolElecOut" type="Power" unit="W" initial="6.79e5"/>
+        <variable name="ecQCoolSupplied" type="Power" unit="W" initial="4.0e6"/>
+        <variable name="ecPElecIn" type="Power" unit="W" initial="1.5089e5"/>
+        <variable name="ecQRejectOut" type="Power" unit="W" initial="8.2989e5"/>
+        <variable name="ecDomScore" type="Fraction" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_ec_qsf">qCoolLoadSafe = 0.5 * (qCoolLoad + (qCoolLoad^2.0 + 1.0e-4 * ecQSc^2.0)^0.5)</equation>
+        <equation name="eq_ec_clo">copElecLo = 1.0 + 0.5 * ((copElec - 1.0) + ((copElec - 1.0)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ec_csf">copElecSafe = 9.0 - 0.5 * ((9.0 - copElecLo) + ((9.0 - copElecLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ec_need">ecQCoolNetNeed = qCoolLoadSafe - ecQCoolAbsIn</equation>
+        <equation name="eq_ec_out">ecQCoolElecOut = 0.5 * (ecQCoolNetNeed + (ecQCoolNetNeed^2.0 + 1.0e-12 * ecQSc^2.0)^0.5)</equation>
+        <equation name="eq_ec_sup">ecQCoolSupplied = ecQCoolAbsIn + ecQCoolElecOut</equation>
+        <equation name="eq_ec_pel">ecPElecIn = ecQCoolElecOut / copElecSafe</equation>
+        <equation name="eq_ec_rej">ecQRejectOut = ecPElecIn + ecQCoolElecOut</equation>
+        <equation name="eq_ec_dom">ecDomScore = 0.5 * ((ecQMin - qCoolLoad) / ecQSc + (((ecQMin - qCoolLoad) / ecQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qCoolLoad - ecQMax) / ecQSc + (((qCoolLoad - ecQMax) / ecQSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((2.5 - copElec) / 0.1 + (((2.5 - copElec) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((copElec - 7.0) / 0.1 + (((copElec - 7.0) / 0.1)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="CchpHubAuditor" discipline="multi">
+      <description>园区 CCHP 综合能效与全站热力学第一定律审计器（D23）：核算园区外购电功率、折合一次能源总输入、综合一次能源利用率 PER 与全站总控制体热力学第一定律闭合残差（理论值严格 0 W），输出 gridImportAlarm（外购电超联络线容量 pGridImportMax = 3.0 MW）、coolingSurplusAlarm（吸收制冷超园区冷负荷）与统一 sat30 domainViolationAlarm（覆盖全 5 组件全部声明参数盒、效率 (0, 1) 与联络线/冷平衡耦合边界，无告警可行域全角点 &lt; 1e-6，越界 -&gt; 1.0）。声明适用域：园区电负荷 1.0–6.5 MW、电网参考供电效率 0.28–0.55（严限 (0.15, 0.95)）；联络线外购电 &lt;= 3.0 MW 且吸收制冷 &lt;= 冷负荷。</description>
+      <parameters>
+        <parameter name="pElecLoad" type="Power" default="4.5e6" unit="W"/>
+        <parameter name="etaGridRef" type="Efficiency" default="0.40" unit="1"/>
+        <parameter name="pGridImportMax" type="Power" default="3.0e6" unit="W"/>
+        <parameter name="audPMin" type="Power" default="1.0e6" unit="W"/>
+        <parameter name="audPMax" type="Power" default="6.5e6" unit="W"/>
+        <parameter name="audPSc" type="Power" default="1.0e5" unit="W"/>
+        <parameter name="audAlarmShift" type="Power" default="4.5e4" unit="W"/>
+        <parameter name="audAlarmBand" type="Power" default="2.5e3" unit="W"/>
+      </parameters>
+      <variables>
+        <variable name="pElecLoadSafe" type="Power" unit="W" initial="4.5e6"/>
+        <variable name="etaGridLo" type="Efficiency" unit="1" initial="0.40"/>
+        <variable name="etaGridRefSafe" type="Efficiency" unit="1" initial="0.40"/>
+        <variable name="audQFuel" type="Power" unit="W" initial="1.2e7"/>
+        <variable name="audPGtElec" type="Power" unit="W" initial="4.08e6"/>
+        <variable name="audQGtLoss" type="Power" unit="W" initial="7.2e5"/>
+        <variable name="audQStackLoss" type="Power" unit="W" initial="1.296e6"/>
+        <variable name="audQHeatSupply" type="Power" unit="W" initial="3.2472e6"/>
+        <variable name="audQCoolAbs" type="Power" unit="W" initial="3.321e6"/>
+        <variable name="audQCoolElec" type="Power" unit="W" initial="6.79e5"/>
+        <variable name="audQCoolSupplied" type="Power" unit="W" initial="4.0e6"/>
+        <variable name="audQCoolNetNeed" type="Power" unit="W" initial="6.79e5"/>
+        <variable name="audQAbsReject" type="Power" unit="W" initial="5.9778e6"/>
+        <variable name="audQElecReject" type="Power" unit="W" initial="8.2989e5"/>
+        <variable name="audPChillerElec" type="Power" unit="W" initial="1.5089e5"/>
+        <variable name="audDomGt" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="audDomHrsg" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="audDomAbs" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="audDomEc" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="pGridImport" type="Power" unit="W" initial="5.7089e5"/>
+        <variable name="qPrimaryTotal" type="Power" unit="W" initial="1.3427e7"/>
+        <variable name="perIndex" type="PerformanceCoeff" unit="1" initial="0.875"/>
+        <variable name="firstLawErr" type="Power" unit="W" initial="0.0"/>
+        <variable name="gridImportMargin" type="Power" unit="W" initial="2.43e6"/>
+        <variable name="gridImportAlarm" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="coolingSurplusAlarm" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="domViolScore" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="Fraction" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_au_psf">pElecLoadSafe = 0.5 * (pElecLoad + (pElecLoad^2.0 + 1.0e-4 * audPSc^2.0)^0.5)</equation>
+        <equation name="eq_au_eglo">etaGridLo = 0.15 + 0.5 * ((etaGridRef - 0.15) + ((etaGridRef - 0.15)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_au_egsf">etaGridRefSafe = 0.95 - 0.5 * ((0.95 - etaGridLo) + ((0.95 - etaGridLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_au_grid">pGridImport = pElecLoadSafe + audPChillerElec - audPGtElec</equation>
+        <equation name="eq_au_qprm">qPrimaryTotal = audQFuel + pGridImport / etaGridRefSafe</equation>
+        <equation name="eq_au_per">perIndex = (pElecLoadSafe + audQHeatSupply + audQCoolSupplied) / (qPrimaryTotal + 1.0e-6 * audPSc)</equation>
+        <equation name="eq_au_flaw">firstLawErr = (audQFuel + pGridImport + audQCoolAbs + audQCoolElec) - (pElecLoadSafe + audQHeatSupply + audQGtLoss + audQStackLoss + audQAbsReject + audQElecReject)</equation>
+        <equation name="eq_au_gmarg">gridImportMargin = pGridImportMax - pGridImport</equation>
+        <equation name="eq_au_gal">gridImportAlarm = 1.0 / (1.0 + exp(30.0 * ((gridImportMargin + audAlarmShift) / audAlarmBand) / (((gridImportMargin + audAlarmShift) / audAlarmBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_au_csal">coolingSurplusAlarm = 1.0 / (1.0 + exp(30.0 * ((audQCoolNetNeed + audAlarmShift) / audAlarmBand) / (((audQCoolNetNeed + audAlarmShift) / audAlarmBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_au_doms">domViolScore = audDomGt + audDomHrsg + audDomAbs + audDomEc + 0.5 * ((audPMin - pElecLoad) / audPSc + (((audPMin - pElecLoad) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pElecLoad - audPMax) / audPSc + (((pElecLoad - audPMax) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.28 - etaGridRef) / 0.01 + (((0.28 - etaGridRef) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaGridRef - 0.55) / 0.01 + (((etaGridRef - 0.55) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-gridImportMargin) / audPSc + (((-gridImportMargin) / audPSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-audQCoolNetNeed) / audPSc + (((-audQCoolNetNeed) / audPSc)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_au_doma">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="CchpParkEnergyHub">
+      <instances>
+        <instance name="gt" model="GasTurbineChp"/>
+        <instance name="hrsg" model="WasteHeatBoiler"/>
+        <instance name="absChiller" model="DoubleEffectAbsChiller"/>
+        <instance name="elecChiller" model="ElectricChiller"/>
+        <instance name="audit" model="CchpHubAuditor"/>
+      </instances>
+      <connections>
+        <connection name="c_gt_hrsg" from="gt.gtQExhOut" to="hrsg.hrsgQExhIn"/>
+        <connection name="c_hrsg_abs" from="hrsg.hrsgQAbsGenOut" to="absChiller.absQGenIn"/>
+        <connection name="c_abs_ec" from="absChiller.absQCoolOut" to="elecChiller.ecQCoolAbsIn"/>
+        <connection name="c_aud_fuel" from="gt.gtQFuel" to="audit.audQFuel"/>
+        <connection name="c_aud_pgt" from="gt.gtPElecOut" to="audit.audPGtElec"/>
+        <connection name="c_aud_gtl" from="gt.gtQLoss" to="audit.audQGtLoss"/>
+        <connection name="c_aud_stk" from="hrsg.hrsgQStackLoss" to="audit.audQStackLoss"/>
+        <connection name="c_aud_heat" from="hrsg.hrsgQHeatOut" to="audit.audQHeatSupply"/>
+        <connection name="c_aud_ca" from="absChiller.absQCoolOut" to="audit.audQCoolAbs"/>
+        <connection name="c_aud_ce" from="elecChiller.ecQCoolElecOut" to="audit.audQCoolElec"/>
+        <connection name="c_aud_csup" from="elecChiller.ecQCoolSupplied" to="audit.audQCoolSupplied"/>
+        <connection name="c_aud_cneed" from="elecChiller.ecQCoolNetNeed" to="audit.audQCoolNetNeed"/>
+        <connection name="c_aud_ar" from="absChiller.absQRejectOut" to="audit.audQAbsReject"/>
+        <connection name="c_aud_er" from="elecChiller.ecQRejectOut" to="audit.audQElecReject"/>
+        <connection name="c_aud_pe" from="elecChiller.ecPElecIn" to="audit.audPChillerElec"/>
+        <connection name="c_aud_dgt" from="gt.gtDomScore" to="audit.audDomGt"/>
+        <connection name="c_aud_dhr" from="hrsg.hrsgDomScore" to="audit.audDomHrsg"/>
+        <connection name="c_aud_dab" from="absChiller.absDomScore" to="audit.audDomAbs"/>
+        <connection name="c_aud_dec" from="elecChiller.ecDomScore" to="audit.audDomEc"/>
+      </connections>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_steady" kind="steady" system="CchpParkEnergyHub">
+      <observables>
+        <observable path="gt.gtQFuel"/>
+        <observable path="gt.gtPElecOut"/>
+        <observable path="hrsg.hrsgQRecovered"/>
+        <observable path="hrsg.hrsgQHeatOut"/>
+        <observable path="absChiller.absQCoolOut"/>
+        <observable path="elecChiller.ecQCoolElecOut"/>
+        <observable path="elecChiller.ecPElecIn"/>
+        <observable path="audit.pGridImport"/>
+        <observable path="audit.perIndex"/>
+        <observable path="audit.gridImportAlarm"/>
+        <observable path="audit.coolingSurplusAlarm"/>
+        <observable path="audit.domainViolationAlarm"/>
+        <observable path="audit.firstLawErr"/>
+      </observables>
+    </task>
+    <task name="verify_winter_heat_priority_steady" kind="steady" system="CchpParkEnergyHub">
+      <overrides>
+        <override path="hrsg.alphaCoolSplit" value="0.20"/>
+        <override path="elecChiller.qCoolLoad" value="2.0e6"/>
+      </overrides>
+      <observables>
+        <observable path="hrsg.hrsgQHeatOut"/>
+        <observable path="absChiller.absQCoolOut"/>
+        <observable path="elecChiller.ecQCoolElecOut"/>
+        <observable path="audit.pGridImport"/>
+        <observable path="audit.perIndex"/>
+        <observable path="audit.gridImportAlarm"/>
+        <observable path="audit.coolingSurplusAlarm"/>
+        <observable path="audit.domainViolationAlarm"/>
+        <observable path="audit.firstLawErr"/>
+      </observables>
+    </task>
+    <task name="verify_peak_grid_import_violation_steady" kind="steady" system="CchpParkEnergyHub">
+      <overrides>
+        <override path="audit.pElecLoad" value="7.5e6"/>
+        <override path="elecChiller.qCoolLoad" value="6.5e6"/>
+      </overrides>
+      <observables>
+        <observable path="elecChiller.ecPElecIn"/>
+        <observable path="audit.pGridImport"/>
+        <observable path="audit.gridImportMargin"/>
+        <observable path="audit.perIndex"/>
+        <observable path="audit.gridImportAlarm"/>
+        <observable path="audit.coolingSurplusAlarm"/>
+        <observable path="audit.domainViolationAlarm"/>
+        <observable path="audit.firstLawErr"/>
+      </observables>
+    </task>
+    <task name="verify_invalid_param_guard_steady" kind="steady" system="CchpParkEnergyHub">
+      <overrides>
+        <override path="gt.etaElec" value="1.20"/>
+        <override path="gt.mGas" value="-0.10"/>
+        <override path="hrsg.etaHrsg" value="1.64"/>
+        <override path="hrsg.alphaCoolSplit" value="1.50"/>
+        <override path="elecChiller.copElec" value="-2.0"/>
+        <override path="audit.etaGridRef" value="1.35"/>
+      </overrides>
+      <observables>
+        <observable path="gt.mGasSafe"/>
+        <observable path="gt.etaElecSafe"/>
+        <observable path="gt.gtQExhOut"/>
+        <observable path="hrsg.etaHrsgSafe"/>
+        <observable path="hrsg.alphaSplitSafe"/>
+        <observable path="hrsg.hrsgQStackLoss"/>
+        <observable path="elecChiller.copElecSafe"/>
+        <observable path="audit.etaGridRefSafe"/>
+        <observable path="audit.perIndex"/>
+        <observable path="audit.domainViolationAlarm"/>
+        <observable path="audit.firstLawErr"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

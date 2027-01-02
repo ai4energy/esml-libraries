@@ -7,7 +7,7 @@
 <!-- 1 层进水区 + 1 层浓缩泥斗区），结合零初值偏移状态（使 X_1_init..X_5_init 真实驱动初始分布） -->
 <!-- 全输入 C2 水力/非沉降分数 (0, 1) 护栏（确保 Q_under_safe < Q_in_safe 杜绝负溢流与负流速）、统一 dom_viol_score + sat30 -->
 <!-- 域守卫、外偏 12 h 时长告警、TSS/SLR 运行告警及 5 层存量 ODE 离散积分固体质量一致性残差校核。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="WastewaterSecondaryClarifierTakacs" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="WastewaterSecondaryClarifierTakacs" version="3.0.1">
   <metadata>
     <description>市政污水厂 Takacs 双指数沉降 5 层二沉池动态标准模型（ESML v3.0.1，IWA BSM1 口径）：耦合五层非负沉降通量限制、五层初值偏移真实接线、水力与非沉降分数 (0, 1) 护栏、统一域守卫、TSS/SLR 告警及四工况验证。</description>
   </metadata>
@@ -19,304 +19,322 @@
     <type name="SolidsFlux" unit="kg/(m^2*s)"/>
     <type name="HydraulicRate" unit="m/s"/>
   </types>
-  <model name="SecondaryClarifierTakacs5Layer">
-    <description>市政污水处理厂圆形辐流式二沉池 5 层 Takacs 双指数沉降动态标准组件（IWA BSM1 基准尺寸：表面积 A_c=1500 m^2，总有效水深 4.0 m = 3 层澄清区 3x0.6 m + 进水层 0.7 m + 浓缩层 1.5 m，总容积 6000 m^3）。设计工况（BSM1 旱季基准）：进池混合液总流量 Q_in=0.426 m^3/s（36806 m^3/d，含 100% 回流）、MLSS 进泥浓度 3.5 kg/m^3、回流 Q_ras=0.208 m^3/s、排泥 Q_was=0.00446 m^3/s、溢流出水 Q_eff=0.2135 m^3/s，表面水力负荷 SOR=0.51 m/h，固体负荷 SLR=85.9 kg/(m^2*d)，底流回流浓缩至 ~6.9 kg/m^3，二沉池溢流出水 TSS ~22.2 mg/L（低于 30 mg/L 跑泥警戒线），全部运行与域告警 &lt; 1e-6。初值偏移真实接线：采用 5 个零初值偏移状态 dX_1_st..dX_5_st，使 X_i = X_i_init_pos + dX_i_st，覆盖任一层初始浓度参数同步驱动轨迹并严守 M_bal_err 闭合。全输入 C2 护栏与适用域分层（第 46-49 条）：对 A_c / h_1..h_5 / Q_in / X_in 施加正定护栏，对底流合量 Q_under = Q_ras_pos + Q_was_pos 施加上限 0.90*Q_in_safe 钳位（杜绝 Q_ras + Q_was &gt;= Q_in 致负溢流与负上行流速），对非沉降分数 f_ns 施加严格 (0, 1) 钳位 [1e-4, 0.20]，并直接输出 *_safe 有效值；模型计算有效域为 A_c in [200, 5000] m^2、Q_in in [0.10, 1.20] m^3/s、Q_ras in [0.02, 0.80] m^3/s、Q_was in [0.0005, 0.05] m^3/s、底流比 (Q_ras+Q_was)/Q_in &lt;= 0.85、X_in in [1.5, 6.5] kg/m^3、f_ns in [0.0005, 0.05]、X_1_init..X_5_init &gt;= 0 及安全仿真时长 &lt;= 12 h（43200 s，固定 200 步 RK2 dt &lt;= 216 s），全部边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点与 12 h 端点均 &lt; 1e-6）；达标无跑泥运行窗口为 TSS_eff &lt; 30 mg/L 且 SLR &lt; 150 kg/(m^2*d)。残差口径：M_bal_err 为 5 层 ODE 离散积分固体质量一致性残差（非独立守恒）。已知失效模式与不适用情形：暴雨高峰水力冲击（SLR &gt; 150 kg/(m^2*d)）或回流泵故障导致泥层抬升跑泥（tss_alarm / slr_alarm）；本 5 层一维模型不含池内反硝化浮泥与三维异重流，仅用于工艺与控制仿真，不替代土建水工结构规范。</description>
-    <!-- 二沉池几何尺寸与水力边界参数（A_c 范围 [200, 5000] m^2；Q_in 范围 [0.10, 1.20] m^3/s；X_in 范围 [1.5, 6.5] kg/m^3） -->
-    <parameter name="A_c" type="Area" unit="m^2" value="1500.0"/>
-    <parameter name="h_1" type="Length" unit="m" value="0.6"/>
-    <parameter name="h_2" type="Length" unit="m" value="0.6"/>
-    <parameter name="h_3" type="Length" unit="m" value="0.6"/>
-    <parameter name="h_4" type="Length" unit="m" value="0.7"/>
-    <parameter name="h_5" type="Length" unit="m" value="1.5"/>
-    <parameter name="Q_in" type="VolumeFlow" unit="m^3/s" value="0.426"/>
-    <parameter name="Q_ras" type="VolumeFlow" unit="m^3/s" value="0.208"/>
-    <parameter name="Q_was" type="VolumeFlow" unit="m^3/s" value="0.00446"/>
-    <parameter name="X_in" type="MassConcentration" unit="kg/m^3" value="3.50"/>
-    <!-- IWA BSM1 标准 Takacs (1991) 双指数沉降参数（v_0=474 m/d, v_0p=250 m/d, r_h=0.576 m^3/kg, r_p=2.86 m^3/kg） -->
-    <parameter name="v_0" type="HydraulicRate" unit="m/s" value="5.4861e-3"/>
-    <parameter name="v_0p" type="HydraulicRate" unit="m/s" value="2.8935e-3"/>
-    <parameter name="r_h" type="SettlingParam" unit="m^3/kg" value="0.576"/>
-    <parameter name="r_p" type="SettlingParam" unit="m^3/kg" value="2.86"/>
-    <parameter name="f_ns" type="Real" value="0.00228"/>
-    <parameter name="X_eps" type="MassConcentration" unit="kg/m^3" value="1.0e-4"/>
-    <parameter name="J_eps" type="SolidsFlux" unit="kg/(m^2*s)" value="1.0e-7"/>
-    <!-- 初始 5 层悬浮物浓度（经零初值偏移状态真实接线）与安全边界阈值（TSS <= 0.030 kg/m^3；SLR <= 150 kg/(m^2*d)；安全时长 12 h） -->
-    <parameter name="X_1_init" type="MassConcentration" unit="kg/m^3" value="0.0085"/>
-    <parameter name="X_2_init" type="MassConcentration" unit="kg/m^3" value="0.012"/>
-    <parameter name="X_3_init" type="MassConcentration" unit="kg/m^3" value="0.050"/>
-    <parameter name="X_4_init" type="MassConcentration" unit="kg/m^3" value="1.60"/>
-    <parameter name="X_5_init" type="MassConcentration" unit="kg/m^3" value="6.90"/>
-    <parameter name="X_eff_max" type="MassConcentration" unit="kg/m^3" value="0.030"/>
-    <parameter name="X_alarm_band" type="MassConcentration" unit="kg/m^3" value="0.0004"/>
-    <parameter name="slr_max_day" type="Real" value="150.0"/>
-    <parameter name="slr_alarm_band" type="Real" value="3.5"/>
-    <parameter name="t_safe_max" type="Time" unit="s" value="43200.0"/>
-    <parameter name="t_alarm_band" type="Time" unit="s" value="600.0"/>
-    <parameter name="sec_per_hour" type="Time" unit="s" value="3600.0"/>
-    <parameter name="sec_per_day" type="Time" unit="s" value="86400.0"/>
-    <parameter name="L_unit" type="Length" unit="m" value="1.0"/>
-    <parameter name="C_unit" type="MassConcentration" unit="kg/m^3" value="1.0"/>
-    <!-- 护栏与声明适用域边界参数 -->
-    <parameter name="A_floor" type="Area" unit="m^2" value="50.0"/>
-    <parameter name="A_eps" type="Area" unit="m^2" value="0.5"/>
-    <parameter name="h_floor" type="Length" unit="m" value="0.1"/>
-    <parameter name="h_eps" type="Length" unit="m" value="1.0e-3"/>
-    <parameter name="Q_floor" type="VolumeFlow" unit="m^3/s" value="0.02"/>
-    <parameter name="Q_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-5"/>
-    <parameter name="X_in_floor" type="MassConcentration" unit="kg/m^3" value="0.10"/>
-    <parameter name="A_min_dom" type="Area" unit="m^2" value="200.0"/>
-    <parameter name="A_max_dom" type="Area" unit="m^2" value="5000.0"/>
-    <parameter name="A_dom_band" type="Area" unit="m^2" value="10.0"/>
-    <parameter name="Qin_min_dom" type="VolumeFlow" unit="m^3/s" value="0.10"/>
-    <parameter name="Qin_max_dom" type="VolumeFlow" unit="m^3/s" value="1.20"/>
-    <parameter name="Qras_min_dom" type="VolumeFlow" unit="m^3/s" value="0.02"/>
-    <parameter name="Qras_max_dom" type="VolumeFlow" unit="m^3/s" value="0.80"/>
-    <parameter name="Qwas_min_dom" type="VolumeFlow" unit="m^3/s" value="0.0005"/>
-    <parameter name="Qwas_max_dom" type="VolumeFlow" unit="m^3/s" value="0.05"/>
-    <parameter name="Q_dom_band" type="VolumeFlow" unit="m^3/s" value="0.005"/>
-    <parameter name="Qwas_dom_band" type="VolumeFlow" unit="m^3/s" value="0.0005"/>
-    <parameter name="Xin_min_dom" type="MassConcentration" unit="kg/m^3" value="1.5"/>
-    <parameter name="Xin_max_dom" type="MassConcentration" unit="kg/m^3" value="6.5"/>
-    <parameter name="C_dom_band" type="MassConcentration" unit="kg/m^3" value="0.05"/>
-    <!-- 动态状态变量（5 层零初值偏移悬浮固体浓度 + 仿真时钟 + 独立进池/溢流出水/底流排泥累计固体质量） -->
-    <variable name="dX_1_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
-    <variable name="dX_2_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
-    <variable name="dX_3_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
-    <variable name="dX_4_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
-    <variable name="dX_5_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
-    <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="M_in_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
-    <variable name="M_eff_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
-    <variable name="M_under_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
-    <!-- 护栏有效值、5 层还原浓度、水力速度、Takacs 沉降速度与层间限制通量、工程负荷指标、多重告警与质量守恒变量 -->
-    <variable name="A_c_safe" type="Area" unit="m^2" initial="1500.0"/>
-    <variable name="h_1_safe" type="Length" unit="m" initial="0.6"/>
-    <variable name="h_2_safe" type="Length" unit="m" initial="0.6"/>
-    <variable name="h_3_safe" type="Length" unit="m" initial="0.6"/>
-    <variable name="h_4_safe" type="Length" unit="m" initial="0.7"/>
-    <variable name="h_5_safe" type="Length" unit="m" initial="1.5"/>
-    <variable name="Q_in_safe" type="VolumeFlow" unit="m^3/s" initial="0.426"/>
-    <variable name="Q_ras_pos" type="VolumeFlow" unit="m^3/s" initial="0.208"/>
-    <variable name="Q_was_pos" type="VolumeFlow" unit="m^3/s" initial="0.00446"/>
-    <variable name="Q_under_raw" type="VolumeFlow" unit="m^3/s" initial="0.2125"/>
-    <variable name="Q_under_cap" type="VolumeFlow" unit="m^3/s" initial="0.3834"/>
-    <variable name="Q_under_safe" type="VolumeFlow" unit="m^3/s" initial="0.2125"/>
-    <variable name="Q_eff" type="VolumeFlow" unit="m^3/s" initial="0.2135"/>
-    <variable name="X_in_safe" type="MassConcentration" unit="kg/m^3" initial="3.50"/>
-    <variable name="f_ns_lo" type="Real" initial="0.00228"/>
-    <variable name="f_ns_safe" type="Real" initial="0.00228"/>
-    <variable name="X_1_init_pos" type="MassConcentration" unit="kg/m^3" initial="0.0085"/>
-    <variable name="X_2_init_pos" type="MassConcentration" unit="kg/m^3" initial="0.012"/>
-    <variable name="X_3_init_pos" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
-    <variable name="X_4_init_pos" type="MassConcentration" unit="kg/m^3" initial="1.60"/>
-    <variable name="X_5_init_pos" type="MassConcentration" unit="kg/m^3" initial="6.90"/>
-    <variable name="X_1" type="MassConcentration" unit="kg/m^3" initial="0.0085"/>
-    <variable name="X_2" type="MassConcentration" unit="kg/m^3" initial="0.012"/>
-    <variable name="X_3" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
-    <variable name="X_4" type="MassConcentration" unit="kg/m^3" initial="1.60"/>
-    <variable name="X_5" type="MassConcentration" unit="kg/m^3" initial="6.90"/>
-    <variable name="v_up" type="HydraulicRate" unit="m/s" initial="1.42e-4"/>
-    <variable name="v_dn" type="HydraulicRate" unit="m/s" initial="1.42e-4"/>
-    <variable name="X_1_pos" type="MassConcentration" unit="kg/m^3" initial="0.0085"/>
-    <variable name="X_2_pos" type="MassConcentration" unit="kg/m^3" initial="0.012"/>
-    <variable name="X_3_pos" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
-    <variable name="X_4_pos" type="MassConcentration" unit="kg/m^3" initial="1.60"/>
-    <variable name="X_5_pos" type="MassConcentration" unit="kg/m^3" initial="6.90"/>
-    <variable name="X_min" type="MassConcentration" unit="kg/m^3" initial="0.00798"/>
-    <variable name="dX_1" type="MassConcentration" unit="kg/m^3" initial="0.0005"/>
-    <variable name="dX_2" type="MassConcentration" unit="kg/m^3" initial="0.004"/>
-    <variable name="dX_3" type="MassConcentration" unit="kg/m^3" initial="0.042"/>
-    <variable name="dX_4" type="MassConcentration" unit="kg/m^3" initial="1.59"/>
-    <variable name="dX_5" type="MassConcentration" unit="kg/m^3" initial="6.89"/>
-    <variable name="vs_1_raw" type="HydraulicRate" unit="m/s" initial="1.0e-5"/>
-    <variable name="vs_2_raw" type="HydraulicRate" unit="m/s" initial="5.0e-5"/>
-    <variable name="vs_3_raw" type="HydraulicRate" unit="m/s" initial="5.0e-4"/>
-    <variable name="vs_4_raw" type="HydraulicRate" unit="m/s" initial="2.1e-3"/>
-    <variable name="vs_5_raw" type="HydraulicRate" unit="m/s" initial="1.0e-4"/>
-    <variable name="vs_1" type="HydraulicRate" unit="m/s" initial="1.0e-5"/>
-    <variable name="vs_2" type="HydraulicRate" unit="m/s" initial="5.0e-5"/>
-    <variable name="vs_3" type="HydraulicRate" unit="m/s" initial="5.0e-4"/>
-    <variable name="vs_4" type="HydraulicRate" unit="m/s" initial="1.7e-3"/>
-    <variable name="vs_5" type="HydraulicRate" unit="m/s" initial="1.0e-4"/>
-    <variable name="J_1" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-7"/>
-    <variable name="J_2" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-6"/>
-    <variable name="J_3" type="SolidsFlux" unit="kg/(m^2*s)" initial="2.5e-5"/>
-    <variable name="J_4" type="SolidsFlux" unit="kg/(m^2*s)" initial="2.7e-3"/>
-    <variable name="J_5" type="SolidsFlux" unit="kg/(m^2*s)" initial="7.0e-4"/>
-    <variable name="J_set_12" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-7"/>
-    <variable name="J_set_23" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-6"/>
-    <variable name="J_set_34" type="SolidsFlux" unit="kg/(m^2*s)" initial="2.5e-5"/>
-    <variable name="J_set_45" type="SolidsFlux" unit="kg/(m^2*s)" initial="7.0e-4"/>
-    <variable name="sor_m_h" type="Real" initial="0.51"/>
-    <variable name="slr_kg_m2_d" type="Real" initial="85.9"/>
-    <variable name="thicken_ratio" type="Real" initial="1.97"/>
-    <variable name="tss_eff_mg_l" type="Real" initial="8.5"/>
-    <variable name="tss_margin" type="MassConcentration" unit="kg/m^3" initial="0.0015"/>
-    <variable name="tss_alarm" type="Real" initial="0.0"/>
-    <variable name="slr_margin" type="Real" initial="64.0"/>
-    <variable name="slr_alarm" type="Real" initial="0.0"/>
-    <variable name="horizon_alarm" type="Real" initial="0.0"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="M_stored_0" type="Mass" unit="kg" initial="1.7e4"/>
-    <variable name="M_stored" type="Mass" unit="kg" initial="1.7e4"/>
-    <variable name="M_bal_err" type="Mass" unit="kg" initial="0.0"/>
-    <!-- 0. 全输入 C2 水力/非沉降分数 (0, 1) 护栏与 5 层零初值偏移状态还原 -->
-    <equation name="eq_as">A_c_safe = A_floor + 0.5 * ((A_c - A_floor) + sqrt((A_c - A_floor) * (A_c - A_floor) + A_eps * A_eps))</equation>
-    <equation name="eq_h1s">h_1_safe = h_floor + 0.5 * ((h_1 - h_floor) + sqrt((h_1 - h_floor) * (h_1 - h_floor) + h_eps * h_eps))</equation>
-    <equation name="eq_h2s">h_2_safe = h_floor + 0.5 * ((h_2 - h_floor) + sqrt((h_2 - h_floor) * (h_2 - h_floor) + h_eps * h_eps))</equation>
-    <equation name="eq_h3s">h_3_safe = h_floor + 0.5 * ((h_3 - h_floor) + sqrt((h_3 - h_floor) * (h_3 - h_floor) + h_eps * h_eps))</equation>
-    <equation name="eq_h4s">h_4_safe = h_floor + 0.5 * ((h_4 - h_floor) + sqrt((h_4 - h_floor) * (h_4 - h_floor) + h_eps * h_eps))</equation>
-    <equation name="eq_h5s">h_5_safe = h_floor + 0.5 * ((h_5 - h_floor) + sqrt((h_5 - h_floor) * (h_5 - h_floor) + h_eps * h_eps))</equation>
-    <equation name="eq_qins">Q_in_safe = Q_floor + 0.5 * ((Q_in - Q_floor) + sqrt((Q_in - Q_floor) * (Q_in - Q_floor) + Q_eps * Q_eps))</equation>
-    <equation name="eq_qrasp">Q_ras_pos = 0.5 * (Q_ras + sqrt(Q_ras * Q_ras + Q_eps * Q_eps))</equation>
-    <equation name="eq_qwasp">Q_was_pos = 0.5 * (Q_was + sqrt(Q_was * Q_was + Q_eps * Q_eps))</equation>
-    <equation name="eq_quraw">Q_under_raw = Q_ras_pos + Q_was_pos</equation>
-    <equation name="eq_qucap">Q_under_cap = 0.90 * Q_in_safe</equation>
-    <equation name="eq_qus">Q_under_safe = 0.5 * ((Q_under_raw + Q_under_cap) - sqrt((Q_under_raw - Q_under_cap) * (Q_under_raw - Q_under_cap) + Q_eps * Q_eps))</equation>
-    <equation name="eq_qeff">Q_eff = Q_in_safe - Q_under_safe</equation>
-    <equation name="eq_xins">X_in_safe = X_in_floor + 0.5 * ((X_in - X_in_floor) + sqrt((X_in - X_in_floor) * (X_in - X_in_floor) + X_eps * X_eps))</equation>
-    <equation name="eq_fnsl">f_ns_lo = 1.0e-4 + 0.5 * ((f_ns - 1.0e-4) + sqrt((f_ns - 1.0e-4) * (f_ns - 1.0e-4) + 1.0e-10))</equation>
-    <equation name="eq_fnss">f_ns_safe = 0.5 * ((f_ns_lo + 0.20) - sqrt((f_ns_lo - 0.20) * (f_ns_lo - 0.20) + 1.0e-10))</equation>
-    <equation name="eq_x10p">X_1_init_pos = 0.5 * (X_1_init + sqrt(X_1_init * X_1_init + X_eps * X_eps))</equation>
-    <equation name="eq_x20p">X_2_init_pos = 0.5 * (X_2_init + sqrt(X_2_init * X_2_init + X_eps * X_eps))</equation>
-    <equation name="eq_x30p">X_3_init_pos = 0.5 * (X_3_init + sqrt(X_3_init * X_3_init + X_eps * X_eps))</equation>
-    <equation name="eq_x40p">X_4_init_pos = 0.5 * (X_4_init + sqrt(X_4_init * X_4_init + X_eps * X_eps))</equation>
-    <equation name="eq_x50p">X_5_init_pos = 0.5 * (X_5_init + sqrt(X_5_init * X_5_init + X_eps * X_eps))</equation>
-    <equation name="eq_x1_r">X_1 = X_1_init_pos + dX_1_st</equation>
-    <equation name="eq_x2_r">X_2 = X_2_init_pos + dX_2_st</equation>
-    <equation name="eq_x3_r">X_3 = X_3_init_pos + dX_3_st</equation>
-    <equation name="eq_x4_r">X_4 = X_4_init_pos + dX_4_st</equation>
-    <equation name="eq_x5_r">X_5 = X_5_init_pos + dX_5_st</equation>
-    <!-- 1. 二沉池上下行表观水力流速与 C2 非负浓度保护 -->
-    <equation name="eq_vup">v_up = Q_eff / A_c_safe</equation>
-    <equation name="eq_vdn">v_dn = Q_under_safe / A_c_safe</equation>
-    <equation name="eq_x1p">X_1_pos = 0.5 * (X_1 + sqrt(X_1 * X_1 + X_eps * X_eps))</equation>
-    <equation name="eq_x2p">X_2_pos = 0.5 * (X_2 + sqrt(X_2 * X_2 + X_eps * X_eps))</equation>
-    <equation name="eq_x3p">X_3_pos = 0.5 * (X_3 + sqrt(X_3 * X_3 + X_eps * X_eps))</equation>
-    <equation name="eq_x4p">X_4_pos = 0.5 * (X_4 + sqrt(X_4 * X_4 + X_eps * X_eps))</equation>
-    <equation name="eq_x5p">X_5_pos = 0.5 * (X_5 + sqrt(X_5 * X_5 + X_eps * X_eps))</equation>
-    <!-- 2. Takacs (1991) 非沉降下限 X_min、C2 正部有效浓度与双指数重力沉降速度（带上限 v_0p 光滑限幅） -->
-    <equation name="eq_xmin">X_min = f_ns_safe * X_in_safe</equation>
-    <equation name="eq_dx1">dX_1 = 0.5 * ((X_1_pos - X_min) + X_eps * sqrt(((X_1_pos - X_min) / X_eps) * ((X_1_pos - X_min) / X_eps) + 1.0))</equation>
-    <equation name="eq_dx2">dX_2 = 0.5 * ((X_2_pos - X_min) + X_eps * sqrt(((X_2_pos - X_min) / X_eps) * ((X_2_pos - X_min) / X_eps) + 1.0))</equation>
-    <equation name="eq_dx3">dX_3 = 0.5 * ((X_3_pos - X_min) + X_eps * sqrt(((X_3_pos - X_min) / X_eps) * ((X_3_pos - X_min) / X_eps) + 1.0))</equation>
-    <equation name="eq_dx4">dX_4 = 0.5 * ((X_4_pos - X_min) + X_eps * sqrt(((X_4_pos - X_min) / X_eps) * ((X_4_pos - X_min) / X_eps) + 1.0))</equation>
-    <equation name="eq_dx5">dX_5 = 0.5 * ((X_5_pos - X_min) + X_eps * sqrt(((X_5_pos - X_min) / X_eps) * ((X_5_pos - X_min) / X_eps) + 1.0))</equation>
-    <equation name="eq_vs1r">vs_1_raw = v_0 * (exp(-r_h * dX_1) - exp(-r_p * dX_1))</equation>
-    <equation name="eq_vs2r">vs_2_raw = v_0 * (exp(-r_h * dX_2) - exp(-r_p * dX_2))</equation>
-    <equation name="eq_vs3r">vs_3_raw = v_0 * (exp(-r_h * dX_3) - exp(-r_p * dX_3))</equation>
-    <equation name="eq_vs4r">vs_4_raw = v_0 * (exp(-r_h * dX_4) - exp(-r_p * dX_4))</equation>
-    <equation name="eq_vs5r">vs_5_raw = v_0 * (exp(-r_h * dX_5) - exp(-r_p * dX_5))</equation>
-    <equation name="eq_vs1">vs_1 = vs_1_raw / sqrt((vs_1_raw / v_0p) * (vs_1_raw / v_0p) + 1.0)</equation>
-    <equation name="eq_vs2">vs_2 = vs_2_raw / sqrt((vs_2_raw / v_0p) * (vs_2_raw / v_0p) + 1.0)</equation>
-    <equation name="eq_vs3">vs_3 = vs_3_raw / sqrt((vs_3_raw / v_0p) * (vs_3_raw / v_0p) + 1.0)</equation>
-    <equation name="eq_vs4">vs_4 = vs_4_raw / sqrt((vs_4_raw / v_0p) * (vs_4_raw / v_0p) + 1.0)</equation>
-    <equation name="eq_vs5">vs_5 = vs_5_raw / sqrt((vs_5_raw / v_0p) * (vs_5_raw / v_0p) + 1.0)</equation>
-    <!-- 3. 各层重力沉降通量与 Godunov 光滑最小限制层间通量（采用非负投影浓度 X_i_pos） -->
-    <equation name="eq_j1">J_1 = vs_1 * X_1_pos</equation>
-    <equation name="eq_j2">J_2 = vs_2 * X_2_pos</equation>
-    <equation name="eq_j3">J_3 = vs_3 * X_3_pos</equation>
-    <equation name="eq_j4">J_4 = vs_4 * X_4_pos</equation>
-    <equation name="eq_j5">J_5 = vs_5 * X_5_pos</equation>
-    <equation name="eq_j12">J_set_12 = 0.5 * (J_1 + J_2 - J_eps * sqrt(((J_1 - J_2) / J_eps) * ((J_1 - J_2) / J_eps) + 1.0))</equation>
-    <equation name="eq_j23">J_set_23 = 0.5 * (J_2 + J_3 - J_eps * sqrt(((J_2 - J_3) / J_eps) * ((J_2 - J_3) / J_eps) + 1.0))</equation>
-    <equation name="eq_j34">J_set_34 = 0.5 * (J_3 + J_4 - J_eps * sqrt(((J_3 - J_4) / J_eps) * ((J_3 - J_4) / J_eps) + 1.0))</equation>
-    <equation name="eq_j45">J_set_45 = 0.5 * (J_4 + J_5 - J_eps * sqrt(((J_4 - J_5) / J_eps) * ((J_4 - J_5) / J_eps) + 1.0))</equation>
-    <!-- 4. 5 层悬浮固体动态质量平衡显式微分方程组与边界累计通量积分 -->
-    <equation name="eq_dx1dt">der(dX_1_st) = (v_up * (X_2_pos - X_1_pos) - J_set_12) / h_1_safe</equation>
-    <equation name="eq_dx2dt">der(dX_2_st) = (v_up * (X_3_pos - X_2_pos) + J_set_12 - J_set_23) / h_2_safe</equation>
-    <equation name="eq_dx3dt">der(dX_3_st) = (v_up * (X_4_pos - X_3_pos) + J_set_23 - J_set_34) / h_3_safe</equation>
-    <equation name="eq_dx4dt">der(dX_4_st) = ((Q_in_safe * X_in_safe) / A_c_safe - v_up * X_4_pos - v_dn * X_4_pos + J_set_34 - J_set_45) / h_4_safe</equation>
-    <equation name="eq_dx5dt">der(dX_5_st) = (v_dn * (X_4_pos - X_5_pos) + J_set_45) / h_5_safe</equation>
-    <equation name="eq_tsim">der(t_sim) = 1.0</equation>
-    <equation name="eq_min">der(M_in_cum) = Q_in_safe * X_in_safe</equation>
-    <equation name="eq_meff">der(M_eff_cum) = Q_eff * X_1_pos</equation>
-    <equation name="eq_mund">der(M_under_cum) = Q_under_safe * X_5_pos</equation>
-    <!-- 5. 表面水力负荷 SOR [m/h]、固体表面负荷 SLR [kg/(m^2*d)]、浓缩倍数、多重告警、统一域守卫与 ODE 离散积分固体质量残差 -->
-    <equation name="eq_sor">sor_m_h = (v_up * sec_per_hour) / L_unit</equation>
-    <equation name="eq_slr">slr_kg_m2_d = (((Q_in_safe * X_in_safe) / A_c_safe) * sec_per_day) / (C_unit * L_unit)</equation>
-    <equation name="eq_thk">thicken_ratio = X_5_pos / X_in_safe</equation>
-    <equation name="eq_tss">tss_eff_mg_l = 1000.0 * X_1_pos / C_unit</equation>
-    <equation name="eq_tmarg">tss_margin = X_eff_max - X_1_pos</equation>
-    <equation name="eq_talm">tss_alarm = 1.0 / (1.0 + exp(30.0 * (tss_margin / X_alarm_band) / sqrt((tss_margin / X_alarm_band) * (tss_margin / X_alarm_band) + 900.0)))</equation>
-    <equation name="eq_smarg">slr_margin = slr_max_day - slr_kg_m2_d</equation>
-    <equation name="eq_salm">slr_alarm = 1.0 / (1.0 + exp(30.0 * (slr_margin / slr_alarm_band) / sqrt((slr_margin / slr_alarm_band) * (slr_margin / slr_alarm_band) + 900.0)))</equation>
-    <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 18.0 * t_alarm_band) - t_sim) / t_alarm_band))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((A_min_dom - A_c) / A_dom_band + sqrt(((A_min_dom - A_c) / A_dom_band) * ((A_min_dom - A_c) / A_dom_band) + 1.0e-10)) + 0.5 * ((A_c - A_max_dom) / (10.0 * A_dom_band) + sqrt(((A_c - A_max_dom) / (10.0 * A_dom_band)) * ((A_c - A_max_dom) / (10.0 * A_dom_band)) + 1.0e-10)) + 0.5 * ((Qin_min_dom - Q_in) / Q_dom_band + sqrt(((Qin_min_dom - Q_in) / Q_dom_band) * ((Qin_min_dom - Q_in) / Q_dom_band) + 1.0e-10)) + 0.5 * ((Q_in - Qin_max_dom) / (4.0 * Q_dom_band) + sqrt(((Q_in - Qin_max_dom) / (4.0 * Q_dom_band)) * ((Q_in - Qin_max_dom) / (4.0 * Q_dom_band)) + 1.0e-10)) + 0.5 * ((Qras_min_dom - Q_ras) / Q_dom_band + sqrt(((Qras_min_dom - Q_ras) / Q_dom_band) * ((Qras_min_dom - Q_ras) / Q_dom_band) + 1.0e-10)) + 0.5 * ((Q_ras - Qras_max_dom) / (4.0 * Q_dom_band) + sqrt(((Q_ras - Qras_max_dom) / (4.0 * Q_dom_band)) * ((Q_ras - Qras_max_dom) / (4.0 * Q_dom_band)) + 1.0e-10)) + 0.5 * ((Qwas_min_dom - Q_was) / Qwas_dom_band + sqrt(((Qwas_min_dom - Q_was) / Qwas_dom_band) * ((Qwas_min_dom - Q_was) / Qwas_dom_band) + 1.0e-10)) + 0.5 * ((Q_was - Qwas_max_dom) / (4.0 * Qwas_dom_band) + sqrt(((Q_was - Qwas_max_dom) / (4.0 * Qwas_dom_band)) * ((Q_was - Qwas_max_dom) / (4.0 * Qwas_dom_band)) + 1.0e-10)) + 0.5 * (((Q_under_raw / Q_in_safe) - 0.85) / 0.01 + sqrt((((Q_under_raw / Q_in_safe) - 0.85) / 0.01) * (((Q_under_raw / Q_in_safe) - 0.85) / 0.01) + 1.0e-10)) + 0.5 * ((Xin_min_dom - X_in) / C_dom_band + sqrt(((Xin_min_dom - X_in) / C_dom_band) * ((Xin_min_dom - X_in) / C_dom_band) + 1.0e-10)) + 0.5 * ((X_in - Xin_max_dom) / C_dom_band + sqrt(((X_in - Xin_max_dom) / C_dom_band) * ((X_in - Xin_max_dom) / C_dom_band) + 1.0e-10)) + 0.5 * ((0.0005 - f_ns) / 0.0002 + sqrt(((0.0005 - f_ns) / 0.0002) * ((0.0005 - f_ns) / 0.0002) + 1.0e-10)) + 0.5 * ((f_ns - 0.05) / 0.002 + sqrt(((f_ns - 0.05) / 0.002) * ((f_ns - 0.05) / 0.002) + 1.0e-10)) + 0.5 * ((-X_1_init) / C_dom_band + sqrt(((-X_1_init) / C_dom_band) * ((-X_1_init) / C_dom_band) + 1.0e-10)) + 0.5 * ((-X_5_init) / C_dom_band + sqrt(((-X_5_init) / C_dom_band) * ((-X_5_init) / C_dom_band) + 1.0e-10)) + 0.5 * ((t_sim - t_safe_max) / t_alarm_band + sqrt(((t_sim - t_safe_max) / t_alarm_band) * ((t_sim - t_safe_max) / t_alarm_band) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <equation name="eq_ms0">M_stored_0 = A_c_safe * (h_1_safe * X_1_init_pos + h_2_safe * X_2_init_pos + h_3_safe * X_3_init_pos + h_4_safe * X_4_init_pos + h_5_safe * X_5_init_pos)</equation>
-    <equation name="eq_ms">M_stored = A_c_safe * (h_1_safe * X_1 + h_2_safe * X_2 + h_3_safe * X_3 + h_4_safe * X_4 + h_5_safe * X_5)</equation>
-    <equation name="eq_mbal">M_bal_err = (M_stored - M_stored_0) - (M_in_cum - M_eff_cum - M_under_cum)</equation>
-  </model>
-  <system name="ClarifierTrain">
-    <instance name="clar" modelRef="SecondaryClarifierTakacs5Layer"/>
-  </system>
-  <!-- 工况 1（IWA BSM1 旱季额定设计运行 6 h）：SOR=0.51 m/h、SLR=85.9 kg/(m^2*d)，底流稳定浓缩，出水 TSS ~22 mg/L < 30 mg/L，四重告警全 < 1e-6 -->
-  <task name="clarifier_design_6h" kind="simulate" system="ClarifierTrain">
-    <tspan start="0s" end="21600s"/>
-    <observable path="clar.X_1"/>
-    <observable path="clar.X_2"/>
-    <observable path="clar.X_3"/>
-    <observable path="clar.X_4"/>
-    <observable path="clar.X_5"/>
-    <observable path="clar.tss_eff_mg_l"/>
-    <observable path="clar.thicken_ratio"/>
-    <observable path="clar.sor_m_h"/>
-    <observable path="clar.slr_kg_m2_d"/>
-    <observable path="clar.J_set_12"/>
-    <observable path="clar.J_set_45"/>
-    <observable path="clar.tss_margin"/>
-    <observable path="clar.tss_alarm"/>
-    <observable path="clar.slr_margin"/>
-    <observable path="clar.slr_alarm"/>
-    <observable path="clar.horizon_alarm"/>
-    <observable path="clar.domain_violation_alarm"/>
-    <observable path="clar.M_in_cum"/>
-    <observable path="clar.M_eff_cum"/>
-    <observable path="clar.M_under_cum"/>
-    <observable path="clar.M_bal_err"/>
-  </task>
-  <!-- 工况 2（非设计越限：雨季暴雨峰值水力+固体冲击 6 h）：Q_in 翻倍至 0.90 m^3/s，验证 SLR 超 150 kg/(m^2*d) 与泥层跑泥双告警 -->
-  <task name="clarifier_offdesign_storm_peak" kind="simulate" system="ClarifierTrain">
-    <tspan start="0s" end="21600s"/>
-    <observable path="clar.X_1"/>
-    <observable path="clar.X_3"/>
-    <observable path="clar.X_4"/>
-    <observable path="clar.X_5"/>
-    <observable path="clar.tss_eff_mg_l"/>
-    <observable path="clar.sor_m_h"/>
-    <observable path="clar.slr_kg_m2_d"/>
-    <observable path="clar.tss_alarm"/>
-    <observable path="clar.slr_alarm"/>
-    <observable path="clar.domain_violation_alarm"/>
-    <observable path="clar.M_bal_err"/>
-  </task>
-  <!-- 工况 3（非设计回流泵失效工况 6 h）：RAS 流量骤降至 0.05 m^3/s，验证底泥过度浓缩淤积与泥层溢流跑泥告警 -->
-  <task name="clarifier_offdesign_ras_failure" kind="simulate" system="ClarifierTrain">
-    <tspan start="0s" end="21600s"/>
-    <observable path="clar.X_1"/>
-    <observable path="clar.X_3"/>
-    <observable path="clar.X_5"/>
-    <observable path="clar.tss_eff_mg_l"/>
-    <observable path="clar.thicken_ratio"/>
-    <observable path="clar.sor_m_h"/>
-    <observable path="clar.tss_alarm"/>
-    <observable path="clar.domain_violation_alarm"/>
-    <observable path="clar.M_bal_err"/>
-  </task>
-  <!-- 工况 4（护栏回归：越域 f_ns > 1 / Q_ras > Q_in 倒流阻断 + 底泥初值偏移接线）：验证 f_ns_safe < 1.0、Q_eff > 0、X_5 响应 X_5_init=8.0 且拉响 domain_violation_alarm=1 -->
-  <task name="clarifier_offdesign_domain_hyd_guard" kind="simulate" system="ClarifierTrain">
-    <tspan start="0s" end="21600s"/>
-    <observable path="clar.f_ns_safe"/>
-    <observable path="clar.Q_under_safe"/>
-    <observable path="clar.Q_eff"/>
-    <observable path="clar.X_1"/>
-    <observable path="clar.X_5"/>
-    <observable path="clar.tss_eff_mg_l"/>
-    <observable path="clar.domain_violation_alarm"/>
-    <observable path="clar.M_bal_err"/>
-  </task>
+  <models>
+    <model name="SecondaryClarifierTakacs5Layer">
+      <description>市政污水处理厂圆形辐流式二沉池 5 层 Takacs 双指数沉降动态标准组件（IWA BSM1 基准尺寸：表面积 A_c=1500 m^2，总有效水深 4.0 m = 3 层澄清区 3x0.6 m + 进水层 0.7 m + 浓缩层 1.5 m，总容积 6000 m^3）。设计工况（BSM1 旱季基准）：进池混合液总流量 Q_in=0.426 m^3/s（36806 m^3/d，含 100% 回流）、MLSS 进泥浓度 3.5 kg/m^3、回流 Q_ras=0.208 m^3/s、排泥 Q_was=0.00446 m^3/s、溢流出水 Q_eff=0.2135 m^3/s，表面水力负荷 SOR=0.51 m/h，固体负荷 SLR=85.9 kg/(m^2*d)，底流回流浓缩至 ~6.9 kg/m^3，二沉池溢流出水 TSS ~22.2 mg/L（低于 30 mg/L 跑泥警戒线），全部运行与域告警 &lt; 1e-6。初值偏移真实接线：采用 5 个零初值偏移状态 dX_1_st..dX_5_st，使 X_i = X_i_init_pos + dX_i_st，覆盖任一层初始浓度参数同步驱动轨迹并严守 M_bal_err 闭合。全输入 C2 护栏与适用域分层（第 46-49 条）：对 A_c / h_1..h_5 / Q_in / X_in 施加正定护栏，对底流合量 Q_under = Q_ras_pos + Q_was_pos 施加上限 0.90*Q_in_safe 钳位（杜绝 Q_ras + Q_was &gt;= Q_in 致负溢流与负上行流速），对非沉降分数 f_ns 施加严格 (0, 1) 钳位 [1e-4, 0.20]，并直接输出 *_safe 有效值；模型计算有效域为 A_c in [200, 5000] m^2、Q_in in [0.10, 1.20] m^3/s、Q_ras in [0.02, 0.80] m^3/s、Q_was in [0.0005, 0.05] m^3/s、底流比 (Q_ras+Q_was)/Q_in &lt;= 0.85、X_in in [1.5, 6.5] kg/m^3、f_ns in [0.0005, 0.05]、X_1_init..X_5_init &gt;= 0 及安全仿真时长 &lt;= 12 h（43200 s，固定 200 步 RK2 dt &lt;= 216 s），全部边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点与 12 h 端点均 &lt; 1e-6）；达标无跑泥运行窗口为 TSS_eff &lt; 30 mg/L 且 SLR &lt; 150 kg/(m^2*d)。残差口径：M_bal_err 为 5 层 ODE 离散积分固体质量一致性残差（非独立守恒）。已知失效模式与不适用情形：暴雨高峰水力冲击（SLR &gt; 150 kg/(m^2*d)）或回流泵故障导致泥层抬升跑泥（tss_alarm / slr_alarm）；本 5 层一维模型不含池内反硝化浮泥与三维异重流，仅用于工艺与控制仿真，不替代土建水工结构规范。</description>
+      <parameters>
+        <parameter name="A_c" type="Area" default="1500.0" unit="m^2"/>
+        <parameter name="h_1" type="Length" default="0.6" unit="m"/>
+        <parameter name="h_2" type="Length" default="0.6" unit="m"/>
+        <parameter name="h_3" type="Length" default="0.6" unit="m"/>
+        <parameter name="h_4" type="Length" default="0.7" unit="m"/>
+        <parameter name="h_5" type="Length" default="1.5" unit="m"/>
+        <parameter name="Q_in" type="VolumeFlow" default="0.426" unit="m^3/s"/>
+        <parameter name="Q_ras" type="VolumeFlow" default="0.208" unit="m^3/s"/>
+        <parameter name="Q_was" type="VolumeFlow" default="0.00446" unit="m^3/s"/>
+        <parameter name="X_in" type="MassConcentration" default="3.50" unit="kg/m^3"/>
+        <parameter name="v_0" type="HydraulicRate" default="5.4861e-3" unit="m/s"/>
+        <parameter name="v_0p" type="HydraulicRate" default="2.8935e-3" unit="m/s"/>
+        <parameter name="r_h" type="SettlingParam" default="0.576" unit="m^3/kg"/>
+        <parameter name="r_p" type="SettlingParam" default="2.86" unit="m^3/kg"/>
+        <parameter name="f_ns" type="Real" default="0.00228"/>
+        <parameter name="X_eps" type="MassConcentration" default="1.0e-4" unit="kg/m^3"/>
+        <parameter name="J_eps" type="SolidsFlux" default="1.0e-7" unit="kg/(m^2*s)"/>
+        <parameter name="X_1_init" type="MassConcentration" default="0.0085" unit="kg/m^3"/>
+        <parameter name="X_2_init" type="MassConcentration" default="0.012" unit="kg/m^3"/>
+        <parameter name="X_3_init" type="MassConcentration" default="0.050" unit="kg/m^3"/>
+        <parameter name="X_4_init" type="MassConcentration" default="1.60" unit="kg/m^3"/>
+        <parameter name="X_5_init" type="MassConcentration" default="6.90" unit="kg/m^3"/>
+        <parameter name="X_eff_max" type="MassConcentration" default="0.030" unit="kg/m^3"/>
+        <parameter name="X_alarm_band" type="MassConcentration" default="0.0004" unit="kg/m^3"/>
+        <parameter name="slr_max_day" type="Real" default="150.0"/>
+        <parameter name="slr_alarm_band" type="Real" default="3.5"/>
+        <parameter name="t_safe_max" type="Time" default="43200.0" unit="s"/>
+        <parameter name="t_alarm_band" type="Time" default="600.0" unit="s"/>
+        <parameter name="sec_per_hour" type="Time" default="3600.0" unit="s"/>
+        <parameter name="sec_per_day" type="Time" default="86400.0" unit="s"/>
+        <parameter name="L_unit" type="Length" default="1.0" unit="m"/>
+        <parameter name="C_unit" type="MassConcentration" default="1.0" unit="kg/m^3"/>
+        <parameter name="A_floor" type="Area" default="50.0" unit="m^2"/>
+        <parameter name="A_eps" type="Area" default="0.5" unit="m^2"/>
+        <parameter name="h_floor" type="Length" default="0.1" unit="m"/>
+        <parameter name="h_eps" type="Length" default="1.0e-3" unit="m"/>
+        <parameter name="Q_floor" type="VolumeFlow" default="0.02" unit="m^3/s"/>
+        <parameter name="Q_eps" type="VolumeFlow" default="1.0e-5" unit="m^3/s"/>
+        <parameter name="X_in_floor" type="MassConcentration" default="0.10" unit="kg/m^3"/>
+        <parameter name="A_min_dom" type="Area" default="200.0" unit="m^2"/>
+        <parameter name="A_max_dom" type="Area" default="5000.0" unit="m^2"/>
+        <parameter name="A_dom_band" type="Area" default="10.0" unit="m^2"/>
+        <parameter name="Qin_min_dom" type="VolumeFlow" default="0.10" unit="m^3/s"/>
+        <parameter name="Qin_max_dom" type="VolumeFlow" default="1.20" unit="m^3/s"/>
+        <parameter name="Qras_min_dom" type="VolumeFlow" default="0.02" unit="m^3/s"/>
+        <parameter name="Qras_max_dom" type="VolumeFlow" default="0.80" unit="m^3/s"/>
+        <parameter name="Qwas_min_dom" type="VolumeFlow" default="0.0005" unit="m^3/s"/>
+        <parameter name="Qwas_max_dom" type="VolumeFlow" default="0.05" unit="m^3/s"/>
+        <parameter name="Q_dom_band" type="VolumeFlow" default="0.005" unit="m^3/s"/>
+        <parameter name="Qwas_dom_band" type="VolumeFlow" default="0.0005" unit="m^3/s"/>
+        <parameter name="Xin_min_dom" type="MassConcentration" default="1.5" unit="kg/m^3"/>
+        <parameter name="Xin_max_dom" type="MassConcentration" default="6.5" unit="kg/m^3"/>
+        <parameter name="C_dom_band" type="MassConcentration" default="0.05" unit="kg/m^3"/>
+      </parameters>
+      <variables>
+        <variable name="dX_1_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
+        <variable name="dX_2_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
+        <variable name="dX_3_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
+        <variable name="dX_4_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
+        <variable name="dX_5_st" type="MassConcentration" role="state" unit="kg/m^3" initial="0.0"/>
+        <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="M_in_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
+        <variable name="M_eff_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
+        <variable name="M_under_cum" type="Mass" role="state" unit="kg" initial="0.0"/>
+        <variable name="A_c_safe" type="Area" unit="m^2" initial="1500.0"/>
+        <variable name="h_1_safe" type="Length" unit="m" initial="0.6"/>
+        <variable name="h_2_safe" type="Length" unit="m" initial="0.6"/>
+        <variable name="h_3_safe" type="Length" unit="m" initial="0.6"/>
+        <variable name="h_4_safe" type="Length" unit="m" initial="0.7"/>
+        <variable name="h_5_safe" type="Length" unit="m" initial="1.5"/>
+        <variable name="Q_in_safe" type="VolumeFlow" unit="m^3/s" initial="0.426"/>
+        <variable name="Q_ras_pos" type="VolumeFlow" unit="m^3/s" initial="0.208"/>
+        <variable name="Q_was_pos" type="VolumeFlow" unit="m^3/s" initial="0.00446"/>
+        <variable name="Q_under_raw" type="VolumeFlow" unit="m^3/s" initial="0.2125"/>
+        <variable name="Q_under_cap" type="VolumeFlow" unit="m^3/s" initial="0.3834"/>
+        <variable name="Q_under_safe" type="VolumeFlow" unit="m^3/s" initial="0.2125"/>
+        <variable name="Q_eff" type="VolumeFlow" unit="m^3/s" initial="0.2135"/>
+        <variable name="X_in_safe" type="MassConcentration" unit="kg/m^3" initial="3.50"/>
+        <variable name="f_ns_lo" type="Real" initial="0.00228"/>
+        <variable name="f_ns_safe" type="Real" initial="0.00228"/>
+        <variable name="X_1_init_pos" type="MassConcentration" unit="kg/m^3" initial="0.0085"/>
+        <variable name="X_2_init_pos" type="MassConcentration" unit="kg/m^3" initial="0.012"/>
+        <variable name="X_3_init_pos" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
+        <variable name="X_4_init_pos" type="MassConcentration" unit="kg/m^3" initial="1.60"/>
+        <variable name="X_5_init_pos" type="MassConcentration" unit="kg/m^3" initial="6.90"/>
+        <variable name="X_1" type="MassConcentration" unit="kg/m^3" initial="0.0085"/>
+        <variable name="X_2" type="MassConcentration" unit="kg/m^3" initial="0.012"/>
+        <variable name="X_3" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
+        <variable name="X_4" type="MassConcentration" unit="kg/m^3" initial="1.60"/>
+        <variable name="X_5" type="MassConcentration" unit="kg/m^3" initial="6.90"/>
+        <variable name="v_up" type="HydraulicRate" unit="m/s" initial="1.42e-4"/>
+        <variable name="v_dn" type="HydraulicRate" unit="m/s" initial="1.42e-4"/>
+        <variable name="X_1_pos" type="MassConcentration" unit="kg/m^3" initial="0.0085"/>
+        <variable name="X_2_pos" type="MassConcentration" unit="kg/m^3" initial="0.012"/>
+        <variable name="X_3_pos" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
+        <variable name="X_4_pos" type="MassConcentration" unit="kg/m^3" initial="1.60"/>
+        <variable name="X_5_pos" type="MassConcentration" unit="kg/m^3" initial="6.90"/>
+        <variable name="X_min" type="MassConcentration" unit="kg/m^3" initial="0.00798"/>
+        <variable name="dX_1" type="MassConcentration" unit="kg/m^3" initial="0.0005"/>
+        <variable name="dX_2" type="MassConcentration" unit="kg/m^3" initial="0.004"/>
+        <variable name="dX_3" type="MassConcentration" unit="kg/m^3" initial="0.042"/>
+        <variable name="dX_4" type="MassConcentration" unit="kg/m^3" initial="1.59"/>
+        <variable name="dX_5" type="MassConcentration" unit="kg/m^3" initial="6.89"/>
+        <variable name="vs_1_raw" type="HydraulicRate" unit="m/s" initial="1.0e-5"/>
+        <variable name="vs_2_raw" type="HydraulicRate" unit="m/s" initial="5.0e-5"/>
+        <variable name="vs_3_raw" type="HydraulicRate" unit="m/s" initial="5.0e-4"/>
+        <variable name="vs_4_raw" type="HydraulicRate" unit="m/s" initial="2.1e-3"/>
+        <variable name="vs_5_raw" type="HydraulicRate" unit="m/s" initial="1.0e-4"/>
+        <variable name="vs_1" type="HydraulicRate" unit="m/s" initial="1.0e-5"/>
+        <variable name="vs_2" type="HydraulicRate" unit="m/s" initial="5.0e-5"/>
+        <variable name="vs_3" type="HydraulicRate" unit="m/s" initial="5.0e-4"/>
+        <variable name="vs_4" type="HydraulicRate" unit="m/s" initial="1.7e-3"/>
+        <variable name="vs_5" type="HydraulicRate" unit="m/s" initial="1.0e-4"/>
+        <variable name="J_1" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-7"/>
+        <variable name="J_2" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-6"/>
+        <variable name="J_3" type="SolidsFlux" unit="kg/(m^2*s)" initial="2.5e-5"/>
+        <variable name="J_4" type="SolidsFlux" unit="kg/(m^2*s)" initial="2.7e-3"/>
+        <variable name="J_5" type="SolidsFlux" unit="kg/(m^2*s)" initial="7.0e-4"/>
+        <variable name="J_set_12" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-7"/>
+        <variable name="J_set_23" type="SolidsFlux" unit="kg/(m^2*s)" initial="1.0e-6"/>
+        <variable name="J_set_34" type="SolidsFlux" unit="kg/(m^2*s)" initial="2.5e-5"/>
+        <variable name="J_set_45" type="SolidsFlux" unit="kg/(m^2*s)" initial="7.0e-4"/>
+        <variable name="sor_m_h" type="Real" initial="0.51"/>
+        <variable name="slr_kg_m2_d" type="Real" initial="85.9"/>
+        <variable name="thicken_ratio" type="Real" initial="1.97"/>
+        <variable name="tss_eff_mg_l" type="Real" initial="8.5"/>
+        <variable name="tss_margin" type="MassConcentration" unit="kg/m^3" initial="0.0015"/>
+        <variable name="tss_alarm" type="Real" initial="0.0"/>
+        <variable name="slr_margin" type="Real" initial="64.0"/>
+        <variable name="slr_alarm" type="Real" initial="0.0"/>
+        <variable name="horizon_alarm" type="Real" initial="0.0"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="M_stored_0" type="Mass" unit="kg" initial="1.7e4"/>
+        <variable name="M_stored" type="Mass" unit="kg" initial="1.7e4"/>
+        <variable name="M_bal_err" type="Mass" unit="kg" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_as">A_c_safe = A_floor + 0.5 * ((A_c - A_floor) + sqrt((A_c - A_floor) * (A_c - A_floor) + A_eps * A_eps))</equation>
+        <equation name="eq_h1s">h_1_safe = h_floor + 0.5 * ((h_1 - h_floor) + sqrt((h_1 - h_floor) * (h_1 - h_floor) + h_eps * h_eps))</equation>
+        <equation name="eq_h2s">h_2_safe = h_floor + 0.5 * ((h_2 - h_floor) + sqrt((h_2 - h_floor) * (h_2 - h_floor) + h_eps * h_eps))</equation>
+        <equation name="eq_h3s">h_3_safe = h_floor + 0.5 * ((h_3 - h_floor) + sqrt((h_3 - h_floor) * (h_3 - h_floor) + h_eps * h_eps))</equation>
+        <equation name="eq_h4s">h_4_safe = h_floor + 0.5 * ((h_4 - h_floor) + sqrt((h_4 - h_floor) * (h_4 - h_floor) + h_eps * h_eps))</equation>
+        <equation name="eq_h5s">h_5_safe = h_floor + 0.5 * ((h_5 - h_floor) + sqrt((h_5 - h_floor) * (h_5 - h_floor) + h_eps * h_eps))</equation>
+        <equation name="eq_qins">Q_in_safe = Q_floor + 0.5 * ((Q_in - Q_floor) + sqrt((Q_in - Q_floor) * (Q_in - Q_floor) + Q_eps * Q_eps))</equation>
+        <equation name="eq_qrasp">Q_ras_pos = 0.5 * (Q_ras + sqrt(Q_ras * Q_ras + Q_eps * Q_eps))</equation>
+        <equation name="eq_qwasp">Q_was_pos = 0.5 * (Q_was + sqrt(Q_was * Q_was + Q_eps * Q_eps))</equation>
+        <equation name="eq_quraw">Q_under_raw = Q_ras_pos + Q_was_pos</equation>
+        <equation name="eq_qucap">Q_under_cap = 0.90 * Q_in_safe</equation>
+        <equation name="eq_qus">Q_under_safe = 0.5 * ((Q_under_raw + Q_under_cap) - sqrt((Q_under_raw - Q_under_cap) * (Q_under_raw - Q_under_cap) + Q_eps * Q_eps))</equation>
+        <equation name="eq_qeff">Q_eff = Q_in_safe - Q_under_safe</equation>
+        <equation name="eq_xins">X_in_safe = X_in_floor + 0.5 * ((X_in - X_in_floor) + sqrt((X_in - X_in_floor) * (X_in - X_in_floor) + X_eps * X_eps))</equation>
+        <equation name="eq_fnsl">f_ns_lo = 1.0e-4 + 0.5 * ((f_ns - 1.0e-4) + sqrt((f_ns - 1.0e-4) * (f_ns - 1.0e-4) + 1.0e-10))</equation>
+        <equation name="eq_fnss">f_ns_safe = 0.5 * ((f_ns_lo + 0.20) - sqrt((f_ns_lo - 0.20) * (f_ns_lo - 0.20) + 1.0e-10))</equation>
+        <equation name="eq_x10p">X_1_init_pos = 0.5 * (X_1_init + sqrt(X_1_init * X_1_init + X_eps * X_eps))</equation>
+        <equation name="eq_x20p">X_2_init_pos = 0.5 * (X_2_init + sqrt(X_2_init * X_2_init + X_eps * X_eps))</equation>
+        <equation name="eq_x30p">X_3_init_pos = 0.5 * (X_3_init + sqrt(X_3_init * X_3_init + X_eps * X_eps))</equation>
+        <equation name="eq_x40p">X_4_init_pos = 0.5 * (X_4_init + sqrt(X_4_init * X_4_init + X_eps * X_eps))</equation>
+        <equation name="eq_x50p">X_5_init_pos = 0.5 * (X_5_init + sqrt(X_5_init * X_5_init + X_eps * X_eps))</equation>
+        <equation name="eq_x1_r">X_1 = X_1_init_pos + dX_1_st</equation>
+        <equation name="eq_x2_r">X_2 = X_2_init_pos + dX_2_st</equation>
+        <equation name="eq_x3_r">X_3 = X_3_init_pos + dX_3_st</equation>
+        <equation name="eq_x4_r">X_4 = X_4_init_pos + dX_4_st</equation>
+        <equation name="eq_x5_r">X_5 = X_5_init_pos + dX_5_st</equation>
+        <equation name="eq_vup">v_up = Q_eff / A_c_safe</equation>
+        <equation name="eq_vdn">v_dn = Q_under_safe / A_c_safe</equation>
+        <equation name="eq_x1p">X_1_pos = 0.5 * (X_1 + sqrt(X_1 * X_1 + X_eps * X_eps))</equation>
+        <equation name="eq_x2p">X_2_pos = 0.5 * (X_2 + sqrt(X_2 * X_2 + X_eps * X_eps))</equation>
+        <equation name="eq_x3p">X_3_pos = 0.5 * (X_3 + sqrt(X_3 * X_3 + X_eps * X_eps))</equation>
+        <equation name="eq_x4p">X_4_pos = 0.5 * (X_4 + sqrt(X_4 * X_4 + X_eps * X_eps))</equation>
+        <equation name="eq_x5p">X_5_pos = 0.5 * (X_5 + sqrt(X_5 * X_5 + X_eps * X_eps))</equation>
+        <equation name="eq_xmin">X_min = f_ns_safe * X_in_safe</equation>
+        <equation name="eq_dx1">dX_1 = 0.5 * ((X_1_pos - X_min) + X_eps * sqrt(((X_1_pos - X_min) / X_eps) * ((X_1_pos - X_min) / X_eps) + 1.0))</equation>
+        <equation name="eq_dx2">dX_2 = 0.5 * ((X_2_pos - X_min) + X_eps * sqrt(((X_2_pos - X_min) / X_eps) * ((X_2_pos - X_min) / X_eps) + 1.0))</equation>
+        <equation name="eq_dx3">dX_3 = 0.5 * ((X_3_pos - X_min) + X_eps * sqrt(((X_3_pos - X_min) / X_eps) * ((X_3_pos - X_min) / X_eps) + 1.0))</equation>
+        <equation name="eq_dx4">dX_4 = 0.5 * ((X_4_pos - X_min) + X_eps * sqrt(((X_4_pos - X_min) / X_eps) * ((X_4_pos - X_min) / X_eps) + 1.0))</equation>
+        <equation name="eq_dx5">dX_5 = 0.5 * ((X_5_pos - X_min) + X_eps * sqrt(((X_5_pos - X_min) / X_eps) * ((X_5_pos - X_min) / X_eps) + 1.0))</equation>
+        <equation name="eq_vs1r">vs_1_raw = v_0 * (exp(-r_h * dX_1) - exp(-r_p * dX_1))</equation>
+        <equation name="eq_vs2r">vs_2_raw = v_0 * (exp(-r_h * dX_2) - exp(-r_p * dX_2))</equation>
+        <equation name="eq_vs3r">vs_3_raw = v_0 * (exp(-r_h * dX_3) - exp(-r_p * dX_3))</equation>
+        <equation name="eq_vs4r">vs_4_raw = v_0 * (exp(-r_h * dX_4) - exp(-r_p * dX_4))</equation>
+        <equation name="eq_vs5r">vs_5_raw = v_0 * (exp(-r_h * dX_5) - exp(-r_p * dX_5))</equation>
+        <equation name="eq_vs1">vs_1 = vs_1_raw / sqrt((vs_1_raw / v_0p) * (vs_1_raw / v_0p) + 1.0)</equation>
+        <equation name="eq_vs2">vs_2 = vs_2_raw / sqrt((vs_2_raw / v_0p) * (vs_2_raw / v_0p) + 1.0)</equation>
+        <equation name="eq_vs3">vs_3 = vs_3_raw / sqrt((vs_3_raw / v_0p) * (vs_3_raw / v_0p) + 1.0)</equation>
+        <equation name="eq_vs4">vs_4 = vs_4_raw / sqrt((vs_4_raw / v_0p) * (vs_4_raw / v_0p) + 1.0)</equation>
+        <equation name="eq_vs5">vs_5 = vs_5_raw / sqrt((vs_5_raw / v_0p) * (vs_5_raw / v_0p) + 1.0)</equation>
+        <equation name="eq_j1">J_1 = vs_1 * X_1_pos</equation>
+        <equation name="eq_j2">J_2 = vs_2 * X_2_pos</equation>
+        <equation name="eq_j3">J_3 = vs_3 * X_3_pos</equation>
+        <equation name="eq_j4">J_4 = vs_4 * X_4_pos</equation>
+        <equation name="eq_j5">J_5 = vs_5 * X_5_pos</equation>
+        <equation name="eq_j12">J_set_12 = 0.5 * (J_1 + J_2 - J_eps * sqrt(((J_1 - J_2) / J_eps) * ((J_1 - J_2) / J_eps) + 1.0))</equation>
+        <equation name="eq_j23">J_set_23 = 0.5 * (J_2 + J_3 - J_eps * sqrt(((J_2 - J_3) / J_eps) * ((J_2 - J_3) / J_eps) + 1.0))</equation>
+        <equation name="eq_j34">J_set_34 = 0.5 * (J_3 + J_4 - J_eps * sqrt(((J_3 - J_4) / J_eps) * ((J_3 - J_4) / J_eps) + 1.0))</equation>
+        <equation name="eq_j45">J_set_45 = 0.5 * (J_4 + J_5 - J_eps * sqrt(((J_4 - J_5) / J_eps) * ((J_4 - J_5) / J_eps) + 1.0))</equation>
+        <equation name="eq_dx1dt">der(dX_1_st) = (v_up * (X_2_pos - X_1_pos) - J_set_12) / h_1_safe</equation>
+        <equation name="eq_dx2dt">der(dX_2_st) = (v_up * (X_3_pos - X_2_pos) + J_set_12 - J_set_23) / h_2_safe</equation>
+        <equation name="eq_dx3dt">der(dX_3_st) = (v_up * (X_4_pos - X_3_pos) + J_set_23 - J_set_34) / h_3_safe</equation>
+        <equation name="eq_dx4dt">der(dX_4_st) = ((Q_in_safe * X_in_safe) / A_c_safe - v_up * X_4_pos - v_dn * X_4_pos + J_set_34 - J_set_45) / h_4_safe</equation>
+        <equation name="eq_dx5dt">der(dX_5_st) = (v_dn * (X_4_pos - X_5_pos) + J_set_45) / h_5_safe</equation>
+        <equation name="eq_tsim">der(t_sim) = 1.0</equation>
+        <equation name="eq_min">der(M_in_cum) = Q_in_safe * X_in_safe</equation>
+        <equation name="eq_meff">der(M_eff_cum) = Q_eff * X_1_pos</equation>
+        <equation name="eq_mund">der(M_under_cum) = Q_under_safe * X_5_pos</equation>
+        <equation name="eq_sor">sor_m_h = (v_up * sec_per_hour) / L_unit</equation>
+        <equation name="eq_slr">slr_kg_m2_d = (((Q_in_safe * X_in_safe) / A_c_safe) * sec_per_day) / (C_unit * L_unit)</equation>
+        <equation name="eq_thk">thicken_ratio = X_5_pos / X_in_safe</equation>
+        <equation name="eq_tss">tss_eff_mg_l = 1000.0 * X_1_pos / C_unit</equation>
+        <equation name="eq_tmarg">tss_margin = X_eff_max - X_1_pos</equation>
+        <equation name="eq_talm">tss_alarm = 1.0 / (1.0 + exp(30.0 * (tss_margin / X_alarm_band) / sqrt((tss_margin / X_alarm_band) * (tss_margin / X_alarm_band) + 900.0)))</equation>
+        <equation name="eq_smarg">slr_margin = slr_max_day - slr_kg_m2_d</equation>
+        <equation name="eq_salm">slr_alarm = 1.0 / (1.0 + exp(30.0 * (slr_margin / slr_alarm_band) / sqrt((slr_margin / slr_alarm_band) * (slr_margin / slr_alarm_band) + 900.0)))</equation>
+        <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 18.0 * t_alarm_band) - t_sim) / t_alarm_band))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((A_min_dom - A_c) / A_dom_band + sqrt(((A_min_dom - A_c) / A_dom_band) * ((A_min_dom - A_c) / A_dom_band) + 1.0e-10)) + 0.5 * ((A_c - A_max_dom) / (10.0 * A_dom_band) + sqrt(((A_c - A_max_dom) / (10.0 * A_dom_band)) * ((A_c - A_max_dom) / (10.0 * A_dom_band)) + 1.0e-10)) + 0.5 * ((Qin_min_dom - Q_in) / Q_dom_band + sqrt(((Qin_min_dom - Q_in) / Q_dom_band) * ((Qin_min_dom - Q_in) / Q_dom_band) + 1.0e-10)) + 0.5 * ((Q_in - Qin_max_dom) / (4.0 * Q_dom_band) + sqrt(((Q_in - Qin_max_dom) / (4.0 * Q_dom_band)) * ((Q_in - Qin_max_dom) / (4.0 * Q_dom_band)) + 1.0e-10)) + 0.5 * ((Qras_min_dom - Q_ras) / Q_dom_band + sqrt(((Qras_min_dom - Q_ras) / Q_dom_band) * ((Qras_min_dom - Q_ras) / Q_dom_band) + 1.0e-10)) + 0.5 * ((Q_ras - Qras_max_dom) / (4.0 * Q_dom_band) + sqrt(((Q_ras - Qras_max_dom) / (4.0 * Q_dom_band)) * ((Q_ras - Qras_max_dom) / (4.0 * Q_dom_band)) + 1.0e-10)) + 0.5 * ((Qwas_min_dom - Q_was) / Qwas_dom_band + sqrt(((Qwas_min_dom - Q_was) / Qwas_dom_band) * ((Qwas_min_dom - Q_was) / Qwas_dom_band) + 1.0e-10)) + 0.5 * ((Q_was - Qwas_max_dom) / (4.0 * Qwas_dom_band) + sqrt(((Q_was - Qwas_max_dom) / (4.0 * Qwas_dom_band)) * ((Q_was - Qwas_max_dom) / (4.0 * Qwas_dom_band)) + 1.0e-10)) + 0.5 * (((Q_under_raw / Q_in_safe) - 0.85) / 0.01 + sqrt((((Q_under_raw / Q_in_safe) - 0.85) / 0.01) * (((Q_under_raw / Q_in_safe) - 0.85) / 0.01) + 1.0e-10)) + 0.5 * ((Xin_min_dom - X_in) / C_dom_band + sqrt(((Xin_min_dom - X_in) / C_dom_band) * ((Xin_min_dom - X_in) / C_dom_band) + 1.0e-10)) + 0.5 * ((X_in - Xin_max_dom) / C_dom_band + sqrt(((X_in - Xin_max_dom) / C_dom_band) * ((X_in - Xin_max_dom) / C_dom_band) + 1.0e-10)) + 0.5 * ((0.0005 - f_ns) / 0.0002 + sqrt(((0.0005 - f_ns) / 0.0002) * ((0.0005 - f_ns) / 0.0002) + 1.0e-10)) + 0.5 * ((f_ns - 0.05) / 0.002 + sqrt(((f_ns - 0.05) / 0.002) * ((f_ns - 0.05) / 0.002) + 1.0e-10)) + 0.5 * ((-X_1_init) / C_dom_band + sqrt(((-X_1_init) / C_dom_band) * ((-X_1_init) / C_dom_band) + 1.0e-10)) + 0.5 * ((-X_5_init) / C_dom_band + sqrt(((-X_5_init) / C_dom_band) * ((-X_5_init) / C_dom_band) + 1.0e-10)) + 0.5 * ((t_sim - t_safe_max) / t_alarm_band + sqrt(((t_sim - t_safe_max) / t_alarm_band) * ((t_sim - t_safe_max) / t_alarm_band) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_ms0">M_stored_0 = A_c_safe * (h_1_safe * X_1_init_pos + h_2_safe * X_2_init_pos + h_3_safe * X_3_init_pos + h_4_safe * X_4_init_pos + h_5_safe * X_5_init_pos)</equation>
+        <equation name="eq_ms">M_stored = A_c_safe * (h_1_safe * X_1 + h_2_safe * X_2 + h_3_safe * X_3 + h_4_safe * X_4 + h_5_safe * X_5)</equation>
+        <equation name="eq_mbal">M_bal_err = (M_stored - M_stored_0) - (M_in_cum - M_eff_cum - M_under_cum)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="ClarifierTrain">
+      <instances>
+        <instance name="clar" model="SecondaryClarifierTakacs5Layer"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="clarifier_design_6h" kind="simulate" system="ClarifierTrain">
+      <tspan start="0s" end="21600s"/>
+      <observables>
+        <observable path="clar.X_1"/>
+        <observable path="clar.X_2"/>
+        <observable path="clar.X_3"/>
+        <observable path="clar.X_4"/>
+        <observable path="clar.X_5"/>
+        <observable path="clar.tss_eff_mg_l"/>
+        <observable path="clar.thicken_ratio"/>
+        <observable path="clar.sor_m_h"/>
+        <observable path="clar.slr_kg_m2_d"/>
+        <observable path="clar.J_set_12"/>
+        <observable path="clar.J_set_45"/>
+        <observable path="clar.tss_margin"/>
+        <observable path="clar.tss_alarm"/>
+        <observable path="clar.slr_margin"/>
+        <observable path="clar.slr_alarm"/>
+        <observable path="clar.horizon_alarm"/>
+        <observable path="clar.domain_violation_alarm"/>
+        <observable path="clar.M_in_cum"/>
+        <observable path="clar.M_eff_cum"/>
+        <observable path="clar.M_under_cum"/>
+        <observable path="clar.M_bal_err"/>
+      </observables>
+    </task>
+    <task name="clarifier_offdesign_storm_peak" kind="simulate" system="ClarifierTrain">
+      <tspan start="0s" end="21600s"/>
+      <overrides>
+        <override path="clar.Q_in" value="0.90"/>
+        <override path="clar.Q_ras" value="0.22"/>
+      </overrides>
+      <observables>
+        <observable path="clar.X_1"/>
+        <observable path="clar.X_3"/>
+        <observable path="clar.X_4"/>
+        <observable path="clar.X_5"/>
+        <observable path="clar.tss_eff_mg_l"/>
+        <observable path="clar.sor_m_h"/>
+        <observable path="clar.slr_kg_m2_d"/>
+        <observable path="clar.tss_alarm"/>
+        <observable path="clar.slr_alarm"/>
+        <observable path="clar.domain_violation_alarm"/>
+        <observable path="clar.M_bal_err"/>
+      </observables>
+    </task>
+    <task name="clarifier_offdesign_ras_failure" kind="simulate" system="ClarifierTrain">
+      <tspan start="0s" end="21600s"/>
+      <overrides>
+        <override path="clar.Q_ras" value="0.05"/>
+      </overrides>
+      <observables>
+        <observable path="clar.X_1"/>
+        <observable path="clar.X_3"/>
+        <observable path="clar.X_5"/>
+        <observable path="clar.tss_eff_mg_l"/>
+        <observable path="clar.thicken_ratio"/>
+        <observable path="clar.sor_m_h"/>
+        <observable path="clar.tss_alarm"/>
+        <observable path="clar.domain_violation_alarm"/>
+        <observable path="clar.M_bal_err"/>
+      </observables>
+    </task>
+    <task name="clarifier_offdesign_domain_hyd_guard" kind="simulate" system="ClarifierTrain">
+      <tspan start="0s" end="21600s"/>
+      <overrides>
+        <override path="clar.f_ns" value="1.40"/>
+        <override path="clar.Q_ras" value="0.60"/>
+        <override path="clar.X_5_init" value="8.0"/>
+      </overrides>
+      <observables>
+        <observable path="clar.f_ns_safe"/>
+        <observable path="clar.Q_under_safe"/>
+        <observable path="clar.Q_eff"/>
+        <observable path="clar.X_1"/>
+        <observable path="clar.X_5"/>
+        <observable path="clar.tss_eff_mg_l"/>
+        <observable path="clar.domain_violation_alarm"/>
+        <observable path="clar.M_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

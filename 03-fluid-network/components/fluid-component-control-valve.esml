@@ -171,7 +171,7 @@ model CompressibleControlValve {
   eq eq_xchk: x_choked = F_gamma * x_T_safe
   eq eq_xeff: x_eff = 0.5 * (x_ratio + x_choked - sqrt((x_ratio - x_choked) * (x_ratio - x_choked) + x_eps * x_eps))
   eq eq_yexp: Y_exp = 1.0 - x_eff / (3.0 * x_choked)
-  eq eq_gflx: G_flux = G_ref * sqrt((x_eff * P_in_safe * rho_in) / (G_ref * G_ref))
+  eq eq_gflx: G_flux = G_ref * sqrt(((0.5 * (x_eff + sqrt(x_eff * x_eff + 1.0e-12))) * P_in_safe * rho_in) / (G_ref * G_ref))
   eq eq_min: m_dot_in = fwd_gate * A_kv_eff * Y_exp * G_flux
   eq eq_mout: m_dot_out = m_dot_in
   eq eq_minc: m_dot_incomp_ref = fwd_gate * A_kv_eff * G_ref * sqrt((dP_pos * rho_in) / (G_ref * G_ref))

@@ -8,185 +8,200 @@
 <!-- 预估模型的纯滞后环节，联立主 PI 抗饱和控制器（反计算防积分饱和，不依赖不可测扰动前馈、纯闭环抗扰）、Smith -->
 <!-- 补偿通道投切开关 f_smith、扰动解耦的模型-对象参数失配残差包络 e_mpm_peak（区分真实模型失配与外部负荷扰动）、 -->
 <!-- 超调包络 y_peak、IAE/ISE 性能指标，以及振荡超调、模型失配、适用域越界与安全时长四重告警。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ControlSmithPredictorDeadtimeLoop" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="ControlSmithPredictorDeadtimeLoop" version="3.0.1">
   <metadata>
     <description>大纯滞后 FOPDT 过程 Smith 预估器与 Padé(2,2) 失配鲁棒控制动态模型（ESML v3.0.1）：真实/内部模型双 Padé(2,2) 滞后状态空间、抗饱和 PI、扰动解耦失配诊断及四工况验证。</description>
   </metadata>
   <types>
     <type name="TimeSquared" unit="s^2"/>
   </types>
-  <model name="SmithPredictorDeadtimeUnit">
-    <description>面向大纯滞后过程（Controllability Ratio theta_p / tau_p = 1.5 &gt; 1）的 Smith 预估器闭环动态标准组件（真实对象增益 K_p = 1.5、惯性时间常数 tau_p = 20.0 s、纯滞后 theta_p = 30.0 s；内部预估模型标称匹配 K_m = 1.5、tau_m = 20.0 s、theta_m = 30.0 s；主 PI 整定 K_c = 1.10、T_i = 16.0 s、执行器限幅 [0, 2.0] 与反计算抗饱）。真实与内部纯滞后均以严格 Padé(2,2) 伴随状态空间（最小特征时间常数约 8.66 s）实现。控制回路严格按经典 Smith 预估结构运行（反馈误差仅取 y_p - y_m_del，不作弊引入不可测负荷前馈）；同时设置扰动解耦诊断通道 e_mpm_diag = y_p - y_m_ref_del，精确区分外部负荷阶跃扰动与对象参数/纯滞后失配。设计工况（t = 240 s 阶跃设定 r_sp = 1.0，投用 Smith 预估器 f_smith = 1.0）：滞后 30 s 后平滑无振荡跟踪至稳态 1.000，超调 1.53% &lt; 2%、失配包络近零，四重告警全灭；切除 Smith 预估器（f_smith = 0.0）时同参数 PI 立即诱发剧烈滞后振荡与大超调（oscillation_alarm = 1）；若对象纯滞后漂移 +60%（theta_p = 48 s vs theta_m = 30 s），失配残差峰值飙升并双触发 mismatch_alarm = 1 与 oscillation_alarm = 1；t = 100 s 叠加 -0.35 负荷扰动时，闭环经一个纯滞后周期有效抑制扰动且 mismatch_alarm = 0 不误报。适用域与安全仿真时长上限（G.25）：1) 计算有效域：tau_p in [5, 120] s、theta_p in [5, 90] s（域外 &gt;= 14 倍带宽平滑偏置门控触发 domain_violation_alarm，域端点无误报）；2) Padé(2,2) 最快极点时间常数 tau_min ~ 8.66 s，在固定 200 步显式 RK2 下标定最大安全仿真时长 t_safe_max = 320 s（dt &lt;= 1.60 s；240 s 交付算例 dt = 1.20 s，超限触发 horizon_alarm）。已知失效模式与不适用情形：Padé(2,2) 在阶跃首瞬存在轻微非最小相位逆响应（约 -6%），本演示型单回路自包含模型将 FOPDT 对象内嵌于块内且不含外部端口，仅适用于自衡稳定一阶加纯滞后过程，不适用于积分/不稳定对象或工业 DCS 正式投运整定。</description>
-    <!-- 真实被控对象（FOPDT）与内部预估模型参数 -->
-    <parameter name="K_p" type="Real" value="1.50"/>
-    <parameter name="tau_p" type="Time" unit="s" value="20.0"/>
-    <parameter name="theta_p" type="Time" unit="s" value="30.0"/>
-    <parameter name="K_m" type="Real" value="1.50"/>
-    <parameter name="tau_m" type="Time" unit="s" value="20.0"/>
-    <parameter name="theta_m" type="Time" unit="s" value="30.0"/>
-    <!-- 主 PI 控制器、Smith 预估器投切开关与执行器抗饱和限幅参数 -->
-    <parameter name="f_smith" type="Real" value="1.0"/>
-    <parameter name="K_c" type="Real" value="1.10"/>
-    <parameter name="T_i" type="Time" unit="s" value="16.0"/>
-    <parameter name="T_aw" type="Time" unit="s" value="5.0"/>
-    <parameter name="u_min" type="Real" value="0.0"/>
-    <parameter name="u_max" type="Real" value="2.0"/>
-    <parameter name="u_smooth_eps" type="Real" value="0.005"/>
-    <!-- 设定值与负荷阶跃扰动参数 -->
-    <parameter name="r_sp" type="Real" value="1.0"/>
-    <parameter name="d_load_amp" type="Real" value="0.0"/>
-    <parameter name="t_dist_on" type="Time" unit="s" value="100.0"/>
-    <parameter name="t_dist_ramp" type="Time" unit="s" value="2.5"/>
-    <!-- 诊断包络、安全告警限值与安全仿真时长上限（t_safe_max = 320 s） -->
-    <parameter name="tau_env" type="Time" unit="s" value="2.5"/>
-    <parameter name="y_overshoot_lim" type="Real" value="1.18"/>
-    <parameter name="mpm_max_lim" type="Real" value="0.25"/>
-    <parameter name="tau_min_dom" type="Time" unit="s" value="5.0"/>
-    <parameter name="tau_max_dom" type="Time" unit="s" value="120.0"/>
-    <parameter name="th_min_dom" type="Time" unit="s" value="5.0"/>
-    <parameter name="th_max_dom" type="Time" unit="s" value="90.0"/>
-    <parameter name="t_safe_max" type="Time" unit="s" value="320.0"/>
-    <parameter name="t_alarm_band" type="Time" unit="s" value="8.0"/>
-    <!-- 动态状态变量（时钟、真实对象/控制内部模型/扰动解耦诊断孪生三组 Padé(2,2) 态、PI 积分、指标与包络） -->
-    <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="y_p_nd" type="Real" role="state" initial="0.0"/>
-    <variable name="z1_p" type="TimeSquared" role="state" unit="s^2" initial="0.0"/>
-    <variable name="z2_p" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="y_m_nd" type="Real" role="state" initial="0.0"/>
-    <variable name="z1_m" type="TimeSquared" role="state" unit="s^2" initial="0.0"/>
-    <variable name="z2_m" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="y_ref_nd" type="Real" role="state" initial="0.0"/>
-    <variable name="z1_ref" type="TimeSquared" role="state" unit="s^2" initial="0.0"/>
-    <variable name="z2_ref" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="int_e" type="Real" role="state" initial="0.0"/>
-    <variable name="IAE" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="ISE" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="y_peak" type="Real" role="state" initial="0.0"/>
-    <variable name="e_mpm_peak" type="Real" role="state" initial="0.0"/>
-    <!-- 中间变量与安全诊断标志 -->
-    <variable name="d_load" type="Real" initial="0.0"/>
-    <variable name="y_p" type="Real" initial="0.0"/>
-    <variable name="y_m_del" type="Real" initial="0.0"/>
-    <variable name="y_ref_del" type="Real" initial="0.0"/>
-    <variable name="e_fb_dist" type="Real" initial="0.0"/>
-    <variable name="e_mpm" type="Real" initial="0.0"/>
-    <variable name="abs_e_mpm" type="Real" initial="0.0"/>
-    <variable name="y_fb" type="Real" initial="0.0"/>
-    <variable name="e_ctrl" type="Real" initial="1.0"/>
-    <variable name="e_track" type="Real" initial="1.0"/>
-    <variable name="u_raw" type="Real" initial="1.1"/>
-    <variable name="u_lo" type="Real" initial="1.1"/>
-    <variable name="u_cmd" type="Real" initial="1.1"/>
-    <variable name="overshoot_pct" type="Real" initial="0.0"/>
-    <variable name="delay_tau_ratio" type="Real" initial="1.5"/>
-    <variable name="oscillation_alarm" type="Real" initial="0.0"/>
-    <variable name="mismatch_alarm" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="horizon_alarm" type="Real" initial="0.0"/>
-    <!-- 1. 仿真时钟、平滑负荷扰动与三组 Padé(2,2) 纯滞后输出 -->
-    <equation name="eq_tsim">der(t_sim) = 1.0</equation>
-    <equation name="eq_dload">d_load = d_load_amp / (1.0 + exp((t_dist_on - t_sim) / t_dist_ramp))</equation>
-    <equation name="eq_yp">y_p = y_p_nd - (12.0 / theta_p) * z2_p</equation>
-    <equation name="eq_ymd">y_m_del = y_m_nd - (12.0 / theta_m) * z2_m</equation>
-    <equation name="eq_yrefd">y_ref_del = y_ref_nd - (12.0 / theta_m) * z2_ref</equation>
-    <equation name="eq_efbd">e_fb_dist = y_p - y_m_del</equation>
-    <equation name="eq_empm">e_mpm = y_p - y_ref_del</equation>
-    <equation name="eq_aempm">abs_e_mpm = sqrt(e_mpm * e_mpm + 1.0e-8)</equation>
-    <!-- 2. 经典 Smith 预估反馈合成（仅含 y_p 与无扰内部模型）、主 PI 控制律与 C2 光滑限幅及反计算抗饱和 -->
-    <equation name="eq_yfb">y_fb = y_p + f_smith * (y_m_nd - y_m_del)</equation>
-    <equation name="eq_ec">e_ctrl = r_sp - y_fb</equation>
-    <equation name="eq_et">e_track = r_sp - y_p</equation>
-    <equation name="eq_uraw">u_raw = K_c * e_ctrl + int_e</equation>
-    <equation name="eq_ulo">u_lo = 0.5 * ((u_raw + u_min) + sqrt((u_raw - u_min) * (u_raw - u_min) + u_smooth_eps * u_smooth_eps))</equation>
-    <equation name="eq_ucmd">u_cmd = 0.5 * ((u_lo + u_max) - sqrt((u_lo - u_max) * (u_lo - u_max) + u_smooth_eps * u_smooth_eps))</equation>
-    <equation name="eq_inte">der(int_e) = (K_c / T_i) * e_ctrl + (u_cmd - u_raw) / T_aw</equation>
-    <!-- 3. 真实对象 FOPDT + Padé(2,2) 状态微分方程 -->
-    <equation name="eq_ypnd">der(y_p_nd) = (-y_p_nd + K_p * (u_cmd + d_load)) / tau_p</equation>
-    <equation name="eq_z1p">der(z1_p) = z2_p</equation>
-    <equation name="eq_z2p">der(z2_p) = (-12.0 * z1_p) / (theta_p * theta_p) - (6.0 * z2_p) / theta_p + y_p_nd</equation>
-    <!-- 4. 控制器内部无扰预估模型 FOPDT + Padé(2,2) 状态微分方程 -->
-    <equation name="eq_ymnd">der(y_m_nd) = (-y_m_nd + K_m * u_cmd) / tau_m</equation>
-    <equation name="eq_z1m">der(z1_m) = z2_m</equation>
-    <equation name="eq_z2m">der(z2_m) = (-12.0 * z1_m) / (theta_m * theta_m) - (6.0 * z2_m) / theta_m + y_m_nd</equation>
-    <!-- 5. 扰动解耦参数失配诊断孪生（仅响应对象与内部模型的 K/tau/theta 参数失配，不对外部负荷阶跃误报警） -->
-    <equation name="eq_yrefnd">der(y_ref_nd) = (-y_ref_nd + K_m * (u_cmd + d_load)) / tau_m</equation>
-    <equation name="eq_z1ref">der(z1_ref) = z2_ref</equation>
-    <equation name="eq_z2ref">der(z2_ref) = (-12.0 * z1_ref) / (theta_m * theta_m) - (6.0 * z2_ref) / theta_m + y_ref_nd</equation>
-    <!-- 6. 闭环跟踪指标（IAE / ISE）、峰值超调包络、失配峰值包络与四重告警（域外 >=14 带宽防端点误报） -->
-    <equation name="eq_iae">der(IAE) = sqrt(e_track * e_track + 1.0e-8)</equation>
-    <equation name="eq_ise">der(ISE) = e_track * e_track</equation>
-    <equation name="eq_ypk">der(y_peak) = 0.5 * ((y_p - y_peak) + sqrt((y_p - y_peak) * (y_p - y_peak) + 1.0e-8)) / tau_env</equation>
-    <equation name="eq_epk">der(e_mpm_peak) = 0.5 * ((abs_e_mpm - e_mpm_peak) + sqrt((abs_e_mpm - e_mpm_peak) * (abs_e_mpm - e_mpm_peak) + 1.0e-8)) / tau_env</equation>
-    <equation name="eq_os">overshoot_pct = 100.0 * (y_peak - r_sp) / r_sp</equation>
-    <equation name="eq_dtr">delay_tau_ratio = theta_p / tau_p</equation>
-    <equation name="eq_oalm">oscillation_alarm = 1.0 / (1.0 + exp((y_overshoot_lim - y_peak) / 0.02))</equation>
-    <equation name="eq_malm">mismatch_alarm = 1.0 / (1.0 + exp((mpm_max_lim - e_mpm_peak) / 0.02))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp(((tau_min_dom - 1.4 * tau_env / 2.5) - tau_p) / (0.1 * tau_env / 2.5)))) * (1.0 / (1.0 + exp((tau_p - (tau_max_dom + 7.0 * tau_env / 2.5)) / (0.5 * tau_env / 2.5)))) * (1.0 / (1.0 + exp(((th_min_dom - 1.4 * tau_env / 2.5) - theta_p) / (0.1 * tau_env / 2.5)))) * (1.0 / (1.0 + exp((theta_p - (th_max_dom + 7.0 * tau_env / 2.5)) / (0.5 * tau_env / 2.5))))</equation>
-    <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 14.0 * t_alarm_band) - t_sim) / t_alarm_band))</equation>
-  </model>
-  <system name="SmithPredictorControlLoop">
-    <instance name="sp" modelRef="SmithPredictorDeadtimeUnit"/>
-  </system>
-  <!-- 工况 1（标称匹配 Smith 预估器设定值阶跃跟踪 240 s）：theta_p/tau_p = 1.5 下无振荡精准跟踪至 1.000，超调 < 2%、失配近零，四告警全灭 -->
-  <task name="verify_smith_design_setpoint_240s" kind="simulate" system="SmithPredictorControlLoop">
-    <tspan start="0s" end="240s"/>
-    <observable path="sp.y_p"/>
-    <observable path="sp.y_m_nd"/>
-    <observable path="sp.y_m_del"/>
-    <observable path="sp.u_cmd"/>
-    <observable path="sp.e_track"/>
-    <observable path="sp.e_mpm_peak"/>
-    <observable path="sp.y_peak"/>
-    <observable path="sp.overshoot_pct"/>
-    <observable path="sp.IAE"/>
-    <observable path="sp.ISE"/>
-    <observable path="sp.delay_tau_ratio"/>
-    <observable path="sp.oscillation_alarm"/>
-    <observable path="sp.mismatch_alarm"/>
-    <observable path="sp.domain_violation_alarm"/>
-    <observable path="sp.horizon_alarm"/>
-  </task>
-  <!-- 工况 2（非设计切除 Smith 预估器纯 PI 滞后振荡对比工况）：f_smith=0 下同参数 PI 剧烈超调振荡，验证 oscillation_alarm=1 与 IAE 大幅恶化 -->
-  <task name="verify_smith_offdesign_disabled_pi_oscillation" kind="simulate" system="SmithPredictorControlLoop">
-    <tspan start="0s" end="240s"/>
-    <observable path="sp.y_p"/>
-    <observable path="sp.u_cmd"/>
-    <observable path="sp.y_peak"/>
-    <observable path="sp.overshoot_pct"/>
-    <observable path="sp.IAE"/>
-    <observable path="sp.ISE"/>
-    <observable path="sp.oscillation_alarm"/>
-    <observable path="sp.mismatch_alarm"/>
-    <observable path="sp.horizon_alarm"/>
-  </task>
-  <!-- 工况 3（非设计对象纯滞后 +60% 模型失配工况）：theta_p 漂移至 48 s（相对内部模型 30 s 失配 +60%），验证失配残差峰值飙升并触发 mismatch_alarm 与 oscillation_alarm -->
-  <task name="verify_smith_offdesign_deadtime_mismatch" kind="simulate" system="SmithPredictorControlLoop">
-    <tspan start="0s" end="240s"/>
-    <observable path="sp.y_p"/>
-    <observable path="sp.y_m_del"/>
-    <observable path="sp.e_mpm_peak"/>
-    <observable path="sp.y_peak"/>
-    <observable path="sp.overshoot_pct"/>
-    <observable path="sp.IAE"/>
-    <observable path="sp.oscillation_alarm"/>
-    <observable path="sp.mismatch_alarm"/>
-    <observable path="sp.domain_violation_alarm"/>
-    <observable path="sp.horizon_alarm"/>
-  </task>
-  <!-- 工况 4（非设计负荷阶跃扰动抗扰抑制工况）：t=100 s 叠加 -0.35 负荷扰动，验证 Smith 预估器有效抑制扰动且 mismatch_alarm = 0 不误报模型失配 -->
-  <task name="verify_smith_offdesign_load_disturbance_240s" kind="simulate" system="SmithPredictorControlLoop">
-    <tspan start="0s" end="240s"/>
-    <observable path="sp.y_p"/>
-    <observable path="sp.u_cmd"/>
-    <observable path="sp.e_track"/>
-    <observable path="sp.e_fb_dist"/>
-    <observable path="sp.e_mpm_peak"/>
-    <observable path="sp.y_peak"/>
-    <observable path="sp.IAE"/>
-    <observable path="sp.oscillation_alarm"/>
-    <observable path="sp.mismatch_alarm"/>
-    <observable path="sp.horizon_alarm"/>
-  </task>
+  <models>
+    <model name="SmithPredictorDeadtimeUnit">
+      <description>面向大纯滞后过程（Controllability Ratio theta_p / tau_p = 1.5 &gt; 1）的 Smith 预估器闭环动态标准组件（真实对象增益 K_p = 1.5、惯性时间常数 tau_p = 20.0 s、纯滞后 theta_p = 30.0 s；内部预估模型标称匹配 K_m = 1.5、tau_m = 20.0 s、theta_m = 30.0 s；主 PI 整定 K_c = 1.10、T_i = 16.0 s、执行器限幅 [0, 2.0] 与反计算抗饱）。真实与内部纯滞后均以严格 Padé(2,2) 伴随状态空间（最小特征时间常数约 8.66 s）实现。控制回路严格按经典 Smith 预估结构运行（反馈误差仅取 y_p - y_m_del，不作弊引入不可测负荷前馈）；同时设置扰动解耦诊断通道 e_mpm_diag = y_p - y_m_ref_del，精确区分外部负荷阶跃扰动与对象参数/纯滞后失配。设计工况（t = 240 s 阶跃设定 r_sp = 1.0，投用 Smith 预估器 f_smith = 1.0）：滞后 30 s 后平滑无振荡跟踪至稳态 1.000，超调 1.53% &lt; 2%、失配包络近零，四重告警全灭；切除 Smith 预估器（f_smith = 0.0）时同参数 PI 立即诱发剧烈滞后振荡与大超调（oscillation_alarm = 1）；若对象纯滞后漂移 +60%（theta_p = 48 s vs theta_m = 30 s），失配残差峰值飙升并双触发 mismatch_alarm = 1 与 oscillation_alarm = 1；t = 100 s 叠加 -0.35 负荷扰动时，闭环经一个纯滞后周期有效抑制扰动且 mismatch_alarm = 0 不误报。适用域与安全仿真时长上限（G.25）：1) 计算有效域：tau_p in [5, 120] s、theta_p in [5, 90] s（域外 &gt;= 14 倍带宽平滑偏置门控触发 domain_violation_alarm，域端点无误报）；2) Padé(2,2) 最快极点时间常数 tau_min ~ 8.66 s，在固定 200 步显式 RK2 下标定最大安全仿真时长 t_safe_max = 320 s（dt &lt;= 1.60 s；240 s 交付算例 dt = 1.20 s，超限触发 horizon_alarm）。已知失效模式与不适用情形：Padé(2,2) 在阶跃首瞬存在轻微非最小相位逆响应（约 -6%），本演示型单回路自包含模型将 FOPDT 对象内嵌于块内且不含外部端口，仅适用于自衡稳定一阶加纯滞后过程，不适用于积分/不稳定对象或工业 DCS 正式投运整定。</description>
+      <parameters>
+        <parameter name="K_p" type="Real" default="1.50"/>
+        <parameter name="tau_p" type="Time" default="20.0" unit="s"/>
+        <parameter name="theta_p" type="Time" default="30.0" unit="s"/>
+        <parameter name="K_m" type="Real" default="1.50"/>
+        <parameter name="tau_m" type="Time" default="20.0" unit="s"/>
+        <parameter name="theta_m" type="Time" default="30.0" unit="s"/>
+        <parameter name="f_smith" type="Real" default="1.0"/>
+        <parameter name="K_c" type="Real" default="1.10"/>
+        <parameter name="T_i" type="Time" default="16.0" unit="s"/>
+        <parameter name="T_aw" type="Time" default="5.0" unit="s"/>
+        <parameter name="u_min" type="Real" default="0.0"/>
+        <parameter name="u_max" type="Real" default="2.0"/>
+        <parameter name="u_smooth_eps" type="Real" default="0.005"/>
+        <parameter name="r_sp" type="Real" default="1.0"/>
+        <parameter name="d_load_amp" type="Real" default="0.0"/>
+        <parameter name="t_dist_on" type="Time" default="100.0" unit="s"/>
+        <parameter name="t_dist_ramp" type="Time" default="2.5" unit="s"/>
+        <parameter name="tau_env" type="Time" default="2.5" unit="s"/>
+        <parameter name="y_overshoot_lim" type="Real" default="1.18"/>
+        <parameter name="mpm_max_lim" type="Real" default="0.25"/>
+        <parameter name="tau_min_dom" type="Time" default="5.0" unit="s"/>
+        <parameter name="tau_max_dom" type="Time" default="120.0" unit="s"/>
+        <parameter name="th_min_dom" type="Time" default="5.0" unit="s"/>
+        <parameter name="th_max_dom" type="Time" default="90.0" unit="s"/>
+        <parameter name="t_safe_max" type="Time" default="320.0" unit="s"/>
+        <parameter name="t_alarm_band" type="Time" default="8.0" unit="s"/>
+      </parameters>
+      <variables>
+        <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="y_p_nd" type="Real" role="state" initial="0.0"/>
+        <variable name="z1_p" type="TimeSquared" role="state" unit="s^2" initial="0.0"/>
+        <variable name="z2_p" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="y_m_nd" type="Real" role="state" initial="0.0"/>
+        <variable name="z1_m" type="TimeSquared" role="state" unit="s^2" initial="0.0"/>
+        <variable name="z2_m" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="y_ref_nd" type="Real" role="state" initial="0.0"/>
+        <variable name="z1_ref" type="TimeSquared" role="state" unit="s^2" initial="0.0"/>
+        <variable name="z2_ref" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="int_e" type="Real" role="state" initial="0.0"/>
+        <variable name="IAE" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="ISE" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="y_peak" type="Real" role="state" initial="0.0"/>
+        <variable name="e_mpm_peak" type="Real" role="state" initial="0.0"/>
+        <variable name="d_load" type="Real" initial="0.0"/>
+        <variable name="y_p" type="Real" initial="0.0"/>
+        <variable name="y_m_del" type="Real" initial="0.0"/>
+        <variable name="y_ref_del" type="Real" initial="0.0"/>
+        <variable name="e_fb_dist" type="Real" initial="0.0"/>
+        <variable name="e_mpm" type="Real" initial="0.0"/>
+        <variable name="abs_e_mpm" type="Real" initial="0.0"/>
+        <variable name="y_fb" type="Real" initial="0.0"/>
+        <variable name="e_ctrl" type="Real" initial="1.0"/>
+        <variable name="e_track" type="Real" initial="1.0"/>
+        <variable name="u_raw" type="Real" initial="1.1"/>
+        <variable name="u_lo" type="Real" initial="1.1"/>
+        <variable name="u_cmd" type="Real" initial="1.1"/>
+        <variable name="overshoot_pct" type="Real" initial="0.0"/>
+        <variable name="delay_tau_ratio" type="Real" initial="1.5"/>
+        <variable name="oscillation_alarm" type="Real" initial="0.0"/>
+        <variable name="mismatch_alarm" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="horizon_alarm" type="Real" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_tsim">der(t_sim) = 1.0</equation>
+        <equation name="eq_dload">d_load = d_load_amp / (1.0 + exp((t_dist_on - t_sim) / t_dist_ramp))</equation>
+        <equation name="eq_yp">y_p = y_p_nd - (12.0 / theta_p) * z2_p</equation>
+        <equation name="eq_ymd">y_m_del = y_m_nd - (12.0 / theta_m) * z2_m</equation>
+        <equation name="eq_yrefd">y_ref_del = y_ref_nd - (12.0 / theta_m) * z2_ref</equation>
+        <equation name="eq_efbd">e_fb_dist = y_p - y_m_del</equation>
+        <equation name="eq_empm">e_mpm = y_p - y_ref_del</equation>
+        <equation name="eq_aempm">abs_e_mpm = sqrt(e_mpm * e_mpm + 1.0e-8)</equation>
+        <equation name="eq_yfb">y_fb = y_p + f_smith * (y_m_nd - y_m_del)</equation>
+        <equation name="eq_ec">e_ctrl = r_sp - y_fb</equation>
+        <equation name="eq_et">e_track = r_sp - y_p</equation>
+        <equation name="eq_uraw">u_raw = K_c * e_ctrl + int_e</equation>
+        <equation name="eq_ulo">u_lo = 0.5 * ((u_raw + u_min) + sqrt((u_raw - u_min) * (u_raw - u_min) + u_smooth_eps * u_smooth_eps))</equation>
+        <equation name="eq_ucmd">u_cmd = 0.5 * ((u_lo + u_max) - sqrt((u_lo - u_max) * (u_lo - u_max) + u_smooth_eps * u_smooth_eps))</equation>
+        <equation name="eq_inte">der(int_e) = (K_c / T_i) * e_ctrl + (u_cmd - u_raw) / T_aw</equation>
+        <equation name="eq_ypnd">der(y_p_nd) = (-y_p_nd + K_p * (u_cmd + d_load)) / tau_p</equation>
+        <equation name="eq_z1p">der(z1_p) = z2_p</equation>
+        <equation name="eq_z2p">der(z2_p) = (-12.0 * z1_p) / (theta_p * theta_p) - (6.0 * z2_p) / theta_p + y_p_nd</equation>
+        <equation name="eq_ymnd">der(y_m_nd) = (-y_m_nd + K_m * u_cmd) / tau_m</equation>
+        <equation name="eq_z1m">der(z1_m) = z2_m</equation>
+        <equation name="eq_z2m">der(z2_m) = (-12.0 * z1_m) / (theta_m * theta_m) - (6.0 * z2_m) / theta_m + y_m_nd</equation>
+        <equation name="eq_yrefnd">der(y_ref_nd) = (-y_ref_nd + K_m * (u_cmd + d_load)) / tau_m</equation>
+        <equation name="eq_z1ref">der(z1_ref) = z2_ref</equation>
+        <equation name="eq_z2ref">der(z2_ref) = (-12.0 * z1_ref) / (theta_m * theta_m) - (6.0 * z2_ref) / theta_m + y_ref_nd</equation>
+        <equation name="eq_iae">der(IAE) = sqrt(e_track * e_track + 1.0e-8)</equation>
+        <equation name="eq_ise">der(ISE) = e_track * e_track</equation>
+        <equation name="eq_ypk">der(y_peak) = 0.5 * ((y_p - y_peak) + sqrt((y_p - y_peak) * (y_p - y_peak) + 1.0e-8)) / tau_env</equation>
+        <equation name="eq_epk">der(e_mpm_peak) = 0.5 * ((abs_e_mpm - e_mpm_peak) + sqrt((abs_e_mpm - e_mpm_peak) * (abs_e_mpm - e_mpm_peak) + 1.0e-8)) / tau_env</equation>
+        <equation name="eq_os">overshoot_pct = 100.0 * (y_peak - r_sp) / r_sp</equation>
+        <equation name="eq_dtr">delay_tau_ratio = theta_p / tau_p</equation>
+        <equation name="eq_oalm">oscillation_alarm = 1.0 / (1.0 + exp((y_overshoot_lim - y_peak) / 0.02))</equation>
+        <equation name="eq_malm">mismatch_alarm = 1.0 / (1.0 + exp((mpm_max_lim - e_mpm_peak) / 0.02))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp(((tau_min_dom - 1.4 * tau_env / 2.5) - tau_p) / (0.1 * tau_env / 2.5)))) * (1.0 / (1.0 + exp((tau_p - (tau_max_dom + 7.0 * tau_env / 2.5)) / (0.5 * tau_env / 2.5)))) * (1.0 / (1.0 + exp(((th_min_dom - 1.4 * tau_env / 2.5) - theta_p) / (0.1 * tau_env / 2.5)))) * (1.0 / (1.0 + exp((theta_p - (th_max_dom + 7.0 * tau_env / 2.5)) / (0.5 * tau_env / 2.5))))</equation>
+        <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 14.0 * t_alarm_band) - t_sim) / t_alarm_band))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="SmithPredictorControlLoop">
+      <instances>
+        <instance name="sp" model="SmithPredictorDeadtimeUnit"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_smith_design_setpoint_240s" kind="simulate" system="SmithPredictorControlLoop">
+      <tspan start="0s" end="240s"/>
+      <observables>
+        <observable path="sp.y_p"/>
+        <observable path="sp.y_m_nd"/>
+        <observable path="sp.y_m_del"/>
+        <observable path="sp.u_cmd"/>
+        <observable path="sp.e_track"/>
+        <observable path="sp.e_mpm_peak"/>
+        <observable path="sp.y_peak"/>
+        <observable path="sp.overshoot_pct"/>
+        <observable path="sp.IAE"/>
+        <observable path="sp.ISE"/>
+        <observable path="sp.delay_tau_ratio"/>
+        <observable path="sp.oscillation_alarm"/>
+        <observable path="sp.mismatch_alarm"/>
+        <observable path="sp.domain_violation_alarm"/>
+        <observable path="sp.horizon_alarm"/>
+      </observables>
+    </task>
+    <task name="verify_smith_offdesign_disabled_pi_oscillation" kind="simulate" system="SmithPredictorControlLoop">
+      <tspan start="0s" end="240s"/>
+      <overrides>
+        <override path="sp.f_smith" value="0.0"/>
+      </overrides>
+      <observables>
+        <observable path="sp.y_p"/>
+        <observable path="sp.u_cmd"/>
+        <observable path="sp.y_peak"/>
+        <observable path="sp.overshoot_pct"/>
+        <observable path="sp.IAE"/>
+        <observable path="sp.ISE"/>
+        <observable path="sp.oscillation_alarm"/>
+        <observable path="sp.mismatch_alarm"/>
+        <observable path="sp.horizon_alarm"/>
+      </observables>
+    </task>
+    <task name="verify_smith_offdesign_deadtime_mismatch" kind="simulate" system="SmithPredictorControlLoop">
+      <tspan start="0s" end="240s"/>
+      <overrides>
+        <override path="sp.theta_p" value="48.0"/>
+      </overrides>
+      <observables>
+        <observable path="sp.y_p"/>
+        <observable path="sp.y_m_del"/>
+        <observable path="sp.e_mpm_peak"/>
+        <observable path="sp.y_peak"/>
+        <observable path="sp.overshoot_pct"/>
+        <observable path="sp.IAE"/>
+        <observable path="sp.oscillation_alarm"/>
+        <observable path="sp.mismatch_alarm"/>
+        <observable path="sp.domain_violation_alarm"/>
+        <observable path="sp.horizon_alarm"/>
+      </observables>
+    </task>
+    <task name="verify_smith_offdesign_load_disturbance_240s" kind="simulate" system="SmithPredictorControlLoop">
+      <tspan start="0s" end="240s"/>
+      <overrides>
+        <override path="sp.d_load_amp" value="-0.35"/>
+      </overrides>
+      <observables>
+        <observable path="sp.y_p"/>
+        <observable path="sp.u_cmd"/>
+        <observable path="sp.e_track"/>
+        <observable path="sp.e_fb_dist"/>
+        <observable path="sp.e_mpm_peak"/>
+        <observable path="sp.y_peak"/>
+        <observable path="sp.IAE"/>
+        <observable path="sp.oscillation_alarm"/>
+        <observable path="sp.mismatch_alarm"/>
+        <observable path="sp.horizon_alarm"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

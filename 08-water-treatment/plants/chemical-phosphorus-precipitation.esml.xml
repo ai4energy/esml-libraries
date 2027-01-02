@@ -8,7 +8,7 @@
 <!-- 核算需碱量 dAlk_demand、出水碱度 Alk_eff、硝化碱度余量与碱度告警；同时附列计入磷酸根电荷抵扣的离子净耗碱 -->
 <!-- 参考量 dAlk_ion_net）、C2 光滑非负碱度耗尽守卫与 [0, 1] 效率/浓药分数边界保护、GB 18918-2002 一级A排放边界， -->
 <!-- 以及统一汇总偏离分数域守卫与代数闭合审计残差校核。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="WastewaterChemicalPhosphorusRemoval" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="WastewaterChemicalPhosphorusRemoval" version="3.0.1">
   <metadata>
     <description>市政污水处理三氯化铁（FeCl3）化学除磷、3 当量碱度耗尽守卫与化学污泥产率稳态标准模型（ESML v3.0.1）：耦合全投铁 3 eq/mol 碱度衡算、非负碱度守卫、酸化效率衰减、统一域守卫及五工况边界验证。</description>
   </metadata>
@@ -17,234 +17,260 @@
     <type name="MassConcentration" unit="kg/m^3"/>
     <type name="MolarFlow" unit="mol/s"/>
   </types>
-  <model name="ChemicalPhosphorusPrecipitationUnit">
-    <description>市政污水处理厂三氯化铁（FeCl3，40% w/w 工业液药）同步/后置化学除磷标准组件（约 30,240 m^3/d 规模）。除磷效率随 Fe:P 摩尔比变化采用典型经验竞争沉淀关联（参考 Metcalf &amp; Eddy 废水工程原理，仅用于工艺方案估算）。化学计量与碱度核算出处（彻底第 40 &amp; 45 条）：主碱度平衡、出水碱度 Alk_eff、硝化碱度余量 alk_margin 与碱度告警（alk_alarm / alk_depleted_alarm）统一采用污水处理工程通用的全投铁 3 eq/mol Fe 保守化学计量（1 mol FeCl3 投加释放 3 mol H+，对应 1.5 mol CaCO3/mol Fe = 150.13 g CaCO3/mol Fe = 2.688 mg CaCO3/mg Fe）。设计工况手算核对（Q_ww=0.35 m^3/s，P_in=6.5 mg/L，Alk_in=180 mg CaCO3/L，beta_FeP=2.25，铁投加量 26.37 mg Fe/L）：主需碱量 dAlk_demand = dAlk_cons_3eq = 70.89 mg CaCO3/L（旧版 61.03 mg/L），出水碱度 Alk_eff = 109.11 mg CaCO3/L（旧版 118.97 mg/L），硝化碱度安全余量 alk_margin = +34.11 mg CaCO3/L，设计工况四重告警全部 &lt; 1e-6 零误报；另保留计入磷酸根电荷抵扣的离子净耗碱参考量 dAlk_ion_net = 61.03 mg/L 仅作机理对照。残差口径：p_mass_bal_err / fe_mass_bal_err / alk_charge_bal_err 为模型方程代数闭合审计残差（非独立守恒）。适用域与统一汇总域守卫：Q_ww in [0.01, 5.0] m^3/s、P_in in [1, 25] mg/L、Alk_in in [10, 800] mg/L、Fe:P 摩尔比 beta_FeP in [0.5, 5.0]、极限除磷率 eta_P_max in [0.10, 0.995]、液药质量分数 w_FeCl3_sol in [0.05, 0.50]（对 eta_P_max 与 w_FeCl3_sol 施加 C2 严格 (0, 1) 钳位杜绝超 100% 伪解，全部边界经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm，全维盒角点 &lt; 1e-6 零误报），且正常脱氮工况须满足进水碱度高于理论耗碱量加 75 mg CaCO3/L 硝化安全余量。域外守卫与已知失效模式：当高磷高投加比致理论耗碱量超过进水碱度时，模型通过 C2 光滑非负守卫将出水碱度严控于 &gt;= 0、输出净酸亏缺量 Alk_deficit、自动衰减酸性区除磷效率并拉响 alk_depleted_alarm；出水总磷超 GB 18918-2002 一级A限值（0.5 mg/L）触发 tp_alarm；本模型不含聚磷/有机磷形态、严格碳酸平衡 pH 求解与絮凝混合动力学，仅用于方案估算与教学仿真，不替代烧杯小试（Jar Test）及排污许可法定核算。</description>
-    <!-- 进水水量、水质与药剂投加铭牌参数（Q_ww [0.01, 5.0] m^3/s；P_in [0.001, 0.025] kg/m^3；Alk_in [0.01, 0.80] kg/m^3；beta_FeP [0.5, 5.0]） -->
-    <parameter name="Q_ww" type="VolumeFlow" unit="m^3/s" value="0.35"/>
-    <parameter name="P_in" type="MassConcentration" unit="kg/m^3" value="0.0065"/>
-    <parameter name="Alk_in" type="MassConcentration" unit="kg/m^3" value="0.180"/>
-    <parameter name="beta_FeP" type="Real" value="2.25"/>
-    <!-- 经验竞争沉淀除磷效率曲线与碱度耗尽酸化衰减参数（正常碱度区 f_alk_eff -> 1，碱度耗尽酸化区衰减至 0.40） -->
-    <parameter name="eta_P_max" type="Real" value="0.985"/>
-    <parameter name="K_beta" type="Real" value="0.50"/>
-    <parameter name="Alk_acid_crit" type="MassConcentration" unit="kg/m^3" value="0.015"/>
-    <parameter name="Alk_acid_band" type="MassConcentration" unit="kg/m^3" value="0.004"/>
-    <parameter name="f_acid_floor" type="Real" value="0.40"/>
-    <parameter name="Alk_eps" type="MassConcentration" unit="kg/m^3" value="2.0e-4"/>
-    <!-- 工业 40% w/w FeCl3 液药规格与精确原子/摩尔质量参数 -->
-    <parameter name="w_FeCl3_sol" type="Real" value="0.40"/>
-    <parameter name="rho_FeCl3_sol" type="Density" unit="kg/m^3" value="1420.0"/>
-    <parameter name="MW_P" type="MolarMass" unit="kg/mol" value="0.0309738"/>
-    <parameter name="MW_Fe" type="MolarMass" unit="kg/mol" value="0.055845"/>
-    <parameter name="MW_FeCl3" type="MolarMass" unit="kg/mol" value="0.162204"/>
-    <parameter name="MW_FePO4" type="MolarMass" unit="kg/mol" value="0.150816"/>
-    <parameter name="MW_FeOH3" type="MolarMass" unit="kg/mol" value="0.106867"/>
-    <parameter name="MW_CaCO3" type="MolarMass" unit="kg/mol" value="0.100087"/>
-    <parameter name="MW_Cl" type="MolarMass" unit="kg/mol" value="0.035453"/>
-    <!-- 环保排放与生物硝化/碱度耗尽安全边界阈值（GB 18918 一级A P <= 0.5 mg/L；硝化残余碱度 >= 75 mg CaCO3/L） -->
-    <parameter name="P_limit" type="MassConcentration" unit="kg/m^3" value="0.0005"/>
-    <parameter name="P_alarm_band" type="MassConcentration" unit="kg/m^3" value="6.0e-6"/>
-    <parameter name="Alk_min" type="MassConcentration" unit="kg/m^3" value="0.075"/>
-    <parameter name="Alk_alarm_band" type="MassConcentration" unit="kg/m^3" value="0.002"/>
-    <parameter name="Alk_dep_thresh" type="MassConcentration" unit="kg/m^3" value="0.005"/>
-    <parameter name="Alk_dep_band" type="MassConcentration" unit="kg/m^3" value="0.002"/>
-    <parameter name="Q_min_dom" type="VolumeFlow" unit="m^3/s" value="0.01"/>
-    <parameter name="Q_max_dom" type="VolumeFlow" unit="m^3/s" value="5.0"/>
-    <parameter name="Q_pos_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-5"/>
-    <parameter name="P_min_dom" type="MassConcentration" unit="kg/m^3" value="0.001"/>
-    <parameter name="P_max_dom" type="MassConcentration" unit="kg/m^3" value="0.025"/>
-    <parameter name="Alk_min_dom" type="MassConcentration" unit="kg/m^3" value="0.010"/>
-    <parameter name="Alk_max_dom" type="MassConcentration" unit="kg/m^3" value="0.800"/>
-    <!-- 正定与 (0, 1) 保护变量、除磷率、摩尔与质量流率、药剂耗量、化学污泥、3 当量碱度、告警与审计残差变量 -->
-    <variable name="Q_ww_pos" type="VolumeFlow" unit="m^3/s" initial="0.35"/>
-    <variable name="P_in_pos" type="MassConcentration" unit="kg/m^3" initial="0.0065"/>
-    <variable name="Alk_in_pos" type="MassConcentration" unit="kg/m^3" initial="0.180"/>
-    <variable name="beta_FeP_pos" type="Real" initial="2.25"/>
-    <variable name="eta_P_max_lo" type="Real" initial="0.985"/>
-    <variable name="eta_P_max_safe" type="Real" initial="0.985"/>
-    <variable name="w_sol_lo" type="Real" initial="0.40"/>
-    <variable name="w_sol_safe" type="Real" initial="0.40"/>
-    <variable name="n_P_in" type="MolarFlow" unit="mol/s" initial="0.073"/>
-    <variable name="n_Fe_dose" type="MolarFlow" unit="mol/s" initial="0.165"/>
-    <variable name="eta_P_nom" type="Real" initial="0.938"/>
-    <variable name="f_alk_eff" type="Real" initial="1.0"/>
-    <variable name="eta_P" type="Real" initial="0.938"/>
-    <variable name="n_P_rem" type="MolarFlow" unit="mol/s" initial="0.069"/>
-    <variable name="n_P_eff" type="MolarFlow" unit="mol/s" initial="0.0045"/>
-    <variable name="P_eff" type="MassConcentration" unit="kg/m^3" initial="0.00040"/>
-    <variable name="n_FePO4" type="MolarFlow" unit="mol/s" initial="0.069"/>
-    <variable name="n_FeOH3" type="MolarFlow" unit="mol/s" initial="0.096"/>
-    <variable name="m_FeCl3_pure" type="MassFlow" unit="kg/s" initial="0.0268"/>
-    <variable name="m_FeCl3_sol" type="MassFlow" unit="kg/s" initial="0.0670"/>
-    <variable name="Q_FeCl3_sol" type="VolumeFlow" unit="m^3/s" initial="4.72e-5"/>
-    <variable name="dose_FeCl3_conc" type="MassConcentration" unit="kg/m^3" initial="0.0766"/>
-    <variable name="m_sludge_FePO4" type="MassFlow" unit="kg/s" initial="0.0104"/>
-    <variable name="m_sludge_FeOH3" type="MassFlow" unit="kg/s" initial="0.0103"/>
-    <variable name="m_sludge_tot" type="MassFlow" unit="kg/s" initial="0.0207"/>
-    <variable name="sludge_yield_conc" type="MassConcentration" unit="kg/m^3" initial="0.059"/>
-    <variable name="n_alk_demand" type="MolarFlow" unit="mol/s" initial="0.248"/>
-    <variable name="dAlk_demand" type="MassConcentration" unit="kg/m^3" initial="0.071"/>
-    <variable name="dAlk_cons_3eq" type="MassConcentration" unit="kg/m^3" initial="0.071"/>
-    <variable name="dAlk_ion_net" type="MassConcentration" unit="kg/m^3" initial="0.061"/>
-    <variable name="Alk_raw" type="MassConcentration" unit="kg/m^3" initial="0.109"/>
-    <variable name="Alk_eff" type="MassConcentration" unit="kg/m^3" initial="0.109"/>
-    <variable name="Alk_deficit" type="MassConcentration" unit="kg/m^3" initial="0.0"/>
-    <variable name="dAlk_conc" type="MassConcentration" unit="kg/m^3" initial="0.071"/>
-    <variable name="dCl_conc" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
-    <variable name="tp_margin" type="MassConcentration" unit="kg/m^3" initial="1.0e-4"/>
-    <variable name="tp_alarm" type="Real" initial="0.0"/>
-    <variable name="alk_margin" type="MassConcentration" unit="kg/m^3" initial="0.034"/>
-    <variable name="alk_alarm" type="Real" initial="0.0"/>
-    <variable name="alk_depleted_alarm" type="Real" initial="0.0"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="p_mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
-    <variable name="fe_mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
-    <variable name="alk_charge_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
-    <!-- 1. 非负与 (0, 1) 物理护栏、进水磷负荷、投铁量与含碱度耗尽酸化衰减的竞争沉淀除磷效率 -->
-    <equation name="eq_qpos">Q_ww_pos = 0.5 * (Q_ww + sqrt(Q_ww * Q_ww + Q_pos_eps * Q_pos_eps))</equation>
-    <equation name="eq_ppos">P_in_pos = 0.5 * (P_in + sqrt(P_in * P_in + 1.0e-12 * (Alk_eps / 2.0e-4) * (Alk_eps / 2.0e-4)))</equation>
-    <equation name="eq_apos">Alk_in_pos = 0.5 * (Alk_in + sqrt(Alk_in * Alk_in + Alk_eps * Alk_eps))</equation>
-    <equation name="eq_bpos">beta_FeP_pos = 0.5 * (beta_FeP + sqrt(beta_FeP * beta_FeP + 1.0e-6))</equation>
-    <equation name="eq_elo">eta_P_max_lo = 0.05 + 0.5 * ((eta_P_max - 0.05) + sqrt((eta_P_max - 0.05) * (eta_P_max - 0.05) + 1.0e-8))</equation>
-    <equation name="eq_esf">eta_P_max_safe = 0.5 * ((eta_P_max_lo + 0.998) - sqrt((eta_P_max_lo - 0.998) * (eta_P_max_lo - 0.998) + 1.0e-8))</equation>
-    <equation name="eq_wlo">w_sol_lo = 0.05 + 0.5 * ((w_FeCl3_sol - 0.05) + sqrt((w_FeCl3_sol - 0.05) * (w_FeCl3_sol - 0.05) + 1.0e-8))</equation>
-    <equation name="eq_wsf">w_sol_safe = 0.5 * ((w_sol_lo + 0.55) - sqrt((w_sol_lo - 0.55) * (w_sol_lo - 0.55) + 1.0e-8))</equation>
-    <equation name="eq_npin">n_P_in = Q_ww_pos * P_in_pos / MW_P</equation>
-    <equation name="eq_nfe">n_Fe_dose = beta_FeP_pos * n_P_in</equation>
-    <equation name="eq_etapn">eta_P_nom = eta_P_max_safe * (beta_FeP_pos * beta_FeP_pos) / (K_beta * K_beta + beta_FeP_pos * beta_FeP_pos)</equation>
-    <equation name="eq_falk">f_alk_eff = f_acid_floor + (1.0 - f_acid_floor) / (1.0 + exp((Alk_acid_crit - Alk_eff) / Alk_acid_band))</equation>
-    <equation name="eq_etap">eta_P = eta_P_nom * f_alk_eff</equation>
-    <equation name="eq_nprem">n_P_rem = eta_P * n_P_in</equation>
-    <equation name="eq_npeff">n_P_eff = n_P_in - n_P_rem</equation>
-    <equation name="eq_peff">P_eff = n_P_eff * MW_P / Q_ww_pos</equation>
-    <!-- 2. FePO4 主沉淀与 Fe(OH)3 竞争沉淀分配、液药投加量及化学污泥产率 -->
-    <equation name="eq_nfepo4">n_FePO4 = n_P_rem</equation>
-    <equation name="eq_nfeoh3">n_FeOH3 = n_Fe_dose - n_FePO4</equation>
-    <equation name="eq_mfecl3">m_FeCl3_pure = n_Fe_dose * MW_FeCl3</equation>
-    <equation name="eq_mfesol">m_FeCl3_sol = m_FeCl3_pure / w_sol_safe</equation>
-    <equation name="eq_qfesol">Q_FeCl3_sol = m_FeCl3_sol / rho_FeCl3_sol</equation>
-    <equation name="eq_dosec">dose_FeCl3_conc = m_FeCl3_pure / Q_ww_pos</equation>
-    <equation name="eq_ms1">m_sludge_FePO4 = n_FePO4 * MW_FePO4</equation>
-    <equation name="eq_ms2">m_sludge_FeOH3 = n_FeOH3 * MW_FeOH3</equation>
-    <equation name="eq_mstot">m_sludge_tot = m_sludge_FePO4 + m_sludge_FeOH3</equation>
-    <equation name="eq_syld">sludge_yield_conc = m_sludge_tot / Q_ww_pos</equation>
-    <!-- 3. 全投铁 3 eq/mol Fe 工程主耗碱平衡（1.5 mol CaCO3/mol Fe = 2.688 mg CaCO3/mg Fe，真实驱动出水碱度与告警；并附离子净耗碱参考量 dAlk_ion_net） -->
-    <equation name="eq_nalk">n_alk_demand = 1.5 * n_Fe_dose</equation>
-    <equation name="eq_dalkd">dAlk_demand = n_alk_demand * MW_CaCO3 / Q_ww_pos</equation>
-    <equation name="eq_dalkc">dAlk_cons_3eq = dAlk_demand</equation>
-    <equation name="eq_dalki">dAlk_ion_net = (1.0 * n_FePO4 + 1.5 * n_FeOH3) * MW_CaCO3 / Q_ww_pos</equation>
-    <equation name="eq_alkr">Alk_raw = Alk_in_pos - dAlk_demand</equation>
-    <equation name="eq_alkef">Alk_eff = 0.5 * (Alk_raw + sqrt(Alk_raw * Alk_raw + Alk_eps * Alk_eps))</equation>
-    <equation name="eq_alkdf">Alk_deficit = 0.5 * (-Alk_raw + sqrt(Alk_raw * Alk_raw + Alk_eps * Alk_eps))</equation>
-    <equation name="eq_dalk">dAlk_conc = Alk_in_pos - Alk_eff</equation>
-    <equation name="eq_dcl">dCl_conc = 3.0 * n_Fe_dose * MW_Cl / Q_ww_pos</equation>
-    <!-- 4. 出水总磷达标余量、硝化碱度、碱度耗尽与统一无量纲偏离汇总域守卫（sat30 严限 [0, 1]，全维盒角点 < 1e-6） -->
-    <equation name="eq_tpm">tp_margin = P_limit - P_eff</equation>
-    <equation name="eq_tpa">tp_alarm = 1.0 / (1.0 + exp(tp_margin / P_alarm_band))</equation>
-    <equation name="eq_alkm">alk_margin = Alk_eff - Alk_min</equation>
-    <equation name="eq_alka">alk_alarm = 1.0 / (1.0 + exp(alk_margin / Alk_alarm_band))</equation>
-    <equation name="eq_alkda">alk_depleted_alarm = 1.0 / (1.0 + exp((Alk_raw - Alk_dep_thresh) / Alk_dep_band))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((Q_min_dom - Q_ww) / (0.002 * (Q_pos_eps / 1.0e-5)) + sqrt(((Q_min_dom - Q_ww) / (0.002 * (Q_pos_eps / 1.0e-5))) * ((Q_min_dom - Q_ww) / (0.002 * (Q_pos_eps / 1.0e-5))) + 1.0e-10)) + 0.5 * ((Q_ww - Q_max_dom) / (0.10 * (Q_pos_eps / 1.0e-5)) + sqrt(((Q_ww - Q_max_dom) / (0.10 * (Q_pos_eps / 1.0e-5))) * ((Q_ww - Q_max_dom) / (0.10 * (Q_pos_eps / 1.0e-5))) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / (0.0002 * (Alk_eps / 2.0e-4)) + sqrt(((P_min_dom - P_in) / (0.0002 * (Alk_eps / 2.0e-4))) * ((P_min_dom - P_in) / (0.0002 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((P_in - P_max_dom) / (0.002 * (Alk_eps / 2.0e-4)) + sqrt(((P_in - P_max_dom) / (0.002 * (Alk_eps / 2.0e-4))) * ((P_in - P_max_dom) / (0.002 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((Alk_min_dom - Alk_in) / (0.002 * (Alk_eps / 2.0e-4)) + sqrt(((Alk_min_dom - Alk_in) / (0.002 * (Alk_eps / 2.0e-4))) * ((Alk_min_dom - Alk_in) / (0.002 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((Alk_in - Alk_max_dom) / (0.020 * (Alk_eps / 2.0e-4)) + sqrt(((Alk_in - Alk_max_dom) / (0.020 * (Alk_eps / 2.0e-4))) * ((Alk_in - Alk_max_dom) / (0.020 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((0.50 - beta_FeP) / 0.05 + sqrt(((0.50 - beta_FeP) / 0.05) * ((0.50 - beta_FeP) / 0.05) + 1.0e-10)) + 0.5 * ((beta_FeP - 5.0) / 0.10 + sqrt(((beta_FeP - 5.0) / 0.10) * ((beta_FeP - 5.0) / 0.10) + 1.0e-10)) + 0.5 * ((0.10 - eta_P_max) / 0.01 + sqrt(((0.10 - eta_P_max) / 0.01) * ((0.10 - eta_P_max) / 0.01) + 1.0e-10)) + 0.5 * ((eta_P_max - 0.995) / 0.005 + sqrt(((eta_P_max - 0.995) / 0.005) * ((eta_P_max - 0.995) / 0.005) + 1.0e-10)) + 0.5 * ((0.05 - w_FeCl3_sol) / 0.01 + sqrt(((0.05 - w_FeCl3_sol) / 0.01) * ((0.05 - w_FeCl3_sol) / 0.01) + 1.0e-10)) + 0.5 * ((w_FeCl3_sol - 0.50) / 0.02 + sqrt(((w_FeCl3_sol - 0.50) / 0.02) * ((w_FeCl3_sol - 0.50) / 0.02) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <!-- 5. 跨液药/污泥/电荷路径代数闭合审计残差（非独立守恒） -->
-    <equation name="eq_perr">p_mass_bal_err = Q_ww_pos * P_in_pos - (Q_ww_pos * P_eff + m_sludge_FePO4 * (MW_P / MW_FePO4))</equation>
-    <equation name="eq_feerr">fe_mass_bal_err = Q_FeCl3_sol * rho_FeCl3_sol * w_sol_safe * (MW_Fe / MW_FeCl3) - (m_sludge_FePO4 * (MW_Fe / MW_FePO4) + m_sludge_FeOH3 * (MW_Fe / MW_FeOH3))</equation>
-    <equation name="eq_alkerr">alk_charge_bal_err = Q_ww_pos * (dAlk_conc + Alk_deficit) / MW_CaCO3 - 1.5 * n_Fe_dose</equation>
-  </model>
-  <system name="ChemicalPhosphorusPlant">
-    <instance name="chemP" modelRef="ChemicalPhosphorusPrecipitationUnit"/>
-  </system>
-  <!-- 工况 1（GB 18918 一级A额定设计工况，3 eq/mol Fe 耗碱主平衡）：P_in = 6.5 mg/L、Fe:P = 2.25，出水约 0.40 mg/L 达标、耗碱 70.89 mg/L、出水碱度 109.11 mg/L，四重告警全 < 1e-6 -->
-  <task name="verify_design_grade1a" kind="steady" system="ChemicalPhosphorusPlant">
-    <observable path="chemP.eta_P"/>
-    <observable path="chemP.f_alk_eff"/>
-    <observable path="chemP.P_eff"/>
-    <observable path="chemP.m_FeCl3_pure"/>
-    <observable path="chemP.m_FeCl3_sol"/>
-    <observable path="chemP.Q_FeCl3_sol"/>
-    <observable path="chemP.dose_FeCl3_conc"/>
-    <observable path="chemP.m_sludge_FePO4"/>
-    <observable path="chemP.m_sludge_FeOH3"/>
-    <observable path="chemP.m_sludge_tot"/>
-    <observable path="chemP.sludge_yield_conc"/>
-    <observable path="chemP.dAlk_demand"/>
-    <observable path="chemP.dAlk_cons_3eq"/>
-    <observable path="chemP.dAlk_ion_net"/>
-    <observable path="chemP.dAlk_conc"/>
-    <observable path="chemP.Alk_eff"/>
-    <observable path="chemP.Alk_deficit"/>
-    <observable path="chemP.dCl_conc"/>
-    <observable path="chemP.tp_margin"/>
-    <observable path="chemP.tp_alarm"/>
-    <observable path="chemP.alk_margin"/>
-    <observable path="chemP.alk_alarm"/>
-    <observable path="chemP.alk_depleted_alarm"/>
-    <observable path="chemP.domain_violation_alarm"/>
-    <observable path="chemP.p_mass_bal_err"/>
-    <observable path="chemP.fe_mass_bal_err"/>
-    <observable path="chemP.alk_charge_bal_err"/>
-  </task>
-  <!-- 工况 2（非设计高磷冲击+加药不足工况）：P_in = 11.0 mg/L、Fe:P = 1.2，验证出水总磷超标告警 -->
-  <task name="verify_offdesign_high_p_shock" kind="steady" system="ChemicalPhosphorusPlant">
-    <observable path="chemP.eta_P"/>
-    <observable path="chemP.P_eff"/>
-    <observable path="chemP.m_sludge_tot"/>
-    <observable path="chemP.Alk_eff"/>
-    <observable path="chemP.tp_margin"/>
-    <observable path="chemP.tp_alarm"/>
-    <observable path="chemP.alk_margin"/>
-    <observable path="chemP.alk_depleted_alarm"/>
-    <observable path="chemP.domain_violation_alarm"/>
-    <observable path="chemP.p_mass_bal_err"/>
-    <observable path="chemP.fe_mass_bal_err"/>
-    <observable path="chemP.alk_charge_bal_err"/>
-  </task>
-  <!-- 工况 3（非设计低碱度软水过量投加工况）：Alk_in = 155 mg/L、P_in = 8.0 mg/L、Fe:P = 3.2，3 eq/mol 耗碱 124.1 mg/L、出水碱度跌至 30.9 mg/L 触发硝化碱度不足告警 -->
-  <task name="verify_offdesign_overdose_alk_crash" kind="steady" system="ChemicalPhosphorusPlant">
-    <observable path="chemP.eta_P"/>
-    <observable path="chemP.P_eff"/>
-    <observable path="chemP.m_FeCl3_sol"/>
-    <observable path="chemP.m_sludge_tot"/>
-    <observable path="chemP.dAlk_conc"/>
-    <observable path="chemP.Alk_eff"/>
-    <observable path="chemP.Alk_deficit"/>
-    <observable path="chemP.dCl_conc"/>
-    <observable path="chemP.tp_margin"/>
-    <observable path="chemP.alk_margin"/>
-    <observable path="chemP.alk_alarm"/>
-    <observable path="chemP.alk_depleted_alarm"/>
-    <observable path="chemP.domain_violation_alarm"/>
-    <observable path="chemP.p_mass_bal_err"/>
-    <observable path="chemP.fe_mass_bal_err"/>
-    <observable path="chemP.alk_charge_bal_err"/>
-  </task>
-  <!-- 工况 4（域外高磷高投加碱度耗尽探针）：P_in = 20 mg/L、Fe:P = 5.0、Alk_in = 180 mg/L，验证 Alk_eff >= 0 不变负、触发酸化衰减与 alk_depleted_alarm -->
-  <task name="verify_offdesign_alkalinity_depletion_guard" kind="steady" system="ChemicalPhosphorusPlant">
-    <observable path="chemP.eta_P_nom"/>
-    <observable path="chemP.f_alk_eff"/>
-    <observable path="chemP.eta_P"/>
-    <observable path="chemP.P_eff"/>
-    <observable path="chemP.dAlk_demand"/>
-    <observable path="chemP.Alk_eff"/>
-    <observable path="chemP.Alk_deficit"/>
-    <observable path="chemP.tp_alarm"/>
-    <observable path="chemP.alk_alarm"/>
-    <observable path="chemP.alk_depleted_alarm"/>
-    <observable path="chemP.domain_violation_alarm"/>
-    <observable path="chemP.p_mass_bal_err"/>
-    <observable path="chemP.fe_mass_bal_err"/>
-    <observable path="chemP.alk_charge_bal_err"/>
-  </task>
-  <!-- 工况 5（越界参数护栏验证）：极限除磷率超 1（eta_P_max = 1.97）且负流量时，验证 eta_P 严格 < 1 且 domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_param_bounds_guard" kind="steady" system="ChemicalPhosphorusPlant">
-    <observable path="chemP.eta_P_max_safe"/>
-    <observable path="chemP.eta_P"/>
-    <observable path="chemP.P_eff"/>
-    <observable path="chemP.Alk_eff"/>
-    <observable path="chemP.domain_violation_alarm"/>
-    <observable path="chemP.p_mass_bal_err"/>
-  </task>
+  <models>
+    <model name="ChemicalPhosphorusPrecipitationUnit">
+      <description>市政污水处理厂三氯化铁（FeCl3，40% w/w 工业液药）同步/后置化学除磷标准组件（约 30,240 m^3/d 规模）。除磷效率随 Fe:P 摩尔比变化采用典型经验竞争沉淀关联（参考 Metcalf &amp; Eddy 废水工程原理，仅用于工艺方案估算）。化学计量与碱度核算出处（彻底第 40 &amp; 45 条）：主碱度平衡、出水碱度 Alk_eff、硝化碱度余量 alk_margin 与碱度告警（alk_alarm / alk_depleted_alarm）统一采用污水处理工程通用的全投铁 3 eq/mol Fe 保守化学计量（1 mol FeCl3 投加释放 3 mol H+，对应 1.5 mol CaCO3/mol Fe = 150.13 g CaCO3/mol Fe = 2.688 mg CaCO3/mg Fe）。设计工况手算核对（Q_ww=0.35 m^3/s，P_in=6.5 mg/L，Alk_in=180 mg CaCO3/L，beta_FeP=2.25，铁投加量 26.37 mg Fe/L）：主需碱量 dAlk_demand = dAlk_cons_3eq = 70.89 mg CaCO3/L（旧版 61.03 mg/L），出水碱度 Alk_eff = 109.11 mg CaCO3/L（旧版 118.97 mg/L），硝化碱度安全余量 alk_margin = +34.11 mg CaCO3/L，设计工况四重告警全部 &lt; 1e-6 零误报；另保留计入磷酸根电荷抵扣的离子净耗碱参考量 dAlk_ion_net = 61.03 mg/L 仅作机理对照。残差口径：p_mass_bal_err / fe_mass_bal_err / alk_charge_bal_err 为模型方程代数闭合审计残差（非独立守恒）。适用域与统一汇总域守卫：Q_ww in [0.01, 5.0] m^3/s、P_in in [1, 25] mg/L、Alk_in in [10, 800] mg/L、Fe:P 摩尔比 beta_FeP in [0.5, 5.0]、极限除磷率 eta_P_max in [0.10, 0.995]、液药质量分数 w_FeCl3_sol in [0.05, 0.50]（对 eta_P_max 与 w_FeCl3_sol 施加 C2 严格 (0, 1) 钳位杜绝超 100% 伪解，全部边界经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm，全维盒角点 &lt; 1e-6 零误报），且正常脱氮工况须满足进水碱度高于理论耗碱量加 75 mg CaCO3/L 硝化安全余量。域外守卫与已知失效模式：当高磷高投加比致理论耗碱量超过进水碱度时，模型通过 C2 光滑非负守卫将出水碱度严控于 &gt;= 0、输出净酸亏缺量 Alk_deficit、自动衰减酸性区除磷效率并拉响 alk_depleted_alarm；出水总磷超 GB 18918-2002 一级A限值（0.5 mg/L）触发 tp_alarm；本模型不含聚磷/有机磷形态、严格碳酸平衡 pH 求解与絮凝混合动力学，仅用于方案估算与教学仿真，不替代烧杯小试（Jar Test）及排污许可法定核算。</description>
+      <parameters>
+        <parameter name="Q_ww" type="VolumeFlow" default="0.35" unit="m^3/s"/>
+        <parameter name="P_in" type="MassConcentration" default="0.0065" unit="kg/m^3"/>
+        <parameter name="Alk_in" type="MassConcentration" default="0.180" unit="kg/m^3"/>
+        <parameter name="beta_FeP" type="Real" default="2.25"/>
+        <parameter name="eta_P_max" type="Real" default="0.985"/>
+        <parameter name="K_beta" type="Real" default="0.50"/>
+        <parameter name="Alk_acid_crit" type="MassConcentration" default="0.015" unit="kg/m^3"/>
+        <parameter name="Alk_acid_band" type="MassConcentration" default="0.004" unit="kg/m^3"/>
+        <parameter name="f_acid_floor" type="Real" default="0.40"/>
+        <parameter name="Alk_eps" type="MassConcentration" default="2.0e-4" unit="kg/m^3"/>
+        <parameter name="w_FeCl3_sol" type="Real" default="0.40"/>
+        <parameter name="rho_FeCl3_sol" type="Density" default="1420.0" unit="kg/m^3"/>
+        <parameter name="MW_P" type="MolarMass" default="0.0309738" unit="kg/mol"/>
+        <parameter name="MW_Fe" type="MolarMass" default="0.055845" unit="kg/mol"/>
+        <parameter name="MW_FeCl3" type="MolarMass" default="0.162204" unit="kg/mol"/>
+        <parameter name="MW_FePO4" type="MolarMass" default="0.150816" unit="kg/mol"/>
+        <parameter name="MW_FeOH3" type="MolarMass" default="0.106867" unit="kg/mol"/>
+        <parameter name="MW_CaCO3" type="MolarMass" default="0.100087" unit="kg/mol"/>
+        <parameter name="MW_Cl" type="MolarMass" default="0.035453" unit="kg/mol"/>
+        <parameter name="P_limit" type="MassConcentration" default="0.0005" unit="kg/m^3"/>
+        <parameter name="P_alarm_band" type="MassConcentration" default="6.0e-6" unit="kg/m^3"/>
+        <parameter name="Alk_min" type="MassConcentration" default="0.075" unit="kg/m^3"/>
+        <parameter name="Alk_alarm_band" type="MassConcentration" default="0.002" unit="kg/m^3"/>
+        <parameter name="Alk_dep_thresh" type="MassConcentration" default="0.005" unit="kg/m^3"/>
+        <parameter name="Alk_dep_band" type="MassConcentration" default="0.002" unit="kg/m^3"/>
+        <parameter name="Q_min_dom" type="VolumeFlow" default="0.01" unit="m^3/s"/>
+        <parameter name="Q_max_dom" type="VolumeFlow" default="5.0" unit="m^3/s"/>
+        <parameter name="Q_pos_eps" type="VolumeFlow" default="1.0e-5" unit="m^3/s"/>
+        <parameter name="P_min_dom" type="MassConcentration" default="0.001" unit="kg/m^3"/>
+        <parameter name="P_max_dom" type="MassConcentration" default="0.025" unit="kg/m^3"/>
+        <parameter name="Alk_min_dom" type="MassConcentration" default="0.010" unit="kg/m^3"/>
+        <parameter name="Alk_max_dom" type="MassConcentration" default="0.800" unit="kg/m^3"/>
+      </parameters>
+      <variables>
+        <variable name="Q_ww_pos" type="VolumeFlow" unit="m^3/s" initial="0.35"/>
+        <variable name="P_in_pos" type="MassConcentration" unit="kg/m^3" initial="0.0065"/>
+        <variable name="Alk_in_pos" type="MassConcentration" unit="kg/m^3" initial="0.180"/>
+        <variable name="beta_FeP_pos" type="Real" initial="2.25"/>
+        <variable name="eta_P_max_lo" type="Real" initial="0.985"/>
+        <variable name="eta_P_max_safe" type="Real" initial="0.985"/>
+        <variable name="w_sol_lo" type="Real" initial="0.40"/>
+        <variable name="w_sol_safe" type="Real" initial="0.40"/>
+        <variable name="n_P_in" type="MolarFlow" unit="mol/s" initial="0.073"/>
+        <variable name="n_Fe_dose" type="MolarFlow" unit="mol/s" initial="0.165"/>
+        <variable name="eta_P_nom" type="Real" initial="0.938"/>
+        <variable name="f_alk_eff" type="Real" initial="1.0"/>
+        <variable name="eta_P" type="Real" initial="0.938"/>
+        <variable name="n_P_rem" type="MolarFlow" unit="mol/s" initial="0.069"/>
+        <variable name="n_P_eff" type="MolarFlow" unit="mol/s" initial="0.0045"/>
+        <variable name="P_eff" type="MassConcentration" unit="kg/m^3" initial="0.00040"/>
+        <variable name="n_FePO4" type="MolarFlow" unit="mol/s" initial="0.069"/>
+        <variable name="n_FeOH3" type="MolarFlow" unit="mol/s" initial="0.096"/>
+        <variable name="m_FeCl3_pure" type="MassFlow" unit="kg/s" initial="0.0268"/>
+        <variable name="m_FeCl3_sol" type="MassFlow" unit="kg/s" initial="0.0670"/>
+        <variable name="Q_FeCl3_sol" type="VolumeFlow" unit="m^3/s" initial="4.72e-5"/>
+        <variable name="dose_FeCl3_conc" type="MassConcentration" unit="kg/m^3" initial="0.0766"/>
+        <variable name="m_sludge_FePO4" type="MassFlow" unit="kg/s" initial="0.0104"/>
+        <variable name="m_sludge_FeOH3" type="MassFlow" unit="kg/s" initial="0.0103"/>
+        <variable name="m_sludge_tot" type="MassFlow" unit="kg/s" initial="0.0207"/>
+        <variable name="sludge_yield_conc" type="MassConcentration" unit="kg/m^3" initial="0.059"/>
+        <variable name="n_alk_demand" type="MolarFlow" unit="mol/s" initial="0.248"/>
+        <variable name="dAlk_demand" type="MassConcentration" unit="kg/m^3" initial="0.071"/>
+        <variable name="dAlk_cons_3eq" type="MassConcentration" unit="kg/m^3" initial="0.071"/>
+        <variable name="dAlk_ion_net" type="MassConcentration" unit="kg/m^3" initial="0.061"/>
+        <variable name="Alk_raw" type="MassConcentration" unit="kg/m^3" initial="0.109"/>
+        <variable name="Alk_eff" type="MassConcentration" unit="kg/m^3" initial="0.109"/>
+        <variable name="Alk_deficit" type="MassConcentration" unit="kg/m^3" initial="0.0"/>
+        <variable name="dAlk_conc" type="MassConcentration" unit="kg/m^3" initial="0.071"/>
+        <variable name="dCl_conc" type="MassConcentration" unit="kg/m^3" initial="0.050"/>
+        <variable name="tp_margin" type="MassConcentration" unit="kg/m^3" initial="1.0e-4"/>
+        <variable name="tp_alarm" type="Real" initial="0.0"/>
+        <variable name="alk_margin" type="MassConcentration" unit="kg/m^3" initial="0.034"/>
+        <variable name="alk_alarm" type="Real" initial="0.0"/>
+        <variable name="alk_depleted_alarm" type="Real" initial="0.0"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="p_mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+        <variable name="fe_mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+        <variable name="alk_charge_bal_err" type="MolarFlow" unit="mol/s" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_qpos">Q_ww_pos = 0.5 * (Q_ww + sqrt(Q_ww * Q_ww + Q_pos_eps * Q_pos_eps))</equation>
+        <equation name="eq_ppos">P_in_pos = 0.5 * (P_in + sqrt(P_in * P_in + 1.0e-12 * (Alk_eps / 2.0e-4) * (Alk_eps / 2.0e-4)))</equation>
+        <equation name="eq_apos">Alk_in_pos = 0.5 * (Alk_in + sqrt(Alk_in * Alk_in + Alk_eps * Alk_eps))</equation>
+        <equation name="eq_bpos">beta_FeP_pos = 0.5 * (beta_FeP + sqrt(beta_FeP * beta_FeP + 1.0e-6))</equation>
+        <equation name="eq_elo">eta_P_max_lo = 0.05 + 0.5 * ((eta_P_max - 0.05) + sqrt((eta_P_max - 0.05) * (eta_P_max - 0.05) + 1.0e-8))</equation>
+        <equation name="eq_esf">eta_P_max_safe = 0.5 * ((eta_P_max_lo + 0.998) - sqrt((eta_P_max_lo - 0.998) * (eta_P_max_lo - 0.998) + 1.0e-8))</equation>
+        <equation name="eq_wlo">w_sol_lo = 0.05 + 0.5 * ((w_FeCl3_sol - 0.05) + sqrt((w_FeCl3_sol - 0.05) * (w_FeCl3_sol - 0.05) + 1.0e-8))</equation>
+        <equation name="eq_wsf">w_sol_safe = 0.5 * ((w_sol_lo + 0.55) - sqrt((w_sol_lo - 0.55) * (w_sol_lo - 0.55) + 1.0e-8))</equation>
+        <equation name="eq_npin">n_P_in = Q_ww_pos * P_in_pos / MW_P</equation>
+        <equation name="eq_nfe">n_Fe_dose = beta_FeP_pos * n_P_in</equation>
+        <equation name="eq_etapn">eta_P_nom = eta_P_max_safe * (beta_FeP_pos * beta_FeP_pos) / (K_beta * K_beta + beta_FeP_pos * beta_FeP_pos)</equation>
+        <equation name="eq_falk">f_alk_eff = f_acid_floor + (1.0 - f_acid_floor) / (1.0 + exp((Alk_acid_crit - Alk_eff) / Alk_acid_band))</equation>
+        <equation name="eq_etap">eta_P = eta_P_nom * f_alk_eff</equation>
+        <equation name="eq_nprem">n_P_rem = eta_P * n_P_in</equation>
+        <equation name="eq_npeff">n_P_eff = n_P_in - n_P_rem</equation>
+        <equation name="eq_peff">P_eff = n_P_eff * MW_P / Q_ww_pos</equation>
+        <equation name="eq_nfepo4">n_FePO4 = n_P_rem</equation>
+        <equation name="eq_nfeoh3">n_FeOH3 = n_Fe_dose - n_FePO4</equation>
+        <equation name="eq_mfecl3">m_FeCl3_pure = n_Fe_dose * MW_FeCl3</equation>
+        <equation name="eq_mfesol">m_FeCl3_sol = m_FeCl3_pure / w_sol_safe</equation>
+        <equation name="eq_qfesol">Q_FeCl3_sol = m_FeCl3_sol / rho_FeCl3_sol</equation>
+        <equation name="eq_dosec">dose_FeCl3_conc = m_FeCl3_pure / Q_ww_pos</equation>
+        <equation name="eq_ms1">m_sludge_FePO4 = n_FePO4 * MW_FePO4</equation>
+        <equation name="eq_ms2">m_sludge_FeOH3 = n_FeOH3 * MW_FeOH3</equation>
+        <equation name="eq_mstot">m_sludge_tot = m_sludge_FePO4 + m_sludge_FeOH3</equation>
+        <equation name="eq_syld">sludge_yield_conc = m_sludge_tot / Q_ww_pos</equation>
+        <equation name="eq_nalk">n_alk_demand = 1.5 * n_Fe_dose</equation>
+        <equation name="eq_dalkd">dAlk_demand = n_alk_demand * MW_CaCO3 / Q_ww_pos</equation>
+        <equation name="eq_dalkc">dAlk_cons_3eq = dAlk_demand</equation>
+        <equation name="eq_dalki">dAlk_ion_net = (1.0 * n_FePO4 + 1.5 * n_FeOH3) * MW_CaCO3 / Q_ww_pos</equation>
+        <equation name="eq_alkr">Alk_raw = Alk_in_pos - dAlk_demand</equation>
+        <equation name="eq_alkef">Alk_eff = 0.5 * (Alk_raw + sqrt(Alk_raw * Alk_raw + Alk_eps * Alk_eps))</equation>
+        <equation name="eq_alkdf">Alk_deficit = 0.5 * (-Alk_raw + sqrt(Alk_raw * Alk_raw + Alk_eps * Alk_eps))</equation>
+        <equation name="eq_dalk">dAlk_conc = Alk_in_pos - Alk_eff</equation>
+        <equation name="eq_dcl">dCl_conc = 3.0 * n_Fe_dose * MW_Cl / Q_ww_pos</equation>
+        <equation name="eq_tpm">tp_margin = P_limit - P_eff</equation>
+        <equation name="eq_tpa">tp_alarm = 1.0 / (1.0 + exp(tp_margin / P_alarm_band))</equation>
+        <equation name="eq_alkm">alk_margin = Alk_eff - Alk_min</equation>
+        <equation name="eq_alka">alk_alarm = 1.0 / (1.0 + exp(alk_margin / Alk_alarm_band))</equation>
+        <equation name="eq_alkda">alk_depleted_alarm = 1.0 / (1.0 + exp((Alk_raw - Alk_dep_thresh) / Alk_dep_band))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((Q_min_dom - Q_ww) / (0.002 * (Q_pos_eps / 1.0e-5)) + sqrt(((Q_min_dom - Q_ww) / (0.002 * (Q_pos_eps / 1.0e-5))) * ((Q_min_dom - Q_ww) / (0.002 * (Q_pos_eps / 1.0e-5))) + 1.0e-10)) + 0.5 * ((Q_ww - Q_max_dom) / (0.10 * (Q_pos_eps / 1.0e-5)) + sqrt(((Q_ww - Q_max_dom) / (0.10 * (Q_pos_eps / 1.0e-5))) * ((Q_ww - Q_max_dom) / (0.10 * (Q_pos_eps / 1.0e-5))) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / (0.0002 * (Alk_eps / 2.0e-4)) + sqrt(((P_min_dom - P_in) / (0.0002 * (Alk_eps / 2.0e-4))) * ((P_min_dom - P_in) / (0.0002 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((P_in - P_max_dom) / (0.002 * (Alk_eps / 2.0e-4)) + sqrt(((P_in - P_max_dom) / (0.002 * (Alk_eps / 2.0e-4))) * ((P_in - P_max_dom) / (0.002 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((Alk_min_dom - Alk_in) / (0.002 * (Alk_eps / 2.0e-4)) + sqrt(((Alk_min_dom - Alk_in) / (0.002 * (Alk_eps / 2.0e-4))) * ((Alk_min_dom - Alk_in) / (0.002 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((Alk_in - Alk_max_dom) / (0.020 * (Alk_eps / 2.0e-4)) + sqrt(((Alk_in - Alk_max_dom) / (0.020 * (Alk_eps / 2.0e-4))) * ((Alk_in - Alk_max_dom) / (0.020 * (Alk_eps / 2.0e-4))) + 1.0e-10)) + 0.5 * ((0.50 - beta_FeP) / 0.05 + sqrt(((0.50 - beta_FeP) / 0.05) * ((0.50 - beta_FeP) / 0.05) + 1.0e-10)) + 0.5 * ((beta_FeP - 5.0) / 0.10 + sqrt(((beta_FeP - 5.0) / 0.10) * ((beta_FeP - 5.0) / 0.10) + 1.0e-10)) + 0.5 * ((0.10 - eta_P_max) / 0.01 + sqrt(((0.10 - eta_P_max) / 0.01) * ((0.10 - eta_P_max) / 0.01) + 1.0e-10)) + 0.5 * ((eta_P_max - 0.995) / 0.005 + sqrt(((eta_P_max - 0.995) / 0.005) * ((eta_P_max - 0.995) / 0.005) + 1.0e-10)) + 0.5 * ((0.05 - w_FeCl3_sol) / 0.01 + sqrt(((0.05 - w_FeCl3_sol) / 0.01) * ((0.05 - w_FeCl3_sol) / 0.01) + 1.0e-10)) + 0.5 * ((w_FeCl3_sol - 0.50) / 0.02 + sqrt(((w_FeCl3_sol - 0.50) / 0.02) * ((w_FeCl3_sol - 0.50) / 0.02) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_perr">p_mass_bal_err = Q_ww_pos * P_in_pos - (Q_ww_pos * P_eff + m_sludge_FePO4 * (MW_P / MW_FePO4))</equation>
+        <equation name="eq_feerr">fe_mass_bal_err = Q_FeCl3_sol * rho_FeCl3_sol * w_sol_safe * (MW_Fe / MW_FeCl3) - (m_sludge_FePO4 * (MW_Fe / MW_FePO4) + m_sludge_FeOH3 * (MW_Fe / MW_FeOH3))</equation>
+        <equation name="eq_alkerr">alk_charge_bal_err = Q_ww_pos * (dAlk_conc + Alk_deficit) / MW_CaCO3 - 1.5 * n_Fe_dose</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="ChemicalPhosphorusPlant">
+      <instances>
+        <instance name="chemP" model="ChemicalPhosphorusPrecipitationUnit"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_design_grade1a" kind="steady" system="ChemicalPhosphorusPlant">
+      <observables>
+        <observable path="chemP.eta_P"/>
+        <observable path="chemP.f_alk_eff"/>
+        <observable path="chemP.P_eff"/>
+        <observable path="chemP.m_FeCl3_pure"/>
+        <observable path="chemP.m_FeCl3_sol"/>
+        <observable path="chemP.Q_FeCl3_sol"/>
+        <observable path="chemP.dose_FeCl3_conc"/>
+        <observable path="chemP.m_sludge_FePO4"/>
+        <observable path="chemP.m_sludge_FeOH3"/>
+        <observable path="chemP.m_sludge_tot"/>
+        <observable path="chemP.sludge_yield_conc"/>
+        <observable path="chemP.dAlk_demand"/>
+        <observable path="chemP.dAlk_cons_3eq"/>
+        <observable path="chemP.dAlk_ion_net"/>
+        <observable path="chemP.dAlk_conc"/>
+        <observable path="chemP.Alk_eff"/>
+        <observable path="chemP.Alk_deficit"/>
+        <observable path="chemP.dCl_conc"/>
+        <observable path="chemP.tp_margin"/>
+        <observable path="chemP.tp_alarm"/>
+        <observable path="chemP.alk_margin"/>
+        <observable path="chemP.alk_alarm"/>
+        <observable path="chemP.alk_depleted_alarm"/>
+        <observable path="chemP.domain_violation_alarm"/>
+        <observable path="chemP.p_mass_bal_err"/>
+        <observable path="chemP.fe_mass_bal_err"/>
+        <observable path="chemP.alk_charge_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_high_p_shock" kind="steady" system="ChemicalPhosphorusPlant">
+      <overrides>
+        <override path="chemP.P_in" value="0.011"/>
+        <override path="chemP.beta_FeP" value="1.2"/>
+      </overrides>
+      <observables>
+        <observable path="chemP.eta_P"/>
+        <observable path="chemP.P_eff"/>
+        <observable path="chemP.m_sludge_tot"/>
+        <observable path="chemP.Alk_eff"/>
+        <observable path="chemP.tp_margin"/>
+        <observable path="chemP.tp_alarm"/>
+        <observable path="chemP.alk_margin"/>
+        <observable path="chemP.alk_depleted_alarm"/>
+        <observable path="chemP.domain_violation_alarm"/>
+        <observable path="chemP.p_mass_bal_err"/>
+        <observable path="chemP.fe_mass_bal_err"/>
+        <observable path="chemP.alk_charge_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_overdose_alk_crash" kind="steady" system="ChemicalPhosphorusPlant">
+      <overrides>
+        <override path="chemP.P_in" value="0.008"/>
+        <override path="chemP.Alk_in" value="0.155"/>
+        <override path="chemP.beta_FeP" value="3.2"/>
+      </overrides>
+      <observables>
+        <observable path="chemP.eta_P"/>
+        <observable path="chemP.P_eff"/>
+        <observable path="chemP.m_FeCl3_sol"/>
+        <observable path="chemP.m_sludge_tot"/>
+        <observable path="chemP.dAlk_conc"/>
+        <observable path="chemP.Alk_eff"/>
+        <observable path="chemP.Alk_deficit"/>
+        <observable path="chemP.dCl_conc"/>
+        <observable path="chemP.tp_margin"/>
+        <observable path="chemP.alk_margin"/>
+        <observable path="chemP.alk_alarm"/>
+        <observable path="chemP.alk_depleted_alarm"/>
+        <observable path="chemP.domain_violation_alarm"/>
+        <observable path="chemP.p_mass_bal_err"/>
+        <observable path="chemP.fe_mass_bal_err"/>
+        <observable path="chemP.alk_charge_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_alkalinity_depletion_guard" kind="steady" system="ChemicalPhosphorusPlant">
+      <overrides>
+        <override path="chemP.P_in" value="0.020"/>
+        <override path="chemP.beta_FeP" value="5.0"/>
+      </overrides>
+      <observables>
+        <observable path="chemP.eta_P_nom"/>
+        <observable path="chemP.f_alk_eff"/>
+        <observable path="chemP.eta_P"/>
+        <observable path="chemP.P_eff"/>
+        <observable path="chemP.dAlk_demand"/>
+        <observable path="chemP.Alk_eff"/>
+        <observable path="chemP.Alk_deficit"/>
+        <observable path="chemP.tp_alarm"/>
+        <observable path="chemP.alk_alarm"/>
+        <observable path="chemP.alk_depleted_alarm"/>
+        <observable path="chemP.domain_violation_alarm"/>
+        <observable path="chemP.p_mass_bal_err"/>
+        <observable path="chemP.fe_mass_bal_err"/>
+        <observable path="chemP.alk_charge_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_param_bounds_guard" kind="steady" system="ChemicalPhosphorusPlant">
+      <overrides>
+        <override path="chemP.eta_P_max" value="1.97"/>
+        <override path="chemP.Q_ww" value="-0.10"/>
+      </overrides>
+      <observables>
+        <observable path="chemP.eta_P_max_safe"/>
+        <observable path="chemP.eta_P"/>
+        <observable path="chemP.P_eff"/>
+        <observable path="chemP.Alk_eff"/>
+        <observable path="chemP.domain_violation_alarm"/>
+        <observable path="chemP.p_mass_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

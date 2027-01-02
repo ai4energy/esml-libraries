@@ -3,424 +3,433 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：06-buildings-hvac -->
 <!-- 物理契约：C2 解析光滑 · ASHRAE 84 / ASHRAE 62.1 转轮全热回收新风机组（ERV）显热/潜热交换 · SA/EA 双侧饱和冷凝潜热回馈闭合 · 冬季防冻旁通保护 · 室内 CO2 通风稀释耦合 · 完整湿空气+凝结水热力学第二定律熵产校核（sGenWheel >= 0） · 全参数（含显/潜热效能与风机效率严格 (0,1) 钳制）sat30 适用域零误报守卫 · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ErvFreshAirHeatRecovery" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="ErvFreshAirHeatRecovery" version="3.0.1">
   <metadata>
     <description>建筑转轮式全热回收新风机组（ERV）显潜热交换、双侧饱和冷凝闭合、防冻旁通保护与室内 CO2 通风稀释耦合标准组件（community 级）：依据 ASHRAE 84 能量回收效能法与 ASHRAE 62.1 室内空气品质规范，严格耦合新风/送风/回风/排风四态湿空气 Magnus-Tetens 物性、转轮显热/潜热效能（C2 物理严限 (0, 1)，杜绝 epsSensNom = 1.56 超 1 违背第二定律）、SA 与 EA 双侧饱和凝结水质量及潜热回馈热力学闭合、极寒排风防冻旁通阀自动调制、双风机相似耗电、全热回收能效比（COP_rec）及室内人员 CO2 稳态浓度平衡；按干空气+水蒸气分压扩散+凝结液相完整理想气体湿空气熵公式核算真实热力学第二定律熵产 sGenWheel（设计夏季 +3.617 W/K，全声明域及极寒/热干/非法越域角点恒 &gt;= 0），并增设覆盖全部声明参数与效能 (0,1) 红线的统一 sat30 domainViolationAlarm；附夏季高温高湿、冬季预热加湿、严寒 -18 degC 防冻旁通、高密人员 CO2 越限、极寒高湿冷凝角点及超 1 效能/负流量越域护栏六工况验证。</description>
   </metadata>
   <types>
-    <!-- 比定压热容与气体常数 [J/(kg*K)] -->
     <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
-    <!-- 体积流量 [m^3/s] -->
     <type name="VolumeFlow" unit="m^3/s"/>
-    <!-- 熵产率 [W/K] -->
     <type name="EntropyGenRate" unit="W/K"/>
-    <!-- 比熵 [J/(kg*K)] -->
     <type name="SpecificEntropy" unit="J/(kg*K)"/>
-    <!-- 无量纲相对湿度、效能、旁通率、CO2 体积分数（ppm）与告警标志 [1] -->
     <type name="Fraction" unit="1"/>
   </types>
-  <!-- 转轮全热回收新风机组（ERV）与室内 CO2 空气品质耦合规范组件 -->
-  <model name="EnthalpyRecoveryVentilator" discipline="multi">
-    <description>建筑转轮全热回收新风机组（ERV）与室内 CO2 通风稀释耦合稳态基准组件（参考 ASHRAE Standard 84 全热交换效能测试方法与 ASHRAE 62.1 室内通风标准）。【工程用途声明】本模型适用于民用及公共建筑新风系统方案设计、显潜热回收节能评估、冬季转轮防冻旁通与冷凝析水边界校核及人员新风量 CO2 品质核算，不替代制造厂型式试验样本认证或三维转轮孔道结霜相变动力学仿真。物理机理与热力学第二定律核验：① 四态湿空气与双侧饱和冷凝闭合：采用纯 SI Magnus-Tetens 饱和水蒸气压公式计算 OA/RA/SA/EA 四态湿空气物性（因未计真实湿空气增强因子 f_w 约 1.0047，含湿量与真实气体物性库偏差 &lt; 0.8%），先由有效显/潜热效能给出预冷凝焓值 hSaPre / hEaPre 与总含湿量 wSaRaw / wEaRaw，再对 SA 与 EA 双侧分别直接联立饱和含湿量光滑钳制 w = smooth_min(wRaw, wSat(T)) 与凝结潜热回馈能量方程 h(T, w) + wCond * cpLiq * (T - T0) = hPre，确保全声明域及极寒角点严格满足 rhSa &lt;= 1.0、rhEa &lt;= 1.0、凝结水量 wCond &gt;= 0 与控制体水质量/第一定律焓代数一致（waterMassBalErr / energyClosureErr 为控制体闭合一致性审计量）；② 效能与全参数物理护栏：显热/潜热名义效能经 C2 护栏严限 [0.05, 0.95] 严格位于 (0, 1)，风机总效率严限 [0.15, 0.92]，最大旁通份额严限 [0.0, 0.95]，流量/压升/温度/湿度/气压/人员数均加物理定义域保护，彻底根除 epsSensNom = 1.56 或负风量导致的超 1 效能、负熵产或对数越界，并即时触发 domainViolationAlarm = 1.0；③ 防冻旁通自动保护：按未旁通排风温度 tEaUnbyp 与防冻红线 tFrostLim（275.15 K = 2 degC）自动启用 C2 光滑旁通份额 bypassFrac，同步触发 frostBypassAlarm -&gt; 1.0；④ 完整湿空气第二定律熵产验证：按干空气温熵与分压混合熵、水蒸气蒸发热熵/温熵/分压扩散熵及液态凝结水比熵完整核算 sGenWheel = mDryAirSafe * (sSa + sEa + wCondSa*sLiqSa + wCondEa*sLiqEa - sOa - sRa)（夏季设计 +3.617 W/K，全声明域与越域护栏工况恒 &gt;= 0）；⑤ 室内 CO2 空气品质：按人均呼出 5.2e-6 m^3/s 核算稳态 CO2 浓度，超 1000 ppm 触发 iaqCo2Alarm -&gt; 1.0；⑥ 统一 sat30 全参数适用域守卫：覆括全部声明工况与铭牌参数范围（tOa -25 至 +45 degC、rhOa 0.05–0.98、tRa 17–29 degC、rhRa 0.20–0.75、pAtm 75–108 kPa、mDryAir 0.2–20.0 kg/s、nOccupants 0–1000、epsSensNom 0.55–0.88、epsLatNom 0.50–0.82、tFrostLim 273.65–277.15 K、maxBypassFrac 0.30–0.90、dpSupplyFan/dpExhaustFan 300–1200 Pa、etaFan 0.45–0.82 及 sGenWheel &gt;= 0），声明域闭盒全部角点 domainViolationAlarm &lt; 1e-6，任意参数越限 -&gt; 1.0。</description>
-    <!-- 室外新风与室内回风工况边界（支持原生 task override 切换多工况） -->
-    <!-- 当地大气压力 [75000, 108000] Pa，海平面 101325.0 Pa -->
-    <parameter name="pAtm" type="Pressure" unit="Pa" value="101325.0"/>
-    <!-- 室外新风干球温度 [248.15, 318.15] K，夏季设计 308.15 K (35.0 degC) -->
-    <parameter name="tOa" type="Temperature" unit="K" value="308.15"/>
-    <!-- 室外新风相对湿度 [0.05, 0.98]，夏季设计 0.70 -->
-    <parameter name="rhOa" type="Fraction" unit="1" value="0.70"/>
-    <!-- 室内回风干球温度 [290.15, 302.15] K，夏季室内设计 298.15 K (25.0 degC) -->
-    <parameter name="tRa" type="Temperature" unit="K" value="298.15"/>
-    <!-- 室内回风相对湿度 [0.20, 0.75]，夏季室内设计 0.50 -->
-    <parameter name="rhRa" type="Fraction" unit="1" value="0.50"/>
-    <!-- 新风干空气质量流量 [0.2, 20.0] kg/s，额定 2.5 kg/s（约 7800 m^3/h） -->
-    <parameter name="mDryAir" type="MassFlow" unit="kg/s" value="2.5"/>
-    <!-- 室内在室人员数量 [0, 1000]（无量纲人头数），额定 120 人 -->
-    <parameter name="nOccupants" type="Fraction" unit="1" value="120.0"/>
-    <!-- 全热回收转轮铭牌效能、防冻与风机参数 -->
-    <!-- 名义显热回收效能 [0.55, 0.88]（物理严限 < 1.0），额定 0.78 -->
-    <parameter name="epsSensNom" type="Fraction" unit="1" value="0.78"/>
-    <!-- 名义潜热回收效能 [0.50, 0.82]（物理严限 < 1.0），额定 0.72 -->
-    <parameter name="epsLatNom" type="Fraction" unit="1" value="0.72"/>
-    <!-- 排风侧防冻保护触发温度红线 [273.65, 277.15] K，默认 275.15 K (2.0 degC) -->
-    <parameter name="tFrostLim" type="Temperature" unit="K" value="275.15"/>
-    <parameter name="dTFrostSpan" type="Temperature" unit="K" value="6.0"/>
-    <parameter name="maxBypassFrac" type="Fraction" unit="1" value="0.78"/>
-    <!-- 新排风机额定压升（含转轮压降与滤网阻力）[300, 1200] Pa，各取 550 / 500 Pa；总效率 [0.45, 0.82] 额定 0.62 -->
-    <parameter name="dpSupplyFan" type="Pressure" unit="Pa" value="550.0"/>
-    <parameter name="dpExhaustFan" type="Pressure" unit="Pa" value="500.0"/>
-    <parameter name="etaFan" type="Fraction" unit="1" value="0.62"/>
-    <!-- 室内 CO2 空气品质参数（ASHRAE 62.1：室外 420 ppm，限值 1000 ppm，人均呼出 5.2e-6 m^3/s） -->
-    <parameter name="co2OaPpm" type="Fraction" unit="1" value="420.0"/>
-    <parameter name="co2MaxPpm" type="Fraction" unit="1" value="1000.0"/>
-    <parameter name="gCo2PerPerson" type="VolumeFlow" unit="m^3/s" value="5.2e-6"/>
-    <!-- 湿空气与液态凝结水纯 SI 物性基准常数 -->
-    <parameter name="tZeroC" type="Temperature" unit="K" value="273.15"/>
-    <parameter name="tMagnusDen" type="Temperature" unit="K" value="243.04"/>
-    <parameter name="pRefSat" type="Pressure" unit="Pa" value="610.94"/>
-    <parameter name="cpDa" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1005.0"/>
-    <parameter name="cpWv" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1860.0"/>
-    <parameter name="cpLiq" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4182.0"/>
-    <parameter name="hFg0" type="SpecificEnthalpy" unit="J/kg" value="2501000.0"/>
-    <parameter name="rDa" type="SpecificHeatCapacity" unit="J/(kg*K)" value="287.058"/>
-    <parameter name="rWv" type="SpecificHeatCapacity" unit="J/(kg*K)" value="461.52"/>
-    <parameter name="kMolRatio" type="Fraction" unit="1" value="0.621945"/>
-    <!-- 适用域全参数上下限边界 -->
-    <parameter name="tOaMinLim" type="Temperature" unit="K" value="248.15"/>
-    <parameter name="tOaMaxLim" type="Temperature" unit="K" value="318.15"/>
-    <parameter name="tRaMinLim" type="Temperature" unit="K" value="290.15"/>
-    <parameter name="tRaMaxLim" type="Temperature" unit="K" value="302.15"/>
-    <parameter name="rhOaMinLim" type="Fraction" unit="1" value="0.05"/>
-    <parameter name="rhOaMaxLim" type="Fraction" unit="1" value="0.98"/>
-    <parameter name="rhRaMinLim" type="Fraction" unit="1" value="0.20"/>
-    <parameter name="rhRaMaxLim" type="Fraction" unit="1" value="0.75"/>
-    <parameter name="pAtmMinLim" type="Pressure" unit="Pa" value="75000.0"/>
-    <parameter name="pAtmMaxLim" type="Pressure" unit="Pa" value="108000.0"/>
-    <parameter name="mDryMinLim" type="MassFlow" unit="kg/s" value="0.2"/>
-    <parameter name="mDryMaxLim" type="MassFlow" unit="kg/s" value="20.0"/>
-    <parameter name="nOccMaxLim" type="Fraction" unit="1" value="1000.0"/>
-    <parameter name="epsSensMinLim" type="Fraction" unit="1" value="0.55"/>
-    <parameter name="epsSensMaxLim" type="Fraction" unit="1" value="0.88"/>
-    <parameter name="epsLatMinLim" type="Fraction" unit="1" value="0.50"/>
-    <parameter name="epsLatMaxLim" type="Fraction" unit="1" value="0.82"/>
-    <parameter name="tFrostMinLim" type="Temperature" unit="K" value="273.65"/>
-    <parameter name="tFrostMaxLim" type="Temperature" unit="K" value="277.15"/>
-    <parameter name="maxBypMinLim" type="Fraction" unit="1" value="0.30"/>
-    <parameter name="maxBypMaxLim" type="Fraction" unit="1" value="0.90"/>
-    <parameter name="dpFanMinLim" type="Pressure" unit="Pa" value="300.0"/>
-    <parameter name="dpFanMaxLim" type="Pressure" unit="Pa" value="1200.0"/>
-    <parameter name="etaFanMinLim" type="Fraction" unit="1" value="0.45"/>
-    <parameter name="etaFanMaxLim" type="Fraction" unit="1" value="0.82"/>
-    <!-- C2 物理保护边界与统一告警尺度 -->
-    <parameter name="tOaGuardLo" type="Temperature" unit="K" value="223.15"/>
-    <parameter name="tOaGuardHi" type="Temperature" unit="K" value="338.15"/>
-    <parameter name="tRaGuardLo" type="Temperature" unit="K" value="275.15"/>
-    <parameter name="tRaGuardHi" type="Temperature" unit="K" value="323.15"/>
-    <parameter name="pAtmGuardLo" type="Pressure" unit="Pa" value="50000.0"/>
-    <parameter name="pAtmGuardHi" type="Pressure" unit="Pa" value="130000.0"/>
-    <parameter name="mDryGuardLo" type="MassFlow" unit="kg/s" value="0.05"/>
-    <parameter name="dpFanGuardLo" type="Pressure" unit="Pa" value="10.0"/>
-    <parameter name="epsW" type="MassFraction" unit="1" value="1.0e-6"/>
-    <parameter name="dTFrostBand" type="Temperature" unit="K" value="0.25"/>
-    <parameter name="dCo2Band" type="Fraction" unit="1" value="15.0"/>
-    <parameter name="wCondAlarmTh" type="MassFraction" unit="1" value="1.0e-4"/>
-    <parameter name="dWCondBand" type="MassFraction" unit="1" value="8.0e-6"/>
-    <parameter name="tDomScale" type="Temperature" unit="K" value="0.5"/>
-    <parameter name="pDomScale" type="Pressure" unit="Pa" value="1000.0"/>
-    <parameter name="mDomScale" type="MassFlow" unit="kg/s" value="0.05"/>
-    <parameter name="dpDomScale" type="Pressure" unit="Pa" value="25.0"/>
-    <parameter name="sGenScale" type="EntropyGenRate" unit="W/K" value="0.1"/>
-    <!-- 0) C2 物理保护中间变量 -->
-    <variable name="pAtmLo" type="Pressure" unit="Pa" initial="101325.0"/>
-    <variable name="pAtmSafe" type="Pressure" unit="Pa" initial="101325.0"/>
-    <variable name="tOaLo" type="Temperature" unit="K" initial="308.15"/>
-    <variable name="tOaSafe" type="Temperature" unit="K" initial="308.15"/>
-    <variable name="tRaLo" type="Temperature" unit="K" initial="298.15"/>
-    <variable name="tRaSafe" type="Temperature" unit="K" initial="298.15"/>
-    <variable name="rhOaLo" type="Fraction" unit="1" initial="0.70"/>
-    <variable name="rhOaSafe" type="Fraction" unit="1" initial="0.70"/>
-    <variable name="rhRaLo" type="Fraction" unit="1" initial="0.50"/>
-    <variable name="rhRaSafe" type="Fraction" unit="1" initial="0.50"/>
-    <variable name="mDrySafe" type="MassFlow" unit="kg/s" initial="2.5"/>
-    <variable name="nOccSafe" type="Fraction" unit="1" initial="120.0"/>
-    <variable name="epsSensLo" type="Fraction" unit="1" initial="0.78"/>
-    <variable name="epsSensSafe" type="Fraction" unit="1" initial="0.78"/>
-    <variable name="epsLatLo" type="Fraction" unit="1" initial="0.72"/>
-    <variable name="epsLatSafe" type="Fraction" unit="1" initial="0.72"/>
-    <variable name="maxBypLo" type="Fraction" unit="1" initial="0.78"/>
-    <variable name="maxBypSafe" type="Fraction" unit="1" initial="0.78"/>
-    <variable name="dpSupSafe" type="Pressure" unit="Pa" initial="550.0"/>
-    <variable name="dpExhSafe" type="Pressure" unit="Pa" initial="500.0"/>
-    <variable name="etaFanLo" type="Fraction" unit="1" initial="0.62"/>
-    <variable name="etaFanSafe" type="Fraction" unit="1" initial="0.62"/>
-    <variable name="dTFrostSpanSafe" type="Temperature" unit="K" initial="6.0"/>
-    <!-- 1) 室外新风与室内回风湿空气状态（含完整湿空气比熵） -->
-    <variable name="pSatOa" type="Pressure" unit="Pa" initial="5624.0"/>
-    <variable name="pVapOa" type="Pressure" unit="Pa" initial="3937.0"/>
-    <variable name="wOa" type="MassFraction" unit="1" initial="0.0251"/>
-    <variable name="hOa" type="SpecificEnthalpy" unit="J/kg" initial="99600.0"/>
-    <variable name="rhoOa" type="Density" unit="kg/m^3" initial="1.13"/>
-    <variable name="sOa" type="SpecificEntropy" unit="J/(kg*K)" initial="310.0"/>
-    <variable name="pSatRa" type="Pressure" unit="Pa" initial="3169.0"/>
-    <variable name="pVapRa" type="Pressure" unit="Pa" initial="1584.0"/>
-    <variable name="wRa" type="MassFraction" unit="1" initial="0.00988"/>
-    <variable name="hRa" type="SpecificEnthalpy" unit="J/kg" initial="50300.0"/>
-    <variable name="rhoRa" type="Density" unit="kg/m^3" initial="1.18"/>
-    <variable name="sRa" type="SpecificEntropy" unit="J/(kg*K)" initial="165.0"/>
-    <!-- 2) 防冻旁通保护与有效显/潜热效能 -->
-    <variable name="tEaUnbyp" type="Temperature" unit="K" initial="305.9"/>
-    <variable name="frostDeficitRaw" type="Temperature" unit="K" initial="-30.7"/>
-    <variable name="frostDeficitPos" type="Temperature" unit="K" initial="0.0"/>
-    <variable name="bypassFrac" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="epsSensEff" type="Fraction" unit="1" initial="0.78"/>
-    <variable name="epsLatEff" type="Fraction" unit="1" initial="0.72"/>
-    <!-- 3) 预冷凝目标态与双侧（SA / EA）饱和冷凝闭合出口状态 -->
-    <variable name="tSaDry" type="Temperature" unit="K" initial="300.35"/>
-    <variable name="wSaRaw" type="MassFraction" unit="1" initial="0.0141"/>
-    <variable name="hSaPre" type="SpecificEnthalpy" unit="J/kg" initial="63500.0"/>
-    <variable name="wEaRaw" type="MassFraction" unit="1" initial="0.0209"/>
-    <variable name="hEaPre" type="SpecificEnthalpy" unit="J/kg" initial="86400.0"/>
-    <variable name="tSa" type="Temperature" unit="K" initial="300.35"/>
-    <variable name="pSatSa" type="Pressure" unit="Pa" initial="3600.0"/>
-    <variable name="wSatSa" type="MassFraction" unit="1" initial="0.023"/>
-    <variable name="wSa" type="MassFraction" unit="1" initial="0.0141"/>
-    <variable name="wCondSa" type="MassFraction" unit="1" initial="0.0"/>
-    <variable name="pVapSa" type="Pressure" unit="Pa" initial="2250.0"/>
-    <variable name="rhSa" type="Fraction" unit="1" initial="0.62"/>
-    <variable name="hSa" type="SpecificEnthalpy" unit="J/kg" initial="63500.0"/>
-    <variable name="hLiqSa" type="SpecificEnthalpy" unit="J/kg" initial="1.14e5"/>
-    <variable name="sSa" type="SpecificEntropy" unit="J/(kg*K)" initial="210.0"/>
-    <variable name="sLiqSa" type="SpecificEntropy" unit="J/(kg*K)" initial="400.0"/>
-    <variable name="tEa" type="Temperature" unit="K" initial="306.05"/>
-    <variable name="pSatEa" type="Pressure" unit="Pa" initial="4950.0"/>
-    <variable name="wSatEa" type="MassFraction" unit="1" initial="0.032"/>
-    <variable name="wEa" type="MassFraction" unit="1" initial="0.0209"/>
-    <variable name="wCondEa" type="MassFraction" unit="1" initial="0.0"/>
-    <variable name="pVapEa" type="Pressure" unit="Pa" initial="3280.0"/>
-    <variable name="rhEa" type="Fraction" unit="1" initial="0.66"/>
-    <variable name="hEa" type="SpecificEnthalpy" unit="J/kg" initial="86400.0"/>
-    <variable name="hLiqEa" type="SpecificEnthalpy" unit="J/kg" initial="1.38e5"/>
-    <variable name="sEa" type="SpecificEntropy" unit="J/(kg*K)" initial="280.0"/>
-    <variable name="sLiqEa" type="SpecificEntropy" unit="J/(kg*K)" initial="480.0"/>
-    <variable name="mCondTotal" type="MassFlow" unit="kg/s" initial="0.0"/>
-    <!-- 4) 显潜热回收功率、风机电耗、完整第二定律熵产、质量/能量闭合与 CO2 空气品质 -->
-    <variable name="cpMoistWheel" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1038.0"/>
-    <variable name="qSensRec" type="Power" unit="W" initial="20000.0"/>
-    <variable name="qLatRec" type="Power" unit="W" initial="70000.0"/>
-    <variable name="qTotalRec" type="Power" unit="W" initial="90000.0"/>
-    <variable name="qTotalRecAbs" type="Power" unit="W" initial="90000.0"/>
-    <variable name="qExhaustChange" type="Power" unit="W" initial="90000.0"/>
-    <variable name="waterMassBalErr" type="MassFlow" unit="kg/s" initial="0.0"/>
-    <variable name="energyClosureErr" type="Power" unit="W" initial="0.0"/>
-    <variable name="vFreshAir" type="VolumeFlow" unit="m^3/s" initial="2.21"/>
-    <variable name="vExhaustAir" type="VolumeFlow" unit="m^3/s" initial="2.12"/>
-    <variable name="pFanTotal" type="Power" unit="W" initial="3670.0"/>
-    <variable name="copRecovery" type="Fraction" unit="1" initial="24.5"/>
-    <variable name="sFg0" type="SpecificEntropy" unit="J/(kg*K)" initial="9156.14"/>
-    <variable name="sGenWheel" type="EntropyGenRate" unit="W/K" initial="3.62"/>
-    <variable name="co2IndoorPpm" type="Fraction" unit="1" initial="702.0"/>
-    <variable name="co2MarginPpm" type="Fraction" unit="1" initial="298.0"/>
-    <variable name="frostMargin" type="Temperature" unit="K" initial="30.8"/>
-    <variable name="frostBypassAlarm" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="condensationAlarm" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="iaqCo2Alarm" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="domScoreAir" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="domScoreEquip" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="domViolScore" type="Fraction" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="Fraction" unit="1" initial="0.0"/>
-    <!-- === 0. C2 全参数物理与 (0, 1) 效能保护（杜绝超 1 效能与负流量击穿第二定律）=== -->
-    <equation name="eq_pa_lo">pAtmLo = pAtmGuardLo + 0.5 * ((pAtm - pAtmGuardLo) + ((pAtm - pAtmGuardLo)^2.0 + 100.0 * pDomScale^2.0 * 1.0e-6)^0.5)</equation>
-    <equation name="eq_pa_sf">pAtmSafe = pAtmGuardHi - 0.5 * ((pAtmGuardHi - pAtmLo) + ((pAtmGuardHi - pAtmLo)^2.0 + 100.0 * pDomScale^2.0 * 1.0e-6)^0.5)</equation>
-    <equation name="eq_toa_lo">tOaLo = tOaGuardLo + 0.5 * ((tOa - tOaGuardLo) + ((tOa - tOaGuardLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
-    <equation name="eq_toa_sf">tOaSafe = tOaGuardHi - 0.5 * ((tOaGuardHi - tOaLo) + ((tOaGuardHi - tOaLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
-    <equation name="eq_tra_lo">tRaLo = tRaGuardLo + 0.5 * ((tRa - tRaGuardLo) + ((tRa - tRaGuardLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
-    <equation name="eq_tra_sf">tRaSafe = tRaGuardHi - 0.5 * ((tRaGuardHi - tRaLo) + ((tRaGuardHi - tRaLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
-    <equation name="eq_rhoa_lo">rhOaLo = 0.01 + 0.5 * ((rhOa - 0.01) + ((rhOa - 0.01)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_rhoa_sf">rhOaSafe = 0.995 - 0.5 * ((0.995 - rhOaLo) + ((0.995 - rhOaLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_rhra_lo">rhRaLo = 0.01 + 0.5 * ((rhRa - 0.01) + ((rhRa - 0.01)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_rhra_sf">rhRaSafe = 0.995 - 0.5 * ((0.995 - rhRaLo) + ((0.995 - rhRaLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_mdry_sf">mDrySafe = mDryGuardLo + 0.5 * ((mDryAir - mDryGuardLo) + ((mDryAir - mDryGuardLo)^2.0 + 1.0e-6 * mDomScale^2.0)^0.5)</equation>
-    <equation name="eq_nocc_sf">nOccSafe = 0.5 * (nOccupants + (nOccupants^2.0 + 1.0e-6)^0.5)</equation>
-    <equation name="eq_es_lo">epsSensLo = 0.05 + 0.5 * ((epsSensNom - 0.05) + ((epsSensNom - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_es_sf">epsSensSafe = 0.95 - 0.5 * ((0.95 - epsSensLo) + ((0.95 - epsSensLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_el_lo">epsLatLo = 0.05 + 0.5 * ((epsLatNom - 0.05) + ((epsLatNom - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_el_sf">epsLatSafe = 0.95 - 0.5 * ((0.95 - epsLatLo) + ((0.95 - epsLatLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_mb_lo">maxBypLo = 0.5 * (maxBypassFrac + (maxBypassFrac^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_mb_sf">maxBypSafe = 0.95 - 0.5 * ((0.95 - maxBypLo) + ((0.95 - maxBypLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_dps_sf">dpSupSafe = dpFanGuardLo + 0.5 * ((dpSupplyFan - dpFanGuardLo) + ((dpSupplyFan - dpFanGuardLo)^2.0 + 1.0e-4 * dpDomScale^2.0)^0.5)</equation>
-    <equation name="eq_dpe_sf">dpExhSafe = dpFanGuardLo + 0.5 * ((dpExhaustFan - dpFanGuardLo) + ((dpExhaustFan - dpFanGuardLo)^2.0 + 1.0e-4 * dpDomScale^2.0)^0.5)</equation>
-    <equation name="eq_ef_lo">etaFanLo = 0.15 + 0.5 * ((etaFan - 0.15) + ((etaFan - 0.15)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ef_sf">etaFanSafe = 0.92 - 0.5 * ((0.92 - etaFanLo) + ((0.92 - etaFanLo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_dfs_sf">dTFrostSpanSafe = 1.0 * tDomScale + 0.5 * ((dTFrostSpan - 1.0 * tDomScale) + ((dTFrostSpan - 1.0 * tDomScale)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
-    <!-- === 1. 新风（OA）与回风（RA）纯 SI 湿空气物性与完整比熵 === -->
-    <equation name="eq_sfg0">sFg0 = hFg0 / tZeroC</equation>
-    <equation name="eq_psoa">pSatOa = pRefSat * exp(17.625 * (tOaSafe - tZeroC) / ((tOaSafe - tZeroC) + tMagnusDen))</equation>
-    <equation name="eq_pvoa">pVapOa = rhOaSafe * pSatOa</equation>
-    <equation name="eq_woa">wOa = kMolRatio * pVapOa / (pAtmSafe - pVapOa)</equation>
-    <equation name="eq_hoa">hOa = cpDa * (tOaSafe - tZeroC) + wOa * (hFg0 + cpWv * (tOaSafe - tZeroC))</equation>
-    <equation name="eq_rhooa">rhoOa = pAtmSafe / (rDa * tOaSafe * (1.0 + 1.6078 * wOa)) * (1.0 + wOa)</equation>
-    <equation name="eq_soa">sOa = cpDa * ln(tOaSafe / tZeroC) - rDa * ln((pAtmSafe - pVapOa) / pAtmSafe) + wOa * (sFg0 + cpWv * ln(tOaSafe / tZeroC) - rWv * ln(pVapOa / pRefSat))</equation>
-    <equation name="eq_psra">pSatRa = pRefSat * exp(17.625 * (tRaSafe - tZeroC) / ((tRaSafe - tZeroC) + tMagnusDen))</equation>
-    <equation name="eq_pvra">pVapRa = rhRaSafe * pSatRa</equation>
-    <equation name="eq_wra">wRa = kMolRatio * pVapRa / (pAtmSafe - pVapRa)</equation>
-    <equation name="eq_hra">hRa = cpDa * (tRaSafe - tZeroC) + wRa * (hFg0 + cpWv * (tRaSafe - tZeroC))</equation>
-    <equation name="eq_rhora">rhoRa = pAtmSafe / (rDa * tRaSafe * (1.0 + 1.6078 * wRa)) * (1.0 + wRa)</equation>
-    <equation name="eq_sra">sRa = cpDa * ln(tRaSafe / tZeroC) - rDa * ln((pAtmSafe - pVapRa) / pAtmSafe) + wRa * (sFg0 + cpWv * ln(tRaSafe / tZeroC) - rWv * ln(pVapRa / pRefSat))</equation>
-    <!-- === 2. 冬季排风防冻旁通自动调制与有效全热效能 === -->
-    <equation name="eq_tea_ub">tEaUnbyp = tRaSafe - epsSensSafe * (tRaSafe - tOaSafe)</equation>
-    <equation name="eq_fdef_r">frostDeficitRaw = tFrostLim - tEaUnbyp</equation>
-    <equation name="eq_fdef_p">frostDeficitPos = 0.5 * (frostDeficitRaw + (frostDeficitRaw^2.0 + dTFrostBand^2.0)^0.5)</equation>
-    <equation name="eq_byp">bypassFrac = maxBypSafe * (frostDeficitPos / (frostDeficitPos + dTFrostSpanSafe))</equation>
-    <equation name="eq_esens">epsSensEff = epsSensSafe * (1.0 - bypassFrac)</equation>
-    <equation name="eq_elat">epsLatEff = epsLatSafe * (1.0 - bypassFrac)</equation>
-    <!-- === 3. 预冷凝转轮交换目标态与 SA / EA 双侧饱和冷凝潜热回馈严格闭合 === -->
-    <equation name="eq_tsad">tSaDry = tOaSafe + epsSensEff * (tRaSafe - tOaSafe)</equation>
-    <equation name="eq_wsar">wSaRaw = wOa + epsLatEff * (wRa - wOa)</equation>
-    <equation name="eq_hsap">hSaPre = cpDa * (tSaDry - tZeroC) + wSaRaw * (hFg0 + cpWv * (tSaDry - tZeroC))</equation>
-    <equation name="eq_wear">wEaRaw = wRa + wOa - wSaRaw</equation>
-    <equation name="eq_heap">hEaPre = hRa + hOa - hSaPre</equation>
-    <!-- 3a) 送风（SA）饱和冷凝潜热回馈闭合 -->
-    <equation name="eq_pssa">pSatSa = pRefSat * exp(17.625 * (tSa - tZeroC) / ((tSa - tZeroC) + tMagnusDen))</equation>
-    <equation name="eq_wssa">wSatSa = kMolRatio * pSatSa / (pAtmSafe - pSatSa)</equation>
-    <equation name="eq_wsa">wSa = 0.5 * (wSaRaw + wSatSa - ((wSaRaw - wSatSa)^2.0 + epsW^2.0)^0.5)</equation>
-    <equation name="eq_wcsa">wCondSa = wSaRaw - wSa</equation>
-    <equation name="eq_pvsa">pVapSa = pAtmSafe * wSa / (kMolRatio + wSa)</equation>
-    <equation name="eq_rhsa">rhSa = pVapSa / pSatSa</equation>
-    <equation name="eq_hsa">hSa = cpDa * (tSa - tZeroC) + wSa * (hFg0 + cpWv * (tSa - tZeroC))</equation>
-    <equation name="eq_hlsa">hLiqSa = cpLiq * (tSa - tZeroC)</equation>
-    <equation name="eq_sa_bal">hSa + wCondSa * hLiqSa = hSaPre</equation>
-    <equation name="eq_ssa">sSa = cpDa * ln(tSa / tZeroC) - rDa * ln((pAtmSafe - pVapSa) / pAtmSafe) + wSa * (sFg0 + cpWv * ln(tSa / tZeroC) - rWv * ln(pVapSa / pRefSat))</equation>
-    <equation name="eq_slsa">sLiqSa = cpLiq * ln(tSa / tZeroC)</equation>
-    <!-- 3b) 排风（EA）饱和冷凝潜热回馈闭合 -->
-    <equation name="eq_psea">pSatEa = pRefSat * exp(17.625 * (tEa - tZeroC) / ((tEa - tZeroC) + tMagnusDen))</equation>
-    <equation name="eq_wsea">wSatEa = kMolRatio * pSatEa / (pAtmSafe - pSatEa)</equation>
-    <equation name="eq_wea">wEa = 0.5 * (wEaRaw + wSatEa - ((wEaRaw - wSatEa)^2.0 + epsW^2.0)^0.5)</equation>
-    <equation name="eq_wcea">wCondEa = wEaRaw - wEa</equation>
-    <equation name="eq_pvea">pVapEa = pAtmSafe * wEa / (kMolRatio + wEa)</equation>
-    <equation name="eq_rhea">rhEa = pVapEa / pSatEa</equation>
-    <equation name="eq_hea">hEa = cpDa * (tEa - tZeroC) + wEa * (hFg0 + cpWv * (tEa - tZeroC))</equation>
-    <equation name="eq_hlea">hLiqEa = cpLiq * (tEa - tZeroC)</equation>
-    <equation name="eq_ea_bal">hEa + wCondEa * hLiqEa = hEaPre</equation>
-    <equation name="eq_sea">sEa = cpDa * ln(tEa / tZeroC) - rDa * ln((pAtmSafe - pVapEa) / pAtmSafe) + wEa * (sFg0 + cpWv * ln(tEa / tZeroC) - rWv * ln(pVapEa / pRefSat))</equation>
-    <equation name="eq_slea">sLiqEa = cpLiq * ln(tEa / tZeroC)</equation>
-    <equation name="eq_mcond">mCondTotal = mDrySafe * (wCondSa + wCondEa)</equation>
-    <!-- === 4. 全热回收功率、风机电耗、完整湿空气第二定律熵产与室内 CO2 空气品质 === -->
-    <equation name="eq_cpw">cpMoistWheel = cpDa + 0.5 * (wOa + wRa) * cpWv</equation>
-    <equation name="eq_qsens">qSensRec = mDrySafe * cpMoistWheel * (tOaSafe - tSa)</equation>
-    <equation name="eq_qtot">qTotalRec = mDrySafe * (hOa - (hSa + wCondSa * hLiqSa))</equation>
-    <equation name="eq_qlat">qLatRec = qTotalRec - qSensRec</equation>
-    <equation name="eq_qabs">qTotalRecAbs = (qTotalRec^2.0 + 1.0)^0.5</equation>
-    <equation name="eq_qea">qExhaustChange = mDrySafe * ((hEa + wCondEa * hLiqEa) - hRa)</equation>
-    <equation name="eq_wbal">waterMassBalErr = mDrySafe * (wOa + wRa) - mDrySafe * (wSa + wEa) - mCondTotal</equation>
-    <equation name="eq_eclos">energyClosureErr = mDrySafe * (hOa + hRa) - mDrySafe * (hSa + hEa + wCondSa * hLiqSa + wCondEa * hLiqEa)</equation>
-    <!-- 完整湿空气（干空气+水蒸气分压扩散+液态凝结水）真实热力学第二定律熵产（全声明域与越域护栏恒 >= 0） -->
-    <equation name="eq_sgen">sGenWheel = mDrySafe * (sSa + sEa + wCondSa * sLiqSa + wCondEa * sLiqEa - sOa - sRa)</equation>
-    <!-- 风机流量、总功耗与回收能效比 COP_rec -->
-    <equation name="eq_voa">vFreshAir = mDrySafe * (1.0 + wOa) / rhoOa</equation>
-    <equation name="eq_vea">vExhaustAir = mDrySafe * (1.0 + wRa) / rhoRa</equation>
-    <equation name="eq_pfan">pFanTotal = (vFreshAir * dpSupSafe + vExhaustAir * dpExhSafe) / etaFanSafe</equation>
-    <equation name="eq_copr">copRecovery = qTotalRecAbs / pFanTotal</equation>
-    <!-- ASHRAE 62.1 室内人员稳态 CO2 浓度稀释核算（ppm）与防冻/冷凝/CO2/全参数 sat30 适用域四重安全告警 -->
-    <equation name="eq_co2">co2IndoorPpm = co2OaPpm + 1.0e6 * (nOccSafe * gCo2PerPerson / vFreshAir)</equation>
-    <equation name="eq_co2m">co2MarginPpm = co2MaxPpm - co2IndoorPpm</equation>
-    <equation name="eq_fmarg">frostMargin = tEa - tFrostLim</equation>
-    <equation name="eq_falm">frostBypassAlarm = 1.0 / (1.0 + exp(30.0 * ((tEaUnbyp - tFrostLim) / dTFrostBand) / (((tEaUnbyp - tFrostLim) / dTFrostBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_calm">condensationAlarm = 1.0 / (1.0 + exp(-30.0 * (((wCondSa + wCondEa) - wCondAlarmTh) / dWCondBand) / ((((wCondSa + wCondEa) - wCondAlarmTh) / dWCondBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_ialm">iaqCo2Alarm = 1.0 / (1.0 + exp(30.0 * (co2MarginPpm / dCo2Band) / ((co2MarginPpm / dCo2Band)^2.0 + 900.0)^0.5))</equation>
-    <!-- 统一全参数 sat30 适用域守卫（含显/潜热效能与风机效率 < 1 红线，声明域闭盒角点 < 1e-6） -->
-    <equation name="eq_dom_air">domScoreAir = 0.5 * ((tOaMinLim - tOa) / tDomScale + (((tOaMinLim - tOa) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tOa - tOaMaxLim) / tDomScale + (((tOa - tOaMaxLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tRaMinLim - tRa) / tDomScale + (((tRaMinLim - tRa) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tRa - tRaMaxLim) / tDomScale + (((tRa - tRaMaxLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhOaMinLim - rhOa) / 0.01 + (((rhOaMinLim - rhOa) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhOa - rhOaMaxLim) / 0.01 + (((rhOa - rhOaMaxLim) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhRaMinLim - rhRa) / 0.01 + (((rhRaMinLim - rhRa) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhRa - rhRaMaxLim) / 0.01 + (((rhRa - rhRaMaxLim) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtmMinLim - pAtm) / pDomScale + (((pAtmMinLim - pAtm) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtm - pAtmMaxLim) / pDomScale + (((pAtm - pAtmMaxLim) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mDryMinLim - mDryAir) / mDomScale + (((mDryMinLim - mDryAir) / mDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mDryAir - mDryMaxLim) / mDomScale + (((mDryAir - mDryMaxLim) / mDomScale)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_eqp">domScoreEquip = 0.5 * ((-nOccupants) / 5.0 + (((-nOccupants) / 5.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((nOccupants - nOccMaxLim) / 10.0 + (((nOccupants - nOccMaxLim) / 10.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsSensMinLim - epsSensNom) / 0.02 + (((epsSensMinLim - epsSensNom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsSensNom - epsSensMaxLim) / 0.02 + (((epsSensNom - epsSensMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsLatMinLim - epsLatNom) / 0.02 + (((epsLatMinLim - epsLatNom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsLatNom - epsLatMaxLim) / 0.02 + (((epsLatNom - epsLatMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tFrostMinLim - tFrostLim) / tDomScale + (((tFrostMinLim - tFrostLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tFrostLim - tFrostMaxLim) / tDomScale + (((tFrostLim - tFrostMaxLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((maxBypMinLim - maxBypassFrac) / 0.02 + (((maxBypMinLim - maxBypassFrac) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((maxBypassFrac - maxBypMaxLim) / 0.02 + (((maxBypassFrac - maxBypMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpFanMinLim - dpSupplyFan) / dpDomScale + (((dpFanMinLim - dpSupplyFan) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpSupplyFan - dpFanMaxLim) / dpDomScale + (((dpSupplyFan - dpFanMaxLim) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpFanMinLim - dpExhaustFan) / dpDomScale + (((dpFanMinLim - dpExhaustFan) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpExhaustFan - dpFanMaxLim) / dpDomScale + (((dpExhaustFan - dpFanMaxLim) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaFanMinLim - etaFan) / 0.02 + (((etaFanMinLim - etaFan) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaFan - etaFanMaxLim) / 0.02 + (((etaFan - etaFanMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-sGenWheel) / sGenScale + (((-sGenWheel) / sGenScale)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_tot">domViolScore = domScoreAir + domScoreEquip</equation>
-    <equation name="eq_dom_alm">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-  </model>
-  <system name="ErvVentilationSystem">
-    <instance name="erv" modelRef="EnthalpyRecoveryVentilator"/>
-  </system>
-  <!-- 工况 1（夏季高温高湿设计工况）：35 degC / 70% RH 新风、25 degC / 50% RH 回风，显潜全热回收超 90 kW、完整湿空气熵产 +3.62 W/K、CO2 < 1000 ppm -->
-  <task name="verify_summer_hot_humid_recovery_steady" kind="steady" system="ErvVentilationSystem">
-    <observable path="erv.wOa"/>
-    <observable path="erv.wRa"/>
-    <observable path="erv.tSa"/>
-    <observable path="erv.wSa"/>
-    <observable path="erv.rhSa"/>
-    <observable path="erv.tEa"/>
-    <observable path="erv.wEa"/>
-    <observable path="erv.rhEa"/>
-    <observable path="erv.mCondTotal"/>
-    <observable path="erv.bypassFrac"/>
-    <observable path="erv.qSensRec"/>
-    <observable path="erv.qLatRec"/>
-    <observable path="erv.qTotalRec"/>
-    <observable path="erv.pFanTotal"/>
-    <observable path="erv.copRecovery"/>
-    <observable path="erv.sGenWheel"/>
-    <observable path="erv.co2IndoorPpm"/>
-    <observable path="erv.co2MarginPpm"/>
-    <observable path="erv.frostBypassAlarm"/>
-    <observable path="erv.condensationAlarm"/>
-    <observable path="erv.iaqCo2Alarm"/>
-    <observable path="erv.domainViolationAlarm"/>
-    <observable path="erv.waterMassBalErr"/>
-    <observable path="erv.energyClosureErr"/>
-  </task>
-  <!-- 工况 2（冬季寒冷预热加湿非设计工况）：0 degC / 60% RH 新风、21 degC / 45% RH 回风，验证新风预热加湿、无结霜、无过饱和与精确能量闭合 -->
-  <task name="verify_winter_cold_recovery_steady" kind="steady" system="ErvVentilationSystem">
-    <observable path="erv.tSa"/>
-    <observable path="erv.wSa"/>
-    <observable path="erv.rhSa"/>
-    <observable path="erv.tEa"/>
-    <observable path="erv.rhEa"/>
-    <observable path="erv.mCondTotal"/>
-    <observable path="erv.bypassFrac"/>
-    <observable path="erv.qSensRec"/>
-    <observable path="erv.qLatRec"/>
-    <observable path="erv.qTotalRec"/>
-    <observable path="erv.copRecovery"/>
-    <observable path="erv.sGenWheel"/>
-    <observable path="erv.frostMargin"/>
-    <observable path="erv.frostBypassAlarm"/>
-    <observable path="erv.iaqCo2Alarm"/>
-    <observable path="erv.domainViolationAlarm"/>
-    <observable path="erv.energyClosureErr"/>
-  </task>
-  <!-- 工况 3（严寒 -18 degC 防冻旁通越限保护工况）：室外 -18 degC，未旁通排风低于 2 degC 触发防冻旁通自动调制与 frostBypassAlarm = 1.0 -->
-  <task name="verify_arctic_frost_bypass_guard_steady" kind="steady" system="ErvVentilationSystem">
-    <observable path="erv.tEaUnbyp"/>
-    <observable path="erv.tSa"/>
-    <observable path="erv.rhSa"/>
-    <observable path="erv.tEa"/>
-    <observable path="erv.rhEa"/>
-    <observable path="erv.mCondTotal"/>
-    <observable path="erv.bypassFrac"/>
-    <observable path="erv.epsSensEff"/>
-    <observable path="erv.qTotalRec"/>
-    <observable path="erv.sGenWheel"/>
-    <observable path="erv.frostMargin"/>
-    <observable path="erv.frostBypassAlarm"/>
-    <observable path="erv.condensationAlarm"/>
-    <observable path="erv.domainViolationAlarm"/>
-    <observable path="erv.energyClosureErr"/>
-  </task>
-  <!-- 工况 4（高密人员减风 CO2 室内空气品质越限工况）：人员增至 280 人且风量降至 1.2 kg/s，室内 CO2 突破 1000 ppm 触发 iaqCo2Alarm = 1.0 -->
-  <task name="verify_high_occupancy_co2_iaq_violation_steady" kind="steady" system="ErvVentilationSystem">
-    <observable path="erv.vFreshAir"/>
-    <observable path="erv.co2IndoorPpm"/>
-    <observable path="erv.co2MarginPpm"/>
-    <observable path="erv.iaqCo2Alarm"/>
-    <observable path="erv.qTotalRec"/>
-    <observable path="erv.sGenWheel"/>
-    <observable path="erv.domainViolationAlarm"/>
-    <observable path="erv.energyClosureErr"/>
-  </task>
-  <!-- 工况 5（极寒高湿回风角点冷凝回归）：室外 -25 degC / 70% RH、室内 29 degC / 75% RH，验证 SA/EA 双侧严守 rh <= 1.0、潜热回馈析水闭合、正熵产与角点零域误报 -->
-  <task name="verify_arctic_condensation_corner_steady" kind="steady" system="ErvVentilationSystem">
-    <observable path="erv.tSa"/>
-    <observable path="erv.rhSa"/>
-    <observable path="erv.wCondSa"/>
-    <observable path="erv.tEa"/>
-    <observable path="erv.rhEa"/>
-    <observable path="erv.wCondEa"/>
-    <observable path="erv.mCondTotal"/>
-    <observable path="erv.bypassFrac"/>
-    <observable path="erv.sGenWheel"/>
-    <observable path="erv.frostBypassAlarm"/>
-    <observable path="erv.condensationAlarm"/>
-    <observable path="erv.domainViolationAlarm"/>
-    <observable path="erv.waterMassBalErr"/>
-    <observable path="erv.energyClosureErr"/>
-  </task>
-  <!-- 工况 6（超 1 显潜热效能与负风量越域护栏回归）：epsSensNom = 1.56 / epsLatNom = 1.44 / etaFan = 1.24 / mDryAir = -2.5，验证有效效能严守 (0, 1)、正熵产 sGenWheel > 0 与 domainViolationAlarm = 1.0 -->
-  <task name="verify_invalid_effectiveness_guard_steady" kind="steady" system="ErvVentilationSystem">
-    <observable path="erv.epsSensEff"/>
-    <observable path="erv.epsLatEff"/>
-    <observable path="erv.rhSa"/>
-    <observable path="erv.rhEa"/>
-    <observable path="erv.sGenWheel"/>
-    <observable path="erv.pFanTotal"/>
-    <observable path="erv.domainViolationAlarm"/>
-    <observable path="erv.waterMassBalErr"/>
-    <observable path="erv.energyClosureErr"/>
-  </task>
+  <models>
+    <model name="EnthalpyRecoveryVentilator" discipline="multi">
+      <description>建筑转轮全热回收新风机组（ERV）与室内 CO2 通风稀释耦合稳态基准组件（参考 ASHRAE Standard 84 全热交换效能测试方法与 ASHRAE 62.1 室内通风标准）。【工程用途声明】本模型适用于民用及公共建筑新风系统方案设计、显潜热回收节能评估、冬季转轮防冻旁通与冷凝析水边界校核及人员新风量 CO2 品质核算，不替代制造厂型式试验样本认证或三维转轮孔道结霜相变动力学仿真。物理机理与热力学第二定律核验：① 四态湿空气与双侧饱和冷凝闭合：采用纯 SI Magnus-Tetens 饱和水蒸气压公式计算 OA/RA/SA/EA 四态湿空气物性（因未计真实湿空气增强因子 f_w 约 1.0047，含湿量与真实气体物性库偏差 &lt; 0.8%），先由有效显/潜热效能给出预冷凝焓值 hSaPre / hEaPre 与总含湿量 wSaRaw / wEaRaw，再对 SA 与 EA 双侧分别直接联立饱和含湿量光滑钳制 w = smooth_min(wRaw, wSat(T)) 与凝结潜热回馈能量方程 h(T, w) + wCond * cpLiq * (T - T0) = hPre，确保全声明域及极寒角点严格满足 rhSa &lt;= 1.0、rhEa &lt;= 1.0、凝结水量 wCond &gt;= 0 与控制体水质量/第一定律焓代数一致（waterMassBalErr / energyClosureErr 为控制体闭合一致性审计量）；② 效能与全参数物理护栏：显热/潜热名义效能经 C2 护栏严限 [0.05, 0.95] 严格位于 (0, 1)，风机总效率严限 [0.15, 0.92]，最大旁通份额严限 [0.0, 0.95]，流量/压升/温度/湿度/气压/人员数均加物理定义域保护，彻底根除 epsSensNom = 1.56 或负风量导致的超 1 效能、负熵产或对数越界，并即时触发 domainViolationAlarm = 1.0；③ 防冻旁通自动保护：按未旁通排风温度 tEaUnbyp 与防冻红线 tFrostLim（275.15 K = 2 degC）自动启用 C2 光滑旁通份额 bypassFrac，同步触发 frostBypassAlarm -&gt; 1.0；④ 完整湿空气第二定律熵产验证：按干空气温熵与分压混合熵、水蒸气蒸发热熵/温熵/分压扩散熵及液态凝结水比熵完整核算 sGenWheel = mDryAirSafe * (sSa + sEa + wCondSa*sLiqSa + wCondEa*sLiqEa - sOa - sRa)（夏季设计 +3.617 W/K，全声明域与越域护栏工况恒 &gt;= 0）；⑤ 室内 CO2 空气品质：按人均呼出 5.2e-6 m^3/s 核算稳态 CO2 浓度，超 1000 ppm 触发 iaqCo2Alarm -&gt; 1.0；⑥ 统一 sat30 全参数适用域守卫：覆括全部声明工况与铭牌参数范围（tOa -25 至 +45 degC、rhOa 0.05–0.98、tRa 17–29 degC、rhRa 0.20–0.75、pAtm 75–108 kPa、mDryAir 0.2–20.0 kg/s、nOccupants 0–1000、epsSensNom 0.55–0.88、epsLatNom 0.50–0.82、tFrostLim 273.65–277.15 K、maxBypassFrac 0.30–0.90、dpSupplyFan/dpExhaustFan 300–1200 Pa、etaFan 0.45–0.82 及 sGenWheel &gt;= 0），声明域闭盒全部角点 domainViolationAlarm &lt; 1e-6，任意参数越限 -&gt; 1.0。</description>
+      <parameters>
+        <parameter name="pAtm" type="Pressure" default="101325.0" unit="Pa"/>
+        <parameter name="tOa" type="Temperature" default="308.15" unit="K"/>
+        <parameter name="rhOa" type="Fraction" default="0.70" unit="1"/>
+        <parameter name="tRa" type="Temperature" default="298.15" unit="K"/>
+        <parameter name="rhRa" type="Fraction" default="0.50" unit="1"/>
+        <parameter name="mDryAir" type="MassFlow" default="2.5" unit="kg/s"/>
+        <parameter name="nOccupants" type="Fraction" default="120.0" unit="1"/>
+        <parameter name="epsSensNom" type="Fraction" default="0.78" unit="1"/>
+        <parameter name="epsLatNom" type="Fraction" default="0.72" unit="1"/>
+        <parameter name="tFrostLim" type="Temperature" default="275.15" unit="K"/>
+        <parameter name="dTFrostSpan" type="Temperature" default="6.0" unit="K"/>
+        <parameter name="maxBypassFrac" type="Fraction" default="0.78" unit="1"/>
+        <parameter name="dpSupplyFan" type="Pressure" default="550.0" unit="Pa"/>
+        <parameter name="dpExhaustFan" type="Pressure" default="500.0" unit="Pa"/>
+        <parameter name="etaFan" type="Fraction" default="0.62" unit="1"/>
+        <parameter name="co2OaPpm" type="Fraction" default="420.0" unit="1"/>
+        <parameter name="co2MaxPpm" type="Fraction" default="1000.0" unit="1"/>
+        <parameter name="gCo2PerPerson" type="VolumeFlow" default="5.2e-6" unit="m^3/s"/>
+        <parameter name="tZeroC" type="Temperature" default="273.15" unit="K"/>
+        <parameter name="tMagnusDen" type="Temperature" default="243.04" unit="K"/>
+        <parameter name="pRefSat" type="Pressure" default="610.94" unit="Pa"/>
+        <parameter name="cpDa" type="SpecificHeatCapacity" default="1005.0" unit="J/(kg*K)"/>
+        <parameter name="cpWv" type="SpecificHeatCapacity" default="1860.0" unit="J/(kg*K)"/>
+        <parameter name="cpLiq" type="SpecificHeatCapacity" default="4182.0" unit="J/(kg*K)"/>
+        <parameter name="hFg0" type="SpecificEnthalpy" default="2501000.0" unit="J/kg"/>
+        <parameter name="rDa" type="SpecificHeatCapacity" default="287.058" unit="J/(kg*K)"/>
+        <parameter name="rWv" type="SpecificHeatCapacity" default="461.52" unit="J/(kg*K)"/>
+        <parameter name="kMolRatio" type="Fraction" default="0.621945" unit="1"/>
+        <parameter name="tOaMinLim" type="Temperature" default="248.15" unit="K"/>
+        <parameter name="tOaMaxLim" type="Temperature" default="318.15" unit="K"/>
+        <parameter name="tRaMinLim" type="Temperature" default="290.15" unit="K"/>
+        <parameter name="tRaMaxLim" type="Temperature" default="302.15" unit="K"/>
+        <parameter name="rhOaMinLim" type="Fraction" default="0.05" unit="1"/>
+        <parameter name="rhOaMaxLim" type="Fraction" default="0.98" unit="1"/>
+        <parameter name="rhRaMinLim" type="Fraction" default="0.20" unit="1"/>
+        <parameter name="rhRaMaxLim" type="Fraction" default="0.75" unit="1"/>
+        <parameter name="pAtmMinLim" type="Pressure" default="75000.0" unit="Pa"/>
+        <parameter name="pAtmMaxLim" type="Pressure" default="108000.0" unit="Pa"/>
+        <parameter name="mDryMinLim" type="MassFlow" default="0.2" unit="kg/s"/>
+        <parameter name="mDryMaxLim" type="MassFlow" default="20.0" unit="kg/s"/>
+        <parameter name="nOccMaxLim" type="Fraction" default="1000.0" unit="1"/>
+        <parameter name="epsSensMinLim" type="Fraction" default="0.55" unit="1"/>
+        <parameter name="epsSensMaxLim" type="Fraction" default="0.88" unit="1"/>
+        <parameter name="epsLatMinLim" type="Fraction" default="0.50" unit="1"/>
+        <parameter name="epsLatMaxLim" type="Fraction" default="0.82" unit="1"/>
+        <parameter name="tFrostMinLim" type="Temperature" default="273.65" unit="K"/>
+        <parameter name="tFrostMaxLim" type="Temperature" default="277.15" unit="K"/>
+        <parameter name="maxBypMinLim" type="Fraction" default="0.30" unit="1"/>
+        <parameter name="maxBypMaxLim" type="Fraction" default="0.90" unit="1"/>
+        <parameter name="dpFanMinLim" type="Pressure" default="300.0" unit="Pa"/>
+        <parameter name="dpFanMaxLim" type="Pressure" default="1200.0" unit="Pa"/>
+        <parameter name="etaFanMinLim" type="Fraction" default="0.45" unit="1"/>
+        <parameter name="etaFanMaxLim" type="Fraction" default="0.82" unit="1"/>
+        <parameter name="tOaGuardLo" type="Temperature" default="223.15" unit="K"/>
+        <parameter name="tOaGuardHi" type="Temperature" default="338.15" unit="K"/>
+        <parameter name="tRaGuardLo" type="Temperature" default="275.15" unit="K"/>
+        <parameter name="tRaGuardHi" type="Temperature" default="323.15" unit="K"/>
+        <parameter name="pAtmGuardLo" type="Pressure" default="50000.0" unit="Pa"/>
+        <parameter name="pAtmGuardHi" type="Pressure" default="130000.0" unit="Pa"/>
+        <parameter name="mDryGuardLo" type="MassFlow" default="0.05" unit="kg/s"/>
+        <parameter name="dpFanGuardLo" type="Pressure" default="10.0" unit="Pa"/>
+        <parameter name="epsW" type="MassFraction" default="1.0e-6" unit="1"/>
+        <parameter name="dTFrostBand" type="Temperature" default="0.25" unit="K"/>
+        <parameter name="dCo2Band" type="Fraction" default="15.0" unit="1"/>
+        <parameter name="wCondAlarmTh" type="MassFraction" default="1.0e-4" unit="1"/>
+        <parameter name="dWCondBand" type="MassFraction" default="8.0e-6" unit="1"/>
+        <parameter name="tDomScale" type="Temperature" default="0.5" unit="K"/>
+        <parameter name="pDomScale" type="Pressure" default="1000.0" unit="Pa"/>
+        <parameter name="mDomScale" type="MassFlow" default="0.05" unit="kg/s"/>
+        <parameter name="dpDomScale" type="Pressure" default="25.0" unit="Pa"/>
+        <parameter name="sGenScale" type="EntropyGenRate" default="0.1" unit="W/K"/>
+      </parameters>
+      <variables>
+        <variable name="pAtmLo" type="Pressure" unit="Pa" initial="101325.0"/>
+        <variable name="pAtmSafe" type="Pressure" unit="Pa" initial="101325.0"/>
+        <variable name="tOaLo" type="Temperature" unit="K" initial="308.15"/>
+        <variable name="tOaSafe" type="Temperature" unit="K" initial="308.15"/>
+        <variable name="tRaLo" type="Temperature" unit="K" initial="298.15"/>
+        <variable name="tRaSafe" type="Temperature" unit="K" initial="298.15"/>
+        <variable name="rhOaLo" type="Fraction" unit="1" initial="0.70"/>
+        <variable name="rhOaSafe" type="Fraction" unit="1" initial="0.70"/>
+        <variable name="rhRaLo" type="Fraction" unit="1" initial="0.50"/>
+        <variable name="rhRaSafe" type="Fraction" unit="1" initial="0.50"/>
+        <variable name="mDrySafe" type="MassFlow" unit="kg/s" initial="2.5"/>
+        <variable name="nOccSafe" type="Fraction" unit="1" initial="120.0"/>
+        <variable name="epsSensLo" type="Fraction" unit="1" initial="0.78"/>
+        <variable name="epsSensSafe" type="Fraction" unit="1" initial="0.78"/>
+        <variable name="epsLatLo" type="Fraction" unit="1" initial="0.72"/>
+        <variable name="epsLatSafe" type="Fraction" unit="1" initial="0.72"/>
+        <variable name="maxBypLo" type="Fraction" unit="1" initial="0.78"/>
+        <variable name="maxBypSafe" type="Fraction" unit="1" initial="0.78"/>
+        <variable name="dpSupSafe" type="Pressure" unit="Pa" initial="550.0"/>
+        <variable name="dpExhSafe" type="Pressure" unit="Pa" initial="500.0"/>
+        <variable name="etaFanLo" type="Fraction" unit="1" initial="0.62"/>
+        <variable name="etaFanSafe" type="Fraction" unit="1" initial="0.62"/>
+        <variable name="dTFrostSpanSafe" type="Temperature" unit="K" initial="6.0"/>
+        <variable name="pSatOa" type="Pressure" unit="Pa" initial="5624.0"/>
+        <variable name="pVapOa" type="Pressure" unit="Pa" initial="3937.0"/>
+        <variable name="wOa" type="MassFraction" unit="1" initial="0.0251"/>
+        <variable name="hOa" type="SpecificEnthalpy" unit="J/kg" initial="99600.0"/>
+        <variable name="rhoOa" type="Density" unit="kg/m^3" initial="1.13"/>
+        <variable name="sOa" type="SpecificEntropy" unit="J/(kg*K)" initial="310.0"/>
+        <variable name="pSatRa" type="Pressure" unit="Pa" initial="3169.0"/>
+        <variable name="pVapRa" type="Pressure" unit="Pa" initial="1584.0"/>
+        <variable name="wRa" type="MassFraction" unit="1" initial="0.00988"/>
+        <variable name="hRa" type="SpecificEnthalpy" unit="J/kg" initial="50300.0"/>
+        <variable name="rhoRa" type="Density" unit="kg/m^3" initial="1.18"/>
+        <variable name="sRa" type="SpecificEntropy" unit="J/(kg*K)" initial="165.0"/>
+        <variable name="tEaUnbyp" type="Temperature" unit="K" initial="305.9"/>
+        <variable name="frostDeficitRaw" type="Temperature" unit="K" initial="-30.7"/>
+        <variable name="frostDeficitPos" type="Temperature" unit="K" initial="0.0"/>
+        <variable name="bypassFrac" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="epsSensEff" type="Fraction" unit="1" initial="0.78"/>
+        <variable name="epsLatEff" type="Fraction" unit="1" initial="0.72"/>
+        <variable name="tSaDry" type="Temperature" unit="K" initial="300.35"/>
+        <variable name="wSaRaw" type="MassFraction" unit="1" initial="0.0141"/>
+        <variable name="hSaPre" type="SpecificEnthalpy" unit="J/kg" initial="63500.0"/>
+        <variable name="wEaRaw" type="MassFraction" unit="1" initial="0.0209"/>
+        <variable name="hEaPre" type="SpecificEnthalpy" unit="J/kg" initial="86400.0"/>
+        <variable name="tSa" type="Temperature" unit="K" initial="300.35"/>
+        <variable name="pSatSa" type="Pressure" unit="Pa" initial="3600.0"/>
+        <variable name="wSatSa" type="MassFraction" unit="1" initial="0.023"/>
+        <variable name="wSa" type="MassFraction" unit="1" initial="0.0141"/>
+        <variable name="wCondSa" type="MassFraction" unit="1" initial="0.0"/>
+        <variable name="pVapSa" type="Pressure" unit="Pa" initial="2250.0"/>
+        <variable name="rhSa" type="Fraction" unit="1" initial="0.62"/>
+        <variable name="hSa" type="SpecificEnthalpy" unit="J/kg" initial="63500.0"/>
+        <variable name="hLiqSa" type="SpecificEnthalpy" unit="J/kg" initial="1.14e5"/>
+        <variable name="sSa" type="SpecificEntropy" unit="J/(kg*K)" initial="210.0"/>
+        <variable name="sLiqSa" type="SpecificEntropy" unit="J/(kg*K)" initial="400.0"/>
+        <variable name="tEa" type="Temperature" unit="K" initial="306.05"/>
+        <variable name="pSatEa" type="Pressure" unit="Pa" initial="4950.0"/>
+        <variable name="wSatEa" type="MassFraction" unit="1" initial="0.032"/>
+        <variable name="wEa" type="MassFraction" unit="1" initial="0.0209"/>
+        <variable name="wCondEa" type="MassFraction" unit="1" initial="0.0"/>
+        <variable name="pVapEa" type="Pressure" unit="Pa" initial="3280.0"/>
+        <variable name="rhEa" type="Fraction" unit="1" initial="0.66"/>
+        <variable name="hEa" type="SpecificEnthalpy" unit="J/kg" initial="86400.0"/>
+        <variable name="hLiqEa" type="SpecificEnthalpy" unit="J/kg" initial="1.38e5"/>
+        <variable name="sEa" type="SpecificEntropy" unit="J/(kg*K)" initial="280.0"/>
+        <variable name="sLiqEa" type="SpecificEntropy" unit="J/(kg*K)" initial="480.0"/>
+        <variable name="mCondTotal" type="MassFlow" unit="kg/s" initial="0.0"/>
+        <variable name="cpMoistWheel" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1038.0"/>
+        <variable name="qSensRec" type="Power" unit="W" initial="20000.0"/>
+        <variable name="qLatRec" type="Power" unit="W" initial="70000.0"/>
+        <variable name="qTotalRec" type="Power" unit="W" initial="90000.0"/>
+        <variable name="qTotalRecAbs" type="Power" unit="W" initial="90000.0"/>
+        <variable name="qExhaustChange" type="Power" unit="W" initial="90000.0"/>
+        <variable name="waterMassBalErr" type="MassFlow" unit="kg/s" initial="0.0"/>
+        <variable name="energyClosureErr" type="Power" unit="W" initial="0.0"/>
+        <variable name="vFreshAir" type="VolumeFlow" unit="m^3/s" initial="2.21"/>
+        <variable name="vExhaustAir" type="VolumeFlow" unit="m^3/s" initial="2.12"/>
+        <variable name="pFanTotal" type="Power" unit="W" initial="3670.0"/>
+        <variable name="copRecovery" type="Fraction" unit="1" initial="24.5"/>
+        <variable name="sFg0" type="SpecificEntropy" unit="J/(kg*K)" initial="9156.14"/>
+        <variable name="sGenWheel" type="EntropyGenRate" unit="W/K" initial="3.62"/>
+        <variable name="co2IndoorPpm" type="Fraction" unit="1" initial="702.0"/>
+        <variable name="co2MarginPpm" type="Fraction" unit="1" initial="298.0"/>
+        <variable name="frostMargin" type="Temperature" unit="K" initial="30.8"/>
+        <variable name="frostBypassAlarm" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="condensationAlarm" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="iaqCo2Alarm" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="domScoreAir" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="domScoreEquip" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="domViolScore" type="Fraction" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="Fraction" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_pa_lo">pAtmLo = pAtmGuardLo + 0.5 * ((pAtm - pAtmGuardLo) + ((pAtm - pAtmGuardLo)^2.0 + 100.0 * pDomScale^2.0 * 1.0e-6)^0.5)</equation>
+        <equation name="eq_pa_sf">pAtmSafe = pAtmGuardHi - 0.5 * ((pAtmGuardHi - pAtmLo) + ((pAtmGuardHi - pAtmLo)^2.0 + 100.0 * pDomScale^2.0 * 1.0e-6)^0.5)</equation>
+        <equation name="eq_toa_lo">tOaLo = tOaGuardLo + 0.5 * ((tOa - tOaGuardLo) + ((tOa - tOaGuardLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
+        <equation name="eq_toa_sf">tOaSafe = tOaGuardHi - 0.5 * ((tOaGuardHi - tOaLo) + ((tOaGuardHi - tOaLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
+        <equation name="eq_tra_lo">tRaLo = tRaGuardLo + 0.5 * ((tRa - tRaGuardLo) + ((tRa - tRaGuardLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
+        <equation name="eq_tra_sf">tRaSafe = tRaGuardHi - 0.5 * ((tRaGuardHi - tRaLo) + ((tRaGuardHi - tRaLo)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
+        <equation name="eq_rhoa_lo">rhOaLo = 0.01 + 0.5 * ((rhOa - 0.01) + ((rhOa - 0.01)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_rhoa_sf">rhOaSafe = 0.995 - 0.5 * ((0.995 - rhOaLo) + ((0.995 - rhOaLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_rhra_lo">rhRaLo = 0.01 + 0.5 * ((rhRa - 0.01) + ((rhRa - 0.01)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_rhra_sf">rhRaSafe = 0.995 - 0.5 * ((0.995 - rhRaLo) + ((0.995 - rhRaLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_mdry_sf">mDrySafe = mDryGuardLo + 0.5 * ((mDryAir - mDryGuardLo) + ((mDryAir - mDryGuardLo)^2.0 + 1.0e-6 * mDomScale^2.0)^0.5)</equation>
+        <equation name="eq_nocc_sf">nOccSafe = 0.5 * (nOccupants + (nOccupants^2.0 + 1.0e-6)^0.5)</equation>
+        <equation name="eq_es_lo">epsSensLo = 0.05 + 0.5 * ((epsSensNom - 0.05) + ((epsSensNom - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_es_sf">epsSensSafe = 0.95 - 0.5 * ((0.95 - epsSensLo) + ((0.95 - epsSensLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_el_lo">epsLatLo = 0.05 + 0.5 * ((epsLatNom - 0.05) + ((epsLatNom - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_el_sf">epsLatSafe = 0.95 - 0.5 * ((0.95 - epsLatLo) + ((0.95 - epsLatLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_mb_lo">maxBypLo = 0.5 * (maxBypassFrac + (maxBypassFrac^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_mb_sf">maxBypSafe = 0.95 - 0.5 * ((0.95 - maxBypLo) + ((0.95 - maxBypLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_dps_sf">dpSupSafe = dpFanGuardLo + 0.5 * ((dpSupplyFan - dpFanGuardLo) + ((dpSupplyFan - dpFanGuardLo)^2.0 + 1.0e-4 * dpDomScale^2.0)^0.5)</equation>
+        <equation name="eq_dpe_sf">dpExhSafe = dpFanGuardLo + 0.5 * ((dpExhaustFan - dpFanGuardLo) + ((dpExhaustFan - dpFanGuardLo)^2.0 + 1.0e-4 * dpDomScale^2.0)^0.5)</equation>
+        <equation name="eq_ef_lo">etaFanLo = 0.15 + 0.5 * ((etaFan - 0.15) + ((etaFan - 0.15)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ef_sf">etaFanSafe = 0.92 - 0.5 * ((0.92 - etaFanLo) + ((0.92 - etaFanLo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_dfs_sf">dTFrostSpanSafe = 1.0 * tDomScale + 0.5 * ((dTFrostSpan - 1.0 * tDomScale) + ((dTFrostSpan - 1.0 * tDomScale)^2.0 + 1.0e-4 * tDomScale^2.0)^0.5)</equation>
+        <equation name="eq_sfg0">sFg0 = hFg0 / tZeroC</equation>
+        <equation name="eq_psoa">pSatOa = pRefSat * exp(17.625 * (tOaSafe - tZeroC) / ((tOaSafe - tZeroC) + tMagnusDen))</equation>
+        <equation name="eq_pvoa">pVapOa = rhOaSafe * pSatOa</equation>
+        <equation name="eq_woa">wOa = kMolRatio * pVapOa / (pAtmSafe - pVapOa)</equation>
+        <equation name="eq_hoa">hOa = cpDa * (tOaSafe - tZeroC) + wOa * (hFg0 + cpWv * (tOaSafe - tZeroC))</equation>
+        <equation name="eq_rhooa">rhoOa = pAtmSafe / (rDa * tOaSafe * (1.0 + 1.6078 * wOa)) * (1.0 + wOa)</equation>
+        <equation name="eq_soa">sOa = cpDa * ln(tOaSafe / tZeroC) - rDa * ln((pAtmSafe - pVapOa) / pAtmSafe) + wOa * (sFg0 + cpWv * ln(tOaSafe / tZeroC) - rWv * ln(pVapOa / pRefSat))</equation>
+        <equation name="eq_psra">pSatRa = pRefSat * exp(17.625 * (tRaSafe - tZeroC) / ((tRaSafe - tZeroC) + tMagnusDen))</equation>
+        <equation name="eq_pvra">pVapRa = rhRaSafe * pSatRa</equation>
+        <equation name="eq_wra">wRa = kMolRatio * pVapRa / (pAtmSafe - pVapRa)</equation>
+        <equation name="eq_hra">hRa = cpDa * (tRaSafe - tZeroC) + wRa * (hFg0 + cpWv * (tRaSafe - tZeroC))</equation>
+        <equation name="eq_rhora">rhoRa = pAtmSafe / (rDa * tRaSafe * (1.0 + 1.6078 * wRa)) * (1.0 + wRa)</equation>
+        <equation name="eq_sra">sRa = cpDa * ln(tRaSafe / tZeroC) - rDa * ln((pAtmSafe - pVapRa) / pAtmSafe) + wRa * (sFg0 + cpWv * ln(tRaSafe / tZeroC) - rWv * ln(pVapRa / pRefSat))</equation>
+        <equation name="eq_tea_ub">tEaUnbyp = tRaSafe - epsSensSafe * (tRaSafe - tOaSafe)</equation>
+        <equation name="eq_fdef_r">frostDeficitRaw = tFrostLim - tEaUnbyp</equation>
+        <equation name="eq_fdef_p">frostDeficitPos = 0.5 * (frostDeficitRaw + (frostDeficitRaw^2.0 + dTFrostBand^2.0)^0.5)</equation>
+        <equation name="eq_byp">bypassFrac = maxBypSafe * (frostDeficitPos / (frostDeficitPos + dTFrostSpanSafe))</equation>
+        <equation name="eq_esens">epsSensEff = epsSensSafe * (1.0 - bypassFrac)</equation>
+        <equation name="eq_elat">epsLatEff = epsLatSafe * (1.0 - bypassFrac)</equation>
+        <equation name="eq_tsad">tSaDry = tOaSafe + epsSensEff * (tRaSafe - tOaSafe)</equation>
+        <equation name="eq_wsar">wSaRaw = wOa + epsLatEff * (wRa - wOa)</equation>
+        <equation name="eq_hsap">hSaPre = cpDa * (tSaDry - tZeroC) + wSaRaw * (hFg0 + cpWv * (tSaDry - tZeroC))</equation>
+        <equation name="eq_wear">wEaRaw = wRa + wOa - wSaRaw</equation>
+        <equation name="eq_heap">hEaPre = hRa + hOa - hSaPre</equation>
+        <equation name="eq_pssa">pSatSa = pRefSat * exp(17.625 * (tSa - tZeroC) / ((tSa - tZeroC) + tMagnusDen))</equation>
+        <equation name="eq_wssa">wSatSa = kMolRatio * pSatSa / (pAtmSafe - pSatSa)</equation>
+        <equation name="eq_wsa">wSa = 0.5 * (wSaRaw + wSatSa - ((wSaRaw - wSatSa)^2.0 + epsW^2.0)^0.5)</equation>
+        <equation name="eq_wcsa">wCondSa = wSaRaw - wSa</equation>
+        <equation name="eq_pvsa">pVapSa = pAtmSafe * wSa / (kMolRatio + wSa)</equation>
+        <equation name="eq_rhsa">rhSa = pVapSa / pSatSa</equation>
+        <equation name="eq_hsa">hSa = cpDa * (tSa - tZeroC) + wSa * (hFg0 + cpWv * (tSa - tZeroC))</equation>
+        <equation name="eq_hlsa">hLiqSa = cpLiq * (tSa - tZeroC)</equation>
+        <equation name="eq_sa_bal">hSa + wCondSa * hLiqSa = hSaPre</equation>
+        <equation name="eq_ssa">sSa = cpDa * ln(tSa / tZeroC) - rDa * ln((pAtmSafe - pVapSa) / pAtmSafe) + wSa * (sFg0 + cpWv * ln(tSa / tZeroC) - rWv * ln(pVapSa / pRefSat))</equation>
+        <equation name="eq_slsa">sLiqSa = cpLiq * ln(tSa / tZeroC)</equation>
+        <equation name="eq_psea">pSatEa = pRefSat * exp(17.625 * (tEa - tZeroC) / ((tEa - tZeroC) + tMagnusDen))</equation>
+        <equation name="eq_wsea">wSatEa = kMolRatio * pSatEa / (pAtmSafe - pSatEa)</equation>
+        <equation name="eq_wea">wEa = 0.5 * (wEaRaw + wSatEa - ((wEaRaw - wSatEa)^2.0 + epsW^2.0)^0.5)</equation>
+        <equation name="eq_wcea">wCondEa = wEaRaw - wEa</equation>
+        <equation name="eq_pvea">pVapEa = pAtmSafe * wEa / (kMolRatio + wEa)</equation>
+        <equation name="eq_rhea">rhEa = pVapEa / pSatEa</equation>
+        <equation name="eq_hea">hEa = cpDa * (tEa - tZeroC) + wEa * (hFg0 + cpWv * (tEa - tZeroC))</equation>
+        <equation name="eq_hlea">hLiqEa = cpLiq * (tEa - tZeroC)</equation>
+        <equation name="eq_ea_bal">hEa + wCondEa * hLiqEa = hEaPre</equation>
+        <equation name="eq_sea">sEa = cpDa * ln(tEa / tZeroC) - rDa * ln((pAtmSafe - pVapEa) / pAtmSafe) + wEa * (sFg0 + cpWv * ln(tEa / tZeroC) - rWv * ln(pVapEa / pRefSat))</equation>
+        <equation name="eq_slea">sLiqEa = cpLiq * ln(tEa / tZeroC)</equation>
+        <equation name="eq_mcond">mCondTotal = mDrySafe * (wCondSa + wCondEa)</equation>
+        <equation name="eq_cpw">cpMoistWheel = cpDa + 0.5 * (wOa + wRa) * cpWv</equation>
+        <equation name="eq_qsens">qSensRec = mDrySafe * cpMoistWheel * (tOaSafe - tSa)</equation>
+        <equation name="eq_qtot">qTotalRec = mDrySafe * (hOa - (hSa + wCondSa * hLiqSa))</equation>
+        <equation name="eq_qlat">qLatRec = qTotalRec - qSensRec</equation>
+        <equation name="eq_qabs">qTotalRecAbs = (qTotalRec^2.0 + 1.0)^0.5</equation>
+        <equation name="eq_qea">qExhaustChange = mDrySafe * ((hEa + wCondEa * hLiqEa) - hRa)</equation>
+        <equation name="eq_wbal">waterMassBalErr = mDrySafe * (wOa + wRa) - mDrySafe * (wSa + wEa) - mCondTotal</equation>
+        <equation name="eq_eclos">energyClosureErr = mDrySafe * (hOa + hRa) - mDrySafe * (hSa + hEa + wCondSa * hLiqSa + wCondEa * hLiqEa)</equation>
+        <equation name="eq_sgen">sGenWheel = mDrySafe * (sSa + sEa + wCondSa * sLiqSa + wCondEa * sLiqEa - sOa - sRa)</equation>
+        <equation name="eq_voa">vFreshAir = mDrySafe * (1.0 + wOa) / rhoOa</equation>
+        <equation name="eq_vea">vExhaustAir = mDrySafe * (1.0 + wRa) / rhoRa</equation>
+        <equation name="eq_pfan">pFanTotal = (vFreshAir * dpSupSafe + vExhaustAir * dpExhSafe) / etaFanSafe</equation>
+        <equation name="eq_copr">copRecovery = qTotalRecAbs / pFanTotal</equation>
+        <equation name="eq_co2">co2IndoorPpm = co2OaPpm + 1.0e6 * (nOccSafe * gCo2PerPerson / vFreshAir)</equation>
+        <equation name="eq_co2m">co2MarginPpm = co2MaxPpm - co2IndoorPpm</equation>
+        <equation name="eq_fmarg">frostMargin = tEa - tFrostLim</equation>
+        <equation name="eq_falm">frostBypassAlarm = 1.0 / (1.0 + exp(30.0 * ((tEaUnbyp - tFrostLim) / dTFrostBand) / (((tEaUnbyp - tFrostLim) / dTFrostBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_calm">condensationAlarm = 1.0 / (1.0 + exp(-30.0 * (((wCondSa + wCondEa) - wCondAlarmTh) / dWCondBand) / ((((wCondSa + wCondEa) - wCondAlarmTh) / dWCondBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_ialm">iaqCo2Alarm = 1.0 / (1.0 + exp(30.0 * (co2MarginPpm / dCo2Band) / ((co2MarginPpm / dCo2Band)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_air">domScoreAir = 0.5 * ((tOaMinLim - tOa) / tDomScale + (((tOaMinLim - tOa) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tOa - tOaMaxLim) / tDomScale + (((tOa - tOaMaxLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tRaMinLim - tRa) / tDomScale + (((tRaMinLim - tRa) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tRa - tRaMaxLim) / tDomScale + (((tRa - tRaMaxLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhOaMinLim - rhOa) / 0.01 + (((rhOaMinLim - rhOa) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhOa - rhOaMaxLim) / 0.01 + (((rhOa - rhOaMaxLim) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhRaMinLim - rhRa) / 0.01 + (((rhRaMinLim - rhRa) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((rhRa - rhRaMaxLim) / 0.01 + (((rhRa - rhRaMaxLim) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtmMinLim - pAtm) / pDomScale + (((pAtmMinLim - pAtm) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtm - pAtmMaxLim) / pDomScale + (((pAtm - pAtmMaxLim) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mDryMinLim - mDryAir) / mDomScale + (((mDryMinLim - mDryAir) / mDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((mDryAir - mDryMaxLim) / mDomScale + (((mDryAir - mDryMaxLim) / mDomScale)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_eqp">domScoreEquip = 0.5 * ((-nOccupants) / 5.0 + (((-nOccupants) / 5.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((nOccupants - nOccMaxLim) / 10.0 + (((nOccupants - nOccMaxLim) / 10.0)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsSensMinLim - epsSensNom) / 0.02 + (((epsSensMinLim - epsSensNom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsSensNom - epsSensMaxLim) / 0.02 + (((epsSensNom - epsSensMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsLatMinLim - epsLatNom) / 0.02 + (((epsLatMinLim - epsLatNom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((epsLatNom - epsLatMaxLim) / 0.02 + (((epsLatNom - epsLatMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tFrostMinLim - tFrostLim) / tDomScale + (((tFrostMinLim - tFrostLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tFrostLim - tFrostMaxLim) / tDomScale + (((tFrostLim - tFrostMaxLim) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((maxBypMinLim - maxBypassFrac) / 0.02 + (((maxBypMinLim - maxBypassFrac) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((maxBypassFrac - maxBypMaxLim) / 0.02 + (((maxBypassFrac - maxBypMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpFanMinLim - dpSupplyFan) / dpDomScale + (((dpFanMinLim - dpSupplyFan) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpSupplyFan - dpFanMaxLim) / dpDomScale + (((dpSupplyFan - dpFanMaxLim) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpFanMinLim - dpExhaustFan) / dpDomScale + (((dpFanMinLim - dpExhaustFan) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dpExhaustFan - dpFanMaxLim) / dpDomScale + (((dpExhaustFan - dpFanMaxLim) / dpDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaFanMinLim - etaFan) / 0.02 + (((etaFanMinLim - etaFan) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaFan - etaFanMaxLim) / 0.02 + (((etaFan - etaFanMaxLim) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-sGenWheel) / sGenScale + (((-sGenWheel) / sGenScale)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_tot">domViolScore = domScoreAir + domScoreEquip</equation>
+        <equation name="eq_dom_alm">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="ErvVentilationSystem">
+      <instances>
+        <instance name="erv" model="EnthalpyRecoveryVentilator"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_summer_hot_humid_recovery_steady" kind="steady" system="ErvVentilationSystem">
+      <observables>
+        <observable path="erv.wOa"/>
+        <observable path="erv.wRa"/>
+        <observable path="erv.tSa"/>
+        <observable path="erv.wSa"/>
+        <observable path="erv.rhSa"/>
+        <observable path="erv.tEa"/>
+        <observable path="erv.wEa"/>
+        <observable path="erv.rhEa"/>
+        <observable path="erv.mCondTotal"/>
+        <observable path="erv.bypassFrac"/>
+        <observable path="erv.qSensRec"/>
+        <observable path="erv.qLatRec"/>
+        <observable path="erv.qTotalRec"/>
+        <observable path="erv.pFanTotal"/>
+        <observable path="erv.copRecovery"/>
+        <observable path="erv.sGenWheel"/>
+        <observable path="erv.co2IndoorPpm"/>
+        <observable path="erv.co2MarginPpm"/>
+        <observable path="erv.frostBypassAlarm"/>
+        <observable path="erv.condensationAlarm"/>
+        <observable path="erv.iaqCo2Alarm"/>
+        <observable path="erv.domainViolationAlarm"/>
+        <observable path="erv.waterMassBalErr"/>
+        <observable path="erv.energyClosureErr"/>
+      </observables>
+    </task>
+    <task name="verify_winter_cold_recovery_steady" kind="steady" system="ErvVentilationSystem">
+      <overrides>
+        <override path="erv.tOa" value="273.15"/>
+        <override path="erv.rhOa" value="0.60"/>
+        <override path="erv.tRa" value="294.15"/>
+        <override path="erv.rhRa" value="0.45"/>
+      </overrides>
+      <observables>
+        <observable path="erv.tSa"/>
+        <observable path="erv.wSa"/>
+        <observable path="erv.rhSa"/>
+        <observable path="erv.tEa"/>
+        <observable path="erv.rhEa"/>
+        <observable path="erv.mCondTotal"/>
+        <observable path="erv.bypassFrac"/>
+        <observable path="erv.qSensRec"/>
+        <observable path="erv.qLatRec"/>
+        <observable path="erv.qTotalRec"/>
+        <observable path="erv.copRecovery"/>
+        <observable path="erv.sGenWheel"/>
+        <observable path="erv.frostMargin"/>
+        <observable path="erv.frostBypassAlarm"/>
+        <observable path="erv.iaqCo2Alarm"/>
+        <observable path="erv.domainViolationAlarm"/>
+        <observable path="erv.energyClosureErr"/>
+      </observables>
+    </task>
+    <task name="verify_arctic_frost_bypass_guard_steady" kind="steady" system="ErvVentilationSystem">
+      <overrides>
+        <override path="erv.tOa" value="255.15"/>
+        <override path="erv.rhOa" value="0.70"/>
+        <override path="erv.tRa" value="294.15"/>
+        <override path="erv.rhRa" value="0.40"/>
+      </overrides>
+      <observables>
+        <observable path="erv.tEaUnbyp"/>
+        <observable path="erv.tSa"/>
+        <observable path="erv.rhSa"/>
+        <observable path="erv.tEa"/>
+        <observable path="erv.rhEa"/>
+        <observable path="erv.mCondTotal"/>
+        <observable path="erv.bypassFrac"/>
+        <observable path="erv.epsSensEff"/>
+        <observable path="erv.qTotalRec"/>
+        <observable path="erv.sGenWheel"/>
+        <observable path="erv.frostMargin"/>
+        <observable path="erv.frostBypassAlarm"/>
+        <observable path="erv.condensationAlarm"/>
+        <observable path="erv.domainViolationAlarm"/>
+        <observable path="erv.energyClosureErr"/>
+      </observables>
+    </task>
+    <task name="verify_high_occupancy_co2_iaq_violation_steady" kind="steady" system="ErvVentilationSystem">
+      <overrides>
+        <override path="erv.nOccupants" value="280.0"/>
+        <override path="erv.mDryAir" value="1.2"/>
+      </overrides>
+      <observables>
+        <observable path="erv.vFreshAir"/>
+        <observable path="erv.co2IndoorPpm"/>
+        <observable path="erv.co2MarginPpm"/>
+        <observable path="erv.iaqCo2Alarm"/>
+        <observable path="erv.qTotalRec"/>
+        <observable path="erv.sGenWheel"/>
+        <observable path="erv.domainViolationAlarm"/>
+        <observable path="erv.energyClosureErr"/>
+      </observables>
+    </task>
+    <task name="verify_arctic_condensation_corner_steady" kind="steady" system="ErvVentilationSystem">
+      <overrides>
+        <override path="erv.tOa" value="248.15"/>
+        <override path="erv.rhOa" value="0.70"/>
+        <override path="erv.tRa" value="302.15"/>
+        <override path="erv.rhRa" value="0.75"/>
+      </overrides>
+      <observables>
+        <observable path="erv.tSa"/>
+        <observable path="erv.rhSa"/>
+        <observable path="erv.wCondSa"/>
+        <observable path="erv.tEa"/>
+        <observable path="erv.rhEa"/>
+        <observable path="erv.wCondEa"/>
+        <observable path="erv.mCondTotal"/>
+        <observable path="erv.bypassFrac"/>
+        <observable path="erv.sGenWheel"/>
+        <observable path="erv.frostBypassAlarm"/>
+        <observable path="erv.condensationAlarm"/>
+        <observable path="erv.domainViolationAlarm"/>
+        <observable path="erv.waterMassBalErr"/>
+        <observable path="erv.energyClosureErr"/>
+      </observables>
+    </task>
+    <task name="verify_invalid_effectiveness_guard_steady" kind="steady" system="ErvVentilationSystem">
+      <overrides>
+        <override path="erv.epsSensNom" value="1.56"/>
+        <override path="erv.epsLatNom" value="1.44"/>
+        <override path="erv.etaFan" value="1.24"/>
+        <override path="erv.mDryAir" value="-2.5"/>
+      </overrides>
+      <observables>
+        <observable path="erv.epsSensEff"/>
+        <observable path="erv.epsLatEff"/>
+        <observable path="erv.rhSa"/>
+        <observable path="erv.rhEa"/>
+        <observable path="erv.sGenWheel"/>
+        <observable path="erv.pFanTotal"/>
+        <observable path="erv.domainViolationAlarm"/>
+        <observable path="erv.waterMassBalErr"/>
+        <observable path="erv.energyClosureErr"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

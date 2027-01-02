@@ -7,7 +7,7 @@
 <!-- 与电光转换效率（I_uv_clean = N_lamps*P_lamp_elec*eta_uvc/A_uv_irrad，补齐水务消毒缺口），联立比尔-朗伯 UVT 衰减 -->
 <!-- 灯管老化/套管结垢修正有效 UV 剂量与粪大肠菌群 Chick-Watson 对数灭活、进水氨氮（NH3-N）折点加氯化学计量（7.6:1） -->
 <!-- 生成一氯胺（NH2Cl）与游离余氯双形态分流及各自 CT 灭活、三卤甲烷（TTHM）经验生成动力学，以及氯质量求解一致性残差校核。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="WastewaterUvChlorineDisinfection" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="WastewaterUvChlorineDisinfection" version="3.0.1">
   <metadata>
     <description>市政污水处理厂紫外 UV-C（灯管电功率物理耦合）与次氯酸钠折点加氯/氯胺 CT 联合消毒及副产物控制稳态模型（ESML v3.0.1）：含四工况验证。</description>
   </metadata>
@@ -24,291 +24,319 @@
     <type name="SpecificEnergyVol" unit="J/m^3"/>
     <type name="PowerPerLamp" unit="W"/>
   </types>
-  <model name="UvChlorineDisinfectionUnit">
-    <description>市政污水处理厂紫外线（UV-C 254 nm）与次氯酸钠（10% 有效氯液药）折流接触池联合消毒标准组件（设计规模 0.50 m^3/s / 43,200 m^3/d，目标满足 GB 18918-2002 一级A粪大肠菌群 &lt;= 1000 CFU/L）。动力学参数权威出处：UV-C 254 nm 粪大肠菌群 Chick-Watson 灭活系数 k_uv_coli = 0.022 m^2/J 源自 US EPA《Ultraviolet Disinfection Guidance Manual》（EPA 815-R-06-007, 2006）及 Hijnen et al.（Water Research 40(1):3-22, 2006）汇总的二级出水大肠杆菌/粪大肠菌群 1-log 灭活特征剂量 D10 ≈ 105 J/m^2（含悬浮颗粒屏蔽工程冗余，k = ln(10)/D10 ≈ 0.022 m^2/J）；游离氯 CT 速率 k_ct_ref = 0.35 m^3/(kg*s) 与一氯胺 k_ct_nh2cl_ref = 0.035 m^3/(kg*s) 源自 US EPA《Guidance Manual for Compliance with the Filtration and Disinfection Requirements》（LT1ESWTR CT 表，20 degC / pH 7.5 工程保守折算，一氯胺灭活速率取游离氯 1/10），并与同域成套流图 water-reuse-mbr-ro-disinfection-plant.esml 完全一致。灯管电功率与氨氮氯胺化耦合（补齐水务缺口）：净水 UV 辐照度由灯管数量 N_lamps=48、单灯电功率 P_lamp_elec=320 W、低压高强汞灯 254 nm 电光效率 eta_uvc=0.34 与渠内有效辐射面积 A_uv_irrad=84.2 m^2 物理导出（额定 I_uv_clean=62.0 W/m^2）；次氯酸钠接触池显式计入进水氨氮 C_nh3_n 按折点化学计量比 7.6:1 消耗有效氯形成结合氯（一氯胺 NH2Cl），仅当余氯越过折点才形成高活性游离余氯，未过折点则拉响 breakpoint_shortfall_alarm。设计工况：进水粪大肠菌群 N_0=5.0e5 CFU/L、UVT=68%、水温 293.15 K、DOC=5.0 mg/L、进水氨氮 C_nh3_n=0.10 mg/L（完全硝化二级出水）、投氯 3.0 mg/L、接触池 750 m^3（T10/T=0.65），出水菌群 249.5 CFU/L &lt;&lt; 1000 CFU/L，六重运行与域告警均 &lt; 1e-6。效率/分数 (0, 1) 护栏与统一汇总域守卫：对电光效率 eta_uvc_lamp、UVT 透光率 uvt_1cm、老化/结垢系数 f_aging/f_fouling、折流系数 baffle_t10_ratio、液药有效氯质量分数 w_naclo_eff 施加严格 (0, 1) C2 钳位（直接输出 *_safe 有效值）并对流量/水质/几何施加正定保护；适用域涵盖 Q_ww in [0.05, 5.0] m^3/s、UVT in [0.35, 0.85]、水温 278.15-308.15 K、NH3-N in [0, 5] mg/L、投氯 0.5-15 mg/L、DOC 2-15 mg/L、eta_uvc in [0.15, 0.60]、baffle_t10 in [0.20, 0.95]、w_naclo in [0.03, 0.16]、f_aging/f_fouling in [0.50, 1.0]，全维边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点 &lt; 1e-6）。残差口径：cl_mass_bal_err 为液药投加与瞬时耗氯/结合氯/游离氯衰减求解一致性残差（非独立守恒）。已知失效模式与不适用情形：暴雨高浊度致 UVT 跌破 55%（low_uvt_alarm）且出水菌群超 1000 CFU/L（disinfection_fail_alarm）；硝化不完全致氨氮升高使投氯落入折点以下（breakpoint_shortfall_alarm）氯消毒效能暴跌；高温过量投氯致 TTHM 超 60 ug/L（dbp_excess_alarm）；本集总模型不含二氯胺/三氯胺分步反应与实时 CFD 剂量分布，不替代卫生防疫与环保法定监测。</description>
-    <!-- 进水水量、水质、微生物负荷与温度边界参数（Q_ww 范围 [0.05, 5.0] m^3/s；uvt_1cm 范围 [0.30, 0.90]） -->
-    <parameter name="Q_ww" type="VolumeFlow" unit="m^3/s" value="0.50"/>
-    <parameter name="T_water" type="Temperature" unit="K" value="293.15"/>
-    <parameter name="T_ref" type="Temperature" unit="K" value="293.15"/>
-    <parameter name="dT_unit" type="Temperature" unit="K" value="1.0"/>
-    <parameter name="N_coliform_in" type="Real" value="5.0e5"/>
-    <parameter name="uvt_1cm" type="Real" value="0.68"/>
-    <parameter name="DOC_in" type="MassConcentration" unit="kg/m^3" value="0.005"/>
-    <parameter name="C_nh3_n" type="MassConcentration" unit="kg/m^3" value="1.0e-4"/>
-    <!-- UV-C 254 nm 消毒渠、灯管电光效率、辐射面积、老化/套管结垢与 Chick-Watson 灭活参数 -->
-    <parameter name="V_uv" type="Volume" unit="m^3" value="18.0"/>
-    <parameter name="N_lamps" type="Real" value="48.0"/>
-    <parameter name="P_lamp_elec" type="PowerPerLamp" unit="W" value="320.0"/>
-    <parameter name="eta_uvc_lamp" type="Real" value="0.34"/>
-    <parameter name="A_uv_irrad" type="Area" unit="m^2" value="84.2"/>
-    <parameter name="path_opt_cm" type="Real" value="4.2"/>
-    <parameter name="f_aging" type="Real" value="0.85"/>
-    <parameter name="f_fouling" type="Real" value="0.88"/>
-    <parameter name="k_uv_coli" type="UvInactConst" unit="m^2/J" value="0.022"/>
-    <parameter name="lrv_uv_max" type="Real" value="4.5"/>
-    <!-- 次氯酸钠（10% w/w 有效氯）接触池水力短流 T10、余氯衰减、CT 灭活与 TTHM 经验副产物参数 -->
-    <parameter name="V_contact" type="Volume" unit="m^3" value="750.0"/>
-    <parameter name="baffle_t10_ratio" type="Real" value="0.65"/>
-    <parameter name="C_cl_dose" type="MassConcentration" unit="kg/m^3" value="0.0030"/>
-    <parameter name="C_cl_init_dem" type="MassConcentration" unit="kg/m^3" value="0.0010"/>
-    <parameter name="C_cl_eps" type="MassConcentration" unit="kg/m^3" value="2.0e-5"/>
-    <parameter name="w_naclo_eff" type="Real" value="0.10"/>
-    <parameter name="rho_naclo_sol" type="Density" unit="kg/m^3" value="1160.0"/>
-    <parameter name="k_cl_decay_ref" type="ChlorineDecayRate" unit="1/s" value="1.8e-4"/>
-    <parameter name="theta_T_decay" type="Real" value="1.05"/>
-    <parameter name="k_ct_ref" type="CtInactConst" unit="m^3/(kg*s)" value="0.35"/>
-    <parameter name="k_ct_nh2cl_ref" type="CtInactConst" unit="m^3/(kg*s)" value="0.035"/>
-    <parameter name="r_cl_nh3_bp" type="Real" value="7.6"/>
-    <parameter name="theta_T_ct" type="Real" value="1.04"/>
-    <parameter name="k_tthm_ref" type="Real" value="0.015"/>
-    <parameter name="doc_ref" type="MassConcentration" unit="kg/m^3" value="0.005"/>
-    <parameter name="cl_ref" type="MassConcentration" unit="kg/m^3" value="0.003"/>
-    <parameter name="t_ref_ct" type="Time" unit="s" value="1500.0"/>
-    <parameter name="tthm_unit" type="MassConcentration" unit="kg/m^3" value="0.001"/>
-    <parameter name="j_per_kwh" type="SpecificEnergyVol" unit="J/m^3" value="3.6e6"/>
-    <parameter name="ln10" type="Real" value="2.302585092994046"/>
-    <!-- GB 18918 一级A粪大肠菌群（<= 1000 CFU/L）、UVT 下限（55%）与 TTHM 副产物（<= 60 ug/L）安全边界阈值 -->
-    <parameter name="N_coliform_lim" type="Real" value="1000.0"/>
-    <parameter name="uvt_min" type="Real" value="0.55"/>
-    <parameter name="TTHM_max" type="MassConcentration" unit="kg/m^3" value="6.0e-5"/>
-    <parameter name="C_cl_res_max" type="MassConcentration" unit="kg/m^3" value="0.0020"/>
-    <parameter name="Q_min_dom" type="VolumeFlow" unit="m^3/s" value="0.05"/>
-    <parameter name="Q_max_dom" type="VolumeFlow" unit="m^3/s" value="5.0"/>
-    <parameter name="Q_lo_band" type="VolumeFlow" unit="m^3/s" value="0.005"/>
-    <parameter name="Q_hi_band" type="VolumeFlow" unit="m^3/s" value="0.10"/>
-    <parameter name="T_min_dom" type="Temperature" unit="K" value="278.15"/>
-    <parameter name="T_max_dom" type="Temperature" unit="K" value="308.15"/>
-    <parameter name="T_dom_band" type="Temperature" unit="K" value="0.5"/>
-    <parameter name="DOC_min_dom" type="MassConcentration" unit="kg/m^3" value="0.002"/>
-    <parameter name="DOC_max_dom" type="MassConcentration" unit="kg/m^3" value="0.015"/>
-    <parameter name="DOC_dom_band" type="MassConcentration" unit="kg/m^3" value="2.0e-4"/>
-    <parameter name="NH3_max_dom" type="MassConcentration" unit="kg/m^3" value="0.005"/>
-    <parameter name="NH3_dom_band" type="MassConcentration" unit="kg/m^3" value="1.0e-4"/>
-    <parameter name="Cl_min_dom" type="MassConcentration" unit="kg/m^3" value="5.0e-4"/>
-    <parameter name="Cl_max_dom" type="MassConcentration" unit="kg/m^3" value="0.015"/>
-    <parameter name="Cl_dom_band" type="MassConcentration" unit="kg/m^3" value="1.0e-4"/>
-    <parameter name="Q_floor" type="VolumeFlow" unit="m^3/s" value="0.005"/>
-    <parameter name="Q_pos_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-4"/>
-    <parameter name="A_floor" type="Area" unit="m^2" value="1.0"/>
-    <parameter name="A_pos_eps" type="Area" unit="m^2" value="0.01"/>
-    <parameter name="V_floor" type="Volume" unit="m^3" value="0.5"/>
-    <parameter name="V_pos_eps" type="Volume" unit="m^3" value="0.01"/>
-    <parameter name="P_lamp_eps" type="PowerPerLamp" unit="W" value="1.0"/>
-    <parameter name="C_pos_eps" type="MassConcentration" unit="kg/m^3" value="1.0e-6"/>
-    <!-- 正定/效率护栏变量、UV 辐照度/剂量、氨氮折点氯胺/游离余氯动力学、有效 CT、微生物出水、副产物、能耗、告警与求解一致性残差变量 -->
-    <variable name="Q_ww_pos" type="VolumeFlow" unit="m^3/s" initial="0.50"/>
-    <variable name="V_uv_pos" type="Volume" unit="m^3" initial="18.0"/>
-    <variable name="V_contact_pos" type="Volume" unit="m^3" initial="750.0"/>
-    <variable name="A_uv_pos" type="Area" unit="m^2" initial="84.2"/>
-    <variable name="N_lamps_pos" type="Real" initial="48.0"/>
-    <variable name="P_lamp_pos" type="PowerPerLamp" unit="W" initial="320.0"/>
-    <variable name="C_cl_dose_pos" type="MassConcentration" unit="kg/m^3" initial="0.0030"/>
-    <variable name="DOC_in_pos" type="MassConcentration" unit="kg/m^3" initial="0.005"/>
-    <variable name="C_nh3_pos" type="MassConcentration" unit="kg/m^3" initial="1.0e-4"/>
-    <variable name="N_col_in_pos" type="Real" initial="5.0e5"/>
-    <variable name="eta_uvc_lo" type="Real" initial="0.34"/>
-    <variable name="eta_uvc_safe" type="Real" initial="0.34"/>
-    <variable name="uvt_lo" type="Real" initial="0.68"/>
-    <variable name="uvt_safe" type="Real" initial="0.68"/>
-    <variable name="f_aging_lo" type="Real" initial="0.85"/>
-    <variable name="f_aging_safe" type="Real" initial="0.85"/>
-    <variable name="f_fouling_lo" type="Real" initial="0.88"/>
-    <variable name="f_fouling_safe" type="Real" initial="0.88"/>
-    <variable name="baffle_lo" type="Real" initial="0.65"/>
-    <variable name="baffle_safe" type="Real" initial="0.65"/>
-    <variable name="w_naclo_lo" type="Real" initial="0.10"/>
-    <variable name="w_naclo_safe" type="Real" initial="0.10"/>
-    <variable name="tau_uv" type="Time" unit="s" initial="36.0"/>
-    <variable name="I_uv_clean" type="FluenceRate" unit="W/m^2" initial="62.0"/>
-    <variable name="f_trans_uv" type="Real" initial="0.20"/>
-    <variable name="I_uv_eff" type="FluenceRate" unit="W/m^2" initial="9.3"/>
-    <variable name="D_uv" type="Fluence" unit="J/m^2" initial="335.0"/>
-    <variable name="lrv_uv_raw" type="Real" initial="3.2"/>
-    <variable name="lrv_uv" type="Real" initial="3.2"/>
-    <variable name="tau_hyd_cl" type="Time" unit="s" initial="1500.0"/>
-    <variable name="t10_cl" type="Time" unit="s" initial="975.0"/>
-    <variable name="k_cl_decay" type="ChlorineDecayRate" unit="1/s" initial="1.8e-4"/>
-    <variable name="k_ct_eff" type="CtInactConst" unit="m^3/(kg*s)" initial="0.35"/>
-    <variable name="k_ct_nh2cl_eff" type="CtInactConst" unit="m^3/(kg*s)" initial="0.035"/>
-    <variable name="C_cl_0" type="MassConcentration" unit="kg/m^3" initial="0.0020"/>
-    <variable name="C_cl_nh3_dem" type="MassConcentration" unit="kg/m^3" initial="7.6e-4"/>
-    <variable name="C_cl_free_0" type="MassConcentration" unit="kg/m^3" initial="0.00124"/>
-    <variable name="C_nh2cl_0" type="MassConcentration" unit="kg/m^3" initial="7.6e-4"/>
-    <variable name="C_cl_out" type="MassConcentration" unit="kg/m^3" initial="0.00095"/>
-    <variable name="C_nh2cl_out" type="MassConcentration" unit="kg/m^3" initial="6.8e-4"/>
-    <variable name="C_cl_consumed_inst" type="MassConcentration" unit="kg/m^3" initial="0.0010"/>
-    <variable name="C_cl_decayed" type="MassConcentration" unit="kg/m^3" initial="0.00037"/>
-    <variable name="CT_eff" type="CtDose" unit="kg*s/m^3" initial="0.93"/>
-    <variable name="CT_nh2cl" type="CtDose" unit="kg*s/m^3" initial="0.66"/>
-    <variable name="lrv_cl" type="Real" initial="0.16"/>
-    <variable name="lrv_total" type="Real" initial="3.36"/>
-    <variable name="N_coliform_out" type="Real" initial="220.0"/>
-    <variable name="C_tthm" type="MassConcentration" unit="kg/m^3" initial="1.8e-5"/>
-    <variable name="m_cl_dose" type="MassFlow" unit="kg/s" initial="1.5e-3"/>
-    <variable name="Q_naclo_sol" type="VolumeFlow" unit="m^3/s" initial="1.29e-5"/>
-    <variable name="P_uv_elec" type="Power" unit="W" initial="1.54e4"/>
-    <variable name="sec_uv_kwh_m3" type="Real" initial="0.0085"/>
-    <variable name="lrv_req" type="Real" initial="2.70"/>
-    <variable name="disinfection_margin_lrv" type="Real" initial="0.66"/>
-    <variable name="disinfection_fail_alarm" type="Real" initial="0.0"/>
-    <variable name="uvt_margin" type="Real" initial="0.13"/>
-    <variable name="low_uvt_alarm" type="Real" initial="0.0"/>
-    <variable name="dbp_margin" type="MassConcentration" unit="kg/m^3" initial="4.2e-5"/>
-    <variable name="dbp_excess_alarm" type="Real" initial="0.0"/>
-    <variable name="res_cl_alarm" type="Real" initial="0.0"/>
-    <variable name="breakpoint_shortfall_alarm" type="Real" initial="0.0"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="cl_mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
-    <!-- 0. 输入 C2 正定与效率/分数 (0, 1) 护栏（杜绝 eta_uvc > 1、UVT > 1、负水量等非物理解） -->
-    <equation name="eq_qpos">Q_ww_pos = Q_floor + 0.5 * ((Q_ww - Q_floor) + sqrt((Q_ww - Q_floor) * (Q_ww - Q_floor) + Q_pos_eps * Q_pos_eps))</equation>
-    <equation name="eq_vupos">V_uv_pos = V_floor + 0.5 * ((V_uv - V_floor) + sqrt((V_uv - V_floor) * (V_uv - V_floor) + V_pos_eps * V_pos_eps))</equation>
-    <equation name="eq_vcpos">V_contact_pos = V_floor + 0.5 * ((V_contact - V_floor) + sqrt((V_contact - V_floor) * (V_contact - V_floor) + V_pos_eps * V_pos_eps))</equation>
-    <equation name="eq_apos">A_uv_pos = A_floor + 0.5 * ((A_uv_irrad - A_floor) + sqrt((A_uv_irrad - A_floor) * (A_uv_irrad - A_floor) + A_pos_eps * A_pos_eps))</equation>
-    <equation name="eq_nlpos">N_lamps_pos = 1.0 + 0.5 * ((N_lamps - 1.0) + sqrt((N_lamps - 1.0) * (N_lamps - 1.0) + 1.0e-4))</equation>
-    <equation name="eq_plpos">P_lamp_pos = 0.5 * (P_lamp_elec + sqrt(P_lamp_elec * P_lamp_elec + P_lamp_eps * P_lamp_eps))</equation>
-    <equation name="eq_ccldp">C_cl_dose_pos = 0.5 * (C_cl_dose + sqrt(C_cl_dose * C_cl_dose + C_pos_eps * C_pos_eps))</equation>
-    <equation name="eq_docp">DOC_in_pos = 0.5 * (DOC_in + sqrt(DOC_in * DOC_in + C_pos_eps * C_pos_eps))</equation>
-    <equation name="eq_nh3p">C_nh3_pos = 0.5 * (C_nh3_n + sqrt(C_nh3_n * C_nh3_n + C_pos_eps * C_pos_eps))</equation>
-    <equation name="eq_ncolp">N_col_in_pos = 10.0 + 0.5 * ((N_coliform_in - 10.0) + sqrt((N_coliform_in - 10.0) * (N_coliform_in - 10.0) + 1.0))</equation>
-    <equation name="eq_eul">eta_uvc_lo = 0.05 + 0.5 * ((eta_uvc_lamp - 0.05) + sqrt((eta_uvc_lamp - 0.05) * (eta_uvc_lamp - 0.05) + 1.0e-6))</equation>
-    <equation name="eq_eus">eta_uvc_safe = 0.5 * ((eta_uvc_lo + 0.80) - sqrt((eta_uvc_lo - 0.80) * (eta_uvc_lo - 0.80) + 1.0e-6))</equation>
-    <equation name="eq_uvtl">uvt_lo = 0.05 + 0.5 * ((uvt_1cm - 0.05) + sqrt((uvt_1cm - 0.05) * (uvt_1cm - 0.05) + 1.0e-6))</equation>
-    <equation name="eq_uvts">uvt_safe = 0.5 * ((uvt_lo + 0.99) - sqrt((uvt_lo - 0.99) * (uvt_lo - 0.99) + 1.0e-6))</equation>
-    <equation name="eq_fagl">f_aging_lo = 0.10 + 0.5 * ((f_aging - 0.10) + sqrt((f_aging - 0.10) * (f_aging - 0.10) + 1.0e-6))</equation>
-    <equation name="eq_fags">f_aging_safe = 0.5 * ((f_aging_lo + 1.0) - sqrt((f_aging_lo - 1.0) * (f_aging_lo - 1.0) + 1.0e-6))</equation>
-    <equation name="eq_ffol">f_fouling_lo = 0.10 + 0.5 * ((f_fouling - 0.10) + sqrt((f_fouling - 0.10) * (f_fouling - 0.10) + 1.0e-6))</equation>
-    <equation name="eq_ffos">f_fouling_safe = 0.5 * ((f_fouling_lo + 1.0) - sqrt((f_fouling_lo - 1.0) * (f_fouling_lo - 1.0) + 1.0e-6))</equation>
-    <equation name="eq_bafl">baffle_lo = 0.10 + 0.5 * ((baffle_t10_ratio - 0.10) + sqrt((baffle_t10_ratio - 0.10) * (baffle_t10_ratio - 0.10) + 1.0e-6))</equation>
-    <equation name="eq_bafs">baffle_safe = 0.5 * ((baffle_lo + 1.0) - sqrt((baffle_lo - 1.0) * (baffle_lo - 1.0) + 1.0e-6))</equation>
-    <equation name="eq_wnl">w_naclo_lo = 0.01 + 0.5 * ((w_naclo_eff - 0.01) + sqrt((w_naclo_eff - 0.01) * (w_naclo_eff - 0.01) + 1.0e-6))</equation>
-    <equation name="eq_wns">w_naclo_safe = 0.5 * ((w_naclo_lo + 0.30) - sqrt((w_naclo_lo - 0.30) * (w_naclo_lo - 0.30) + 1.0e-6))</equation>
-    <!-- 1. 紫外线 UV-C 灯管电功率-辐照度物理耦合、比尔-朗伯透射衰减、有效剂量与饱和限幅 Chick-Watson 对数灭活 -->
-    <equation name="eq_puv">P_uv_elec = N_lamps_pos * P_lamp_pos</equation>
-    <equation name="eq_iuvc">I_uv_clean = (P_uv_elec * eta_uvc_safe) / A_uv_pos</equation>
-    <equation name="eq_tauuv">tau_uv = V_uv_pos / Q_ww_pos</equation>
-    <equation name="eq_ftrans">f_trans_uv = exp(path_opt_cm * ln(uvt_safe))</equation>
-    <equation name="eq_iuv">I_uv_eff = I_uv_clean * f_aging_safe * f_fouling_safe * f_trans_uv</equation>
-    <equation name="eq_duv">D_uv = I_uv_eff * tau_uv</equation>
-    <equation name="eq_lrvuvr">lrv_uv_raw = k_uv_coli * D_uv / ln10</equation>
-    <equation name="eq_lrvuv">lrv_uv = lrv_uv_max - 0.5 * ((lrv_uv_max - lrv_uv_raw) + sqrt((lrv_uv_max - lrv_uv_raw) * (lrv_uv_max - lrv_uv_raw) + 0.04))</equation>
-    <!-- 2. 次氯酸钠接触池 T10 折流、氨氮折点加氯（7.6:1 形成一氯胺 NH2Cl vs 游离氯分流）及双形态 CT 灭活 -->
-    <equation name="eq_taucl">tau_hyd_cl = V_contact_pos / Q_ww_pos</equation>
-    <equation name="eq_t10">t10_cl = baffle_safe * tau_hyd_cl</equation>
-    <equation name="eq_kdec">k_cl_decay = k_cl_decay_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_decay))</equation>
-    <equation name="eq_kct">k_ct_eff = k_ct_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_ct))</equation>
-    <equation name="eq_kctm">k_ct_nh2cl_eff = k_ct_nh2cl_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_ct))</equation>
-    <equation name="eq_ccl0">C_cl_0 = 0.5 * ((C_cl_dose_pos - C_cl_init_dem) + sqrt((C_cl_dose_pos - C_cl_init_dem) * (C_cl_dose_pos - C_cl_init_dem) + C_cl_eps * C_cl_eps))</equation>
-    <equation name="eq_cclinst">C_cl_consumed_inst = C_cl_dose_pos - C_cl_0</equation>
-    <equation name="eq_nh3d">C_cl_nh3_dem = r_cl_nh3_bp * C_nh3_pos</equation>
-    <equation name="eq_cfree0">C_cl_free_0 = 0.5 * ((C_cl_0 - C_cl_nh3_dem) + sqrt((C_cl_0 - C_cl_nh3_dem) * (C_cl_0 - C_cl_nh3_dem) + C_cl_eps * C_cl_eps))</equation>
-    <equation name="eq_cnh20">C_nh2cl_0 = C_cl_0 - C_cl_free_0</equation>
-    <equation name="eq_cclout">C_cl_out = C_cl_free_0 * exp(-k_cl_decay * tau_hyd_cl)</equation>
-    <equation name="eq_cnh2o">C_nh2cl_out = C_nh2cl_0 * exp(-0.35 * k_cl_decay * tau_hyd_cl)</equation>
-    <equation name="eq_ccldec">C_cl_decayed = (C_cl_free_0 - C_cl_out) + (C_nh2cl_0 - C_nh2cl_out)</equation>
-    <equation name="eq_ct">CT_eff = C_cl_out * t10_cl</equation>
-    <equation name="eq_ctm">CT_nh2cl = C_nh2cl_out * t10_cl</equation>
-    <equation name="eq_lrvcl">lrv_cl = (k_ct_eff * CT_eff + k_ct_nh2cl_eff * CT_nh2cl) / ln10</equation>
-    <!-- 3. 串联双屏障总对数去除、出水粪大肠菌群及三卤甲烷（TTHM）副产物经验生成预测 -->
-    <equation name="eq_lrvtot">lrv_total = lrv_uv + lrv_cl</equation>
-    <equation name="eq_ncol">N_coliform_out = N_col_in_pos * exp(-ln10 * lrv_total)</equation>
-    <equation name="eq_tthm">C_tthm = tthm_unit * k_tthm_ref * exp(0.05 * ((T_water - T_ref) / dT_unit)) * (DOC_in_pos / doc_ref) * (C_cl_dose_pos / cl_ref) * sqrt(tau_hyd_cl / t_ref_ct)</equation>
-    <!-- 4. 药剂投加、紫外比电耗、六重安全边界与统一汇总域告警及氯质量求解一致性残差 -->
-    <equation name="eq_mcl">m_cl_dose = Q_ww_pos * C_cl_dose_pos</equation>
-    <equation name="eq_qnaclo">Q_naclo_sol = m_cl_dose / (rho_naclo_sol * w_naclo_safe)</equation>
-    <equation name="eq_secuv">sec_uv_kwh_m3 = (P_uv_elec / Q_ww_pos) / j_per_kwh</equation>
-    <equation name="eq_lrvreq">lrv_req = ln(N_col_in_pos / N_coliform_lim) / ln10</equation>
-    <equation name="eq_dmarg">disinfection_margin_lrv = lrv_total - lrv_req</equation>
-    <equation name="eq_dfail">disinfection_fail_alarm = 1.0 / (1.0 + exp(disinfection_margin_lrv / 0.035))</equation>
-    <equation name="eq_umarg">uvt_margin = uvt_safe - uvt_min</equation>
-    <equation name="eq_ualm">low_uvt_alarm = 1.0 / (1.0 + exp(uvt_margin / 0.007))</equation>
-    <equation name="eq_dbpm">dbp_margin = TTHM_max - C_tthm</equation>
-    <equation name="eq_dbpa">dbp_excess_alarm = 1.0 / (1.0 + exp(dbp_margin / 2.0e-6))</equation>
-    <equation name="eq_rcla">res_cl_alarm = 1.0 / (1.0 + exp((C_cl_res_max - C_cl_out) / 5.0e-5))</equation>
-    <equation name="eq_bpalm">breakpoint_shortfall_alarm = 1.0 / (1.0 + exp((C_cl_0 - C_cl_nh3_dem) / 6.0e-5))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((Q_min_dom - Q_ww) / Q_lo_band + sqrt(((Q_min_dom - Q_ww) / Q_lo_band) * ((Q_min_dom - Q_ww) / Q_lo_band) + 1.0e-10)) + 0.5 * ((Q_ww - Q_max_dom) / Q_hi_band + sqrt(((Q_ww - Q_max_dom) / Q_hi_band) * ((Q_ww - Q_max_dom) / Q_hi_band) + 1.0e-10)) + 0.5 * ((T_min_dom - T_water) / T_dom_band + sqrt(((T_min_dom - T_water) / T_dom_band) * ((T_min_dom - T_water) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_water - T_max_dom) / T_dom_band + sqrt(((T_water - T_max_dom) / T_dom_band) * ((T_water - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((0.35 - uvt_1cm) / 0.01 + sqrt(((0.35 - uvt_1cm) / 0.01) * ((0.35 - uvt_1cm) / 0.01) + 1.0e-10)) + 0.5 * ((uvt_1cm - 0.85) / 0.01 + sqrt(((uvt_1cm - 0.85) / 0.01) * ((uvt_1cm - 0.85) / 0.01) + 1.0e-10)) + 0.5 * ((DOC_min_dom - DOC_in) / DOC_dom_band + sqrt(((DOC_min_dom - DOC_in) / DOC_dom_band) * ((DOC_min_dom - DOC_in) / DOC_dom_band) + 1.0e-10)) + 0.5 * ((DOC_in - DOC_max_dom) / DOC_dom_band + sqrt(((DOC_in - DOC_max_dom) / DOC_dom_band) * ((DOC_in - DOC_max_dom) / DOC_dom_band) + 1.0e-10)) + 0.5 * ((-C_nh3_n) / NH3_dom_band + sqrt(((-C_nh3_n) / NH3_dom_band) * ((-C_nh3_n) / NH3_dom_band) + 1.0e-10)) + 0.5 * ((C_nh3_n - NH3_max_dom) / NH3_dom_band + sqrt(((C_nh3_n - NH3_max_dom) / NH3_dom_band) * ((C_nh3_n - NH3_max_dom) / NH3_dom_band) + 1.0e-10)) + 0.5 * ((Cl_min_dom - C_cl_dose) / Cl_dom_band + sqrt(((Cl_min_dom - C_cl_dose) / Cl_dom_band) * ((Cl_min_dom - C_cl_dose) / Cl_dom_band) + 1.0e-10)) + 0.5 * ((C_cl_dose - Cl_max_dom) / Cl_dom_band + sqrt(((C_cl_dose - Cl_max_dom) / Cl_dom_band) * ((C_cl_dose - Cl_max_dom) / Cl_dom_band) + 1.0e-10)) + 0.5 * ((0.15 - eta_uvc_lamp) / 0.01 + sqrt(((0.15 - eta_uvc_lamp) / 0.01) * ((0.15 - eta_uvc_lamp) / 0.01) + 1.0e-10)) + 0.5 * ((eta_uvc_lamp - 0.60) / 0.01 + sqrt(((eta_uvc_lamp - 0.60) / 0.01) * ((eta_uvc_lamp - 0.60) / 0.01) + 1.0e-10)) + 0.5 * ((0.20 - baffle_t10_ratio) / 0.01 + sqrt(((0.20 - baffle_t10_ratio) / 0.01) * ((0.20 - baffle_t10_ratio) / 0.01) + 1.0e-10)) + 0.5 * ((baffle_t10_ratio - 0.95) / 0.01 + sqrt(((baffle_t10_ratio - 0.95) / 0.01) * ((baffle_t10_ratio - 0.95) / 0.01) + 1.0e-10)) + 0.5 * ((0.03 - w_naclo_eff) / 0.005 + sqrt(((0.03 - w_naclo_eff) / 0.005) * ((0.03 - w_naclo_eff) / 0.005) + 1.0e-10)) + 0.5 * ((w_naclo_eff - 0.16) / 0.005 + sqrt(((w_naclo_eff - 0.16) / 0.005) * ((w_naclo_eff - 0.16) / 0.005) + 1.0e-10)) + 0.5 * ((0.50 - f_aging) / 0.01 + sqrt(((0.50 - f_aging) / 0.01) * ((0.50 - f_aging) / 0.01) + 1.0e-10)) + 0.5 * ((f_aging - 1.0) / 0.01 + sqrt(((f_aging - 1.0) / 0.01) * ((f_aging - 1.0) / 0.01) + 1.0e-10)) + 0.5 * ((0.50 - f_fouling) / 0.01 + sqrt(((0.50 - f_fouling) / 0.01) * ((0.50 - f_fouling) / 0.01) + 1.0e-10)) + 0.5 * ((f_fouling - 1.0) / 0.01 + sqrt(((f_fouling - 1.0) / 0.01) * ((f_fouling - 1.0) / 0.01) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <equation name="eq_clbal">cl_mass_bal_err = Q_naclo_sol * rho_naclo_sol * w_naclo_safe - Q_ww_pos * (C_cl_consumed_inst + C_cl_decayed + C_cl_out + C_nh2cl_out)</equation>
-  </model>
-  <system name="DisinfectionTrain">
-    <instance name="dis" modelRef="UvChlorineDisinfectionUnit"/>
-  </system>
-  <!-- 工况 1（GB 18918 一级A额定联合消毒工况）：灯管功率导出 I_uv=62 W/m^2、UVT 68%、投氯 3.0 mg/L（越过氨氮折点），出水菌群远低于 1000 CFU/L -->
-  <task name="verify_design_grade1a_disinfection" kind="steady" system="DisinfectionTrain">
-    <observable path="dis.I_uv_clean"/>
-    <observable path="dis.D_uv"/>
-    <observable path="dis.lrv_uv"/>
-    <observable path="dis.t10_cl"/>
-    <observable path="dis.C_cl_out"/>
-    <observable path="dis.C_nh2cl_out"/>
-    <observable path="dis.CT_eff"/>
-    <observable path="dis.lrv_cl"/>
-    <observable path="dis.lrv_total"/>
-    <observable path="dis.N_coliform_out"/>
-    <observable path="dis.C_tthm"/>
-    <observable path="dis.Q_naclo_sol"/>
-    <observable path="dis.sec_uv_kwh_m3"/>
-    <observable path="dis.disinfection_margin_lrv"/>
-    <observable path="dis.disinfection_fail_alarm"/>
-    <observable path="dis.uvt_margin"/>
-    <observable path="dis.low_uvt_alarm"/>
-    <observable path="dis.dbp_margin"/>
-    <observable path="dis.dbp_excess_alarm"/>
-    <observable path="dis.res_cl_alarm"/>
-    <observable path="dis.breakpoint_shortfall_alarm"/>
-    <observable path="dis.domain_violation_alarm"/>
-    <observable path="dis.cl_mass_bal_err"/>
-  </task>
-  <!-- 工况 2（非设计暴雨高浊度+灯管老化 UV 失效工况）：UVT 跌至 38%、大流量 0.85 m^3/s，验证出水菌落超标触发双重告警 -->
-  <task name="verify_offdesign_high_turbidity_uv_fail" kind="steady" system="DisinfectionTrain">
-    <observable path="dis.D_uv"/>
-    <observable path="dis.lrv_uv"/>
-    <observable path="dis.lrv_cl"/>
-    <observable path="dis.lrv_total"/>
-    <observable path="dis.N_coliform_out"/>
-    <observable path="dis.disinfection_margin_lrv"/>
-    <observable path="dis.disinfection_fail_alarm"/>
-    <observable path="dis.uvt_margin"/>
-    <observable path="dis.low_uvt_alarm"/>
-    <observable path="dis.cl_mass_bal_err"/>
-  </task>
-  <!-- 工况 3（非设计夏季高温+过量投氯副产物超标工况）：水温 30 degC、DOC 10 mg/L、投氯 14 mg/L，验证 TTHM 与余氯双重越限告警 -->
-  <task name="verify_offdesign_chlorine_overdose_dbp" kind="steady" system="DisinfectionTrain">
-    <observable path="dis.C_cl_out"/>
-    <observable path="dis.CT_eff"/>
-    <observable path="dis.lrv_total"/>
-    <observable path="dis.N_coliform_out"/>
-    <observable path="dis.C_tthm"/>
-    <observable path="dis.dbp_margin"/>
-    <observable path="dis.dbp_excess_alarm"/>
-    <observable path="dis.res_cl_alarm"/>
-    <observable path="dis.cl_mass_bal_err"/>
-  </task>
-  <!-- 工况 4（升级：硝化不完全高氨氮 + 部分 UV 灯组故障工况）：NH3-N 升至 1.5 mg/L 致有效氯落入折点以下形成弱效一氯胺，灯组减半致 UV 辐照度同步减半并触发折点与消毒告警 -->
-  <task name="verify_offdesign_high_ammonia_chloramine" kind="steady" system="DisinfectionTrain">
-    <observable path="dis.I_uv_clean"/>
-    <observable path="dis.D_uv"/>
-    <observable path="dis.C_cl_out"/>
-    <observable path="dis.C_nh2cl_out"/>
-    <observable path="dis.CT_eff"/>
-    <observable path="dis.CT_nh2cl"/>
-    <observable path="dis.lrv_uv"/>
-    <observable path="dis.lrv_cl"/>
-    <observable path="dis.N_coliform_out"/>
-    <observable path="dis.breakpoint_shortfall_alarm"/>
-    <observable path="dis.disinfection_fail_alarm"/>
-    <observable path="dis.cl_mass_bal_err"/>
-  </task>
-  <!-- 工况 5（电光效率与 UVT 超 1 越域护栏回归）：eta_uvc_lamp = 1.50 且 uvt_1cm = 1.25，验证严格钳位在 (0, 1) 内且 domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_domain_eff_guard" kind="steady" system="DisinfectionTrain">
-    <observable path="dis.eta_uvc_safe"/>
-    <observable path="dis.uvt_safe"/>
-    <observable path="dis.I_uv_clean"/>
-    <observable path="dis.D_uv"/>
-    <observable path="dis.N_coliform_out"/>
-    <observable path="dis.domain_violation_alarm"/>
-    <observable path="dis.cl_mass_bal_err"/>
-  </task>
+  <models>
+    <model name="UvChlorineDisinfectionUnit">
+      <description>市政污水处理厂紫外线（UV-C 254 nm）与次氯酸钠（10% 有效氯液药）折流接触池联合消毒标准组件（设计规模 0.50 m^3/s / 43,200 m^3/d，目标满足 GB 18918-2002 一级A粪大肠菌群 &lt;= 1000 CFU/L）。动力学参数权威出处：UV-C 254 nm 粪大肠菌群 Chick-Watson 灭活系数 k_uv_coli = 0.022 m^2/J 源自 US EPA《Ultraviolet Disinfection Guidance Manual》（EPA 815-R-06-007, 2006）及 Hijnen et al.（Water Research 40(1):3-22, 2006）汇总的二级出水大肠杆菌/粪大肠菌群 1-log 灭活特征剂量 D10 ≈ 105 J/m^2（含悬浮颗粒屏蔽工程冗余，k = ln(10)/D10 ≈ 0.022 m^2/J）；游离氯 CT 速率 k_ct_ref = 0.35 m^3/(kg*s) 与一氯胺 k_ct_nh2cl_ref = 0.035 m^3/(kg*s) 源自 US EPA《Guidance Manual for Compliance with the Filtration and Disinfection Requirements》（LT1ESWTR CT 表，20 degC / pH 7.5 工程保守折算，一氯胺灭活速率取游离氯 1/10），并与同域成套流图 water-reuse-mbr-ro-disinfection-plant.esml 完全一致。灯管电功率与氨氮氯胺化耦合（补齐水务缺口）：净水 UV 辐照度由灯管数量 N_lamps=48、单灯电功率 P_lamp_elec=320 W、低压高强汞灯 254 nm 电光效率 eta_uvc=0.34 与渠内有效辐射面积 A_uv_irrad=84.2 m^2 物理导出（额定 I_uv_clean=62.0 W/m^2）；次氯酸钠接触池显式计入进水氨氮 C_nh3_n 按折点化学计量比 7.6:1 消耗有效氯形成结合氯（一氯胺 NH2Cl），仅当余氯越过折点才形成高活性游离余氯，未过折点则拉响 breakpoint_shortfall_alarm。设计工况：进水粪大肠菌群 N_0=5.0e5 CFU/L、UVT=68%、水温 293.15 K、DOC=5.0 mg/L、进水氨氮 C_nh3_n=0.10 mg/L（完全硝化二级出水）、投氯 3.0 mg/L、接触池 750 m^3（T10/T=0.65），出水菌群 249.5 CFU/L &lt;&lt; 1000 CFU/L，六重运行与域告警均 &lt; 1e-6。效率/分数 (0, 1) 护栏与统一汇总域守卫：对电光效率 eta_uvc_lamp、UVT 透光率 uvt_1cm、老化/结垢系数 f_aging/f_fouling、折流系数 baffle_t10_ratio、液药有效氯质量分数 w_naclo_eff 施加严格 (0, 1) C2 钳位（直接输出 *_safe 有效值）并对流量/水质/几何施加正定保护；适用域涵盖 Q_ww in [0.05, 5.0] m^3/s、UVT in [0.35, 0.85]、水温 278.15-308.15 K、NH3-N in [0, 5] mg/L、投氯 0.5-15 mg/L、DOC 2-15 mg/L、eta_uvc in [0.15, 0.60]、baffle_t10 in [0.20, 0.95]、w_naclo in [0.03, 0.16]、f_aging/f_fouling in [0.50, 1.0]，全维边界经 dom_viol_score + sat30 驱动 domain_violation_alarm（声明闭域端点 &lt; 1e-6）。残差口径：cl_mass_bal_err 为液药投加与瞬时耗氯/结合氯/游离氯衰减求解一致性残差（非独立守恒）。已知失效模式与不适用情形：暴雨高浊度致 UVT 跌破 55%（low_uvt_alarm）且出水菌群超 1000 CFU/L（disinfection_fail_alarm）；硝化不完全致氨氮升高使投氯落入折点以下（breakpoint_shortfall_alarm）氯消毒效能暴跌；高温过量投氯致 TTHM 超 60 ug/L（dbp_excess_alarm）；本集总模型不含二氯胺/三氯胺分步反应与实时 CFD 剂量分布，不替代卫生防疫与环保法定监测。</description>
+      <parameters>
+        <parameter name="Q_ww" type="VolumeFlow" default="0.50" unit="m^3/s"/>
+        <parameter name="T_water" type="Temperature" default="293.15" unit="K"/>
+        <parameter name="T_ref" type="Temperature" default="293.15" unit="K"/>
+        <parameter name="dT_unit" type="Temperature" default="1.0" unit="K"/>
+        <parameter name="N_coliform_in" type="Real" default="5.0e5"/>
+        <parameter name="uvt_1cm" type="Real" default="0.68"/>
+        <parameter name="DOC_in" type="MassConcentration" default="0.005" unit="kg/m^3"/>
+        <parameter name="C_nh3_n" type="MassConcentration" default="1.0e-4" unit="kg/m^3"/>
+        <parameter name="V_uv" type="Volume" default="18.0" unit="m^3"/>
+        <parameter name="N_lamps" type="Real" default="48.0"/>
+        <parameter name="P_lamp_elec" type="PowerPerLamp" default="320.0" unit="W"/>
+        <parameter name="eta_uvc_lamp" type="Real" default="0.34"/>
+        <parameter name="A_uv_irrad" type="Area" default="84.2" unit="m^2"/>
+        <parameter name="path_opt_cm" type="Real" default="4.2"/>
+        <parameter name="f_aging" type="Real" default="0.85"/>
+        <parameter name="f_fouling" type="Real" default="0.88"/>
+        <parameter name="k_uv_coli" type="UvInactConst" default="0.022" unit="m^2/J"/>
+        <parameter name="lrv_uv_max" type="Real" default="4.5"/>
+        <parameter name="V_contact" type="Volume" default="750.0" unit="m^3"/>
+        <parameter name="baffle_t10_ratio" type="Real" default="0.65"/>
+        <parameter name="C_cl_dose" type="MassConcentration" default="0.0030" unit="kg/m^3"/>
+        <parameter name="C_cl_init_dem" type="MassConcentration" default="0.0010" unit="kg/m^3"/>
+        <parameter name="C_cl_eps" type="MassConcentration" default="2.0e-5" unit="kg/m^3"/>
+        <parameter name="w_naclo_eff" type="Real" default="0.10"/>
+        <parameter name="rho_naclo_sol" type="Density" default="1160.0" unit="kg/m^3"/>
+        <parameter name="k_cl_decay_ref" type="ChlorineDecayRate" default="1.8e-4" unit="1/s"/>
+        <parameter name="theta_T_decay" type="Real" default="1.05"/>
+        <parameter name="k_ct_ref" type="CtInactConst" default="0.35" unit="m^3/(kg*s)"/>
+        <parameter name="k_ct_nh2cl_ref" type="CtInactConst" default="0.035" unit="m^3/(kg*s)"/>
+        <parameter name="r_cl_nh3_bp" type="Real" default="7.6"/>
+        <parameter name="theta_T_ct" type="Real" default="1.04"/>
+        <parameter name="k_tthm_ref" type="Real" default="0.015"/>
+        <parameter name="doc_ref" type="MassConcentration" default="0.005" unit="kg/m^3"/>
+        <parameter name="cl_ref" type="MassConcentration" default="0.003" unit="kg/m^3"/>
+        <parameter name="t_ref_ct" type="Time" default="1500.0" unit="s"/>
+        <parameter name="tthm_unit" type="MassConcentration" default="0.001" unit="kg/m^3"/>
+        <parameter name="j_per_kwh" type="SpecificEnergyVol" default="3.6e6" unit="J/m^3"/>
+        <parameter name="ln10" type="Real" default="2.302585092994046"/>
+        <parameter name="N_coliform_lim" type="Real" default="1000.0"/>
+        <parameter name="uvt_min" type="Real" default="0.55"/>
+        <parameter name="TTHM_max" type="MassConcentration" default="6.0e-5" unit="kg/m^3"/>
+        <parameter name="C_cl_res_max" type="MassConcentration" default="0.0020" unit="kg/m^3"/>
+        <parameter name="Q_min_dom" type="VolumeFlow" default="0.05" unit="m^3/s"/>
+        <parameter name="Q_max_dom" type="VolumeFlow" default="5.0" unit="m^3/s"/>
+        <parameter name="Q_lo_band" type="VolumeFlow" default="0.005" unit="m^3/s"/>
+        <parameter name="Q_hi_band" type="VolumeFlow" default="0.10" unit="m^3/s"/>
+        <parameter name="T_min_dom" type="Temperature" default="278.15" unit="K"/>
+        <parameter name="T_max_dom" type="Temperature" default="308.15" unit="K"/>
+        <parameter name="T_dom_band" type="Temperature" default="0.5" unit="K"/>
+        <parameter name="DOC_min_dom" type="MassConcentration" default="0.002" unit="kg/m^3"/>
+        <parameter name="DOC_max_dom" type="MassConcentration" default="0.015" unit="kg/m^3"/>
+        <parameter name="DOC_dom_band" type="MassConcentration" default="2.0e-4" unit="kg/m^3"/>
+        <parameter name="NH3_max_dom" type="MassConcentration" default="0.005" unit="kg/m^3"/>
+        <parameter name="NH3_dom_band" type="MassConcentration" default="1.0e-4" unit="kg/m^3"/>
+        <parameter name="Cl_min_dom" type="MassConcentration" default="5.0e-4" unit="kg/m^3"/>
+        <parameter name="Cl_max_dom" type="MassConcentration" default="0.015" unit="kg/m^3"/>
+        <parameter name="Cl_dom_band" type="MassConcentration" default="1.0e-4" unit="kg/m^3"/>
+        <parameter name="Q_floor" type="VolumeFlow" default="0.005" unit="m^3/s"/>
+        <parameter name="Q_pos_eps" type="VolumeFlow" default="1.0e-4" unit="m^3/s"/>
+        <parameter name="A_floor" type="Area" default="1.0" unit="m^2"/>
+        <parameter name="A_pos_eps" type="Area" default="0.01" unit="m^2"/>
+        <parameter name="V_floor" type="Volume" default="0.5" unit="m^3"/>
+        <parameter name="V_pos_eps" type="Volume" default="0.01" unit="m^3"/>
+        <parameter name="P_lamp_eps" type="PowerPerLamp" default="1.0" unit="W"/>
+        <parameter name="C_pos_eps" type="MassConcentration" default="1.0e-6" unit="kg/m^3"/>
+      </parameters>
+      <variables>
+        <variable name="Q_ww_pos" type="VolumeFlow" unit="m^3/s" initial="0.50"/>
+        <variable name="V_uv_pos" type="Volume" unit="m^3" initial="18.0"/>
+        <variable name="V_contact_pos" type="Volume" unit="m^3" initial="750.0"/>
+        <variable name="A_uv_pos" type="Area" unit="m^2" initial="84.2"/>
+        <variable name="N_lamps_pos" type="Real" initial="48.0"/>
+        <variable name="P_lamp_pos" type="PowerPerLamp" unit="W" initial="320.0"/>
+        <variable name="C_cl_dose_pos" type="MassConcentration" unit="kg/m^3" initial="0.0030"/>
+        <variable name="DOC_in_pos" type="MassConcentration" unit="kg/m^3" initial="0.005"/>
+        <variable name="C_nh3_pos" type="MassConcentration" unit="kg/m^3" initial="1.0e-4"/>
+        <variable name="N_col_in_pos" type="Real" initial="5.0e5"/>
+        <variable name="eta_uvc_lo" type="Real" initial="0.34"/>
+        <variable name="eta_uvc_safe" type="Real" initial="0.34"/>
+        <variable name="uvt_lo" type="Real" initial="0.68"/>
+        <variable name="uvt_safe" type="Real" initial="0.68"/>
+        <variable name="f_aging_lo" type="Real" initial="0.85"/>
+        <variable name="f_aging_safe" type="Real" initial="0.85"/>
+        <variable name="f_fouling_lo" type="Real" initial="0.88"/>
+        <variable name="f_fouling_safe" type="Real" initial="0.88"/>
+        <variable name="baffle_lo" type="Real" initial="0.65"/>
+        <variable name="baffle_safe" type="Real" initial="0.65"/>
+        <variable name="w_naclo_lo" type="Real" initial="0.10"/>
+        <variable name="w_naclo_safe" type="Real" initial="0.10"/>
+        <variable name="tau_uv" type="Time" unit="s" initial="36.0"/>
+        <variable name="I_uv_clean" type="FluenceRate" unit="W/m^2" initial="62.0"/>
+        <variable name="f_trans_uv" type="Real" initial="0.20"/>
+        <variable name="I_uv_eff" type="FluenceRate" unit="W/m^2" initial="9.3"/>
+        <variable name="D_uv" type="Fluence" unit="J/m^2" initial="335.0"/>
+        <variable name="lrv_uv_raw" type="Real" initial="3.2"/>
+        <variable name="lrv_uv" type="Real" initial="3.2"/>
+        <variable name="tau_hyd_cl" type="Time" unit="s" initial="1500.0"/>
+        <variable name="t10_cl" type="Time" unit="s" initial="975.0"/>
+        <variable name="k_cl_decay" type="ChlorineDecayRate" unit="1/s" initial="1.8e-4"/>
+        <variable name="k_ct_eff" type="CtInactConst" unit="m^3/(kg*s)" initial="0.35"/>
+        <variable name="k_ct_nh2cl_eff" type="CtInactConst" unit="m^3/(kg*s)" initial="0.035"/>
+        <variable name="C_cl_0" type="MassConcentration" unit="kg/m^3" initial="0.0020"/>
+        <variable name="C_cl_nh3_dem" type="MassConcentration" unit="kg/m^3" initial="7.6e-4"/>
+        <variable name="C_cl_free_0" type="MassConcentration" unit="kg/m^3" initial="0.00124"/>
+        <variable name="C_nh2cl_0" type="MassConcentration" unit="kg/m^3" initial="7.6e-4"/>
+        <variable name="C_cl_out" type="MassConcentration" unit="kg/m^3" initial="0.00095"/>
+        <variable name="C_nh2cl_out" type="MassConcentration" unit="kg/m^3" initial="6.8e-4"/>
+        <variable name="C_cl_consumed_inst" type="MassConcentration" unit="kg/m^3" initial="0.0010"/>
+        <variable name="C_cl_decayed" type="MassConcentration" unit="kg/m^3" initial="0.00037"/>
+        <variable name="CT_eff" type="CtDose" unit="kg*s/m^3" initial="0.93"/>
+        <variable name="CT_nh2cl" type="CtDose" unit="kg*s/m^3" initial="0.66"/>
+        <variable name="lrv_cl" type="Real" initial="0.16"/>
+        <variable name="lrv_total" type="Real" initial="3.36"/>
+        <variable name="N_coliform_out" type="Real" initial="220.0"/>
+        <variable name="C_tthm" type="MassConcentration" unit="kg/m^3" initial="1.8e-5"/>
+        <variable name="m_cl_dose" type="MassFlow" unit="kg/s" initial="1.5e-3"/>
+        <variable name="Q_naclo_sol" type="VolumeFlow" unit="m^3/s" initial="1.29e-5"/>
+        <variable name="P_uv_elec" type="Power" unit="W" initial="1.54e4"/>
+        <variable name="sec_uv_kwh_m3" type="Real" initial="0.0085"/>
+        <variable name="lrv_req" type="Real" initial="2.70"/>
+        <variable name="disinfection_margin_lrv" type="Real" initial="0.66"/>
+        <variable name="disinfection_fail_alarm" type="Real" initial="0.0"/>
+        <variable name="uvt_margin" type="Real" initial="0.13"/>
+        <variable name="low_uvt_alarm" type="Real" initial="0.0"/>
+        <variable name="dbp_margin" type="MassConcentration" unit="kg/m^3" initial="4.2e-5"/>
+        <variable name="dbp_excess_alarm" type="Real" initial="0.0"/>
+        <variable name="res_cl_alarm" type="Real" initial="0.0"/>
+        <variable name="breakpoint_shortfall_alarm" type="Real" initial="0.0"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="cl_mass_bal_err" type="MassFlow" unit="kg/s" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_qpos">Q_ww_pos = Q_floor + 0.5 * ((Q_ww - Q_floor) + sqrt((Q_ww - Q_floor) * (Q_ww - Q_floor) + Q_pos_eps * Q_pos_eps))</equation>
+        <equation name="eq_vupos">V_uv_pos = V_floor + 0.5 * ((V_uv - V_floor) + sqrt((V_uv - V_floor) * (V_uv - V_floor) + V_pos_eps * V_pos_eps))</equation>
+        <equation name="eq_vcpos">V_contact_pos = V_floor + 0.5 * ((V_contact - V_floor) + sqrt((V_contact - V_floor) * (V_contact - V_floor) + V_pos_eps * V_pos_eps))</equation>
+        <equation name="eq_apos">A_uv_pos = A_floor + 0.5 * ((A_uv_irrad - A_floor) + sqrt((A_uv_irrad - A_floor) * (A_uv_irrad - A_floor) + A_pos_eps * A_pos_eps))</equation>
+        <equation name="eq_nlpos">N_lamps_pos = 1.0 + 0.5 * ((N_lamps - 1.0) + sqrt((N_lamps - 1.0) * (N_lamps - 1.0) + 1.0e-4))</equation>
+        <equation name="eq_plpos">P_lamp_pos = 0.5 * (P_lamp_elec + sqrt(P_lamp_elec * P_lamp_elec + P_lamp_eps * P_lamp_eps))</equation>
+        <equation name="eq_ccldp">C_cl_dose_pos = 0.5 * (C_cl_dose + sqrt(C_cl_dose * C_cl_dose + C_pos_eps * C_pos_eps))</equation>
+        <equation name="eq_docp">DOC_in_pos = 0.5 * (DOC_in + sqrt(DOC_in * DOC_in + C_pos_eps * C_pos_eps))</equation>
+        <equation name="eq_nh3p">C_nh3_pos = 0.5 * (C_nh3_n + sqrt(C_nh3_n * C_nh3_n + C_pos_eps * C_pos_eps))</equation>
+        <equation name="eq_ncolp">N_col_in_pos = 10.0 + 0.5 * ((N_coliform_in - 10.0) + sqrt((N_coliform_in - 10.0) * (N_coliform_in - 10.0) + 1.0))</equation>
+        <equation name="eq_eul">eta_uvc_lo = 0.05 + 0.5 * ((eta_uvc_lamp - 0.05) + sqrt((eta_uvc_lamp - 0.05) * (eta_uvc_lamp - 0.05) + 1.0e-6))</equation>
+        <equation name="eq_eus">eta_uvc_safe = 0.5 * ((eta_uvc_lo + 0.80) - sqrt((eta_uvc_lo - 0.80) * (eta_uvc_lo - 0.80) + 1.0e-6))</equation>
+        <equation name="eq_uvtl">uvt_lo = 0.05 + 0.5 * ((uvt_1cm - 0.05) + sqrt((uvt_1cm - 0.05) * (uvt_1cm - 0.05) + 1.0e-6))</equation>
+        <equation name="eq_uvts">uvt_safe = 0.5 * ((uvt_lo + 0.99) - sqrt((uvt_lo - 0.99) * (uvt_lo - 0.99) + 1.0e-6))</equation>
+        <equation name="eq_fagl">f_aging_lo = 0.10 + 0.5 * ((f_aging - 0.10) + sqrt((f_aging - 0.10) * (f_aging - 0.10) + 1.0e-6))</equation>
+        <equation name="eq_fags">f_aging_safe = 0.5 * ((f_aging_lo + 1.0) - sqrt((f_aging_lo - 1.0) * (f_aging_lo - 1.0) + 1.0e-6))</equation>
+        <equation name="eq_ffol">f_fouling_lo = 0.10 + 0.5 * ((f_fouling - 0.10) + sqrt((f_fouling - 0.10) * (f_fouling - 0.10) + 1.0e-6))</equation>
+        <equation name="eq_ffos">f_fouling_safe = 0.5 * ((f_fouling_lo + 1.0) - sqrt((f_fouling_lo - 1.0) * (f_fouling_lo - 1.0) + 1.0e-6))</equation>
+        <equation name="eq_bafl">baffle_lo = 0.10 + 0.5 * ((baffle_t10_ratio - 0.10) + sqrt((baffle_t10_ratio - 0.10) * (baffle_t10_ratio - 0.10) + 1.0e-6))</equation>
+        <equation name="eq_bafs">baffle_safe = 0.5 * ((baffle_lo + 1.0) - sqrt((baffle_lo - 1.0) * (baffle_lo - 1.0) + 1.0e-6))</equation>
+        <equation name="eq_wnl">w_naclo_lo = 0.01 + 0.5 * ((w_naclo_eff - 0.01) + sqrt((w_naclo_eff - 0.01) * (w_naclo_eff - 0.01) + 1.0e-6))</equation>
+        <equation name="eq_wns">w_naclo_safe = 0.5 * ((w_naclo_lo + 0.30) - sqrt((w_naclo_lo - 0.30) * (w_naclo_lo - 0.30) + 1.0e-6))</equation>
+        <equation name="eq_puv">P_uv_elec = N_lamps_pos * P_lamp_pos</equation>
+        <equation name="eq_iuvc">I_uv_clean = (P_uv_elec * eta_uvc_safe) / A_uv_pos</equation>
+        <equation name="eq_tauuv">tau_uv = V_uv_pos / Q_ww_pos</equation>
+        <equation name="eq_ftrans">f_trans_uv = exp(path_opt_cm * ln(uvt_safe))</equation>
+        <equation name="eq_iuv">I_uv_eff = I_uv_clean * f_aging_safe * f_fouling_safe * f_trans_uv</equation>
+        <equation name="eq_duv">D_uv = I_uv_eff * tau_uv</equation>
+        <equation name="eq_lrvuvr">lrv_uv_raw = k_uv_coli * D_uv / ln10</equation>
+        <equation name="eq_lrvuv">lrv_uv = lrv_uv_max - 0.5 * ((lrv_uv_max - lrv_uv_raw) + sqrt((lrv_uv_max - lrv_uv_raw) * (lrv_uv_max - lrv_uv_raw) + 0.04))</equation>
+        <equation name="eq_taucl">tau_hyd_cl = V_contact_pos / Q_ww_pos</equation>
+        <equation name="eq_t10">t10_cl = baffle_safe * tau_hyd_cl</equation>
+        <equation name="eq_kdec">k_cl_decay = k_cl_decay_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_decay))</equation>
+        <equation name="eq_kct">k_ct_eff = k_ct_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_ct))</equation>
+        <equation name="eq_kctm">k_ct_nh2cl_eff = k_ct_nh2cl_ref * exp(((T_water - T_ref) / dT_unit) * ln(theta_T_ct))</equation>
+        <equation name="eq_ccl0">C_cl_0 = 0.5 * ((C_cl_dose_pos - C_cl_init_dem) + sqrt((C_cl_dose_pos - C_cl_init_dem) * (C_cl_dose_pos - C_cl_init_dem) + C_cl_eps * C_cl_eps))</equation>
+        <equation name="eq_cclinst">C_cl_consumed_inst = C_cl_dose_pos - C_cl_0</equation>
+        <equation name="eq_nh3d">C_cl_nh3_dem = r_cl_nh3_bp * C_nh3_pos</equation>
+        <equation name="eq_cfree0">C_cl_free_0 = 0.5 * ((C_cl_0 - C_cl_nh3_dem) + sqrt((C_cl_0 - C_cl_nh3_dem) * (C_cl_0 - C_cl_nh3_dem) + C_cl_eps * C_cl_eps))</equation>
+        <equation name="eq_cnh20">C_nh2cl_0 = C_cl_0 - C_cl_free_0</equation>
+        <equation name="eq_cclout">C_cl_out = C_cl_free_0 * exp(-k_cl_decay * tau_hyd_cl)</equation>
+        <equation name="eq_cnh2o">C_nh2cl_out = C_nh2cl_0 * exp(-0.35 * k_cl_decay * tau_hyd_cl)</equation>
+        <equation name="eq_ccldec">C_cl_decayed = (C_cl_free_0 - C_cl_out) + (C_nh2cl_0 - C_nh2cl_out)</equation>
+        <equation name="eq_ct">CT_eff = C_cl_out * t10_cl</equation>
+        <equation name="eq_ctm">CT_nh2cl = C_nh2cl_out * t10_cl</equation>
+        <equation name="eq_lrvcl">lrv_cl = (k_ct_eff * CT_eff + k_ct_nh2cl_eff * CT_nh2cl) / ln10</equation>
+        <equation name="eq_lrvtot">lrv_total = lrv_uv + lrv_cl</equation>
+        <equation name="eq_ncol">N_coliform_out = N_col_in_pos * exp(-ln10 * lrv_total)</equation>
+        <equation name="eq_tthm">C_tthm = tthm_unit * k_tthm_ref * exp(0.05 * ((T_water - T_ref) / dT_unit)) * (DOC_in_pos / doc_ref) * (C_cl_dose_pos / cl_ref) * sqrt(tau_hyd_cl / t_ref_ct)</equation>
+        <equation name="eq_mcl">m_cl_dose = Q_ww_pos * C_cl_dose_pos</equation>
+        <equation name="eq_qnaclo">Q_naclo_sol = m_cl_dose / (rho_naclo_sol * w_naclo_safe)</equation>
+        <equation name="eq_secuv">sec_uv_kwh_m3 = (P_uv_elec / Q_ww_pos) / j_per_kwh</equation>
+        <equation name="eq_lrvreq">lrv_req = ln(N_col_in_pos / N_coliform_lim) / ln10</equation>
+        <equation name="eq_dmarg">disinfection_margin_lrv = lrv_total - lrv_req</equation>
+        <equation name="eq_dfail">disinfection_fail_alarm = 1.0 / (1.0 + exp(disinfection_margin_lrv / 0.035))</equation>
+        <equation name="eq_umarg">uvt_margin = uvt_safe - uvt_min</equation>
+        <equation name="eq_ualm">low_uvt_alarm = 1.0 / (1.0 + exp(uvt_margin / 0.007))</equation>
+        <equation name="eq_dbpm">dbp_margin = TTHM_max - C_tthm</equation>
+        <equation name="eq_dbpa">dbp_excess_alarm = 1.0 / (1.0 + exp(dbp_margin / 2.0e-6))</equation>
+        <equation name="eq_rcla">res_cl_alarm = 1.0 / (1.0 + exp((C_cl_res_max - C_cl_out) / 5.0e-5))</equation>
+        <equation name="eq_bpalm">breakpoint_shortfall_alarm = 1.0 / (1.0 + exp((C_cl_0 - C_cl_nh3_dem) / 6.0e-5))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((Q_min_dom - Q_ww) / Q_lo_band + sqrt(((Q_min_dom - Q_ww) / Q_lo_band) * ((Q_min_dom - Q_ww) / Q_lo_band) + 1.0e-10)) + 0.5 * ((Q_ww - Q_max_dom) / Q_hi_band + sqrt(((Q_ww - Q_max_dom) / Q_hi_band) * ((Q_ww - Q_max_dom) / Q_hi_band) + 1.0e-10)) + 0.5 * ((T_min_dom - T_water) / T_dom_band + sqrt(((T_min_dom - T_water) / T_dom_band) * ((T_min_dom - T_water) / T_dom_band) + 1.0e-10)) + 0.5 * ((T_water - T_max_dom) / T_dom_band + sqrt(((T_water - T_max_dom) / T_dom_band) * ((T_water - T_max_dom) / T_dom_band) + 1.0e-10)) + 0.5 * ((0.35 - uvt_1cm) / 0.01 + sqrt(((0.35 - uvt_1cm) / 0.01) * ((0.35 - uvt_1cm) / 0.01) + 1.0e-10)) + 0.5 * ((uvt_1cm - 0.85) / 0.01 + sqrt(((uvt_1cm - 0.85) / 0.01) * ((uvt_1cm - 0.85) / 0.01) + 1.0e-10)) + 0.5 * ((DOC_min_dom - DOC_in) / DOC_dom_band + sqrt(((DOC_min_dom - DOC_in) / DOC_dom_band) * ((DOC_min_dom - DOC_in) / DOC_dom_band) + 1.0e-10)) + 0.5 * ((DOC_in - DOC_max_dom) / DOC_dom_band + sqrt(((DOC_in - DOC_max_dom) / DOC_dom_band) * ((DOC_in - DOC_max_dom) / DOC_dom_band) + 1.0e-10)) + 0.5 * ((-C_nh3_n) / NH3_dom_band + sqrt(((-C_nh3_n) / NH3_dom_band) * ((-C_nh3_n) / NH3_dom_band) + 1.0e-10)) + 0.5 * ((C_nh3_n - NH3_max_dom) / NH3_dom_band + sqrt(((C_nh3_n - NH3_max_dom) / NH3_dom_band) * ((C_nh3_n - NH3_max_dom) / NH3_dom_band) + 1.0e-10)) + 0.5 * ((Cl_min_dom - C_cl_dose) / Cl_dom_band + sqrt(((Cl_min_dom - C_cl_dose) / Cl_dom_band) * ((Cl_min_dom - C_cl_dose) / Cl_dom_band) + 1.0e-10)) + 0.5 * ((C_cl_dose - Cl_max_dom) / Cl_dom_band + sqrt(((C_cl_dose - Cl_max_dom) / Cl_dom_band) * ((C_cl_dose - Cl_max_dom) / Cl_dom_band) + 1.0e-10)) + 0.5 * ((0.15 - eta_uvc_lamp) / 0.01 + sqrt(((0.15 - eta_uvc_lamp) / 0.01) * ((0.15 - eta_uvc_lamp) / 0.01) + 1.0e-10)) + 0.5 * ((eta_uvc_lamp - 0.60) / 0.01 + sqrt(((eta_uvc_lamp - 0.60) / 0.01) * ((eta_uvc_lamp - 0.60) / 0.01) + 1.0e-10)) + 0.5 * ((0.20 - baffle_t10_ratio) / 0.01 + sqrt(((0.20 - baffle_t10_ratio) / 0.01) * ((0.20 - baffle_t10_ratio) / 0.01) + 1.0e-10)) + 0.5 * ((baffle_t10_ratio - 0.95) / 0.01 + sqrt(((baffle_t10_ratio - 0.95) / 0.01) * ((baffle_t10_ratio - 0.95) / 0.01) + 1.0e-10)) + 0.5 * ((0.03 - w_naclo_eff) / 0.005 + sqrt(((0.03 - w_naclo_eff) / 0.005) * ((0.03 - w_naclo_eff) / 0.005) + 1.0e-10)) + 0.5 * ((w_naclo_eff - 0.16) / 0.005 + sqrt(((w_naclo_eff - 0.16) / 0.005) * ((w_naclo_eff - 0.16) / 0.005) + 1.0e-10)) + 0.5 * ((0.50 - f_aging) / 0.01 + sqrt(((0.50 - f_aging) / 0.01) * ((0.50 - f_aging) / 0.01) + 1.0e-10)) + 0.5 * ((f_aging - 1.0) / 0.01 + sqrt(((f_aging - 1.0) / 0.01) * ((f_aging - 1.0) / 0.01) + 1.0e-10)) + 0.5 * ((0.50 - f_fouling) / 0.01 + sqrt(((0.50 - f_fouling) / 0.01) * ((0.50 - f_fouling) / 0.01) + 1.0e-10)) + 0.5 * ((f_fouling - 1.0) / 0.01 + sqrt(((f_fouling - 1.0) / 0.01) * ((f_fouling - 1.0) / 0.01) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_clbal">cl_mass_bal_err = Q_naclo_sol * rho_naclo_sol * w_naclo_safe - Q_ww_pos * (C_cl_consumed_inst + C_cl_decayed + C_cl_out + C_nh2cl_out)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="DisinfectionTrain">
+      <instances>
+        <instance name="dis" model="UvChlorineDisinfectionUnit"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_design_grade1a_disinfection" kind="steady" system="DisinfectionTrain">
+      <observables>
+        <observable path="dis.I_uv_clean"/>
+        <observable path="dis.D_uv"/>
+        <observable path="dis.lrv_uv"/>
+        <observable path="dis.t10_cl"/>
+        <observable path="dis.C_cl_out"/>
+        <observable path="dis.C_nh2cl_out"/>
+        <observable path="dis.CT_eff"/>
+        <observable path="dis.lrv_cl"/>
+        <observable path="dis.lrv_total"/>
+        <observable path="dis.N_coliform_out"/>
+        <observable path="dis.C_tthm"/>
+        <observable path="dis.Q_naclo_sol"/>
+        <observable path="dis.sec_uv_kwh_m3"/>
+        <observable path="dis.disinfection_margin_lrv"/>
+        <observable path="dis.disinfection_fail_alarm"/>
+        <observable path="dis.uvt_margin"/>
+        <observable path="dis.low_uvt_alarm"/>
+        <observable path="dis.dbp_margin"/>
+        <observable path="dis.dbp_excess_alarm"/>
+        <observable path="dis.res_cl_alarm"/>
+        <observable path="dis.breakpoint_shortfall_alarm"/>
+        <observable path="dis.domain_violation_alarm"/>
+        <observable path="dis.cl_mass_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_high_turbidity_uv_fail" kind="steady" system="DisinfectionTrain">
+      <overrides>
+        <override path="dis.Q_ww" value="0.85"/>
+        <override path="dis.uvt_1cm" value="0.38"/>
+        <override path="dis.f_fouling" value="0.65"/>
+        <override path="dis.C_cl_dose" value="1.5e-3"/>
+      </overrides>
+      <observables>
+        <observable path="dis.D_uv"/>
+        <observable path="dis.lrv_uv"/>
+        <observable path="dis.lrv_cl"/>
+        <observable path="dis.lrv_total"/>
+        <observable path="dis.N_coliform_out"/>
+        <observable path="dis.disinfection_margin_lrv"/>
+        <observable path="dis.disinfection_fail_alarm"/>
+        <observable path="dis.uvt_margin"/>
+        <observable path="dis.low_uvt_alarm"/>
+        <observable path="dis.cl_mass_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_chlorine_overdose_dbp" kind="steady" system="DisinfectionTrain">
+      <overrides>
+        <override path="dis.T_water" value="303.15"/>
+        <override path="dis.DOC_in" value="0.010"/>
+        <override path="dis.C_cl_dose" value="0.014"/>
+      </overrides>
+      <observables>
+        <observable path="dis.C_cl_out"/>
+        <observable path="dis.CT_eff"/>
+        <observable path="dis.lrv_total"/>
+        <observable path="dis.N_coliform_out"/>
+        <observable path="dis.C_tthm"/>
+        <observable path="dis.dbp_margin"/>
+        <observable path="dis.dbp_excess_alarm"/>
+        <observable path="dis.res_cl_alarm"/>
+        <observable path="dis.cl_mass_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_high_ammonia_chloramine" kind="steady" system="DisinfectionTrain">
+      <overrides>
+        <override path="dis.C_nh3_n" value="1.5e-3"/>
+        <override path="dis.N_lamps" value="24.0"/>
+      </overrides>
+      <observables>
+        <observable path="dis.I_uv_clean"/>
+        <observable path="dis.D_uv"/>
+        <observable path="dis.C_cl_out"/>
+        <observable path="dis.C_nh2cl_out"/>
+        <observable path="dis.CT_eff"/>
+        <observable path="dis.CT_nh2cl"/>
+        <observable path="dis.lrv_uv"/>
+        <observable path="dis.lrv_cl"/>
+        <observable path="dis.N_coliform_out"/>
+        <observable path="dis.breakpoint_shortfall_alarm"/>
+        <observable path="dis.disinfection_fail_alarm"/>
+        <observable path="dis.cl_mass_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_domain_eff_guard" kind="steady" system="DisinfectionTrain">
+      <overrides>
+        <override path="dis.eta_uvc_lamp" value="1.50"/>
+        <override path="dis.uvt_1cm" value="1.25"/>
+      </overrides>
+      <observables>
+        <observable path="dis.eta_uvc_safe"/>
+        <observable path="dis.uvt_safe"/>
+        <observable path="dis.I_uv_clean"/>
+        <observable path="dis.D_uv"/>
+        <observable path="dis.N_coliform_out"/>
+        <observable path="dis.domain_violation_alarm"/>
+        <observable path="dis.cl_mass_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

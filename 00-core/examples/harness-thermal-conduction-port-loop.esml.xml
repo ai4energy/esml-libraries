@@ -3,172 +3,191 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：00-core -->
 <!-- 物理契约：C2 解析光滑 · 傅里叶导热定律 · 基尔霍夫热流守恒 · 增量状态接线 T_init · 全参数 C2 物理保护与适用域守卫 domain_violation_alarm · 热力学第一定律积分一致性审计 · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="HarnessThermalConductionPortLoop" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="HarnessThermalConductionPortLoop" version="3.0.1">
   <metadata>
     <description>核心域标准热传导与集中热容动态回路：恒温热源经导热热阻向集中参数热容传热，通过增量状态 dT_node 真实接线初始温度 T_init（支持升温与降温双向瞬态且积分能量审计误差 &lt; 1e-6 J），全三组件施加 C2 物理正定护栏与跨组件汇总适用域守卫 domain_violation_alarm，附加热、初温覆写降温及负参越域护栏三工况验证。</description>
   </metadata>
   <types>
-    <!-- 比定压热容 [J/(kg*K)] -->
     <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
-    <!-- 导热热导 [W/K] -->
     <type name="ThermalConductance" unit="W/K"/>
-    <!-- 无量纲告警与越域评分 [1] -->
     <type name="Dimensionless" unit="1"/>
   </types>
-  <!-- 恒温边界热源组件（带 C2 温区保护与适用域偏离输出） -->
-  <model name="CoreThermalSource" discipline="thermal">
-    <!-- 热源恒定温度 [200.0, 1000.0] K，额定 360.0 K -->
-    <parameter name="T_hot" type="Temperature" unit="K" value="360.0"/>
-    <parameter name="T_hot_min_dom" type="Temperature" unit="K" value="200.0"/>
-    <parameter name="T_hot_max_dom" type="Temperature" unit="K" value="1000.0"/>
-    <parameter name="T_hot_guard_lo" type="Temperature" unit="K" value="100.0"/>
-    <parameter name="T_hot_guard_hi" type="Temperature" unit="K" value="1500.0"/>
-    <parameter name="T_hot_dom_scale" type="Temperature" unit="K" value="5.0"/>
-    <parameter name="T_hot_guard_eps" type="Temperature" unit="K" value="0.05"/>
-    <variable name="T_hot_lo" type="Temperature" unit="K" initial="360.0"/>
-    <variable name="T_hot_safe" type="Temperature" unit="K" initial="360.0"/>
-    <variable name="out_T" type="Temperature" unit="K" initial="360.0"/>
-    <variable name="out_Q_flow" type="Power" unit="W" initial="1500.0"/>
-    <variable name="src_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <equation name="eq_th_lo">T_hot_lo = T_hot_guard_lo + 0.5 * ((T_hot - T_hot_guard_lo) + ((T_hot - T_hot_guard_lo)^2.0 + T_hot_guard_eps^2.0)^0.5)</equation>
-    <equation name="eq_th_safe">T_hot_safe = 0.5 * ((T_hot_lo + T_hot_guard_hi) - ((T_hot_lo - T_hot_guard_hi)^2.0 + T_hot_guard_eps^2.0)^0.5)</equation>
-    <equation name="eq_t">out_T = T_hot_safe</equation>
-    <equation name="eq_sdom">src_dom_score = 0.5 * ((T_hot_min_dom - T_hot) / T_hot_dom_scale + (((T_hot_min_dom - T_hot) / T_hot_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_hot - T_hot_max_dom) / T_hot_dom_scale + (((T_hot - T_hot_max_dom) / T_hot_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 一维稳态导热热阻组件（含非负热导 C2 保护与端口热流基尔霍夫守恒） -->
-  <model name="CoreThermalResistor" discipline="thermal">
-    <!-- 导热热导 [0.5, 500.0] W/K，额定 25.0 W/K -->
-    <parameter name="G_th" type="ThermalConductance" unit="W/K" value="25.0"/>
-    <parameter name="G_min_dom" type="ThermalConductance" unit="W/K" value="0.5"/>
-    <parameter name="G_max_dom" type="ThermalConductance" unit="W/K" value="500.0"/>
-    <parameter name="G_guard_lo" type="ThermalConductance" unit="W/K" value="0.05"/>
-    <parameter name="G_dom_scale" type="ThermalConductance" unit="W/K" value="0.5"/>
-    <parameter name="G_guard_eps" type="ThermalConductance" unit="W/K" value="0.005"/>
-    <variable name="G_th_safe" type="ThermalConductance" unit="W/K" initial="25.0"/>
-    <variable name="a_T" type="Temperature" unit="K" initial="360.0"/>
-    <variable name="b_T" type="Temperature" unit="K" initial="300.0"/>
-    <variable name="a_Q_flow" type="Power" unit="W" initial="1500.0"/>
-    <variable name="b_Q_flow" type="Power" unit="W" initial="-1500.0"/>
-    <variable name="Q_kirchhoff_err" type="Power" unit="W" initial="0.0"/>
-    <variable name="res_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <equation name="eq_g_safe">G_th_safe = G_guard_lo + 0.5 * ((G_th - G_guard_lo) + ((G_th - G_guard_lo)^2.0 + G_guard_eps^2.0)^0.5)</equation>
-    <!-- 傅里叶导热定律：由高温端 a 流向低温端 b 的热流 -->
-    <equation name="eq_fourier">a_Q_flow = G_th_safe * (a_T - b_T)</equation>
-    <!-- 无蓄热热阻两端热流大小相等、方向相反（严格基尔霍夫守恒） -->
-    <equation name="eq_kirchhoff">b_Q_flow = -a_Q_flow</equation>
-    <equation name="eq_k_err">Q_kirchhoff_err = a_Q_flow + b_Q_flow</equation>
-    <equation name="eq_rdom">res_dom_score = 0.5 * ((G_min_dom - G_th) / G_dom_scale + (((G_min_dom - G_th) / G_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((G_th - G_max_dom) / G_dom_scale + (((G_th - G_max_dom) / G_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 集中参数热容组件（含增量状态初值接线、跨组件适用域守卫与累计吸热积分一致性检验） -->
-  <model name="CoreThermalCapacitor" discipline="thermal">
-    <description>集中参数热容标准教学组件。初值接线与物理保护：通过增量状态 state var dT_node init 0.0 与 T_node = T_init_safe + dT_node 真实接线初始温度参数 T_init，支持 T_init &lt; T_hot 升温及 T_init &gt; T_hot 降温任意双向工况，且 ODE 积分一致性校验残差 E_balance_err = Q_cum - E_stored 保持 &lt; 1e-6 J（注：E_balance_err 为同方程组数值积分一致性审计量）。动态步长与安全仿真时长声明：额定时间常数 tau_min = m*cp_ref/G_th = 160 s；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限 t_horizon_max = 3600 s（dt &lt;= 18 s &lt;= 0.11*tau_min，sat30 外偏 18 倍带宽，3600 s 端点 horizon_exceeded_alarm &lt; 1e-6，超限时置位 -&gt; 1.0）。适用域（闭域角点 domain_violation_alarm &lt; 1e-6）：热源温度 T_hot 200–1000 K、热导 G_th 0.5–500 W/K、热容质量 m 0.1–1000 kg、比热容 cp_ref 200–10000 J/(kg*K)、初始温度 T_init 200–1000 K、时长 &lt;= 3600 s；任意负参或越界均由 C2 物理保护维持有限解并触发 domain_violation_alarm -&gt; 1.0。</description>
-    <!-- 集总热容质量 [0.1, 1000.0] kg，额定 1.0 kg -->
-    <parameter name="m" type="Mass" unit="kg" value="1.0"/>
-    <!-- 集总热容比定压热容 [200.0, 10000.0] J/(kg*K)，额定 4000.0 J/(kg*K) -->
-    <parameter name="cp_ref" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4000.0"/>
-    <!-- 节点初始温度 [200.0, 1000.0] K（已通过 dT_node 真实接线至状态初值），额定 300.0 K -->
-    <parameter name="T_init" type="Temperature" unit="K" value="300.0"/>
-    <!-- 最大安全仿真时长上限（3600 s）与 sat30 告警带宽 -->
-    <parameter name="t_horizon_max" type="Time" unit="s" value="3600.0"/>
-    <parameter name="t_horizon_band" type="Time" unit="s" value="20.0"/>
-    <!-- 适用域边界与物理保护参数 -->
-    <parameter name="m_min_dom" type="Mass" unit="kg" value="0.1"/>
-    <parameter name="m_max_dom" type="Mass" unit="kg" value="1000.0"/>
-    <parameter name="m_guard_lo" type="Mass" unit="kg" value="0.01"/>
-    <parameter name="m_dom_scale" type="Mass" unit="kg" value="0.1"/>
-    <parameter name="m_guard_eps" type="Mass" unit="kg" value="0.001"/>
-    <parameter name="cp_min_dom" type="SpecificHeatCapacity" unit="J/(kg*K)" value="200.0"/>
-    <parameter name="cp_max_dom" type="SpecificHeatCapacity" unit="J/(kg*K)" value="10000.0"/>
-    <parameter name="cp_guard_lo" type="SpecificHeatCapacity" unit="J/(kg*K)" value="50.0"/>
-    <parameter name="cp_dom_scale" type="SpecificHeatCapacity" unit="J/(kg*K)" value="100.0"/>
-    <parameter name="cp_guard_eps" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1.0"/>
-    <parameter name="T_init_min_dom" type="Temperature" unit="K" value="200.0"/>
-    <parameter name="T_init_max_dom" type="Temperature" unit="K" value="1000.0"/>
-    <parameter name="T_init_guard_lo" type="Temperature" unit="K" value="100.0"/>
-    <parameter name="T_init_guard_hi" type="Temperature" unit="K" value="1500.0"/>
-    <parameter name="T_dom_scale" type="Temperature" unit="K" value="5.0"/>
-    <parameter name="T_guard_eps" type="Temperature" unit="K" value="0.05"/>
-    <variable name="m_safe" type="Mass" unit="kg" initial="1.0"/>
-    <variable name="cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="4000.0"/>
-    <variable name="T_init_lo" type="Temperature" unit="K" initial="300.0"/>
-    <variable name="T_init_safe" type="Temperature" unit="K" initial="300.0"/>
-    <variable name="in_T" type="Temperature" unit="K" initial="300.0"/>
-    <variable name="in_Q_flow" type="Power" unit="W" initial="1500.0"/>
-    <variable name="in_src_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="in_res_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="t_clk" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="dT_node" type="Temperature" role="state" unit="K" initial="0.0"/>
-    <variable name="Q_cum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="T_node" type="Temperature" unit="K" initial="300.0"/>
-    <variable name="E_stored" type="Energy" unit="J" initial="0.0"/>
-    <variable name="E_balance_err" type="Energy" unit="J" initial="0.0"/>
-    <variable name="horizon_exceeded_alarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dom_viol_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dom_param_alarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <!-- 0. C2 物理保护、时钟与安全时长超限告警（sat30 外偏 18 倍带宽） -->
-    <equation name="eq_m_safe">m_safe = m_guard_lo + 0.5 * ((m - m_guard_lo) + ((m - m_guard_lo)^2.0 + m_guard_eps^2.0)^0.5)</equation>
-    <equation name="eq_cp_safe">cp_safe = cp_guard_lo + 0.5 * ((cp_ref - cp_guard_lo) + ((cp_ref - cp_guard_lo)^2.0 + cp_guard_eps^2.0)^0.5)</equation>
-    <equation name="eq_ti_lo">T_init_lo = T_init_guard_lo + 0.5 * ((T_init - T_init_guard_lo) + ((T_init - T_init_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)</equation>
-    <equation name="eq_ti_safe">T_init_safe = 0.5 * ((T_init_lo + T_init_guard_hi) - ((T_init_lo - T_init_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)</equation>
-    <equation name="eq_clk">der(t_clk) = 1.0</equation>
-    <equation name="eq_hor_alm">horizon_exceeded_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band) / (((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band)^2.0 + 900.0)^0.5))</equation>
-    <!-- 1. 增量状态重构节点温度并与端口温度耦合 -->
-    <equation name="eq_tnode">T_node = T_init_safe + dT_node</equation>
-    <equation name="eq_port_t">in_T = T_node</equation>
-    <!-- 2. 集中热容一阶热平衡微分方程（额定时间常数 tau = m*cp/G_th = 160 s）与累计吸热积分 -->
-    <equation name="eq_ode_t">der(dT_node) = in_Q_flow / (m_safe * cp_safe)</equation>
-    <equation name="eq_ode_q">der(Q_cum) = in_Q_flow</equation>
-    <!-- 3. 显热增量与累计吸热量能量一致性校验 -->
-    <equation name="eq_e_stored">E_stored = m_safe * cp_safe * dT_node</equation>
-    <equation name="eq_e_balance">E_balance_err = Q_cum - E_stored</equation>
-    <!-- 4. 跨三组件汇总适用域守卫（闭域端点 < 1e-6，越界 -> 1.0） -->
-    <equation name="eq_dom_s">dom_viol_score = in_src_dom_score + in_res_dom_score + 0.5 * ((m_min_dom - m) / m_dom_scale + (((m_min_dom - m) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m - m_max_dom) / m_dom_scale + (((m - m_max_dom) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_min_dom - cp_ref) / cp_dom_scale + (((cp_min_dom - cp_ref) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_ref - cp_max_dom) / cp_dom_scale + (((cp_ref - cp_max_dom) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_init_min_dom - T_init) / T_dom_scale + (((T_init_min_dom - T_init) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_init - T_init_max_dom) / T_dom_scale + (((T_init - T_init_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_p">dom_param_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_dom_a">domain_violation_alarm = 1.0 - (1.0 - dom_param_alarm) * (1.0 - horizon_exceeded_alarm)</equation>
-  </model>
-  <system name="CoreThermalHarness">
-    <instance name="src" modelRef="CoreThermalSource"/>
-    <instance name="res" modelRef="CoreThermalResistor"/>
-    <instance name="cap" modelRef="CoreThermalCapacitor"/>
-    <connection name="c_hot_t" from="src.out_T" to="res.a_T"/>
-    <connection name="c_cap_t" from="cap.in_T" to="res.b_T"/>
-    <connection name="c_res_cap_q" from="res.a_Q_flow" to="cap.in_Q_flow"/>
-    <connection name="c_res_src_q" from="res.a_Q_flow" to="src.out_Q_flow"/>
-    <connection name="c_src_dom" from="src.src_dom_score" to="cap.in_src_dom_score"/>
-    <connection name="c_res_dom" from="res.res_dom_score" to="cap.in_res_dom_score"/>
-  </system>
-  <!-- 工况 1（额定升温瞬态 600 s）：T_init = 300 K 向 T_hot = 360 K 升温，验证指数逼近 358.59 K、能量一致性闭合与零越域告警 -->
-  <task name="verify_sim" kind="simulate" system="CoreThermalHarness">
-    <tspan start="0s" end="600s"/>
-    <observable path="cap.T_node"/>
-    <observable path="res.a_Q_flow"/>
-    <observable path="res.b_Q_flow"/>
-    <observable path="res.Q_kirchhoff_err"/>
-    <observable path="cap.Q_cum"/>
-    <observable path="cap.E_stored"/>
-    <observable path="cap.E_balance_err"/>
-    <observable path="cap.horizon_exceeded_alarm"/>
-    <observable path="cap.domain_violation_alarm"/>
-  </task>
-  <!-- 工况 2（初温覆写降温回归 600 s）：覆写 T_init = 450 K（高于 T_hot = 360 K），验证节点真实由 450 K 冷却至 362.12 K、Q_cum = E_stored < 0 且 |E_balance_err| < 1e-6 J -->
-  <task name="verify_cooling_init_override_sim" kind="simulate" system="CoreThermalHarness">
-    <tspan start="0s" end="600s"/>
-    <observable path="cap.T_node"/>
-    <observable path="res.a_Q_flow"/>
-    <observable path="cap.Q_cum"/>
-    <observable path="cap.E_stored"/>
-    <observable path="cap.E_balance_err"/>
-    <observable path="cap.domain_violation_alarm"/>
-  </task>
-  <!-- 工况 3（负参越域护栏回归 600 s）：负质量 m = -2 kg、负热导 G_th = -10 W/K、超温 T_hot = 1200 K，验证 C2 护栏维持有限物理轨迹且 domain_violation_alarm = 1.0 -->
-  <task name="verify_out_of_domain_guard_sim" kind="simulate" system="CoreThermalHarness">
-    <tspan start="0s" end="600s"/>
-    <observable path="cap.T_node"/>
-    <observable path="res.a_Q_flow"/>
-    <observable path="cap.E_balance_err"/>
-    <observable path="cap.domain_violation_alarm"/>
-  </task>
+  <models>
+    <model name="CoreThermalSource" discipline="thermal">
+      <parameters>
+        <parameter name="T_hot" type="Temperature" default="360.0" unit="K"/>
+        <parameter name="T_hot_min_dom" type="Temperature" default="200.0" unit="K"/>
+        <parameter name="T_hot_max_dom" type="Temperature" default="1000.0" unit="K"/>
+        <parameter name="T_hot_guard_lo" type="Temperature" default="100.0" unit="K"/>
+        <parameter name="T_hot_guard_hi" type="Temperature" default="1500.0" unit="K"/>
+        <parameter name="T_hot_dom_scale" type="Temperature" default="5.0" unit="K"/>
+        <parameter name="T_hot_guard_eps" type="Temperature" default="0.05" unit="K"/>
+      </parameters>
+      <variables>
+        <variable name="T_hot_lo" type="Temperature" unit="K" initial="360.0"/>
+        <variable name="T_hot_safe" type="Temperature" unit="K" initial="360.0"/>
+        <variable name="out_T" type="Temperature" unit="K" initial="360.0"/>
+        <variable name="out_Q_flow" type="Power" unit="W" initial="1500.0"/>
+        <variable name="src_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_th_lo">T_hot_lo = T_hot_guard_lo + 0.5 * ((T_hot - T_hot_guard_lo) + ((T_hot - T_hot_guard_lo)^2.0 + T_hot_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_th_safe">T_hot_safe = 0.5 * ((T_hot_lo + T_hot_guard_hi) - ((T_hot_lo - T_hot_guard_hi)^2.0 + T_hot_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_t">out_T = T_hot_safe</equation>
+        <equation name="eq_sdom">src_dom_score = 0.5 * ((T_hot_min_dom - T_hot) / T_hot_dom_scale + (((T_hot_min_dom - T_hot) / T_hot_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_hot - T_hot_max_dom) / T_hot_dom_scale + (((T_hot - T_hot_max_dom) / T_hot_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="CoreThermalResistor" discipline="thermal">
+      <parameters>
+        <parameter name="G_th" type="ThermalConductance" default="25.0" unit="W/K"/>
+        <parameter name="G_min_dom" type="ThermalConductance" default="0.5" unit="W/K"/>
+        <parameter name="G_max_dom" type="ThermalConductance" default="500.0" unit="W/K"/>
+        <parameter name="G_guard_lo" type="ThermalConductance" default="0.05" unit="W/K"/>
+        <parameter name="G_dom_scale" type="ThermalConductance" default="0.5" unit="W/K"/>
+        <parameter name="G_guard_eps" type="ThermalConductance" default="0.005" unit="W/K"/>
+      </parameters>
+      <variables>
+        <variable name="G_th_safe" type="ThermalConductance" unit="W/K" initial="25.0"/>
+        <variable name="a_T" type="Temperature" unit="K" initial="360.0"/>
+        <variable name="b_T" type="Temperature" unit="K" initial="300.0"/>
+        <variable name="a_Q_flow" type="Power" unit="W" initial="1500.0"/>
+        <variable name="b_Q_flow" type="Power" unit="W" initial="-1500.0"/>
+        <variable name="Q_kirchhoff_err" type="Power" unit="W" initial="0.0"/>
+        <variable name="res_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_g_safe">G_th_safe = G_guard_lo + 0.5 * ((G_th - G_guard_lo) + ((G_th - G_guard_lo)^2.0 + G_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_fourier">a_Q_flow = G_th_safe * (a_T - b_T)</equation>
+        <equation name="eq_kirchhoff">b_Q_flow = -a_Q_flow</equation>
+        <equation name="eq_k_err">Q_kirchhoff_err = a_Q_flow + b_Q_flow</equation>
+        <equation name="eq_rdom">res_dom_score = 0.5 * ((G_min_dom - G_th) / G_dom_scale + (((G_min_dom - G_th) / G_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((G_th - G_max_dom) / G_dom_scale + (((G_th - G_max_dom) / G_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="CoreThermalCapacitor" discipline="thermal">
+      <description>集中参数热容标准教学组件。初值接线与物理保护：通过增量状态 state var dT_node init 0.0 与 T_node = T_init_safe + dT_node 真实接线初始温度参数 T_init，支持 T_init &lt; T_hot 升温及 T_init &gt; T_hot 降温任意双向工况，且 ODE 积分一致性校验残差 E_balance_err = Q_cum - E_stored 保持 &lt; 1e-6 J（注：E_balance_err 为同方程组数值积分一致性审计量）。动态步长与安全仿真时长声明：额定时间常数 tau_min = m*cp_ref/G_th = 160 s；在固定 200 步显式 RK2 积分下，最大安全仿真时长上限 t_horizon_max = 3600 s（dt &lt;= 18 s &lt;= 0.11*tau_min，sat30 外偏 18 倍带宽，3600 s 端点 horizon_exceeded_alarm &lt; 1e-6，超限时置位 -&gt; 1.0）。适用域（闭域角点 domain_violation_alarm &lt; 1e-6）：热源温度 T_hot 200–1000 K、热导 G_th 0.5–500 W/K、热容质量 m 0.1–1000 kg、比热容 cp_ref 200–10000 J/(kg*K)、初始温度 T_init 200–1000 K、时长 &lt;= 3600 s；任意负参或越界均由 C2 物理保护维持有限解并触发 domain_violation_alarm -&gt; 1.0。</description>
+      <parameters>
+        <parameter name="m" type="Mass" default="1.0" unit="kg"/>
+        <parameter name="cp_ref" type="SpecificHeatCapacity" default="4000.0" unit="J/(kg*K)"/>
+        <parameter name="T_init" type="Temperature" default="300.0" unit="K"/>
+        <parameter name="t_horizon_max" type="Time" default="3600.0" unit="s"/>
+        <parameter name="t_horizon_band" type="Time" default="20.0" unit="s"/>
+        <parameter name="m_min_dom" type="Mass" default="0.1" unit="kg"/>
+        <parameter name="m_max_dom" type="Mass" default="1000.0" unit="kg"/>
+        <parameter name="m_guard_lo" type="Mass" default="0.01" unit="kg"/>
+        <parameter name="m_dom_scale" type="Mass" default="0.1" unit="kg"/>
+        <parameter name="m_guard_eps" type="Mass" default="0.001" unit="kg"/>
+        <parameter name="cp_min_dom" type="SpecificHeatCapacity" default="200.0" unit="J/(kg*K)"/>
+        <parameter name="cp_max_dom" type="SpecificHeatCapacity" default="10000.0" unit="J/(kg*K)"/>
+        <parameter name="cp_guard_lo" type="SpecificHeatCapacity" default="50.0" unit="J/(kg*K)"/>
+        <parameter name="cp_dom_scale" type="SpecificHeatCapacity" default="100.0" unit="J/(kg*K)"/>
+        <parameter name="cp_guard_eps" type="SpecificHeatCapacity" default="1.0" unit="J/(kg*K)"/>
+        <parameter name="T_init_min_dom" type="Temperature" default="200.0" unit="K"/>
+        <parameter name="T_init_max_dom" type="Temperature" default="1000.0" unit="K"/>
+        <parameter name="T_init_guard_lo" type="Temperature" default="100.0" unit="K"/>
+        <parameter name="T_init_guard_hi" type="Temperature" default="1500.0" unit="K"/>
+        <parameter name="T_dom_scale" type="Temperature" default="5.0" unit="K"/>
+        <parameter name="T_guard_eps" type="Temperature" default="0.05" unit="K"/>
+      </parameters>
+      <variables>
+        <variable name="m_safe" type="Mass" unit="kg" initial="1.0"/>
+        <variable name="cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="4000.0"/>
+        <variable name="T_init_lo" type="Temperature" unit="K" initial="300.0"/>
+        <variable name="T_init_safe" type="Temperature" unit="K" initial="300.0"/>
+        <variable name="in_T" type="Temperature" unit="K" initial="300.0"/>
+        <variable name="in_Q_flow" type="Power" unit="W" initial="1500.0"/>
+        <variable name="in_src_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="in_res_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="t_clk" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="dT_node" type="Temperature" role="state" unit="K" initial="0.0"/>
+        <variable name="Q_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="T_node" type="Temperature" unit="K" initial="300.0"/>
+        <variable name="E_stored" type="Energy" unit="J" initial="0.0"/>
+        <variable name="E_balance_err" type="Energy" unit="J" initial="0.0"/>
+        <variable name="horizon_exceeded_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dom_viol_score" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dom_param_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_m_safe">m_safe = m_guard_lo + 0.5 * ((m - m_guard_lo) + ((m - m_guard_lo)^2.0 + m_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_cp_safe">cp_safe = cp_guard_lo + 0.5 * ((cp_ref - cp_guard_lo) + ((cp_ref - cp_guard_lo)^2.0 + cp_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_ti_lo">T_init_lo = T_init_guard_lo + 0.5 * ((T_init - T_init_guard_lo) + ((T_init - T_init_guard_lo)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_ti_safe">T_init_safe = 0.5 * ((T_init_lo + T_init_guard_hi) - ((T_init_lo - T_init_guard_hi)^2.0 + T_guard_eps^2.0)^0.5)</equation>
+        <equation name="eq_clk">der(t_clk) = 1.0</equation>
+        <equation name="eq_hor_alm">horizon_exceeded_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band) / (((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_tnode">T_node = T_init_safe + dT_node</equation>
+        <equation name="eq_port_t">in_T = T_node</equation>
+        <equation name="eq_ode_t">der(dT_node) = in_Q_flow / (m_safe * cp_safe)</equation>
+        <equation name="eq_ode_q">der(Q_cum) = in_Q_flow</equation>
+        <equation name="eq_e_stored">E_stored = m_safe * cp_safe * dT_node</equation>
+        <equation name="eq_e_balance">E_balance_err = Q_cum - E_stored</equation>
+        <equation name="eq_dom_s">dom_viol_score = in_src_dom_score + in_res_dom_score + 0.5 * ((m_min_dom - m) / m_dom_scale + (((m_min_dom - m) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m - m_max_dom) / m_dom_scale + (((m - m_max_dom) / m_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_min_dom - cp_ref) / cp_dom_scale + (((cp_min_dom - cp_ref) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_ref - cp_max_dom) / cp_dom_scale + (((cp_ref - cp_max_dom) / cp_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_init_min_dom - T_init) / T_dom_scale + (((T_init_min_dom - T_init) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_init - T_init_max_dom) / T_dom_scale + (((T_init - T_init_max_dom) / T_dom_scale)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_p">dom_param_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_a">domain_violation_alarm = 1.0 - (1.0 - dom_param_alarm) * (1.0 - horizon_exceeded_alarm)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="CoreThermalHarness">
+      <instances>
+        <instance name="src" model="CoreThermalSource"/>
+        <instance name="res" model="CoreThermalResistor"/>
+        <instance name="cap" model="CoreThermalCapacitor"/>
+      </instances>
+      <connections>
+        <connection name="c_hot_t" from="src.out_T" to="res.a_T"/>
+        <connection name="c_cap_t" from="cap.in_T" to="res.b_T"/>
+        <connection name="c_res_cap_q" from="res.a_Q_flow" to="cap.in_Q_flow"/>
+        <connection name="c_res_src_q" from="res.a_Q_flow" to="src.out_Q_flow"/>
+        <connection name="c_src_dom" from="src.src_dom_score" to="cap.in_src_dom_score"/>
+        <connection name="c_res_dom" from="res.res_dom_score" to="cap.in_res_dom_score"/>
+      </connections>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_sim" kind="simulate" system="CoreThermalHarness">
+      <tspan start="0s" end="600s"/>
+      <observables>
+        <observable path="cap.T_node"/>
+        <observable path="res.a_Q_flow"/>
+        <observable path="res.b_Q_flow"/>
+        <observable path="res.Q_kirchhoff_err"/>
+        <observable path="cap.Q_cum"/>
+        <observable path="cap.E_stored"/>
+        <observable path="cap.E_balance_err"/>
+        <observable path="cap.horizon_exceeded_alarm"/>
+        <observable path="cap.domain_violation_alarm"/>
+      </observables>
+    </task>
+    <task name="verify_cooling_init_override_sim" kind="simulate" system="CoreThermalHarness">
+      <tspan start="0s" end="600s"/>
+      <overrides>
+        <override path="cap.T_init" value="450.0"/>
+      </overrides>
+      <observables>
+        <observable path="cap.T_node"/>
+        <observable path="res.a_Q_flow"/>
+        <observable path="cap.Q_cum"/>
+        <observable path="cap.E_stored"/>
+        <observable path="cap.E_balance_err"/>
+        <observable path="cap.domain_violation_alarm"/>
+      </observables>
+    </task>
+    <task name="verify_out_of_domain_guard_sim" kind="simulate" system="CoreThermalHarness">
+      <tspan start="0s" end="600s"/>
+      <overrides>
+        <override path="cap.m" value="-2.0"/>
+        <override path="res.G_th" value="-10.0"/>
+        <override path="src.T_hot" value="1200.0"/>
+      </overrides>
+      <observables>
+        <observable path="cap.T_node"/>
+        <observable path="res.a_Q_flow"/>
+        <observable path="cap.E_balance_err"/>
+        <observable path="cap.domain_violation_alarm"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

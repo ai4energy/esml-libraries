@@ -3,322 +3,316 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：01-power-grid -->
 <!-- 物理契约：C2 解析光滑 · 显式转子摇摆方程 · 全显式闭式解析 EAC/CCT（两步牛顿反三角 + 五点复合 Simpson 求积 < 0.01%，免疫 simulate 代数冻结 PH-22/PH-23） · PEBS 截断与失步锁存 TEF 能量裕度 · 精确物理扰动动能 · 全参数 C2 护栏与统一 sat30 domain_violation_alarm · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="SMIBSwingStabilityBenchmark" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="SMIBSwingStabilityBenchmark" version="3.0.1">
   <metadata>
     <description>单机无穷大母线（SMIB）同步发电机暂态功角稳定与临界切除时间（EAC-CCT）标准基准模型：全部代数解析量（故障前/后平衡角、临界切除角 delta_cc、五点复合 Simpson 消奇异临界切除时间 t_cct_eac）采用 100% 显式右端表达式（显式两步牛顿反三角精度 1e-15、五点求积相对误差 -0.0099% &lt;&lt; 0.1%），在 simulate 覆写参数时实时更新零冻结；势能边界面（PEBS）截断 + 失步积分锁存彻底消除延时失步后 TEF 能量裕度回正假象；新增全参数与反三角/开方物理定义域 C2 护栏、外偏 18 带宽 sat30 安全时长告警及统一 sat30 domain_violation_alarm，附 3 项暂态功角运行工况及 1 项越域参数护栏回归验证。</description>
   </metadata>
   <types>
-    <!-- 无量纲标幺值、切换因子与暂态能量函数 [1] -->
     <type name="PerUnit" unit="1"/>
-    <!-- 转子角速度偏差与同步角频率 [rad/s] -->
     <type name="AngularVelocity" unit="rad/s"/>
-    <!-- 功角 [rad] -->
     <type name="Angle" unit="rad"/>
-    <!-- 功角平方根变换辅助量 [1] -->
     <type name="AngleSqrt" unit="1"/>
-    <!-- 转子转动惯量 [kg*m^2] -->
     <type name="MomentOfInertia" unit="kg*m^2"/>
-    <!-- 电磁/机械转矩 [N*m] -->
     <type name="Torque" unit="N*m"/>
-    <!-- 转子角动量与转矩冲量 [N*m*s] -->
     <type name="AngularMomentum" unit="N*m*s"/>
   </types>
-  <!-- 单机无穷大母线（SMIB）同步机转子摇摆、PEBS 截断 TEF/EAC 裕度与显式 5 点 Simpson 解析 CCT 基准组件 -->
-  <model name="SMIBSwingGenerator" discipline="electrical">
-    <description>单机无穷大母线（SMIB）二阶经典同步发电机暂态功角稳定基准组件（50 Hz，100 MVA）。设计工况：S_base = 100 MVA，H = 3.5 s，D = 2.0 pu，Pm = 0.80 pu，故障前/中/后最大电磁功率 2.10 / 0.45 / 1.55 pu，t = 0.10 s 发生短路故障，t = 0.26 s（持续 0.16 s &lt; 临界切除时间 0.3051 s）切除故障。适用域：单机经典恒定暂态电势 E&apos; 首摆稳定教学与基准测试，0 &lt; Pm_pu &lt; Pmax_post &lt; Pmax_pre 且 |cos(delta_cc)| &lt;= 0.90。动态步长与安全仿真时长声明：最快时间常数为故障切换半宽 t_eps = 0.02 s（自然摇摆周期 ~0.75 s），1.5 s 仿真固定 200 步 dt = 0.0075 s &lt;&lt; t_eps，与 SciPy Radau 1e-12 复算一致；全工况最大安全仿真时长上限 t_horizon_max = 3.0 s（dt &lt;= 0.015 s，超限时显式置位 horizon_exceeded_alarm -&gt; 1.0）；临界切除时间 t_cct_eac 采用 u = sqrt(delta - delta_0) 消奇异五点复合 Simpson 显式求积（0.305091 s vs 精确 0.305121 s，相对误差 -0.0099% &lt; 0.01%），且全部平衡角与 CCT 代数量均为显式右端，在 simulate 中覆写 H_inertia/Pmax_post 等参数时实时更新。安全边界与失步锁存：1) E_kin_dev = J*omega_s*omega + 0.5*J*omega^2 为相对同步转速的真实物理转子扰动动能（J）；2) 故障后势能采用 PEBS 截断功角 delta_tef = min_smooth(delta, delta_u)，当功角越过不稳定平衡点 delta_u 后势能恒锁定于临界势能 V_cr_pu，保证 eac_energy_margin_pu = -V_ke_pu &lt; 0 绝不回正，同时由 out_of_step_latch 状态锁存 out_of_step_flag -&gt; 1.0；3) L_balance_err 为转矩冲量积分守恒残差。不适用与免责声明：忽略励磁调节（AVR）、原动机调速（GOV）、次暂态阻尼绕组与多机耦合，仅用于机理分析与算法验证，严禁直接替代电力系统安全稳定导则与调度继电保护整定计算。</description>
-    <!-- 基准容量 [1.0e7, 2.0e9] W，额定 100 MVA -->
-    <parameter name="S_base" type="Power" unit="W" value="1.0e8"/>
-    <!-- 机组惯性时间常数 [1.5, 10.0] s，额定 3.5 s -->
-    <parameter name="H_inertia" type="Time" unit="s" value="3.5"/>
-    <!-- 阻尼系数 [0.0, 10.0] pu，额定 2.0 pu -->
-    <parameter name="D_damp" type="PerUnit" unit="1" value="2.0"/>
-    <!-- 同步电角速度（50 Hz = 100*pi）[314.1592653589793] rad/s -->
-    <parameter name="omega_s" type="AngularVelocity" unit="rad/s" value="314.1592653589793"/>
-    <!-- 机械输入功率标幺值 [0.2, 1.2] pu，额定 0.80 pu -->
-    <parameter name="Pm_pu" type="PerUnit" unit="1" value="0.8"/>
-    <!-- 故障前 / 故障中 / 故障后网络功角特性峰值 [pu] -->
-    <parameter name="Pmax_pre" type="PerUnit" unit="1" value="2.1"/>
-    <parameter name="Pmax_fault" type="PerUnit" unit="1" value="0.45"/>
-    <parameter name="Pmax_post" type="PerUnit" unit="1" value="1.55"/>
-    <!-- 故障施加时刻 [0.05, 0.50] s，额定 0.10 s -->
-    <parameter name="t_fault" type="Time" unit="s" value="0.1"/>
-    <!-- 故障切除时刻 [0.15, 0.60] s，额定 0.26 s（持续 0.16 s） -->
-    <parameter name="t_clear" type="Time" unit="s" value="0.26"/>
-    <!-- C2 光滑故障切换过渡半宽 [0.005, 0.05] s，额定 0.02 s -->
-    <parameter name="t_eps" type="Time" unit="s" value="0.02"/>
-    <!-- PEBS 平滑截断尺度 [rad]、失步锁存时间尺度 [s] 与角度单位 [rad] -->
-    <parameter name="eps_pebs" type="Angle" unit="rad" value="0.01"/>
-    <parameter name="tau_latch" type="Time" unit="s" value="0.02"/>
-    <parameter name="k_oos" type="PerUnit" unit="1" value="20.0"/>
-    <parameter name="rad_unit" type="Angle" unit="rad" value="1.0"/>
-    <parameter name="pi_rad" type="Angle" unit="rad" value="3.141592653589793"/>
-    <!-- 最大安全仿真时长上限（3.0 s，外偏 18 带宽 + sat30 确保 3.0 s 端点严格 < 1e-6） -->
-    <parameter name="t_horizon_max" type="Time" unit="s" value="3.0"/>
-    <parameter name="t_horizon_band" type="Time" unit="s" value="0.05"/>
-    <!-- 全参数适用域边界与 C2 护栏常量（纯 SI 量纲） -->
-    <parameter name="S_base_min_dom" type="Power" unit="W" value="1.0e7"/>
-    <parameter name="S_base_max_dom" type="Power" unit="W" value="2.0e9"/>
-    <parameter name="H_min_dom" type="Time" unit="s" value="1.5"/>
-    <parameter name="H_max_dom" type="Time" unit="s" value="10.0"/>
-    <parameter name="D_max_dom" type="PerUnit" unit="1" value="10.0"/>
-    <parameter name="Pm_min_dom" type="PerUnit" unit="1" value="0.20"/>
-    <parameter name="Pm_max_dom" type="PerUnit" unit="1" value="1.20"/>
-    <parameter name="S_base_floor" type="Power" unit="W" value="1.0e5"/>
-    <parameter name="H_floor" type="Time" unit="s" value="0.20"/>
-    <parameter name="S_dom_scale" type="Power" unit="W" value="1.0e6"/>
-    <parameter name="H_dom_scale" type="Time" unit="s" value="0.10"/>
-    <parameter name="t_dom_scale" type="Time" unit="s" value="0.01"/>
-    <parameter name="eps_S_guard" type="Power" unit="W" value="100.0"/>
-    <parameter name="eps_H_guard" type="Time" unit="s" value="0.005"/>
-    <!-- 显式状态变量：时钟、功角（精确平衡初值）、角速度偏差、三项转矩冲量与越 UEP 失步锁存计时器 -->
-    <variable name="t_clk" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="delta" type="Angle" role="state" unit="rad" initial="0.3908261305754416"/>
-    <variable name="omega" type="AngularVelocity" role="state" unit="rad/s" initial="0.0"/>
-    <variable name="Imp_mech" type="AngularMomentum" role="state" unit="N*m*s" initial="0.0"/>
-    <variable name="Imp_elec" type="AngularMomentum" role="state" unit="N*m*s" initial="0.0"/>
-    <variable name="Imp_damp" type="AngularMomentum" role="state" unit="N*m*s" initial="0.0"/>
-    <variable name="out_of_step_latch" type="Time" role="state" unit="s" initial="0.0"/>
-    <!-- 0) C2 物理有界护栏变量（显式可观测） -->
-    <variable name="S_base_safe" type="Power" unit="W" initial="1.0e8"/>
-    <variable name="H_inertia_safe" type="Time" unit="s" initial="3.5"/>
-    <variable name="D_damp_safe" type="PerUnit" unit="1" initial="2.0"/>
-    <variable name="Pm_pu_safe" type="PerUnit" unit="1" initial="0.8"/>
-    <variable name="Pmax_pre_safe" type="PerUnit" unit="1" initial="2.1"/>
-    <variable name="Pmax_fault_safe" type="PerUnit" unit="1" initial="0.45"/>
-    <variable name="Pmax_post_safe" type="PerUnit" unit="1" initial="1.55"/>
-    <variable name="pmax_diff_safe" type="PerUnit" unit="1" initial="1.10"/>
-    <variable name="s0_ratio_safe" type="PerUnit" unit="1" initial="0.381"/>
-    <variable name="sp_ratio_safe" type="PerUnit" unit="1" initial="0.516"/>
-    <variable name="cos_dcc_lo" type="PerUnit" unit="1" initial="0.021"/>
-    <variable name="cos_dcc_safe" type="PerUnit" unit="1" initial="0.021"/>
-    <variable name="dcc_span_safe" type="Angle" unit="rad" initial="1.159"/>
-    <variable name="k_acc_0_safe" type="PerUnit" unit="1" initial="0.629"/>
-    <variable name="A_q1_safe" type="PerUnit" unit="1" initial="0.044"/>
-    <variable name="A_q2_safe" type="PerUnit" unit="1" initial="0.165"/>
-    <variable name="A_q3_safe" type="PerUnit" unit="1" initial="0.351"/>
-    <variable name="A_q4_safe" type="PerUnit" unit="1" initial="0.560"/>
-    <!-- 故障切换、功率与转矩变量 -->
-    <variable name="s_on" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="s_off" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="Pmax_eff" type="PerUnit" unit="1" initial="2.1"/>
-    <variable name="Pe_pu" type="PerUnit" unit="1" initial="0.8"/>
-    <variable name="Pm_W" type="Power" unit="W" initial="8.0e7"/>
-    <variable name="Pe_W" type="Power" unit="W" initial="8.0e7"/>
-    <variable name="P_damp_W" type="Power" unit="W" initial="0.0"/>
-    <variable name="slip_pu" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="J_rotor" type="MomentOfInertia" unit="kg*m^2" initial="7093.0"/>
-    <variable name="tau_mech" type="Torque" unit="N*m" initial="2.546e5"/>
-    <variable name="tau_elec" type="Torque" unit="N*m" initial="2.546e5"/>
-    <variable name="tau_damp" type="Torque" unit="N*m" initial="0.0"/>
-    <!-- 物理动能偏差、角动量偏差与冲量积分守恒残差 -->
-    <variable name="L_dev" type="AngularMomentum" unit="N*m*s" initial="0.0"/>
-    <variable name="E_kin_dev" type="Energy" unit="J" initial="0.0"/>
-    <variable name="E_kin_rel" type="Energy" unit="J" initial="0.0"/>
-    <variable name="L_balance_err" type="AngularMomentum" unit="N*m*s" initial="0.0"/>
-    <!-- 全显式解析 EAC 平衡点、临界切除角 delta_cc 与 5 点复合 Simpson 临界切除时间 t_cct_eac -->
-    <variable name="s0_ratio" type="PerUnit" unit="1" initial="0.381"/>
-    <variable name="d0_g0" type="Angle" unit="rad" initial="0.3908"/>
-    <variable name="d0_g1" type="Angle" unit="rad" initial="0.3908"/>
-    <variable name="delta_0_calc" type="Angle" unit="rad" initial="0.3908261305754416"/>
-    <variable name="sp_ratio" type="PerUnit" unit="1" initial="0.516"/>
-    <variable name="dp_g0" type="Angle" unit="rad" initial="0.542"/>
-    <variable name="dp_g1" type="Angle" unit="rad" initial="0.542"/>
-    <variable name="delta_post_eq" type="Angle" unit="rad" initial="0.5423253027748484"/>
-    <variable name="delta_u" type="Angle" unit="rad" initial="2.599267350814945"/>
-    <variable name="cos_dcc_rhs" type="PerUnit" unit="1" initial="0.021"/>
-    <variable name="dcc_g0" type="Angle" unit="rad" initial="1.55"/>
-    <variable name="dcc_g1" type="Angle" unit="rad" initial="1.55"/>
-    <variable name="delta_cc" type="Angle" unit="rad" initial="1.549800625269652"/>
-    <variable name="u_max" type="AngleSqrt" unit="1" initial="1.07655677723"/>
-    <variable name="d_q1" type="Angle" unit="rad" initial="0.463"/>
-    <variable name="d_q2" type="Angle" unit="rad" initial="0.681"/>
-    <variable name="d_q3" type="Angle" unit="rad" initial="1.043"/>
-    <variable name="A_q1_pu" type="PerUnit" unit="1" initial="0.044"/>
-    <variable name="A_q2_pu" type="PerUnit" unit="1" initial="0.165"/>
-    <variable name="A_q3_pu" type="PerUnit" unit="1" initial="0.351"/>
-    <variable name="A_q4_pu" type="PerUnit" unit="1" initial="0.560"/>
-    <variable name="k_acc_0" type="PerUnit" unit="1" initial="0.629"/>
-    <variable name="g_0" type="Time" unit="s" initial="0.266"/>
-    <variable name="g_1" type="Time" unit="s" initial="0.270"/>
-    <variable name="g_2" type="Time" unit="s" initial="0.279"/>
-    <variable name="g_3" type="Time" unit="s" initial="0.294"/>
-    <variable name="g_4" type="Time" unit="s" initial="0.315"/>
-    <variable name="t_cct_eac" type="Time" unit="s" initial="0.3051"/>
-    <!-- PEBS 截断 Lyapunov/TEF 暂态能量函数与失步锁存安全边界裕度 -->
-    <variable name="delta_tef" type="Angle" unit="rad" initial="0.391"/>
-    <variable name="V_ke_pu" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="V_pe_pu" type="PerUnit" unit="1" initial="0.02"/>
-    <variable name="V_tot_pu" type="PerUnit" unit="1" initial="0.02"/>
-    <variable name="V_cr_pu" type="PerUnit" unit="1" initial="0.57"/>
-    <variable name="eac_energy_margin_pu" type="PerUnit" unit="1" initial="0.55"/>
-    <variable name="out_of_step_flag" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="angle_margin" type="Angle" unit="rad" initial="2.21"/>
-    <variable name="cct_margin" type="Time" unit="s" initial="0.145"/>
-    <variable name="horizon_exceeded_alarm" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="dom_viol_score" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="PerUnit" unit="1" initial="0.0"/>
-    <!-- 0. 全参数正定与反三角/开方物理定义域 C2 护栏（防止负惯量或 Pm_pu > Pmax_post 引发 NaN） -->
-    <equation name="eq_Sb_sf">S_base_safe = S_base_floor + 0.5 * ((S_base - S_base_floor) + ((S_base - S_base_floor)^2.0 + eps_S_guard^2.0)^0.5)</equation>
-    <equation name="eq_H_sf">H_inertia_safe = H_floor + 0.5 * ((H_inertia - H_floor) + ((H_inertia - H_floor)^2.0 + eps_H_guard^2.0)^0.5)</equation>
-    <equation name="eq_D_sf">D_damp_safe = 0.5 * (D_damp + (D_damp^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_Pm_sf">Pm_pu_safe = 0.05 + 0.5 * ((Pm_pu - 0.05) + ((Pm_pu - 0.05)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_Ppre_sf">Pmax_pre_safe = 0.20 + 0.5 * ((Pmax_pre - 0.20) + ((Pmax_pre - 0.20)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_Pflt_sf">Pmax_fault_safe = 0.5 * (Pmax_fault + (Pmax_fault^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_Ppst_sf">Pmax_post_safe = 0.15 + 0.5 * ((Pmax_post - 0.15) + ((Pmax_post - 0.15)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_Pdiff_sf">pmax_diff_safe = 0.05 + 0.5 * (((Pmax_post_safe - Pmax_fault_safe) - 0.05) + (((Pmax_post_safe - Pmax_fault_safe) - 0.05)^2.0 + 1.0e-10)^0.5)</equation>
-    <!-- 1. 时钟、外偏 18 带宽安全时长超限告警与 C2 光滑故障施加/切除网络功角特性切换 -->
-    <equation name="eq_clk">der(t_clk) = 1.0</equation>
-    <equation name="eq_hor_alm">horizon_exceeded_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band) / (((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_son">s_on = 1.0 / (1.0 + exp(-2.0 * (t_clk - t_fault) / t_eps))</equation>
-    <equation name="eq_soff">s_off = 1.0 / (1.0 + exp(-2.0 * (t_clk - t_clear) / t_eps))</equation>
-    <equation name="eq_pmax">Pmax_eff = Pmax_pre_safe * (1.0 - s_on) + Pmax_fault_safe * (s_on - s_off) + Pmax_post_safe * s_off</equation>
-    <!-- 2. 电磁功率、机械功率、阻尼功率与标幺转差率 -->
-    <equation name="eq_pepu">Pe_pu = Pmax_eff * sin(delta)</equation>
-    <equation name="eq_pmw">Pm_W = Pm_pu_safe * S_base_safe</equation>
-    <equation name="eq_pew">Pe_W = Pe_pu * S_base_safe</equation>
-    <equation name="eq_slip">slip_pu = omega / omega_s</equation>
-    <equation name="eq_pdamp">P_damp_W = D_damp_safe * S_base_safe * slip_pu</equation>
-    <!-- 3. 同步机等效转动惯量与机械/电磁/阻尼转矩 -->
-    <equation name="eq_J">J_rotor = 2.0 * H_inertia_safe * S_base_safe / (omega_s * omega_s)</equation>
-    <equation name="eq_tm">tau_mech = Pm_W / omega_s</equation>
-    <equation name="eq_te">tau_elec = Pe_W / omega_s</equation>
-    <equation name="eq_td">tau_damp = P_damp_W / omega_s</equation>
-    <!-- 4. 规范显式同步机二阶转子摇摆方程 -->
-    <equation name="eq_ddelta">der(delta) = omega</equation>
-    <equation name="eq_domega">der(omega) = (tau_mech - tau_elec - tau_damp) / J_rotor</equation>
-    <!-- 5. 全显式两步牛顿解析平衡角 delta_0_calc / delta_post_eq / delta_u 与临界切除角 delta_cc（1e-15 精度，零冻结） -->
-    <equation name="eq_s0r">s0_ratio = Pm_pu_safe / Pmax_pre_safe</equation>
-    <equation name="eq_s0r_sf">s0_ratio_safe = 0.92 - 0.5 * ((0.92 - s0_ratio) + ((0.92 - s0_ratio)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_d0g0">d0_g0 = rad_unit * s0_ratio_safe * (1.0 + s0_ratio_safe^2.0 / 6.0 + 0.075 * s0_ratio_safe^4.0)</equation>
-    <equation name="eq_d0g1">d0_g1 = d0_g0 - rad_unit * (sin(d0_g0) - s0_ratio_safe) / cos(d0_g0)</equation>
-    <equation name="eq_d0c">delta_0_calc = d0_g1 - rad_unit * (sin(d0_g1) - s0_ratio_safe) / cos(d0_g1)</equation>
-    <equation name="eq_spr">sp_ratio = Pm_pu_safe / Pmax_post_safe</equation>
-    <equation name="eq_spr_sf">sp_ratio_safe = 0.92 - 0.5 * ((0.92 - sp_ratio) + ((0.92 - sp_ratio)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dpg0">dp_g0 = rad_unit * sp_ratio_safe * (1.0 + sp_ratio_safe^2.0 / 6.0 + 0.075 * sp_ratio_safe^4.0)</equation>
-    <equation name="eq_dpg1">dp_g1 = dp_g0 - rad_unit * (sin(dp_g0) - sp_ratio_safe) / cos(dp_g0)</equation>
-    <equation name="eq_dpeq">delta_post_eq = dp_g1 - rad_unit * (sin(dp_g1) - sp_ratio_safe) / cos(dp_g1)</equation>
-    <equation name="eq_du">delta_u = pi_rad - delta_post_eq</equation>
-    <equation name="eq_cdcc">cos_dcc_rhs = (Pm_pu_safe * (delta_u - delta_0_calc) / rad_unit + Pmax_post_safe * cos(delta_u) - Pmax_fault_safe * cos(delta_0_calc)) / pmax_diff_safe</equation>
-    <equation name="eq_cdcc_lo">cos_dcc_lo = -0.92 + 0.5 * ((cos_dcc_rhs + 0.92) + ((cos_dcc_rhs + 0.92)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_cdcc_sf">cos_dcc_safe = 0.92 - 0.5 * ((0.92 - cos_dcc_lo) + ((0.92 - cos_dcc_lo)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dcc0">dcc_g0 = 0.5 * pi_rad - rad_unit * cos_dcc_safe * (1.0 + cos_dcc_safe^2.0 / 6.0 + 0.075 * cos_dcc_safe^4.0)</equation>
-    <equation name="eq_dcc1">dcc_g1 = dcc_g0 + rad_unit * (cos(dcc_g0) - cos_dcc_safe) / sin(dcc_g0)</equation>
-    <equation name="eq_dcc">delta_cc = dcc_g1 + rad_unit * (cos(dcc_g1) - cos_dcc_safe) / sin(dcc_g1)</equation>
-    <!-- 6. 全显式 u = sqrt(delta - delta_0) 消奇异五点复合 Simpson 临界切除时间求积（误差 < 0.01%） -->
-    <equation name="eq_dspan_sf">dcc_span_safe = 0.01 * rad_unit + 0.5 * (((delta_cc - delta_0_calc) - 0.01 * rad_unit) + (((delta_cc - delta_0_calc) - 0.01 * rad_unit)^2.0 + (1.0e-5 * rad_unit)^2.0)^0.5)</equation>
-    <equation name="eq_umax">u_max = (dcc_span_safe / rad_unit)^0.5</equation>
-    <equation name="eq_dq1">d_q1 = delta_0_calc + 0.0625 * dcc_span_safe</equation>
-    <equation name="eq_dq2">d_q2 = delta_0_calc + 0.25 * dcc_span_safe</equation>
-    <equation name="eq_dq3">d_q3 = delta_0_calc + 0.5625 * dcc_span_safe</equation>
-    <equation name="eq_k0">k_acc_0 = Pm_pu_safe - Pmax_fault_safe * sin(delta_0_calc)</equation>
-    <equation name="eq_k0_sf">k_acc_0_safe = 0.02 + 0.5 * ((k_acc_0 - 0.02) + ((k_acc_0 - 0.02)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_Aq1">A_q1_pu = Pm_pu_safe * (d_q1 - delta_0_calc) / rad_unit + Pmax_fault_safe * (cos(d_q1) - cos(delta_0_calc))</equation>
-    <equation name="eq_Aq2">A_q2_pu = Pm_pu_safe * (d_q2 - delta_0_calc) / rad_unit + Pmax_fault_safe * (cos(d_q2) - cos(delta_0_calc))</equation>
-    <equation name="eq_Aq3">A_q3_pu = Pm_pu_safe * (d_q3 - delta_0_calc) / rad_unit + Pmax_fault_safe * (cos(d_q3) - cos(delta_0_calc))</equation>
-    <equation name="eq_Aq4">A_q4_pu = Pm_pu_safe * dcc_span_safe / rad_unit + Pmax_fault_safe * (cos(delta_0_calc + dcc_span_safe) - cos(delta_0_calc))</equation>
-    <equation name="eq_Aq1_sf">A_q1_safe = 1.0e-4 + 0.5 * ((A_q1_pu - 1.0e-4) + ((A_q1_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
-    <equation name="eq_Aq2_sf">A_q2_safe = 1.0e-4 + 0.5 * ((A_q2_pu - 1.0e-4) + ((A_q2_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
-    <equation name="eq_Aq3_sf">A_q3_safe = 1.0e-4 + 0.5 * ((A_q3_pu - 1.0e-4) + ((A_q3_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
-    <equation name="eq_Aq4_sf">A_q4_safe = 1.0e-4 + 0.5 * ((A_q4_pu - 1.0e-4) + ((A_q4_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
-    <equation name="eq_g0">g_0 = (4.0 * H_inertia_safe / (omega_s * k_acc_0_safe))^0.5</equation>
-    <equation name="eq_g1">g_1 = 0.5 * u_max * (H_inertia_safe / (omega_s * A_q1_safe))^0.5</equation>
-    <equation name="eq_g2">g_2 = u_max * (H_inertia_safe / (omega_s * A_q2_safe))^0.5</equation>
-    <equation name="eq_g3">g_3 = 1.5 * u_max * (H_inertia_safe / (omega_s * A_q3_safe))^0.5</equation>
-    <equation name="eq_g4">g_4 = 2.0 * u_max * (H_inertia_safe / (omega_s * A_q4_safe))^0.5</equation>
-    <equation name="eq_tcct">t_cct_eac = (u_max / 12.0) * (g_0 + 4.0 * g_1 + 2.0 * g_2 + 4.0 * g_3 + g_4)</equation>
-    <!-- 7. PEBS 截断 Lyapunov/TEF 暂态能量函数与失步锁存（越过 delta_u 后能量裕度恒为 -V_ke_pu < 0，永不回正） -->
-    <equation name="eq_dtef">delta_tef = delta_u - 0.5 * ((delta_u - delta) + ((delta_u - delta)^2.0 + eps_pebs^2.0)^0.5)</equation>
-    <equation name="eq_Vke">V_ke_pu = (H_inertia_safe / omega_s) * omega * omega</equation>
-    <equation name="eq_Vpe">V_pe_pu = -Pm_pu_safe * (delta_tef - delta_post_eq) / rad_unit - Pmax_post_safe * (cos(delta_tef) - cos(delta_post_eq))</equation>
-    <equation name="eq_Vtot">V_tot_pu = V_ke_pu + V_pe_pu</equation>
-    <equation name="eq_Vcr">V_cr_pu = -Pm_pu_safe * (delta_u - delta_post_eq) / rad_unit - Pmax_post_safe * (cos(delta_u) - cos(delta_post_eq))</equation>
-    <equation name="eq_emarg">eac_energy_margin_pu = V_cr_pu - V_tot_pu</equation>
-    <equation name="eq_latch">der(out_of_step_latch) = 1.0 / (1.0 + exp(-k_oos * (delta - delta_u) / rad_unit))</equation>
-    <equation name="eq_oosf">out_of_step_flag = 1.0 - exp(-out_of_step_latch / tau_latch)</equation>
-    <equation name="eq_amarg">angle_margin = delta_u - delta</equation>
-    <equation name="eq_cmarg">cct_margin = t_cct_eac - (t_clear - t_fault)</equation>
-    <!-- 8. 转子角动量偏差、真实物理扰动动能（含 J*omega_s*omega 主导项）、相对系动能与冲量守恒 -->
-    <equation name="eq_Ldev">L_dev = J_rotor * omega</equation>
-    <equation name="eq_Ekin">E_kin_dev = J_rotor * omega_s * omega + 0.5 * J_rotor * omega * omega</equation>
-    <equation name="eq_Erel">E_kin_rel = 0.5 * J_rotor * omega * omega</equation>
-    <equation name="eq_dIm">der(Imp_mech) = tau_mech</equation>
-    <equation name="eq_dIe">der(Imp_elec) = tau_elec</equation>
-    <equation name="eq_dId">der(Imp_damp) = tau_damp</equation>
-    <equation name="eq_Lbal">L_balance_err = L_dev - (Imp_mech - Imp_elec - Imp_damp)</equation>
-    <!-- 9. 统一 sat30 全参数适用域守卫（闭域端点严格 < 1e-6，越域或超时置位 1.0） -->
-    <equation name="eq_dom_s">dom_viol_score = 0.5 * ((S_base_min_dom - S_base) / S_dom_scale + (((S_base_min_dom - S_base) / S_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((S_base - S_base_max_dom) / S_dom_scale + (((S_base - S_base_max_dom) / S_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((H_min_dom - H_inertia) / H_dom_scale + (((H_min_dom - H_inertia) / H_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((H_inertia - H_max_dom) / H_dom_scale + (((H_inertia - H_max_dom) / H_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-D_damp) / 0.1 + (((-D_damp) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((D_damp - D_max_dom) / 0.1 + (((D_damp - D_max_dom) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((Pm_min_dom - Pm_pu) / 0.02 + (((Pm_min_dom - Pm_pu) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((Pm_pu - Pm_max_dom) / 0.02 + (((Pm_pu - Pm_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.15 - (Pmax_post - Pm_pu)) / 0.02 + (((0.15 - (Pmax_post - Pm_pu)) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.05 - (Pmax_pre - Pmax_post)) / 0.02 + (((0.05 - (Pmax_pre - Pmax_post)) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.20 - (Pmax_post - Pmax_fault)) / 0.02 + (((0.20 - (Pmax_post - Pmax_fault)) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * (((cos_dcc_rhs^2.0 + 1.0e-12)^0.5 - 0.90) / 0.02 + ((((cos_dcc_rhs^2.0 + 1.0e-12)^0.5 - 0.90) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.02 * t_dom_scale / 0.01 - (t_clear - t_fault)) / t_dom_scale + (((0.02 * t_dom_scale / 0.01 - (t_clear - t_fault)) / t_dom_scale)^2.0 + 1.0e-10)^0.5) + 5.0 * horizon_exceeded_alarm</equation>
-    <equation name="eq_dom_a">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-  </model>
-  <system name="SMIBTransientSystem">
-    <instance name="smib" modelRef="SMIBSwingGenerator"/>
-  </system>
-  <!-- 工况 1（设计快速切除）：0.16 s 故障持续时间 < 临界切除时间 0.3051 s，首摆稳定且全程能量裕度 > 0、out_of_step_flag = 0 -->
-  <task name="verify_fault_sim" kind="simulate" system="SMIBTransientSystem">
-    <tspan start="0s" end="1.5s"/>
-    <observable path="smib.delta"/>
-    <observable path="smib.omega"/>
-    <observable path="smib.Pe_pu"/>
-    <observable path="smib.delta_0_calc"/>
-    <observable path="smib.delta_post_eq"/>
-    <observable path="smib.delta_cc"/>
-    <observable path="smib.t_cct_eac"/>
-    <observable path="smib.V_ke_pu"/>
-    <observable path="smib.V_pe_pu"/>
-    <observable path="smib.V_cr_pu"/>
-    <observable path="smib.eac_energy_margin_pu"/>
-    <observable path="smib.out_of_step_flag"/>
-    <observable path="smib.angle_margin"/>
-    <observable path="smib.cct_margin"/>
-    <observable path="smib.E_kin_dev"/>
-    <observable path="smib.E_kin_rel"/>
-    <observable path="smib.L_dev"/>
-    <observable path="smib.domain_violation_alarm"/>
-    <observable path="smib.horizon_exceeded_alarm"/>
-    <observable path="smib.L_balance_err"/>
-  </task>
-  <!-- 工况 2（非设计延时切除失步告警）：0.35 s 故障持续时间 > 0.3051 s，验证 PEBS 截断与失步锁存（终态 eac_energy_margin_pu < 0、angle_margin < 0、out_of_step_flag = 1） -->
-  <task name="verify_offdesign_delayed_clear_sim" kind="simulate" system="SMIBTransientSystem">
-    <tspan start="0s" end="1.5s"/>
-    <observable path="smib.delta"/>
-    <observable path="smib.omega"/>
-    <observable path="smib.delta_cc"/>
-    <observable path="smib.t_cct_eac"/>
-    <observable path="smib.eac_energy_margin_pu"/>
-    <observable path="smib.out_of_step_flag"/>
-    <observable path="smib.angle_margin"/>
-    <observable path="smib.cct_margin"/>
-    <observable path="smib.E_kin_dev"/>
-    <observable path="smib.domain_violation_alarm"/>
-    <observable path="smib.L_balance_err"/>
-  </task>
-  <!-- 工况 3（非设计高惯量弱联络线参数覆写验证）：覆写 H_inertia = 4.5 s 与 Pmax_post = 1.35 pu，验证 simulate 内 delta_post_eq / delta_cc / t_cct_eac 实时重算零冻结 -->
-  <task name="verify_offdesign_weak_tie_sim" kind="simulate" system="SMIBTransientSystem">
-    <tspan start="0s" end="1.5s"/>
-    <observable path="smib.delta"/>
-    <observable path="smib.omega"/>
-    <observable path="smib.delta_post_eq"/>
-    <observable path="smib.delta_cc"/>
-    <observable path="smib.t_cct_eac"/>
-    <observable path="smib.eac_energy_margin_pu"/>
-    <observable path="smib.out_of_step_flag"/>
-    <observable path="smib.angle_margin"/>
-    <observable path="smib.cct_margin"/>
-    <observable path="smib.domain_violation_alarm"/>
-    <observable path="smib.L_balance_err"/>
-  </task>
-  <!-- 越域回归任务 4（负惯量/超静态稳定极限机械功率/负阻尼越域护栏回归）：注入 H_inertia = -2.0 s、Pm_pu = 1.80 > Pmax_post、D_damp = -5.0，验证全部 *_safe 替换值可见、无 NaN 且 domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_domain_param_guard_sim" kind="simulate" system="SMIBTransientSystem">
-    <tspan start="0s" end="0.5s"/>
-    <observable path="smib.H_inertia_safe"/>
-    <observable path="smib.Pm_pu_safe"/>
-    <observable path="smib.D_damp_safe"/>
-    <observable path="smib.sp_ratio_safe"/>
-    <observable path="smib.cos_dcc_safe"/>
-    <observable path="smib.t_cct_eac"/>
-    <observable path="smib.domain_violation_alarm"/>
-    <observable path="smib.horizon_exceeded_alarm"/>
-    <observable path="smib.L_balance_err"/>
-  </task>
+  <models>
+    <model name="SMIBSwingGenerator" discipline="electrical">
+      <description>单机无穷大母线（SMIB）二阶经典同步发电机暂态功角稳定基准组件（50 Hz，100 MVA）。设计工况：S_base = 100 MVA，H = 3.5 s，D = 2.0 pu，Pm = 0.80 pu，故障前/中/后最大电磁功率 2.10 / 0.45 / 1.55 pu，t = 0.10 s 发生短路故障，t = 0.26 s（持续 0.16 s &lt; 临界切除时间 0.3051 s）切除故障。适用域：单机经典恒定暂态电势 E&apos; 首摆稳定教学与基准测试，0 &lt; Pm_pu &lt; Pmax_post &lt; Pmax_pre 且 |cos(delta_cc)| &lt;= 0.90。动态步长与安全仿真时长声明：最快时间常数为故障切换半宽 t_eps = 0.02 s（自然摇摆周期 ~0.75 s），1.5 s 仿真固定 200 步 dt = 0.0075 s &lt;&lt; t_eps，与 SciPy Radau 1e-12 复算一致；全工况最大安全仿真时长上限 t_horizon_max = 3.0 s（dt &lt;= 0.015 s，超限时显式置位 horizon_exceeded_alarm -&gt; 1.0）；临界切除时间 t_cct_eac 采用 u = sqrt(delta - delta_0) 消奇异五点复合 Simpson 显式求积（0.305091 s vs 精确 0.305121 s，相对误差 -0.0099% &lt; 0.01%），且全部平衡角与 CCT 代数量均为显式右端，在 simulate 中覆写 H_inertia/Pmax_post 等参数时实时更新。安全边界与失步锁存：1) E_kin_dev = J*omega_s*omega + 0.5*J*omega^2 为相对同步转速的真实物理转子扰动动能（J）；2) 故障后势能采用 PEBS 截断功角 delta_tef = min_smooth(delta, delta_u)，当功角越过不稳定平衡点 delta_u 后势能恒锁定于临界势能 V_cr_pu，保证 eac_energy_margin_pu = -V_ke_pu &lt; 0 绝不回正，同时由 out_of_step_latch 状态锁存 out_of_step_flag -&gt; 1.0；3) L_balance_err 为转矩冲量积分守恒残差。不适用与免责声明：忽略励磁调节（AVR）、原动机调速（GOV）、次暂态阻尼绕组与多机耦合，仅用于机理分析与算法验证，严禁直接替代电力系统安全稳定导则与调度继电保护整定计算。</description>
+      <parameters>
+        <parameter name="S_base" type="Power" default="1.0e8" unit="W"/>
+        <parameter name="H_inertia" type="Time" default="3.5" unit="s"/>
+        <parameter name="D_damp" type="PerUnit" default="2.0" unit="1"/>
+        <parameter name="omega_s" type="AngularVelocity" default="314.1592653589793" unit="rad/s"/>
+        <parameter name="Pm_pu" type="PerUnit" default="0.8" unit="1"/>
+        <parameter name="Pmax_pre" type="PerUnit" default="2.1" unit="1"/>
+        <parameter name="Pmax_fault" type="PerUnit" default="0.45" unit="1"/>
+        <parameter name="Pmax_post" type="PerUnit" default="1.55" unit="1"/>
+        <parameter name="t_fault" type="Time" default="0.1" unit="s"/>
+        <parameter name="t_clear" type="Time" default="0.26" unit="s"/>
+        <parameter name="t_eps" type="Time" default="0.02" unit="s"/>
+        <parameter name="eps_pebs" type="Angle" default="0.01" unit="rad"/>
+        <parameter name="tau_latch" type="Time" default="0.02" unit="s"/>
+        <parameter name="k_oos" type="PerUnit" default="20.0" unit="1"/>
+        <parameter name="rad_unit" type="Angle" default="1.0" unit="rad"/>
+        <parameter name="pi_rad" type="Angle" default="3.141592653589793" unit="rad"/>
+        <parameter name="t_horizon_max" type="Time" default="3.0" unit="s"/>
+        <parameter name="t_horizon_band" type="Time" default="0.05" unit="s"/>
+        <parameter name="S_base_min_dom" type="Power" default="1.0e7" unit="W"/>
+        <parameter name="S_base_max_dom" type="Power" default="2.0e9" unit="W"/>
+        <parameter name="H_min_dom" type="Time" default="1.5" unit="s"/>
+        <parameter name="H_max_dom" type="Time" default="10.0" unit="s"/>
+        <parameter name="D_max_dom" type="PerUnit" default="10.0" unit="1"/>
+        <parameter name="Pm_min_dom" type="PerUnit" default="0.20" unit="1"/>
+        <parameter name="Pm_max_dom" type="PerUnit" default="1.20" unit="1"/>
+        <parameter name="S_base_floor" type="Power" default="1.0e5" unit="W"/>
+        <parameter name="H_floor" type="Time" default="0.20" unit="s"/>
+        <parameter name="S_dom_scale" type="Power" default="1.0e6" unit="W"/>
+        <parameter name="H_dom_scale" type="Time" default="0.10" unit="s"/>
+        <parameter name="t_dom_scale" type="Time" default="0.01" unit="s"/>
+        <parameter name="eps_S_guard" type="Power" default="100.0" unit="W"/>
+        <parameter name="eps_H_guard" type="Time" default="0.005" unit="s"/>
+      </parameters>
+      <variables>
+        <variable name="t_clk" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="delta" type="Angle" role="state" unit="rad" initial="0.3908261305754416"/>
+        <variable name="omega" type="AngularVelocity" role="state" unit="rad/s" initial="0.0"/>
+        <variable name="Imp_mech" type="AngularMomentum" role="state" unit="N*m*s" initial="0.0"/>
+        <variable name="Imp_elec" type="AngularMomentum" role="state" unit="N*m*s" initial="0.0"/>
+        <variable name="Imp_damp" type="AngularMomentum" role="state" unit="N*m*s" initial="0.0"/>
+        <variable name="out_of_step_latch" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="S_base_safe" type="Power" unit="W" initial="1.0e8"/>
+        <variable name="H_inertia_safe" type="Time" unit="s" initial="3.5"/>
+        <variable name="D_damp_safe" type="PerUnit" unit="1" initial="2.0"/>
+        <variable name="Pm_pu_safe" type="PerUnit" unit="1" initial="0.8"/>
+        <variable name="Pmax_pre_safe" type="PerUnit" unit="1" initial="2.1"/>
+        <variable name="Pmax_fault_safe" type="PerUnit" unit="1" initial="0.45"/>
+        <variable name="Pmax_post_safe" type="PerUnit" unit="1" initial="1.55"/>
+        <variable name="pmax_diff_safe" type="PerUnit" unit="1" initial="1.10"/>
+        <variable name="s0_ratio_safe" type="PerUnit" unit="1" initial="0.381"/>
+        <variable name="sp_ratio_safe" type="PerUnit" unit="1" initial="0.516"/>
+        <variable name="cos_dcc_lo" type="PerUnit" unit="1" initial="0.021"/>
+        <variable name="cos_dcc_safe" type="PerUnit" unit="1" initial="0.021"/>
+        <variable name="dcc_span_safe" type="Angle" unit="rad" initial="1.159"/>
+        <variable name="k_acc_0_safe" type="PerUnit" unit="1" initial="0.629"/>
+        <variable name="A_q1_safe" type="PerUnit" unit="1" initial="0.044"/>
+        <variable name="A_q2_safe" type="PerUnit" unit="1" initial="0.165"/>
+        <variable name="A_q3_safe" type="PerUnit" unit="1" initial="0.351"/>
+        <variable name="A_q4_safe" type="PerUnit" unit="1" initial="0.560"/>
+        <variable name="s_on" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="s_off" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="Pmax_eff" type="PerUnit" unit="1" initial="2.1"/>
+        <variable name="Pe_pu" type="PerUnit" unit="1" initial="0.8"/>
+        <variable name="Pm_W" type="Power" unit="W" initial="8.0e7"/>
+        <variable name="Pe_W" type="Power" unit="W" initial="8.0e7"/>
+        <variable name="P_damp_W" type="Power" unit="W" initial="0.0"/>
+        <variable name="slip_pu" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="J_rotor" type="MomentOfInertia" unit="kg*m^2" initial="7093.0"/>
+        <variable name="tau_mech" type="Torque" unit="N*m" initial="2.546e5"/>
+        <variable name="tau_elec" type="Torque" unit="N*m" initial="2.546e5"/>
+        <variable name="tau_damp" type="Torque" unit="N*m" initial="0.0"/>
+        <variable name="L_dev" type="AngularMomentum" unit="N*m*s" initial="0.0"/>
+        <variable name="E_kin_dev" type="Energy" unit="J" initial="0.0"/>
+        <variable name="E_kin_rel" type="Energy" unit="J" initial="0.0"/>
+        <variable name="L_balance_err" type="AngularMomentum" unit="N*m*s" initial="0.0"/>
+        <variable name="s0_ratio" type="PerUnit" unit="1" initial="0.381"/>
+        <variable name="d0_g0" type="Angle" unit="rad" initial="0.3908"/>
+        <variable name="d0_g1" type="Angle" unit="rad" initial="0.3908"/>
+        <variable name="delta_0_calc" type="Angle" unit="rad" initial="0.3908261305754416"/>
+        <variable name="sp_ratio" type="PerUnit" unit="1" initial="0.516"/>
+        <variable name="dp_g0" type="Angle" unit="rad" initial="0.542"/>
+        <variable name="dp_g1" type="Angle" unit="rad" initial="0.542"/>
+        <variable name="delta_post_eq" type="Angle" unit="rad" initial="0.5423253027748484"/>
+        <variable name="delta_u" type="Angle" unit="rad" initial="2.599267350814945"/>
+        <variable name="cos_dcc_rhs" type="PerUnit" unit="1" initial="0.021"/>
+        <variable name="dcc_g0" type="Angle" unit="rad" initial="1.55"/>
+        <variable name="dcc_g1" type="Angle" unit="rad" initial="1.55"/>
+        <variable name="delta_cc" type="Angle" unit="rad" initial="1.549800625269652"/>
+        <variable name="u_max" type="AngleSqrt" unit="1" initial="1.07655677723"/>
+        <variable name="d_q1" type="Angle" unit="rad" initial="0.463"/>
+        <variable name="d_q2" type="Angle" unit="rad" initial="0.681"/>
+        <variable name="d_q3" type="Angle" unit="rad" initial="1.043"/>
+        <variable name="A_q1_pu" type="PerUnit" unit="1" initial="0.044"/>
+        <variable name="A_q2_pu" type="PerUnit" unit="1" initial="0.165"/>
+        <variable name="A_q3_pu" type="PerUnit" unit="1" initial="0.351"/>
+        <variable name="A_q4_pu" type="PerUnit" unit="1" initial="0.560"/>
+        <variable name="k_acc_0" type="PerUnit" unit="1" initial="0.629"/>
+        <variable name="g_0" type="Time" unit="s" initial="0.266"/>
+        <variable name="g_1" type="Time" unit="s" initial="0.270"/>
+        <variable name="g_2" type="Time" unit="s" initial="0.279"/>
+        <variable name="g_3" type="Time" unit="s" initial="0.294"/>
+        <variable name="g_4" type="Time" unit="s" initial="0.315"/>
+        <variable name="t_cct_eac" type="Time" unit="s" initial="0.3051"/>
+        <variable name="delta_tef" type="Angle" unit="rad" initial="0.391"/>
+        <variable name="V_ke_pu" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="V_pe_pu" type="PerUnit" unit="1" initial="0.02"/>
+        <variable name="V_tot_pu" type="PerUnit" unit="1" initial="0.02"/>
+        <variable name="V_cr_pu" type="PerUnit" unit="1" initial="0.57"/>
+        <variable name="eac_energy_margin_pu" type="PerUnit" unit="1" initial="0.55"/>
+        <variable name="out_of_step_flag" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="angle_margin" type="Angle" unit="rad" initial="2.21"/>
+        <variable name="cct_margin" type="Time" unit="s" initial="0.145"/>
+        <variable name="horizon_exceeded_alarm" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="dom_viol_score" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="PerUnit" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_Sb_sf">S_base_safe = S_base_floor + 0.5 * ((S_base - S_base_floor) + ((S_base - S_base_floor)^2.0 + eps_S_guard^2.0)^0.5)</equation>
+        <equation name="eq_H_sf">H_inertia_safe = H_floor + 0.5 * ((H_inertia - H_floor) + ((H_inertia - H_floor)^2.0 + eps_H_guard^2.0)^0.5)</equation>
+        <equation name="eq_D_sf">D_damp_safe = 0.5 * (D_damp + (D_damp^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_Pm_sf">Pm_pu_safe = 0.05 + 0.5 * ((Pm_pu - 0.05) + ((Pm_pu - 0.05)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_Ppre_sf">Pmax_pre_safe = 0.20 + 0.5 * ((Pmax_pre - 0.20) + ((Pmax_pre - 0.20)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_Pflt_sf">Pmax_fault_safe = 0.5 * (Pmax_fault + (Pmax_fault^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_Ppst_sf">Pmax_post_safe = 0.15 + 0.5 * ((Pmax_post - 0.15) + ((Pmax_post - 0.15)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_Pdiff_sf">pmax_diff_safe = 0.05 + 0.5 * (((Pmax_post_safe - Pmax_fault_safe) - 0.05) + (((Pmax_post_safe - Pmax_fault_safe) - 0.05)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_clk">der(t_clk) = 1.0</equation>
+        <equation name="eq_hor_alm">horizon_exceeded_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band) / (((t_clk - (t_horizon_max + 18.0 * t_horizon_band)) / t_horizon_band)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_son">s_on = 1.0 / (1.0 + exp(-2.0 * (t_clk - t_fault) / t_eps))</equation>
+        <equation name="eq_soff">s_off = 1.0 / (1.0 + exp(-2.0 * (t_clk - t_clear) / t_eps))</equation>
+        <equation name="eq_pmax">Pmax_eff = Pmax_pre_safe * (1.0 - s_on) + Pmax_fault_safe * (s_on - s_off) + Pmax_post_safe * s_off</equation>
+        <equation name="eq_pepu">Pe_pu = Pmax_eff * sin(delta)</equation>
+        <equation name="eq_pmw">Pm_W = Pm_pu_safe * S_base_safe</equation>
+        <equation name="eq_pew">Pe_W = Pe_pu * S_base_safe</equation>
+        <equation name="eq_slip">slip_pu = omega / omega_s</equation>
+        <equation name="eq_pdamp">P_damp_W = D_damp_safe * S_base_safe * slip_pu</equation>
+        <equation name="eq_J">J_rotor = 2.0 * H_inertia_safe * S_base_safe / (omega_s * omega_s)</equation>
+        <equation name="eq_tm">tau_mech = Pm_W / omega_s</equation>
+        <equation name="eq_te">tau_elec = Pe_W / omega_s</equation>
+        <equation name="eq_td">tau_damp = P_damp_W / omega_s</equation>
+        <equation name="eq_ddelta">der(delta) = omega</equation>
+        <equation name="eq_domega">der(omega) = (tau_mech - tau_elec - tau_damp) / J_rotor</equation>
+        <equation name="eq_s0r">s0_ratio = Pm_pu_safe / Pmax_pre_safe</equation>
+        <equation name="eq_s0r_sf">s0_ratio_safe = 0.92 - 0.5 * ((0.92 - s0_ratio) + ((0.92 - s0_ratio)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_d0g0">d0_g0 = rad_unit * s0_ratio_safe * (1.0 + s0_ratio_safe^2.0 / 6.0 + 0.075 * s0_ratio_safe^4.0)</equation>
+        <equation name="eq_d0g1">d0_g1 = d0_g0 - rad_unit * (sin(d0_g0) - s0_ratio_safe) / cos(d0_g0)</equation>
+        <equation name="eq_d0c">delta_0_calc = d0_g1 - rad_unit * (sin(d0_g1) - s0_ratio_safe) / cos(d0_g1)</equation>
+        <equation name="eq_spr">sp_ratio = Pm_pu_safe / Pmax_post_safe</equation>
+        <equation name="eq_spr_sf">sp_ratio_safe = 0.92 - 0.5 * ((0.92 - sp_ratio) + ((0.92 - sp_ratio)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dpg0">dp_g0 = rad_unit * sp_ratio_safe * (1.0 + sp_ratio_safe^2.0 / 6.0 + 0.075 * sp_ratio_safe^4.0)</equation>
+        <equation name="eq_dpg1">dp_g1 = dp_g0 - rad_unit * (sin(dp_g0) - sp_ratio_safe) / cos(dp_g0)</equation>
+        <equation name="eq_dpeq">delta_post_eq = dp_g1 - rad_unit * (sin(dp_g1) - sp_ratio_safe) / cos(dp_g1)</equation>
+        <equation name="eq_du">delta_u = pi_rad - delta_post_eq</equation>
+        <equation name="eq_cdcc">cos_dcc_rhs = (Pm_pu_safe * (delta_u - delta_0_calc) / rad_unit + Pmax_post_safe * cos(delta_u) - Pmax_fault_safe * cos(delta_0_calc)) / pmax_diff_safe</equation>
+        <equation name="eq_cdcc_lo">cos_dcc_lo = -0.92 + 0.5 * ((cos_dcc_rhs + 0.92) + ((cos_dcc_rhs + 0.92)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_cdcc_sf">cos_dcc_safe = 0.92 - 0.5 * ((0.92 - cos_dcc_lo) + ((0.92 - cos_dcc_lo)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dcc0">dcc_g0 = 0.5 * pi_rad - rad_unit * cos_dcc_safe * (1.0 + cos_dcc_safe^2.0 / 6.0 + 0.075 * cos_dcc_safe^4.0)</equation>
+        <equation name="eq_dcc1">dcc_g1 = dcc_g0 + rad_unit * (cos(dcc_g0) - cos_dcc_safe) / sin(dcc_g0)</equation>
+        <equation name="eq_dcc">delta_cc = dcc_g1 + rad_unit * (cos(dcc_g1) - cos_dcc_safe) / sin(dcc_g1)</equation>
+        <equation name="eq_dspan_sf">dcc_span_safe = 0.01 * rad_unit + 0.5 * (((delta_cc - delta_0_calc) - 0.01 * rad_unit) + (((delta_cc - delta_0_calc) - 0.01 * rad_unit)^2.0 + (1.0e-5 * rad_unit)^2.0)^0.5)</equation>
+        <equation name="eq_umax">u_max = (dcc_span_safe / rad_unit)^0.5</equation>
+        <equation name="eq_dq1">d_q1 = delta_0_calc + 0.0625 * dcc_span_safe</equation>
+        <equation name="eq_dq2">d_q2 = delta_0_calc + 0.25 * dcc_span_safe</equation>
+        <equation name="eq_dq3">d_q3 = delta_0_calc + 0.5625 * dcc_span_safe</equation>
+        <equation name="eq_k0">k_acc_0 = Pm_pu_safe - Pmax_fault_safe * sin(delta_0_calc)</equation>
+        <equation name="eq_k0_sf">k_acc_0_safe = 0.02 + 0.5 * ((k_acc_0 - 0.02) + ((k_acc_0 - 0.02)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_Aq1">A_q1_pu = Pm_pu_safe * (d_q1 - delta_0_calc) / rad_unit + Pmax_fault_safe * (cos(d_q1) - cos(delta_0_calc))</equation>
+        <equation name="eq_Aq2">A_q2_pu = Pm_pu_safe * (d_q2 - delta_0_calc) / rad_unit + Pmax_fault_safe * (cos(d_q2) - cos(delta_0_calc))</equation>
+        <equation name="eq_Aq3">A_q3_pu = Pm_pu_safe * (d_q3 - delta_0_calc) / rad_unit + Pmax_fault_safe * (cos(d_q3) - cos(delta_0_calc))</equation>
+        <equation name="eq_Aq4">A_q4_pu = Pm_pu_safe * dcc_span_safe / rad_unit + Pmax_fault_safe * (cos(delta_0_calc + dcc_span_safe) - cos(delta_0_calc))</equation>
+        <equation name="eq_Aq1_sf">A_q1_safe = 1.0e-4 + 0.5 * ((A_q1_pu - 1.0e-4) + ((A_q1_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
+        <equation name="eq_Aq2_sf">A_q2_safe = 1.0e-4 + 0.5 * ((A_q2_pu - 1.0e-4) + ((A_q2_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
+        <equation name="eq_Aq3_sf">A_q3_safe = 1.0e-4 + 0.5 * ((A_q3_pu - 1.0e-4) + ((A_q3_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
+        <equation name="eq_Aq4_sf">A_q4_safe = 1.0e-4 + 0.5 * ((A_q4_pu - 1.0e-4) + ((A_q4_pu - 1.0e-4)^2.0 + 1.0e-12)^0.5)</equation>
+        <equation name="eq_g0">g_0 = (4.0 * H_inertia_safe / (omega_s * k_acc_0_safe))^0.5</equation>
+        <equation name="eq_g1">g_1 = 0.5 * u_max * (H_inertia_safe / (omega_s * A_q1_safe))^0.5</equation>
+        <equation name="eq_g2">g_2 = u_max * (H_inertia_safe / (omega_s * A_q2_safe))^0.5</equation>
+        <equation name="eq_g3">g_3 = 1.5 * u_max * (H_inertia_safe / (omega_s * A_q3_safe))^0.5</equation>
+        <equation name="eq_g4">g_4 = 2.0 * u_max * (H_inertia_safe / (omega_s * A_q4_safe))^0.5</equation>
+        <equation name="eq_tcct">t_cct_eac = (u_max / 12.0) * (g_0 + 4.0 * g_1 + 2.0 * g_2 + 4.0 * g_3 + g_4)</equation>
+        <equation name="eq_dtef">delta_tef = delta_u - 0.5 * ((delta_u - delta) + ((delta_u - delta)^2.0 + eps_pebs^2.0)^0.5)</equation>
+        <equation name="eq_Vke">V_ke_pu = (H_inertia_safe / omega_s) * omega * omega</equation>
+        <equation name="eq_Vpe">V_pe_pu = -Pm_pu_safe * (delta_tef - delta_post_eq) / rad_unit - Pmax_post_safe * (cos(delta_tef) - cos(delta_post_eq))</equation>
+        <equation name="eq_Vtot">V_tot_pu = V_ke_pu + V_pe_pu</equation>
+        <equation name="eq_Vcr">V_cr_pu = -Pm_pu_safe * (delta_u - delta_post_eq) / rad_unit - Pmax_post_safe * (cos(delta_u) - cos(delta_post_eq))</equation>
+        <equation name="eq_emarg">eac_energy_margin_pu = V_cr_pu - V_tot_pu</equation>
+        <equation name="eq_latch">der(out_of_step_latch) = 1.0 / (1.0 + exp(-k_oos * (delta - delta_u) / rad_unit))</equation>
+        <equation name="eq_oosf">out_of_step_flag = 1.0 - exp(-out_of_step_latch / tau_latch)</equation>
+        <equation name="eq_amarg">angle_margin = delta_u - delta</equation>
+        <equation name="eq_cmarg">cct_margin = t_cct_eac - (t_clear - t_fault)</equation>
+        <equation name="eq_Ldev">L_dev = J_rotor * omega</equation>
+        <equation name="eq_Ekin">E_kin_dev = J_rotor * omega_s * omega + 0.5 * J_rotor * omega * omega</equation>
+        <equation name="eq_Erel">E_kin_rel = 0.5 * J_rotor * omega * omega</equation>
+        <equation name="eq_dIm">der(Imp_mech) = tau_mech</equation>
+        <equation name="eq_dIe">der(Imp_elec) = tau_elec</equation>
+        <equation name="eq_dId">der(Imp_damp) = tau_damp</equation>
+        <equation name="eq_Lbal">L_balance_err = L_dev - (Imp_mech - Imp_elec - Imp_damp)</equation>
+        <equation name="eq_dom_s">dom_viol_score = 0.5 * ((S_base_min_dom - S_base) / S_dom_scale + (((S_base_min_dom - S_base) / S_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((S_base - S_base_max_dom) / S_dom_scale + (((S_base - S_base_max_dom) / S_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((H_min_dom - H_inertia) / H_dom_scale + (((H_min_dom - H_inertia) / H_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((H_inertia - H_max_dom) / H_dom_scale + (((H_inertia - H_max_dom) / H_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-D_damp) / 0.1 + (((-D_damp) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((D_damp - D_max_dom) / 0.1 + (((D_damp - D_max_dom) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((Pm_min_dom - Pm_pu) / 0.02 + (((Pm_min_dom - Pm_pu) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((Pm_pu - Pm_max_dom) / 0.02 + (((Pm_pu - Pm_max_dom) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.15 - (Pmax_post - Pm_pu)) / 0.02 + (((0.15 - (Pmax_post - Pm_pu)) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.05 - (Pmax_pre - Pmax_post)) / 0.02 + (((0.05 - (Pmax_pre - Pmax_post)) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.20 - (Pmax_post - Pmax_fault)) / 0.02 + (((0.20 - (Pmax_post - Pmax_fault)) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * (((cos_dcc_rhs^2.0 + 1.0e-12)^0.5 - 0.90) / 0.02 + ((((cos_dcc_rhs^2.0 + 1.0e-12)^0.5 - 0.90) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.02 * t_dom_scale / 0.01 - (t_clear - t_fault)) / t_dom_scale + (((0.02 * t_dom_scale / 0.01 - (t_clear - t_fault)) / t_dom_scale)^2.0 + 1.0e-10)^0.5) + 5.0 * horizon_exceeded_alarm</equation>
+        <equation name="eq_dom_a">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="SMIBTransientSystem">
+      <instances>
+        <instance name="smib" model="SMIBSwingGenerator"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_fault_sim" kind="simulate" system="SMIBTransientSystem">
+      <tspan start="0s" end="1.5s"/>
+      <observables>
+        <observable path="smib.delta"/>
+        <observable path="smib.omega"/>
+        <observable path="smib.Pe_pu"/>
+        <observable path="smib.delta_0_calc"/>
+        <observable path="smib.delta_post_eq"/>
+        <observable path="smib.delta_cc"/>
+        <observable path="smib.t_cct_eac"/>
+        <observable path="smib.V_ke_pu"/>
+        <observable path="smib.V_pe_pu"/>
+        <observable path="smib.V_cr_pu"/>
+        <observable path="smib.eac_energy_margin_pu"/>
+        <observable path="smib.out_of_step_flag"/>
+        <observable path="smib.angle_margin"/>
+        <observable path="smib.cct_margin"/>
+        <observable path="smib.E_kin_dev"/>
+        <observable path="smib.E_kin_rel"/>
+        <observable path="smib.L_dev"/>
+        <observable path="smib.domain_violation_alarm"/>
+        <observable path="smib.horizon_exceeded_alarm"/>
+        <observable path="smib.L_balance_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_delayed_clear_sim" kind="simulate" system="SMIBTransientSystem">
+      <tspan start="0s" end="1.5s"/>
+      <overrides>
+        <override path="smib.t_clear" value="0.45"/>
+      </overrides>
+      <observables>
+        <observable path="smib.delta"/>
+        <observable path="smib.omega"/>
+        <observable path="smib.delta_cc"/>
+        <observable path="smib.t_cct_eac"/>
+        <observable path="smib.eac_energy_margin_pu"/>
+        <observable path="smib.out_of_step_flag"/>
+        <observable path="smib.angle_margin"/>
+        <observable path="smib.cct_margin"/>
+        <observable path="smib.E_kin_dev"/>
+        <observable path="smib.domain_violation_alarm"/>
+        <observable path="smib.L_balance_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_weak_tie_sim" kind="simulate" system="SMIBTransientSystem">
+      <tspan start="0s" end="1.5s"/>
+      <overrides>
+        <override path="smib.H_inertia" value="4.5"/>
+        <override path="smib.Pmax_post" value="1.35"/>
+      </overrides>
+      <observables>
+        <observable path="smib.delta"/>
+        <observable path="smib.omega"/>
+        <observable path="smib.delta_post_eq"/>
+        <observable path="smib.delta_cc"/>
+        <observable path="smib.t_cct_eac"/>
+        <observable path="smib.eac_energy_margin_pu"/>
+        <observable path="smib.out_of_step_flag"/>
+        <observable path="smib.angle_margin"/>
+        <observable path="smib.cct_margin"/>
+        <observable path="smib.domain_violation_alarm"/>
+        <observable path="smib.L_balance_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_domain_param_guard_sim" kind="simulate" system="SMIBTransientSystem">
+      <tspan start="0s" end="0.5s"/>
+      <overrides>
+        <override path="smib.H_inertia" value="-2.0"/>
+        <override path="smib.Pm_pu" value="1.80"/>
+        <override path="smib.D_damp" value="-5.0"/>
+      </overrides>
+      <observables>
+        <observable path="smib.H_inertia_safe"/>
+        <observable path="smib.Pm_pu_safe"/>
+        <observable path="smib.D_damp_safe"/>
+        <observable path="smib.sp_ratio_safe"/>
+        <observable path="smib.cos_dcc_safe"/>
+        <observable path="smib.t_cct_eac"/>
+        <observable path="smib.domain_violation_alarm"/>
+        <observable path="smib.horizon_exceeded_alarm"/>
+        <observable path="smib.L_balance_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

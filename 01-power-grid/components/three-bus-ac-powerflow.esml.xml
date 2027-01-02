@@ -3,216 +3,229 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：01-power-grid -->
 <!-- 物理契约：C2 解析光滑 · 极坐标交流潮流方程 · 节点有功/无功守恒与全网损耗闭环 · 全参数 C2 物理保护与四重电网安全/适用域 sat30 告警 · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ThreeBusAcPowerflow" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="ThreeBusAcPowerflow" version="3.0.1">
   <metadata>
     <description>三节点 220 kV 环形输电网非线性交流潮流基准模型：平衡节点 + PV 发电机节点 + PQ 负荷节点，严格求解极坐标节点电压相角、支路视在功率、全网有功/无功出力及网损守恒；新增全参数 C2 物理护栏（严防负基准容量、负电压、负电导或容性串联电纳导致非物理发散）以及四重 sat30 电网安全与域告警（undervoltageAlarm / overvoltageAlarm / angleStabilityAlarm / domainViolationAlarm），附额定设计、轻载、重载低压越限及负参数越域护栏回归四工况验证。</description>
   </metadata>
   <types>
-    <!-- 视在功率 / 无功功率基准量纲 [V*A] -->
     <type name="ApparentPower" unit="V*A"/>
-    <!-- 标幺无量纲量与告警标志 [1] -->
     <type name="PerUnit" unit="1"/>
   </types>
-  <!-- 三节点交流潮流物理模型（基准容量 100 MVA，平衡节点相角 theta1 = 0 rad） -->
-  <model name="ThreeBusACPowerFlow" discipline="electrical">
-    <description>三节点 220 kV 环形输电网非线性极坐标交流潮流标准模型：含平衡节点（母线 1）、PV 发电节点（母线 2）与 PQ 负荷节点（母线 3），严格闭合节点有功/无功基尔霍夫功率平衡与全网损耗守恒（pBalanceErrW = 0 W, qBalanceErrVar = 0 var）。声明适用域分层：独立参数盒为基准容量 10–500 MVA、端电压 v1/v2 0.95–1.05 pu、PV 出力 0.0–1.5 pu、PQ 有功负荷 0.1–1.6 pu、无功负荷 -0.3–0.6 pu、线路串联电导 0.5–4.0 pu、串联电纳 -20.0 至 -4.0 pu；结果可信无告警域须同时满足输电网电压与功角运行约束 v3 in [0.95, 1.07] pu 且各支路最大相角差 &lt;= 0.5236 rad（30 deg，工程典型静态稳定参考限值，具体工程须按电网规程核对）；重载导致 v3 &lt; 0.95 pu 时仍可收敛计算但同步置位 undervoltageAlarm = 1.0 与 domainViolationAlarm = 1.0。</description>
-    <!-- 系统基准容量与边界注入参数 -->
-    <parameter name="sBase" type="ApparentPower" unit="V*A" value="1.0e8"/>
-    <parameter name="v1" type="PerUnit" unit="1" value="1.05"/>
-    <parameter name="v2" type="PerUnit" unit="1" value="1.02"/>
-    <parameter name="pGen2" type="PerUnit" unit="1" value="0.80"/>
-    <parameter name="pLoad3" type="PerUnit" unit="1" value="1.40"/>
-    <parameter name="qLoad3" type="PerUnit" unit="1" value="0.50"/>
-    <!-- 输电线路串联电导（正值）与电纳（感性负值）参数（标幺值） -->
-    <parameter name="g12" type="PerUnit" unit="1" value="2.0"/>
-    <parameter name="b12" type="PerUnit" unit="1" value="-10.0"/>
-    <parameter name="g13" type="PerUnit" unit="1" value="1.5"/>
-    <parameter name="b13" type="PerUnit" unit="1" value="-8.0"/>
-    <parameter name="g23" type="PerUnit" unit="1" value="1.8"/>
-    <parameter name="b23" type="PerUnit" unit="1" value="-9.0"/>
-    <!-- 输电网电压与功角安全红线及量纲归一化尺度 -->
-    <parameter name="vMinLim" type="PerUnit" unit="1" value="0.95"/>
-    <parameter name="vMaxLim" type="PerUnit" unit="1" value="1.07"/>
-    <parameter name="thetaMaxLim" type="Angle" unit="rad" value="0.5235987755982988"/>
-    <parameter name="thetaAlarmShift" type="Angle" unit="rad" value="0.018"/>
-    <parameter name="thetaAlarmBand" type="Angle" unit="rad" value="0.001"/>
-    <parameter name="thetaDomSc" type="Angle" unit="rad" value="0.02"/>
-    <parameter name="sBaseMinLim" type="ApparentPower" unit="V*A" value="1.0e7"/>
-    <parameter name="sBaseMaxLim" type="ApparentPower" unit="V*A" value="5.0e8"/>
-    <parameter name="sBaseSc" type="ApparentPower" unit="V*A" value="5.0e6"/>
-    <!-- C2 物理保护变量 -->
-    <variable name="sBaseSafe" type="ApparentPower" unit="V*A" initial="1.0e8"/>
-    <variable name="v1Safe" type="PerUnit" unit="1" initial="1.05"/>
-    <variable name="v2Safe" type="PerUnit" unit="1" initial="1.02"/>
-    <variable name="g12Safe" type="PerUnit" unit="1" initial="2.0"/>
-    <variable name="b12Safe" type="PerUnit" unit="1" initial="-10.0"/>
-    <variable name="g13Safe" type="PerUnit" unit="1" initial="1.5"/>
-    <variable name="b13Safe" type="PerUnit" unit="1" initial="-8.0"/>
-    <variable name="g23Safe" type="PerUnit" unit="1" initial="1.8"/>
-    <variable name="b23Safe" type="PerUnit" unit="1" initial="-9.0"/>
-    <!-- 节点状态变量：相角与 PQ 节点电压幅值 -->
-    <variable name="theta2" type="Angle" unit="rad" initial="-0.02"/>
-    <variable name="theta3" type="Angle" unit="rad" initial="-0.10"/>
-    <variable name="v3" type="PerUnit" unit="1" initial="0.98"/>
-    <!-- 支路双向有功潮流（标幺值） -->
-    <variable name="p12" type="PerUnit" unit="1" initial="0.20"/>
-    <variable name="p21" type="PerUnit" unit="1" initial="-0.19"/>
-    <variable name="p13" type="PerUnit" unit="1" initial="0.70"/>
-    <variable name="p31" type="PerUnit" unit="1" initial="-0.68"/>
-    <variable name="p23" type="PerUnit" unit="1" initial="0.95"/>
-    <variable name="p32" type="PerUnit" unit="1" initial="-0.92"/>
-    <!-- 支路双向无功潮流（标幺值） -->
-    <variable name="q12" type="PerUnit" unit="1" initial="0.30"/>
-    <variable name="q21" type="PerUnit" unit="1" initial="-0.25"/>
-    <variable name="q13" type="PerUnit" unit="1" initial="0.45"/>
-    <variable name="q31" type="PerUnit" unit="1" initial="-0.25"/>
-    <variable name="q23" type="PerUnit" unit="1" initial="0.35"/>
-    <variable name="q32" type="PerUnit" unit="1" initial="-0.25"/>
-    <!-- 支路最大相角差与视在功率幅值（标幺值） -->
-    <variable name="s12Pu" type="PerUnit" unit="1" initial="0.36"/>
-    <variable name="s13Pu" type="PerUnit" unit="1" initial="0.83"/>
-    <variable name="s23Pu" type="PerUnit" unit="1" initial="1.01"/>
-    <variable name="dTheta12Abs" type="Angle" unit="rad" initial="0.01"/>
-    <variable name="dTheta13Abs" type="Angle" unit="rad" initial="0.07"/>
-    <variable name="dTheta23Abs" type="Angle" unit="rad" initial="0.08"/>
-    <variable name="maxAngleDiff" type="Angle" unit="rad" initial="0.08"/>
-    <!-- 全网物理汇总量（严格 SI 单位） -->
-    <variable name="pSlackW" type="Power" unit="W" initial="6.5e7"/>
-    <variable name="qSlackVar" type="ApparentPower" unit="V*A" initial="7.5e7"/>
-    <variable name="qGen2Var" type="ApparentPower" unit="V*A" initial="1.0e7"/>
-    <variable name="pLossW" type="Power" unit="W" initial="3.0e6"/>
-    <variable name="qLossVar" type="ApparentPower" unit="V*A" initial="1.5e7"/>
-    <variable name="pBalanceErrW" type="Power" unit="W" initial="0.0"/>
-    <variable name="qBalanceErrVar" type="ApparentPower" unit="V*A" initial="0.0"/>
-    <variable name="lossRate" type="PerUnit" unit="1" initial="0.03"/>
-    <!-- 安全裕度与四重 sat30 告警 -->
-    <variable name="vLowMargin" type="PerUnit" unit="1" initial="0.037"/>
-    <variable name="vHighMargin" type="PerUnit" unit="1" initial="0.083"/>
-    <variable name="angleMargin" type="Angle" unit="rad" initial="0.44"/>
-    <variable name="undervoltageAlarm" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="overvoltageAlarm" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="angleStabilityAlarm" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="domViolScore" type="PerUnit" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="PerUnit" unit="1" initial="0.0"/>
-    <!-- 0. C2 物理保护变量（严防负基准容量、负电压、负电导或正电纳） -->
-    <equation name="eq_sb_sf">sBaseSafe = 0.2 * sBaseSc + 0.5 * ((sBase - 0.2 * sBaseSc) + ((sBase - 0.2 * sBaseSc)^2.0 + 1.0e-4 * sBaseSc^2.0)^0.5)</equation>
-    <equation name="eq_v1_sf">v1Safe = 0.50 + 0.5 * ((v1 - 0.50) + ((v1 - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_v2_sf">v2Safe = 0.50 + 0.5 * ((v2 - 0.50) + ((v2 - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_g12_sf">g12Safe = 0.05 + 0.5 * ((g12 - 0.05) + ((g12 - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_b12_sf">b12Safe = -1.0 - 0.5 * ((-1.0 - b12) + ((-1.0 - b12)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_g13_sf">g13Safe = 0.05 + 0.5 * ((g13 - 0.05) + ((g13 - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_b13_sf">b13Safe = -1.0 - 0.5 * ((-1.0 - b13) + ((-1.0 - b13)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_g23_sf">g23Safe = 0.05 + 0.5 * ((g23 - 0.05) + ((g23 - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_b23_sf">b23Safe = -1.0 - 0.5 * ((-1.0 - b23) + ((-1.0 - b23)^2.0 + 1.0e-8)^0.5)</equation>
-    <!-- 1. 支路极坐标有功功率方程 -->
-    <equation name="eq_p12">p12 = v1Safe * v1Safe * g12Safe - v1Safe * v2Safe * (g12Safe * cos(-theta2) + b12Safe * sin(-theta2))</equation>
-    <equation name="eq_p21">p21 = v2Safe * v2Safe * g12Safe - v2Safe * v1Safe * (g12Safe * cos(theta2) + b12Safe * sin(theta2))</equation>
-    <equation name="eq_p13">p13 = v1Safe * v1Safe * g13Safe - v1Safe * v3 * (g13Safe * cos(-theta3) + b13Safe * sin(-theta3))</equation>
-    <equation name="eq_p31">p31 = v3 * v3 * g13Safe - v3 * v1Safe * (g13Safe * cos(theta3) + b13Safe * sin(theta3))</equation>
-    <equation name="eq_p23">p23 = v2Safe * v2Safe * g23Safe - v2Safe * v3 * (g23Safe * cos(theta2 - theta3) + b23Safe * sin(theta2 - theta3))</equation>
-    <equation name="eq_p32">p32 = v3 * v3 * g23Safe - v3 * v2Safe * (g23Safe * cos(theta3 - theta2) + b23Safe * sin(theta3 - theta2))</equation>
-    <!-- 2. 支路极坐标无功功率方程 -->
-    <equation name="eq_q12">q12 = -v1Safe * v1Safe * b12Safe - v1Safe * v2Safe * (g12Safe * sin(-theta2) - b12Safe * cos(-theta2))</equation>
-    <equation name="eq_q21">q21 = -v2Safe * v2Safe * b12Safe - v2Safe * v1Safe * (g12Safe * sin(theta2) - b12Safe * cos(theta2))</equation>
-    <equation name="eq_q13">q13 = -v1Safe * v1Safe * b13Safe - v1Safe * v3 * (g13Safe * sin(-theta3) - b13Safe * cos(-theta3))</equation>
-    <equation name="eq_q31">q31 = -v3 * v3 * b13Safe - v3 * v1Safe * (g13Safe * sin(theta3) - b13Safe * cos(theta3))</equation>
-    <equation name="eq_q23">q23 = -v2Safe * v2Safe * b23Safe - v2Safe * v3 * (g23Safe * sin(theta2 - theta3) - b23Safe * cos(theta2 - theta3))</equation>
-    <equation name="eq_q32">q32 = -v3 * v3 * b23Safe - v3 * v2Safe * (g23Safe * sin(theta3 - theta2) - b23Safe * cos(theta3 - theta2))</equation>
-    <!-- 3. 节点基尔霍夫功率平衡方程（PV 节点有功 + PQ 节点有功/无功） -->
-    <equation name="eq_bus2_p">p21 + p23 = pGen2</equation>
-    <equation name="eq_bus3_p">p31 + p32 = -pLoad3</equation>
-    <equation name="eq_bus3_q">q31 + q32 = -qLoad3</equation>
-    <!-- 4. 支路视在功率、相角差与全网功率/损耗守恒核验 -->
-    <equation name="eq_s12">s12Pu = (p12 * p12 + q12 * q12 + 1.0e-12)^0.5</equation>
-    <equation name="eq_s13">s13Pu = (p13 * p13 + q13 * q13 + 1.0e-12)^0.5</equation>
-    <equation name="eq_s23">s23Pu = (p23 * p23 + q23 * q23 + 1.0e-12)^0.5</equation>
-    <equation name="eq_dt12">dTheta12Abs = (theta2 * theta2 + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5</equation>
-    <equation name="eq_dt13">dTheta13Abs = (theta3 * theta3 + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5</equation>
-    <equation name="eq_dt23">dTheta23Abs = ((theta2 - theta3) * (theta2 - theta3) + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5</equation>
-    <equation name="eq_dtmax">maxAngleDiff = 0.5 * (dTheta12Abs + dTheta13Abs + ((dTheta12Abs - dTheta13Abs)^2.0 + 1.0e-10 * thetaDomSc^2.0)^0.5)</equation>
-    <equation name="eq_p_slack">pSlackW = (p12 + p13) * sBaseSafe</equation>
-    <equation name="eq_q_slack">qSlackVar = (q12 + q13) * sBaseSafe</equation>
-    <equation name="eq_q_gen2">qGen2Var = (q21 + q23) * sBaseSafe</equation>
-    <equation name="eq_p_loss">pLossW = (p12 + p21 + p13 + p31 + p23 + p32) * sBaseSafe</equation>
-    <equation name="eq_q_loss">qLossVar = (q12 + q21 + q13 + q31 + q23 + q32) * sBaseSafe</equation>
-    <equation name="eq_p_cons">pBalanceErrW = pSlackW + pGen2 * sBaseSafe - pLoad3 * sBaseSafe - pLossW</equation>
-    <equation name="eq_q_cons">qBalanceErrVar = qSlackVar + qGen2Var - qLoad3 * sBaseSafe - qLossVar</equation>
-    <equation name="eq_loss_rate">lossRate = pLossW / (pSlackW + pGen2 * sBaseSafe)</equation>
-    <!-- 5. 电压/功角安全裕度与四重 sat30 告警 -->
-    <equation name="eq_vl_m">vLowMargin = v3 - vMinLim</equation>
-    <equation name="eq_vh_m">vHighMargin = vMaxLim - v3</equation>
-    <equation name="eq_an_m">angleMargin = thetaMaxLim - (0.5 * (maxAngleDiff + dTheta23Abs + ((maxAngleDiff - dTheta23Abs)^2.0 + 1.0e-10 * thetaDomSc^2.0)^0.5))</equation>
-    <equation name="eq_uv_al">undervoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vLowMargin + 0.0045) / 0.00025) / (((vLowMargin + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_ov_al">overvoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vHighMargin + 0.0045) / 0.00025) / (((vHighMargin + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_an_al">angleStabilityAlarm = 1.0 / (1.0 + exp(30.0 * ((angleMargin + thetaAlarmShift) / thetaAlarmBand) / (((angleMargin + thetaAlarmShift) / thetaAlarmBand)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_dom_s">domViolScore = 0.5 * ((sBaseMinLim - sBase) / sBaseSc + (((sBaseMinLim - sBase) / sBaseSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sBase - sBaseMaxLim) / sBaseSc + (((sBase - sBaseMaxLim) / sBaseSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - v1) / 0.01 + (((0.95 - v1) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((v1 - 1.05) / 0.01 + (((v1 - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - v2) / 0.01 + (((0.95 - v2) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((v2 - 1.05) / 0.01 + (((v2 - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.0 - pGen2) / 0.05 + (((0.0 - pGen2) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pGen2 - 1.5) / 0.05 + (((pGen2 - 1.5) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.1 - pLoad3) / 0.05 + (((0.1 - pLoad3) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pLoad3 - 1.6) / 0.05 + (((pLoad3 - 1.6) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-0.3 - qLoad3) / 0.05 + (((-0.3 - qLoad3) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qLoad3 - 0.6) / 0.05 + (((qLoad3 - 0.6) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g12) / 0.1 + (((0.5 - g12) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g12 - 4.0) / 0.1 + (((g12 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b12) / 0.5 + (((-20.0 - b12) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b12 - (-4.0)) / 0.5 + (((b12 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g13) / 0.1 + (((0.5 - g13) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g13 - 4.0) / 0.1 + (((g13 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b13) / 0.5 + (((-20.0 - b13) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b13 - (-4.0)) / 0.5 + (((b13 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g23) / 0.1 + (((0.5 - g23) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g23 - 4.0) / 0.1 + (((g23 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b23) / 0.5 + (((-20.0 - b23) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b23 - (-4.0)) / 0.5 + (((b23 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vLowMargin) / 0.005 + (((-vLowMargin) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vHighMargin) / 0.005 + (((-vHighMargin) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-angleMargin) / thetaDomSc + (((-angleMargin) / thetaDomSc)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-  </model>
-  <system name="ThreeBusGrid">
-    <instance name="grid" modelRef="ThreeBusACPowerFlow"/>
-  </system>
-  <!-- 工况 1（额定基准潮流工况）：v3 = 0.9870 pu、网损率 1.94%、四重告警全 < 1e-6 -->
-  <task name="verify_steady" kind="steady" system="ThreeBusGrid">
-    <observable path="grid.theta2"/>
-    <observable path="grid.theta3"/>
-    <observable path="grid.v3"/>
-    <observable path="grid.s12Pu"/>
-    <observable path="grid.s13Pu"/>
-    <observable path="grid.s23Pu"/>
-    <observable path="grid.pSlackW"/>
-    <observable path="grid.qSlackVar"/>
-    <observable path="grid.qGen2Var"/>
-    <observable path="grid.pLossW"/>
-    <observable path="grid.qLossVar"/>
-    <observable path="grid.lossRate"/>
-    <observable path="grid.undervoltageAlarm"/>
-    <observable path="grid.overvoltageAlarm"/>
-    <observable path="grid.angleStabilityAlarm"/>
-    <observable path="grid.domainViolationAlarm"/>
-    <observable path="grid.pBalanceErrW"/>
-    <observable path="grid.qBalanceErrVar"/>
-  </task>
-  <!-- 工况 2（轻载非设计工况）：负荷降至 0.70 + j0.15 pu，负荷母线电压回升且四重告警全 < 1e-6 -->
-  <task name="verify_light_load_offdesign_steady" kind="steady" system="ThreeBusGrid">
-    <observable path="grid.theta2"/>
-    <observable path="grid.theta3"/>
-    <observable path="grid.v3"/>
-    <observable path="grid.pSlackW"/>
-    <observable path="grid.pLossW"/>
-    <observable path="grid.lossRate"/>
-    <observable path="grid.undervoltageAlarm"/>
-    <observable path="grid.overvoltageAlarm"/>
-    <observable path="grid.angleStabilityAlarm"/>
-    <observable path="grid.domainViolationAlarm"/>
-    <observable path="grid.pBalanceErrW"/>
-    <observable path="grid.qBalanceErrVar"/>
-  </task>
-  <!-- 工况 3（重载低压越限工况）：负荷增至 2.40 + j1.15 pu，v3 跌破 0.95 pu 红线，置位 undervoltageAlarm = 1.0 与 domainViolationAlarm = 1.0 -->
-  <task name="verify_heavy_load_undervoltage_violation_steady" kind="steady" system="ThreeBusGrid">
-    <observable path="grid.theta2"/>
-    <observable path="grid.theta3"/>
-    <observable path="grid.v3"/>
-    <observable path="grid.vLowMargin"/>
-    <observable path="grid.pLossW"/>
-    <observable path="grid.undervoltageAlarm"/>
-    <observable path="grid.overvoltageAlarm"/>
-    <observable path="grid.angleStabilityAlarm"/>
-    <observable path="grid.domainViolationAlarm"/>
-    <observable path="grid.pBalanceErrW"/>
-    <observable path="grid.qBalanceErrVar"/>
-  </task>
-  <!-- 工况 4（负基准容量/负电压/非物理阻抗越域护栏回归，显式输出护栏替换值）：显式输出护栏替换值并验证全网能量守恒且 domainViolationAlarm = 1.0 -->
-  <task name="verify_invalid_param_guard_steady" kind="steady" system="ThreeBusGrid">
-    <observable path="grid.sBaseSafe"/>
-    <observable path="grid.v1Safe"/>
-    <observable path="grid.g12Safe"/>
-    <observable path="grid.b12Safe"/>
-    <observable path="grid.v3"/>
-    <observable path="grid.pLossW"/>
-    <observable path="grid.domainViolationAlarm"/>
-    <observable path="grid.pBalanceErrW"/>
-    <observable path="grid.qBalanceErrVar"/>
-  </task>
+  <models>
+    <model name="ThreeBusACPowerFlow" discipline="electrical">
+      <description>三节点 220 kV 环形输电网非线性极坐标交流潮流标准模型：含平衡节点（母线 1）、PV 发电节点（母线 2）与 PQ 负荷节点（母线 3），严格闭合节点有功/无功基尔霍夫功率平衡与全网损耗守恒（pBalanceErrW = 0 W, qBalanceErrVar = 0 var）。声明适用域分层：独立参数盒为基准容量 10–500 MVA、端电压 v1/v2 0.95–1.05 pu、PV 出力 0.0–1.5 pu、PQ 有功负荷 0.1–1.6 pu、无功负荷 -0.3–0.6 pu、线路串联电导 0.5–4.0 pu、串联电纳 -20.0 至 -4.0 pu；结果可信无告警域须同时满足输电网电压与功角运行约束 v3 in [0.95, 1.07] pu 且各支路最大相角差 &lt;= 0.5236 rad（30 deg，工程典型静态稳定参考限值，具体工程须按电网规程核对）；重载导致 v3 &lt; 0.95 pu 时仍可收敛计算但同步置位 undervoltageAlarm = 1.0 与 domainViolationAlarm = 1.0。</description>
+      <parameters>
+        <parameter name="sBase" type="ApparentPower" default="1.0e8" unit="V*A"/>
+        <parameter name="v1" type="PerUnit" default="1.05" unit="1"/>
+        <parameter name="v2" type="PerUnit" default="1.02" unit="1"/>
+        <parameter name="pGen2" type="PerUnit" default="0.80" unit="1"/>
+        <parameter name="pLoad3" type="PerUnit" default="1.40" unit="1"/>
+        <parameter name="qLoad3" type="PerUnit" default="0.50" unit="1"/>
+        <parameter name="g12" type="PerUnit" default="2.0" unit="1"/>
+        <parameter name="b12" type="PerUnit" default="-10.0" unit="1"/>
+        <parameter name="g13" type="PerUnit" default="1.5" unit="1"/>
+        <parameter name="b13" type="PerUnit" default="-8.0" unit="1"/>
+        <parameter name="g23" type="PerUnit" default="1.8" unit="1"/>
+        <parameter name="b23" type="PerUnit" default="-9.0" unit="1"/>
+        <parameter name="vMinLim" type="PerUnit" default="0.95" unit="1"/>
+        <parameter name="vMaxLim" type="PerUnit" default="1.07" unit="1"/>
+        <parameter name="thetaMaxLim" type="Angle" default="0.5235987755982988" unit="rad"/>
+        <parameter name="thetaAlarmShift" type="Angle" default="0.018" unit="rad"/>
+        <parameter name="thetaAlarmBand" type="Angle" default="0.001" unit="rad"/>
+        <parameter name="thetaDomSc" type="Angle" default="0.02" unit="rad"/>
+        <parameter name="sBaseMinLim" type="ApparentPower" default="1.0e7" unit="V*A"/>
+        <parameter name="sBaseMaxLim" type="ApparentPower" default="5.0e8" unit="V*A"/>
+        <parameter name="sBaseSc" type="ApparentPower" default="5.0e6" unit="V*A"/>
+      </parameters>
+      <variables>
+        <variable name="sBaseSafe" type="ApparentPower" unit="V*A" initial="1.0e8"/>
+        <variable name="v1Safe" type="PerUnit" unit="1" initial="1.05"/>
+        <variable name="v2Safe" type="PerUnit" unit="1" initial="1.02"/>
+        <variable name="g12Safe" type="PerUnit" unit="1" initial="2.0"/>
+        <variable name="b12Safe" type="PerUnit" unit="1" initial="-10.0"/>
+        <variable name="g13Safe" type="PerUnit" unit="1" initial="1.5"/>
+        <variable name="b13Safe" type="PerUnit" unit="1" initial="-8.0"/>
+        <variable name="g23Safe" type="PerUnit" unit="1" initial="1.8"/>
+        <variable name="b23Safe" type="PerUnit" unit="1" initial="-9.0"/>
+        <variable name="theta2" type="Angle" unit="rad" initial="-0.02"/>
+        <variable name="theta3" type="Angle" unit="rad" initial="-0.10"/>
+        <variable name="v3" type="PerUnit" unit="1" initial="0.98"/>
+        <variable name="p12" type="PerUnit" unit="1" initial="0.20"/>
+        <variable name="p21" type="PerUnit" unit="1" initial="-0.19"/>
+        <variable name="p13" type="PerUnit" unit="1" initial="0.70"/>
+        <variable name="p31" type="PerUnit" unit="1" initial="-0.68"/>
+        <variable name="p23" type="PerUnit" unit="1" initial="0.95"/>
+        <variable name="p32" type="PerUnit" unit="1" initial="-0.92"/>
+        <variable name="q12" type="PerUnit" unit="1" initial="0.30"/>
+        <variable name="q21" type="PerUnit" unit="1" initial="-0.25"/>
+        <variable name="q13" type="PerUnit" unit="1" initial="0.45"/>
+        <variable name="q31" type="PerUnit" unit="1" initial="-0.25"/>
+        <variable name="q23" type="PerUnit" unit="1" initial="0.35"/>
+        <variable name="q32" type="PerUnit" unit="1" initial="-0.25"/>
+        <variable name="s12Pu" type="PerUnit" unit="1" initial="0.36"/>
+        <variable name="s13Pu" type="PerUnit" unit="1" initial="0.83"/>
+        <variable name="s23Pu" type="PerUnit" unit="1" initial="1.01"/>
+        <variable name="dTheta12Abs" type="Angle" unit="rad" initial="0.01"/>
+        <variable name="dTheta13Abs" type="Angle" unit="rad" initial="0.07"/>
+        <variable name="dTheta23Abs" type="Angle" unit="rad" initial="0.08"/>
+        <variable name="maxAngleDiff" type="Angle" unit="rad" initial="0.08"/>
+        <variable name="pSlackW" type="Power" unit="W" initial="6.5e7"/>
+        <variable name="qSlackVar" type="ApparentPower" unit="V*A" initial="7.5e7"/>
+        <variable name="qGen2Var" type="ApparentPower" unit="V*A" initial="1.0e7"/>
+        <variable name="pLossW" type="Power" unit="W" initial="3.0e6"/>
+        <variable name="qLossVar" type="ApparentPower" unit="V*A" initial="1.5e7"/>
+        <variable name="pBalanceErrW" type="Power" unit="W" initial="0.0"/>
+        <variable name="qBalanceErrVar" type="ApparentPower" unit="V*A" initial="0.0"/>
+        <variable name="lossRate" type="PerUnit" unit="1" initial="0.03"/>
+        <variable name="vLowMargin" type="PerUnit" unit="1" initial="0.037"/>
+        <variable name="vHighMargin" type="PerUnit" unit="1" initial="0.083"/>
+        <variable name="angleMargin" type="Angle" unit="rad" initial="0.44"/>
+        <variable name="undervoltageAlarm" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="overvoltageAlarm" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="angleStabilityAlarm" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="domViolScore" type="PerUnit" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="PerUnit" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_sb_sf">sBaseSafe = 0.2 * sBaseSc + 0.5 * ((sBase - 0.2 * sBaseSc) + ((sBase - 0.2 * sBaseSc)^2.0 + 1.0e-4 * sBaseSc^2.0)^0.5)</equation>
+        <equation name="eq_v1_sf">v1Safe = 0.50 + 0.5 * ((v1 - 0.50) + ((v1 - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_v2_sf">v2Safe = 0.50 + 0.5 * ((v2 - 0.50) + ((v2 - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_g12_sf">g12Safe = 0.05 + 0.5 * ((g12 - 0.05) + ((g12 - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_b12_sf">b12Safe = -1.0 - 0.5 * ((-1.0 - b12) + ((-1.0 - b12)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_g13_sf">g13Safe = 0.05 + 0.5 * ((g13 - 0.05) + ((g13 - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_b13_sf">b13Safe = -1.0 - 0.5 * ((-1.0 - b13) + ((-1.0 - b13)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_g23_sf">g23Safe = 0.05 + 0.5 * ((g23 - 0.05) + ((g23 - 0.05)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_b23_sf">b23Safe = -1.0 - 0.5 * ((-1.0 - b23) + ((-1.0 - b23)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_p12">p12 = v1Safe * v1Safe * g12Safe - v1Safe * v2Safe * (g12Safe * cos(-theta2) + b12Safe * sin(-theta2))</equation>
+        <equation name="eq_p21">p21 = v2Safe * v2Safe * g12Safe - v2Safe * v1Safe * (g12Safe * cos(theta2) + b12Safe * sin(theta2))</equation>
+        <equation name="eq_p13">p13 = v1Safe * v1Safe * g13Safe - v1Safe * v3 * (g13Safe * cos(-theta3) + b13Safe * sin(-theta3))</equation>
+        <equation name="eq_p31">p31 = v3 * v3 * g13Safe - v3 * v1Safe * (g13Safe * cos(theta3) + b13Safe * sin(theta3))</equation>
+        <equation name="eq_p23">p23 = v2Safe * v2Safe * g23Safe - v2Safe * v3 * (g23Safe * cos(theta2 - theta3) + b23Safe * sin(theta2 - theta3))</equation>
+        <equation name="eq_p32">p32 = v3 * v3 * g23Safe - v3 * v2Safe * (g23Safe * cos(theta3 - theta2) + b23Safe * sin(theta3 - theta2))</equation>
+        <equation name="eq_q12">q12 = -v1Safe * v1Safe * b12Safe - v1Safe * v2Safe * (g12Safe * sin(-theta2) - b12Safe * cos(-theta2))</equation>
+        <equation name="eq_q21">q21 = -v2Safe * v2Safe * b12Safe - v2Safe * v1Safe * (g12Safe * sin(theta2) - b12Safe * cos(theta2))</equation>
+        <equation name="eq_q13">q13 = -v1Safe * v1Safe * b13Safe - v1Safe * v3 * (g13Safe * sin(-theta3) - b13Safe * cos(-theta3))</equation>
+        <equation name="eq_q31">q31 = -v3 * v3 * b13Safe - v3 * v1Safe * (g13Safe * sin(theta3) - b13Safe * cos(theta3))</equation>
+        <equation name="eq_q23">q23 = -v2Safe * v2Safe * b23Safe - v2Safe * v3 * (g23Safe * sin(theta2 - theta3) - b23Safe * cos(theta2 - theta3))</equation>
+        <equation name="eq_q32">q32 = -v3 * v3 * b23Safe - v3 * v2Safe * (g23Safe * sin(theta3 - theta2) - b23Safe * cos(theta3 - theta2))</equation>
+        <equation name="eq_bus2_p">p21 + p23 = pGen2</equation>
+        <equation name="eq_bus3_p">p31 + p32 = -pLoad3</equation>
+        <equation name="eq_bus3_q">q31 + q32 = -qLoad3</equation>
+        <equation name="eq_s12">s12Pu = (p12 * p12 + q12 * q12 + 1.0e-12)^0.5</equation>
+        <equation name="eq_s13">s13Pu = (p13 * p13 + q13 * q13 + 1.0e-12)^0.5</equation>
+        <equation name="eq_s23">s23Pu = (p23 * p23 + q23 * q23 + 1.0e-12)^0.5</equation>
+        <equation name="eq_dt12">dTheta12Abs = (theta2 * theta2 + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5</equation>
+        <equation name="eq_dt13">dTheta13Abs = (theta3 * theta3 + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5</equation>
+        <equation name="eq_dt23">dTheta23Abs = ((theta2 - theta3) * (theta2 - theta3) + 1.0e-12 * thetaDomSc * thetaDomSc)^0.5</equation>
+        <equation name="eq_dtmax">maxAngleDiff = 0.5 * (dTheta12Abs + dTheta13Abs + ((dTheta12Abs - dTheta13Abs)^2.0 + 1.0e-10 * thetaDomSc^2.0)^0.5)</equation>
+        <equation name="eq_p_slack">pSlackW = (p12 + p13) * sBaseSafe</equation>
+        <equation name="eq_q_slack">qSlackVar = (q12 + q13) * sBaseSafe</equation>
+        <equation name="eq_q_gen2">qGen2Var = (q21 + q23) * sBaseSafe</equation>
+        <equation name="eq_p_loss">pLossW = (p12 + p21 + p13 + p31 + p23 + p32) * sBaseSafe</equation>
+        <equation name="eq_q_loss">qLossVar = (q12 + q21 + q13 + q31 + q23 + q32) * sBaseSafe</equation>
+        <equation name="eq_p_cons">pBalanceErrW = pSlackW + pGen2 * sBaseSafe - pLoad3 * sBaseSafe - pLossW</equation>
+        <equation name="eq_q_cons">qBalanceErrVar = qSlackVar + qGen2Var - qLoad3 * sBaseSafe - qLossVar</equation>
+        <equation name="eq_loss_rate">lossRate = pLossW / (pSlackW + pGen2 * sBaseSafe)</equation>
+        <equation name="eq_vl_m">vLowMargin = v3 - vMinLim</equation>
+        <equation name="eq_vh_m">vHighMargin = vMaxLim - v3</equation>
+        <equation name="eq_an_m">angleMargin = thetaMaxLim - (0.5 * (maxAngleDiff + dTheta23Abs + ((maxAngleDiff - dTheta23Abs)^2.0 + 1.0e-10 * thetaDomSc^2.0)^0.5))</equation>
+        <equation name="eq_uv_al">undervoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vLowMargin + 0.0045) / 0.00025) / (((vLowMargin + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_ov_al">overvoltageAlarm = 1.0 / (1.0 + exp(30.0 * ((vHighMargin + 0.0045) / 0.00025) / (((vHighMargin + 0.0045) / 0.00025)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_an_al">angleStabilityAlarm = 1.0 / (1.0 + exp(30.0 * ((angleMargin + thetaAlarmShift) / thetaAlarmBand) / (((angleMargin + thetaAlarmShift) / thetaAlarmBand)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_s">domViolScore = 0.5 * ((sBaseMinLim - sBase) / sBaseSc + (((sBaseMinLim - sBase) / sBaseSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((sBase - sBaseMaxLim) / sBaseSc + (((sBase - sBaseMaxLim) / sBaseSc)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - v1) / 0.01 + (((0.95 - v1) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((v1 - 1.05) / 0.01 + (((v1 - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.95 - v2) / 0.01 + (((0.95 - v2) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((v2 - 1.05) / 0.01 + (((v2 - 1.05) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.0 - pGen2) / 0.05 + (((0.0 - pGen2) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pGen2 - 1.5) / 0.05 + (((pGen2 - 1.5) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.1 - pLoad3) / 0.05 + (((0.1 - pLoad3) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pLoad3 - 1.6) / 0.05 + (((pLoad3 - 1.6) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-0.3 - qLoad3) / 0.05 + (((-0.3 - qLoad3) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((qLoad3 - 0.6) / 0.05 + (((qLoad3 - 0.6) / 0.05)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g12) / 0.1 + (((0.5 - g12) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g12 - 4.0) / 0.1 + (((g12 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b12) / 0.5 + (((-20.0 - b12) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b12 - (-4.0)) / 0.5 + (((b12 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g13) / 0.1 + (((0.5 - g13) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g13 - 4.0) / 0.1 + (((g13 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b13) / 0.5 + (((-20.0 - b13) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b13 - (-4.0)) / 0.5 + (((b13 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.5 - g23) / 0.1 + (((0.5 - g23) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((g23 - 4.0) / 0.1 + (((g23 - 4.0) / 0.1)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-20.0 - b23) / 0.5 + (((-20.0 - b23) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((b23 - (-4.0)) / 0.5 + (((b23 - (-4.0)) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vLowMargin) / 0.005 + (((-vLowMargin) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-vHighMargin) / 0.005 + (((-vHighMargin) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-angleMargin) / thetaDomSc + (((-angleMargin) / thetaDomSc)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="ThreeBusGrid">
+      <instances>
+        <instance name="grid" model="ThreeBusACPowerFlow"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_steady" kind="steady" system="ThreeBusGrid">
+      <observables>
+        <observable path="grid.theta2"/>
+        <observable path="grid.theta3"/>
+        <observable path="grid.v3"/>
+        <observable path="grid.s12Pu"/>
+        <observable path="grid.s13Pu"/>
+        <observable path="grid.s23Pu"/>
+        <observable path="grid.pSlackW"/>
+        <observable path="grid.qSlackVar"/>
+        <observable path="grid.qGen2Var"/>
+        <observable path="grid.pLossW"/>
+        <observable path="grid.qLossVar"/>
+        <observable path="grid.lossRate"/>
+        <observable path="grid.undervoltageAlarm"/>
+        <observable path="grid.overvoltageAlarm"/>
+        <observable path="grid.angleStabilityAlarm"/>
+        <observable path="grid.domainViolationAlarm"/>
+        <observable path="grid.pBalanceErrW"/>
+        <observable path="grid.qBalanceErrVar"/>
+      </observables>
+    </task>
+    <task name="verify_light_load_offdesign_steady" kind="steady" system="ThreeBusGrid">
+      <overrides>
+        <override path="grid.pLoad3" value="0.70"/>
+        <override path="grid.qLoad3" value="0.15"/>
+      </overrides>
+      <observables>
+        <observable path="grid.theta2"/>
+        <observable path="grid.theta3"/>
+        <observable path="grid.v3"/>
+        <observable path="grid.pSlackW"/>
+        <observable path="grid.pLossW"/>
+        <observable path="grid.lossRate"/>
+        <observable path="grid.undervoltageAlarm"/>
+        <observable path="grid.overvoltageAlarm"/>
+        <observable path="grid.angleStabilityAlarm"/>
+        <observable path="grid.domainViolationAlarm"/>
+        <observable path="grid.pBalanceErrW"/>
+        <observable path="grid.qBalanceErrVar"/>
+      </observables>
+    </task>
+    <task name="verify_heavy_load_undervoltage_violation_steady" kind="steady" system="ThreeBusGrid">
+      <overrides>
+        <override path="grid.pLoad3" value="2.40"/>
+        <override path="grid.qLoad3" value="1.15"/>
+      </overrides>
+      <observables>
+        <observable path="grid.theta2"/>
+        <observable path="grid.theta3"/>
+        <observable path="grid.v3"/>
+        <observable path="grid.vLowMargin"/>
+        <observable path="grid.pLossW"/>
+        <observable path="grid.undervoltageAlarm"/>
+        <observable path="grid.overvoltageAlarm"/>
+        <observable path="grid.angleStabilityAlarm"/>
+        <observable path="grid.domainViolationAlarm"/>
+        <observable path="grid.pBalanceErrW"/>
+        <observable path="grid.qBalanceErrVar"/>
+      </observables>
+    </task>
+    <task name="verify_invalid_param_guard_steady" kind="steady" system="ThreeBusGrid">
+      <overrides>
+        <override path="grid.sBase" value="-5.0e7"/>
+        <override path="grid.v1" value="-1.0"/>
+        <override path="grid.g12" value="-3.0"/>
+        <override path="grid.b12" value="5.0"/>
+      </overrides>
+      <observables>
+        <observable path="grid.sBaseSafe"/>
+        <observable path="grid.v1Safe"/>
+        <observable path="grid.g12Safe"/>
+        <observable path="grid.b12Safe"/>
+        <observable path="grid.v3"/>
+        <observable path="grid.pLossW"/>
+        <observable path="grid.domainViolationAlarm"/>
+        <observable path="grid.pBalanceErrW"/>
+        <observable path="grid.qBalanceErrVar"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

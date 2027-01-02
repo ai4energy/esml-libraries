@@ -3,402 +3,407 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：02-thermal-power -->
 <!-- 物理契约：C2 解析光滑 · 压气机-燃烧室-燃气透平-发电机全端口互联（全 5 子模型符号零撞名闭环 D23） · 统一 ISO 2314 参考温度 T_ref = 288.15 K 分区定平均比热显焓体系与任意环温第一定律严格闭合 · 真实叶轮机械第二定律熵产 s_gen_turbomachinery > 0 · 全 5 组件效率 (0,1) C2 保护与统一 sat30 domain_violation_alarm / TIT 超温告警 · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="BraytonSimpleCycle" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="BraytonSimpleCycle" version="3.0.1">
   <metadata>
     <description>F 级重型燃气轮机简单布雷顿循环标准基准模型（与 4shells D23 五子模型符号零撞名）：耦合轴流压气机、环形定压燃烧室、燃气透平、同步发电机与热力安全审计器；全循环统一 ISO 2314 基准温度 T_ref = 288.15 K（15 degC）分区定平均比热显焓口径（冷端空气 cp_air = 1005 J/(kg*K)、热端燃气 cp_gas = 1150 J/(kg*K)，且进气显焓 h_in = cp_air*(T_amb - T_ref) 随环境温度真实计入，确保任意环温第一定律能量严格闭合），新增压气机/透平真实第二定律不可逆熵产核算（s_gen_turbomachinery &gt; 0）、全参数与效率严格 (0, 1) C2 物理保护以及 tit_overtemp_alarm、exhaust_overtemp_alarm、domain_violation_alarm 三重 sat30 告警；附 ISO 15 degC 额定、40 degC 夏季热环境、过燃 TIT 超温越限及超 1 效率/负流量越域护栏四工况验证。</description>
   </metadata>
   <types>
-    <!-- 无量纲效率、压比、比热比与告警标志 [1] -->
     <type name="Dimensionless" unit="1"/>
-    <!-- 比定压热容 [J/(kg*K)] -->
     <type name="SpecificHeatCapacity" unit="J/(kg*K)"/>
-    <!-- 熵产率 [W/K] -->
     <type name="EntropyRate" unit="W/K"/>
   </types>
-  <!-- 1. 多级轴流压气机组件：统一 ISO 2314 T_ref = 288.15 K 显焓基准、等熵压缩、真实熵产与全参数保护 -->
-  <model name="AxialCompressor" discipline="thermal">
-    <description>重型燃机多级轴流压气机标准组件（D23）：采用 ISO 2314 统一基准温度 comp_T_ref = 288.15 K 定义空气显焓 comp_in_h = cp_air*(T_amb - comp_T_ref) 与 comp_out_h = cp_air*(comp_out_T - comp_T_ref)，无论环境温度是否偏离 15 degC 均严格满足轴功 W_comp = m_air*(comp_out_h - comp_in_h) 并同步输出进气显热流 Q_air_in；实时核算真实绝热压缩不可逆熵产 s_gen_comp &gt; 0。声明适用域：空气流量 200–1200 kg/s、大气压 70–110 kPa、环温 233.15–323.15 K、压比 8.0–30.0、等熵效率 0.78–0.92、比热比 1.35–1.42、定压比热 990–1060 J/(kg*K)。</description>
-    <!-- 进气质量流量 [200, 1200] kg/s，额定 640.0 kg/s -->
-    <parameter name="m_air" type="MassFlow" unit="kg/s" value="640.0"/>
-    <!-- 环境大气压力 [70000, 110000] Pa，ISO 额定 101325.0 Pa -->
-    <parameter name="p_amb" type="Pressure" unit="Pa" value="101325.0"/>
-    <!-- 环境进气温度 [233.15, 323.15] K，ISO 额定 288.15 K (15 degC) -->
-    <parameter name="T_amb" type="Temperature" unit="K" value="288.15"/>
-    <!-- 压气机总压比 [8.0, 30.0]，F 级额定 18.0 -->
-    <parameter name="pi_c" type="Dimensionless" unit="1" value="18.0"/>
-    <!-- 压气机等熵效率 [0.78, 0.92]（物理严限 < 1.0），额定 0.88 -->
-    <parameter name="eta_c" type="Dimensionless" unit="1" value="0.88"/>
-    <!-- 冷端空气比热比 [1.35, 1.42]，额定 1.40 -->
-    <parameter name="gamma_air" type="Dimensionless" unit="1" value="1.4"/>
-    <!-- 冷端空气定压平均比热 [990, 1060] J/(kg*K)，额定 1005.0 -->
-    <parameter name="cp_air" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1005.0"/>
-    <!-- 统一 ISO 2314 显焓参考温度 [288.15] K -->
-    <parameter name="comp_T_ref" type="Temperature" unit="K" value="288.15"/>
-    <!-- 适用域边界与保护常量 -->
-    <parameter name="m_min_lim" type="MassFlow" unit="kg/s" value="200.0"/>
-    <parameter name="m_max_lim" type="MassFlow" unit="kg/s" value="1200.0"/>
-    <parameter name="p_min_lim" type="Pressure" unit="Pa" value="70000.0"/>
-    <parameter name="p_max_lim" type="Pressure" unit="Pa" value="110000.0"/>
-    <parameter name="T_min_lim" type="Temperature" unit="K" value="233.15"/>
-    <parameter name="T_max_lim" type="Temperature" unit="K" value="323.15"/>
-    <parameter name="comp_cp_min_lim" type="SpecificHeatCapacity" unit="J/(kg*K)" value="990.0"/>
-    <parameter name="comp_cp_max_lim" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1060.0"/>
-    <parameter name="m_scale" type="MassFlow" unit="kg/s" value="10.0"/>
-    <parameter name="comp_p_scale" type="Pressure" unit="Pa" value="1000.0"/>
-    <parameter name="comp_T_scale" type="Temperature" unit="K" value="1.0"/>
-    <parameter name="comp_cp_scale" type="SpecificHeatCapacity" unit="J/(kg*K)" value="5.0"/>
-    <variable name="m_safe" type="MassFlow" unit="kg/s" initial="640.0"/>
-    <variable name="p_amb_safe" type="Pressure" unit="Pa" initial="101325.0"/>
-    <variable name="T_amb_safe" type="Temperature" unit="K" initial="288.15"/>
-    <variable name="pi_c_safe" type="Dimensionless" unit="1" initial="18.0"/>
-    <variable name="eta_c_lo" type="Dimensionless" unit="1" initial="0.88"/>
-    <variable name="eta_c_safe" type="Dimensionless" unit="1" initial="0.88"/>
-    <variable name="comp_gam_lo" type="Dimensionless" unit="1" initial="1.4"/>
-    <variable name="comp_gam_safe" type="Dimensionless" unit="1" initial="1.4"/>
-    <variable name="comp_cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1005.0"/>
-    <variable name="r_air" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="287.14"/>
-    <variable name="comp_out_m" type="MassFlow" unit="kg/s" initial="640.0"/>
-    <variable name="comp_out_p" type="Pressure" unit="Pa" initial="1.82385e6"/>
-    <variable name="T_2s" type="Temperature" unit="K" initial="658.0"/>
-    <variable name="comp_out_T" type="Temperature" unit="K" initial="709.0"/>
-    <variable name="comp_in_h" type="SpecificEnthalpy" unit="J/kg" initial="0.0"/>
-    <variable name="comp_out_h" type="SpecificEnthalpy" unit="J/kg" initial="4.23e5"/>
-    <variable name="Q_air_in" type="Power" unit="W" initial="0.0"/>
-    <variable name="W_comp" type="Power" unit="W" initial="2.70e8"/>
-    <variable name="s_gen_comp" type="EntropyRate" unit="W/K" initial="3.7e4"/>
-    <variable name="comp_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <!-- C2 物理保护变量（严防负流量、压比 < 1 或效率 >= 1） -->
-    <equation name="eq_m_sf">m_safe = 1.0 * m_scale + 0.5 * ((m_air - 1.0 * m_scale) + ((m_air - 1.0 * m_scale)^2.0 + 1.0e-4 * m_scale^2.0)^0.5)</equation>
-    <equation name="eq_p_sf">p_amb_safe = 20.0 * comp_p_scale + 0.5 * ((p_amb - 20.0 * comp_p_scale) + ((p_amb - 20.0 * comp_p_scale)^2.0 + 1.0e-4 * comp_p_scale^2.0)^0.5)</equation>
-    <equation name="eq_T_sf">T_amb_safe = 200.0 * comp_T_scale + 0.5 * ((T_amb - 200.0 * comp_T_scale) + ((T_amb - 200.0 * comp_T_scale)^2.0 + 1.0e-4 * comp_T_scale^2.0)^0.5)</equation>
-    <equation name="eq_pi_sf">pi_c_safe = 1.1 + 0.5 * ((pi_c - 1.1) + ((pi_c - 1.1)^2.0 + 1.0e-6)^0.5)</equation>
-    <equation name="eq_et_lo">eta_c_lo = 0.25 + 0.5 * ((eta_c - 0.25) + ((eta_c - 0.25)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_et_sf">eta_c_safe = 0.96 - 0.5 * ((0.96 - eta_c_lo) + ((0.96 - eta_c_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ga_lo">comp_gam_lo = 1.15 + 0.5 * ((gamma_air - 1.15) + ((gamma_air - 1.15)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ga_sf">comp_gam_safe = 1.67 - 0.5 * ((1.67 - comp_gam_lo) + ((1.67 - comp_gam_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_cp_sf">comp_cp_safe = 40.0 * comp_cp_scale + 0.5 * ((cp_air - 40.0 * comp_cp_scale) + ((cp_air - 40.0 * comp_cp_scale)^2.0 + 1.0e-4 * comp_cp_scale^2.0)^0.5)</equation>
-    <equation name="eq_rair">r_air = comp_cp_safe * (comp_gam_safe - 1.0) / comp_gam_safe</equation>
-    <!-- 空气质量守恒与出口压升 -->
-    <equation name="eq_m_out">comp_out_m = m_safe</equation>
-    <equation name="eq_p_out">comp_out_p = pi_c_safe * p_amb_safe</equation>
-    <!-- 等熵压缩终点温度与实际出口温度 -->
-    <equation name="eq_T2s">T_2s = T_amb_safe * pi_c_safe^((comp_gam_safe - 1.0) / comp_gam_safe)</equation>
-    <equation name="eq_T_out">comp_out_T = T_amb_safe + (T_2s - T_amb_safe) / eta_c_safe</equation>
-    <!-- 统一 ISO 2314 参考温度 comp_T_ref = 288.15 K 显比焓与压气机耗功 -->
-    <equation name="eq_h_in">comp_in_h = comp_cp_safe * (T_amb_safe - comp_T_ref)</equation>
-    <equation name="eq_h_out">comp_out_h = comp_cp_safe * (comp_out_T - comp_T_ref)</equation>
-    <equation name="eq_q_in">Q_air_in = comp_out_m * comp_in_h</equation>
-    <equation name="eq_W_comp">W_comp = comp_out_m * (comp_out_h - comp_in_h)</equation>
-    <!-- 压气机真实热力学第二定律不可逆熵产率（严格 > 0） -->
-    <equation name="eq_sgen">s_gen_comp = comp_out_m * (comp_cp_safe * ln(comp_out_T / T_amb_safe) - r_air * ln(pi_c_safe))</equation>
-    <!-- 声明域偏离度汇总 -->
-    <equation name="eq_dom">comp_dom_score = 0.5 * ((m_min_lim - m_air) / m_scale + (((m_min_lim - m_air) / m_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_air - m_max_lim) / m_scale + (((m_air - m_max_lim) / m_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_min_lim - p_amb) / comp_p_scale + (((p_min_lim - p_amb) / comp_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_amb - p_max_lim) / comp_p_scale + (((p_amb - p_max_lim) / comp_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min_lim - T_amb) / comp_T_scale + (((T_min_lim - T_amb) / comp_T_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb - T_max_lim) / comp_T_scale + (((T_amb - T_max_lim) / comp_T_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((8.0 - pi_c) / 0.5 + (((8.0 - pi_c) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pi_c - 30.0) / 0.5 + (((pi_c - 30.0) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.78 - eta_c) / 0.02 + (((0.78 - eta_c) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_c - 0.92) / 0.02 + (((eta_c - 0.92) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.35 - gamma_air) / 0.01 + (((1.35 - gamma_air) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gamma_air - 1.42) / 0.01 + (((gamma_air - 1.42) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comp_cp_min_lim - cp_air) / comp_cp_scale + (((comp_cp_min_lim - cp_air) / comp_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_air - comp_cp_max_lim) / comp_cp_scale + (((cp_air - comp_cp_max_lim) / comp_cp_scale)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 2. 燃气轮机环形燃烧室组件：统一 T_ref 显焓能量闭合、总压损失与透平前初温求解 -->
-  <model name="CombustionChamber" discipline="thermal">
-    <description>燃气轮机环形燃烧室标准组件（D23）：按 ISO 2314 统一参考温度 comb_T_ref = 288.15 K 执行控制体能量平衡 comb_out_m*comb_out_h = comb_in_m*comb_in_h + eta_comb*m_fuel*lhv_gas，再由高温燃气自 comb_T_ref 至 TIT 的平均比热 comb_cp_gas = 1150 J/(kg*K) 反算透平前初温 comb_out_T = comb_T_ref + comb_out_h/comb_cp_safe。声明适用域：燃料流量 4.0–30.0 kg/s、低位热值 35–55 MJ/kg、燃烧效率 0.96–0.999、相对压损 0.01–0.08、燃气比热 1080–1260 J/(kg*K)。</description>
-    <!-- 天然气燃料流量 [4.0, 30.0] kg/s，额定 15.2 kg/s -->
-    <parameter name="m_fuel" type="MassFlow" unit="kg/s" value="15.2"/>
-    <!-- 天然气低位发热量 [3.5e7, 5.5e7] J/kg（以 comb_T_ref = 288.15 K 为基准），额定 50.0 MJ/kg -->
-    <parameter name="lhv_gas" type="SpecificEnthalpy" unit="J/kg" value="5.0e7"/>
-    <!-- 燃烧室燃烧效率 [0.96, 0.999]（物理严限 < 1.0），额定 0.995 -->
-    <parameter name="eta_comb" type="Dimensionless" unit="1" value="0.995"/>
-    <!-- 燃烧室相对总压损失系数 [0.01, 0.08]，额定 0.03 -->
-    <parameter name="dp_rel" type="Dimensionless" unit="1" value="0.03"/>
-    <!-- 统一 ISO 2314 显焓参考温度 [288.15] K -->
-    <parameter name="comb_T_ref" type="Temperature" unit="K" value="288.15"/>
-    <!-- 高温燃气自 T_ref 至 TIT 的定压平均比热 [1080, 1260] J/(kg*K)，额定 1150.0 -->
-    <parameter name="comb_cp_gas" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1150.0"/>
-    <parameter name="mf_min_lim" type="MassFlow" unit="kg/s" value="4.0"/>
-    <parameter name="mf_max_lim" type="MassFlow" unit="kg/s" value="30.0"/>
-    <parameter name="lhv_min_lim" type="SpecificEnthalpy" unit="J/kg" value="3.5e7"/>
-    <parameter name="lhv_max_lim" type="SpecificEnthalpy" unit="J/kg" value="5.5e7"/>
-    <parameter name="comb_cp_min_lim" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1080.0"/>
-    <parameter name="comb_cp_max_lim" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1260.0"/>
-    <parameter name="mf_scale" type="MassFlow" unit="kg/s" value="0.5"/>
-    <parameter name="lhv_scale" type="SpecificEnthalpy" unit="J/kg" value="5.0e5"/>
-    <parameter name="comb_cp_scale" type="SpecificHeatCapacity" unit="J/(kg*K)" value="5.0"/>
-    <variable name="mf_safe" type="MassFlow" unit="kg/s" initial="15.2"/>
-    <variable name="lhv_safe" type="SpecificEnthalpy" unit="J/kg" initial="5.0e7"/>
-    <variable name="comb_eta_lo" type="Dimensionless" unit="1" initial="0.995"/>
-    <variable name="comb_eta_safe" type="Dimensionless" unit="1" initial="0.995"/>
-    <variable name="dp_lo" type="Dimensionless" unit="1" initial="0.03"/>
-    <variable name="dp_safe" type="Dimensionless" unit="1" initial="0.03"/>
-    <variable name="comb_cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1150.0"/>
-    <variable name="comb_in_m" type="MassFlow" unit="kg/s" initial="640.0"/>
-    <variable name="comb_in_p" type="Pressure" unit="Pa" initial="1.82385e6"/>
-    <variable name="comb_in_h" type="SpecificEnthalpy" unit="J/kg" initial="4.23e5"/>
-    <variable name="comb_out_m" type="MassFlow" unit="kg/s" initial="655.2"/>
-    <variable name="comb_out_p" type="Pressure" unit="Pa" initial="1.769e6"/>
-    <variable name="comb_out_h" type="SpecificEnthalpy" unit="J/kg" initial="1.567e6"/>
-    <variable name="comb_out_T" type="Temperature" unit="K" initial="1650.0"/>
-    <variable name="Q_fuel" type="Power" unit="W" initial="7.6e8"/>
-    <variable name="Q_comb" type="Power" unit="W" initial="7.562e8"/>
-    <variable name="Q_comb_loss" type="Power" unit="W" initial="3.8e6"/>
-    <variable name="comb_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <equation name="eq_mf_sf">mf_safe = 0.1 * mf_scale + 0.5 * ((m_fuel - 0.1 * mf_scale) + ((m_fuel - 0.1 * mf_scale)^2.0 + 1.0e-4 * mf_scale^2.0)^0.5)</equation>
-    <equation name="eq_lhv_sf">lhv_safe = 2.0 * lhv_scale + 0.5 * ((lhv_gas - 2.0 * lhv_scale) + ((lhv_gas - 2.0 * lhv_scale)^2.0 + 1.0e-4 * lhv_scale^2.0)^0.5)</equation>
-    <equation name="eq_ec_lo">comb_eta_lo = 0.50 + 0.5 * ((eta_comb - 0.50) + ((eta_comb - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ec_sf">comb_eta_safe = 0.9995 - 0.5 * ((0.9995 - comb_eta_lo) + ((0.9995 - comb_eta_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_dp_lo">dp_lo = 0.5 * (dp_rel + (dp_rel^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_dp_sf">dp_safe = 0.30 - 0.5 * ((0.30 - dp_lo) + ((0.30 - dp_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_cp_sf">comb_cp_safe = 40.0 * comb_cp_scale + 0.5 * ((comb_cp_gas - 40.0 * comb_cp_scale) + ((comb_cp_gas - 40.0 * comb_cp_scale)^2.0 + 1.0e-4 * comb_cp_scale^2.0)^0.5)</equation>
-    <!-- 空气与燃料质量守恒及燃烧室总压损失 -->
-    <equation name="eq_m_out">comb_out_m = comb_in_m + mf_safe</equation>
-    <equation name="eq_p_out">comb_out_p = (1.0 - dp_safe) * comb_in_p</equation>
-    <!-- 燃料输入热功率、有效燃烧释热与散热/不完全燃烧损失 -->
-    <equation name="eq_Q_fuel">Q_fuel = mf_safe * lhv_safe</equation>
-    <equation name="eq_Q_comb">Q_comb = comb_eta_safe * Q_fuel</equation>
-    <equation name="eq_Q_loss">Q_comb_loss = (1.0 - comb_eta_safe) * Q_fuel</equation>
-    <!-- 燃烧室控制体严格能量守恒与透平入口温度（TIT） -->
-    <equation name="eq_h_out">comb_out_m * comb_out_h = comb_in_m * comb_in_h + Q_comb</equation>
-    <equation name="eq_T_out">comb_out_T = comb_T_ref + comb_out_h / comb_cp_safe</equation>
-    <equation name="eq_dom">comb_dom_score = 0.5 * ((mf_min_lim - m_fuel) / mf_scale + (((mf_min_lim - m_fuel) / mf_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_fuel - mf_max_lim) / mf_scale + (((m_fuel - mf_max_lim) / mf_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhv_min_lim - lhv_gas) / lhv_scale + (((lhv_min_lim - lhv_gas) / lhv_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhv_gas - lhv_max_lim) / lhv_scale + (((lhv_gas - lhv_max_lim) / lhv_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.96 - eta_comb) / 0.005 + (((0.96 - eta_comb) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_comb - 0.999) / 0.005 + (((eta_comb - 0.999) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.01 - dp_rel) / 0.005 + (((0.01 - dp_rel) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dp_rel - 0.08) / 0.005 + (((dp_rel - 0.08) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comb_cp_min_lim - comb_cp_gas) / comb_cp_scale + (((comb_cp_min_lim - comb_cp_gas) / comb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comb_cp_gas - comb_cp_max_lim) / comb_cp_scale + (((comb_cp_gas - comb_cp_max_lim) / comb_cp_scale)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 3. 燃气透平组件：高温燃气绝热膨胀做功、真实第二定律熵产与排气显焓输出 -->
-  <model name="GasTurbine" discipline="thermal">
-    <description>重型燃机燃气透平标准组件（D23）：按统一参考温度 turb_T_ref = 288.15 K 计算膨胀轴功与排气显热，严限等熵效率位于 [0.25, 0.97]，实时输出透平绝热膨胀不可逆熵产率 s_gen_turb &gt; 0。声明适用域：排气背压 75–120 kPa、等熵效率 0.82–0.94、燃气比热比 1.28–1.38、燃气比热 1080–1260 J/(kg*K)。</description>
-    <!-- 燃气透平排气背压 [75000, 120000] Pa，额定 103325.0 Pa -->
-    <parameter name="p_exhaust" type="Pressure" unit="Pa" value="103325.0"/>
-    <!-- 燃气透平等熵效率 [0.82, 0.94]（物理严限 < 1.0），额定 0.90 -->
-    <parameter name="eta_t" type="Dimensionless" unit="1" value="0.9"/>
-    <!-- 高温燃气比热比 [1.28, 1.38]，额定 1.33 -->
-    <parameter name="gamma_gas" type="Dimensionless" unit="1" value="1.33"/>
-    <!-- 统一 ISO 2314 显焓参考温度 [288.15] K -->
-    <parameter name="turb_T_ref" type="Temperature" unit="K" value="288.15"/>
-    <!-- 高温燃气定压平均比热 [1080, 1260] J/(kg*K)，额定 1150.0 -->
-    <parameter name="turb_cp_gas" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1150.0"/>
-    <parameter name="pe_min_lim" type="Pressure" unit="Pa" value="75000.0"/>
-    <parameter name="pe_max_lim" type="Pressure" unit="Pa" value="120000.0"/>
-    <parameter name="turb_cp_min_lim" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1080.0"/>
-    <parameter name="turb_cp_max_lim" type="SpecificHeatCapacity" unit="J/(kg*K)" value="1260.0"/>
-    <parameter name="turb_p_scale" type="Pressure" unit="Pa" value="1000.0"/>
-    <parameter name="turb_cp_scale" type="SpecificHeatCapacity" unit="J/(kg*K)" value="5.0"/>
-    <parameter name="turb_T_scale" type="Temperature" unit="K" value="1.0"/>
-    <variable name="pe_lo" type="Pressure" unit="Pa" initial="103325.0"/>
-    <variable name="pe_safe" type="Pressure" unit="Pa" initial="103325.0"/>
-    <variable name="turb_eta_lo" type="Dimensionless" unit="1" initial="0.9"/>
-    <variable name="turb_eta_safe" type="Dimensionless" unit="1" initial="0.9"/>
-    <variable name="turb_gam_lo" type="Dimensionless" unit="1" initial="1.33"/>
-    <variable name="turb_gam_safe" type="Dimensionless" unit="1" initial="1.33"/>
-    <variable name="turb_cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1150.0"/>
-    <variable name="r_gas" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="285.34"/>
-    <variable name="turb_in_m" type="MassFlow" unit="kg/s" initial="655.2"/>
-    <variable name="turb_in_p" type="Pressure" unit="Pa" initial="1.769e6"/>
-    <variable name="turb_in_T" type="Temperature" unit="K" initial="1650.0"/>
-    <variable name="turb_in_h" type="SpecificEnthalpy" unit="J/kg" initial="1.567e6"/>
-    <variable name="in_T_safe" type="Temperature" unit="K" initial="1650.0"/>
-    <variable name="turb_out_m" type="MassFlow" unit="kg/s" initial="655.2"/>
-    <variable name="turb_out_p" type="Pressure" unit="Pa" initial="103325.0"/>
-    <variable name="T_4s" type="Temperature" unit="K" initial="815.0"/>
-    <variable name="turb_out_T" type="Temperature" unit="K" initial="899.0"/>
-    <variable name="turb_out_h" type="SpecificEnthalpy" unit="J/kg" initial="7.02e5"/>
-    <variable name="W_turb" type="Power" unit="W" initial="5.66e8"/>
-    <variable name="Q_exhaust" type="Power" unit="W" initial="4.60e8"/>
-    <variable name="s_gen_turb" type="EntropyRate" unit="W/K" initial="7.2e4"/>
-    <variable name="turb_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <equation name="eq_pe_lo">pe_lo = 20.0 * turb_p_scale + 0.5 * ((p_exhaust - 20.0 * turb_p_scale) + ((p_exhaust - 20.0 * turb_p_scale)^2.0 + 1.0e-4 * turb_p_scale^2.0)^0.5)</equation>
-    <equation name="eq_pe_sf">pe_safe = (0.95 * turb_in_p) - 0.5 * (((0.95 * turb_in_p) - pe_lo) + (((0.95 * turb_in_p) - pe_lo)^2.0 + 1.0e-4 * turb_p_scale^2.0)^0.5)</equation>
-    <equation name="eq_et_lo">turb_eta_lo = 0.25 + 0.5 * ((eta_t - 0.25) + ((eta_t - 0.25)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_et_sf">turb_eta_safe = 0.97 - 0.5 * ((0.97 - turb_eta_lo) + ((0.97 - turb_eta_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ga_lo">turb_gam_lo = 1.15 + 0.5 * ((gamma_gas - 1.15) + ((gamma_gas - 1.15)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_ga_sf">turb_gam_safe = 1.60 - 0.5 * ((1.60 - turb_gam_lo) + ((1.60 - turb_gam_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_cp_sf">turb_cp_safe = 40.0 * turb_cp_scale + 0.5 * ((turb_cp_gas - 40.0 * turb_cp_scale) + ((turb_cp_gas - 40.0 * turb_cp_scale)^2.0 + 1.0e-4 * turb_cp_scale^2.0)^0.5)</equation>
-    <equation name="eq_rgas">r_gas = turb_cp_safe * (turb_gam_safe - 1.0) / turb_gam_safe</equation>
-    <equation name="eq_t_sf">in_T_safe = 300.0 * turb_T_scale + 0.5 * ((turb_in_T - 300.0 * turb_T_scale) + ((turb_in_T - 300.0 * turb_T_scale)^2.0 + 1.0e-4 * turb_T_scale^2.0)^0.5)</equation>
-    <!-- 质量守恒与排汽背压设定 -->
-    <equation name="eq_m_out">turb_out_m = turb_in_m</equation>
-    <equation name="eq_p_out">turb_out_p = pe_safe</equation>
-    <!-- 等熵膨胀终点温度与实际排气温度 -->
-    <equation name="eq_T4s">T_4s = in_T_safe * (turb_out_p / turb_in_p)^((turb_gam_safe - 1.0) / turb_gam_safe)</equation>
-    <equation name="eq_T_out">turb_out_T = in_T_safe - turb_eta_safe * (in_T_safe - T_4s)</equation>
-    <!-- 排气参考显比焓、透平膨胀轴功与排烟带走显热 -->
-    <equation name="eq_h_out">turb_out_h = turb_cp_safe * (turb_out_T - turb_T_ref)</equation>
-    <equation name="eq_W_turb">W_turb = turb_out_m * (turb_in_h - turb_out_h)</equation>
-    <equation name="eq_Q_exh">Q_exhaust = turb_out_m * turb_out_h</equation>
-    <!-- 透平真实热力学第二定律不可逆熵产率（严格 > 0） -->
-    <equation name="eq_sgen">s_gen_turb = turb_out_m * (turb_cp_safe * ln(turb_out_T / in_T_safe) - r_gas * ln(turb_out_p / turb_in_p))</equation>
-    <equation name="eq_dom">turb_dom_score = 0.5 * ((pe_min_lim - p_exhaust) / turb_p_scale + (((pe_min_lim - p_exhaust) / turb_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_exhaust - pe_max_lim) / turb_p_scale + (((p_exhaust - pe_max_lim) / turb_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.82 - eta_t) / 0.02 + (((0.82 - eta_t) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_t - 0.94) / 0.02 + (((eta_t - 0.94) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.28 - gamma_gas) / 0.01 + (((1.28 - gamma_gas) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gamma_gas - 1.38) / 0.01 + (((gamma_gas - 1.38) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((turb_cp_min_lim - turb_cp_gas) / turb_cp_scale + (((turb_cp_min_lim - turb_cp_gas) / turb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((turb_cp_gas - turb_cp_max_lim) / turb_cp_scale + (((turb_cp_gas - turb_cp_max_lim) / turb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_exhaust - 0.95 * turb_in_p) / turb_p_scale + (((p_exhaust - 0.95 * turb_in_p) / turb_p_scale)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 4. 同轴同步发电机组件：净轴功发电输出、机电损耗与效率 (0,1) 护栏 -->
-  <model name="SynchronousGenerator" discipline="electrical">
-    <description>单轴燃气轮机同步发电机标准组件（D23）：发电综合效率严限 [0.50, 0.998]，声明适用域 [0.96, 0.995]。</description>
-    <!-- 发电机机械与电气综合效率 [0.96, 0.995]（物理严限 < 1.0），额定 0.985 -->
-    <parameter name="eta_gen" type="Dimensionless" unit="1" value="0.985"/>
-    <variable name="gen_eta_lo" type="Dimensionless" unit="1" initial="0.985"/>
-    <variable name="gen_eta_safe" type="Dimensionless" unit="1" initial="0.985"/>
-    <variable name="gen_W_turb_in" type="Power" unit="W" initial="5.66e8"/>
-    <variable name="gen_W_comp_in" type="Power" unit="W" initial="2.70e8"/>
-    <variable name="W_shaft_net" type="Power" unit="W" initial="2.96e8"/>
-    <variable name="P_elec" type="Power" unit="W" initial="2.915e8"/>
-    <variable name="Q_gen_loss" type="Power" unit="W" initial="4.44e6"/>
-    <variable name="gen_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <equation name="eq_eg_lo">gen_eta_lo = 0.50 + 0.5 * ((eta_gen - 0.50) + ((eta_gen - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
-    <equation name="eq_eg_sf">gen_eta_safe = 0.998 - 0.5 * ((0.998 - gen_eta_lo) + ((0.998 - gen_eta_lo)^2.0 + 1.0e-8)^0.5)</equation>
-    <!-- 单轴净机械功率、发电机有功电功率与机电损耗 -->
-    <equation name="eq_W_net">W_shaft_net = gen_W_turb_in - gen_W_comp_in</equation>
-    <equation name="eq_P_elec">P_elec = gen_eta_safe * W_shaft_net</equation>
-    <equation name="eq_Q_loss">Q_gen_loss = (1.0 - gen_eta_safe) * W_shaft_net</equation>
-    <equation name="eq_dom">gen_dom_score = 0.5 * ((0.96 - eta_gen) / 0.005 + (((0.96 - eta_gen) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_gen - 0.995) / 0.005 + (((eta_gen - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5)</equation>
-  </model>
-  <!-- 5. 布雷顿循环性能、热力学第一/第二定律闭环与全参数 sat30 守卫审计器 -->
-  <model name="BraytonCycleAuditor" discipline="thermal">
-    <description>重型燃气轮机简单布雷顿循环热力性能、能量守恒审计与安全/适用域守卫审计器（D23）：包含任意环境温度进气显热流 aud_Q_air_in 的全机第一定律代数闭合审计残差 first_law_err = (aud_Q_fuel_in + aud_Q_air_in) - (aud_W_shaft_net_in + aud_Q_exhaust_in + aud_Q_comb_loss_in)（理论值严格 0 W），输出真实叶轮机械不可逆总熵产率 s_gen_turbomachinery &gt; 0（非恒等式），并输出三项 sat30 安全告警：tit_overtemp_alarm（透平前初温 &gt; 1723.15 K = 1450 degC）、exhaust_overtemp_alarm（排烟温度 &gt; 950.0 K）及覆盖全 5 组件全部声明参数、效率 (0,1) 红线、正净功与 TIT 红线的 domain_violation_alarm（闭域全角点 &lt; 1e-6，越界 -&gt; 1.0）。</description>
-    <!-- F 级燃机透平前初温（TIT）与排烟温度安全红线 -->
-    <parameter name="T_tit_max" type="Temperature" unit="K" value="1723.15"/>
-    <parameter name="T_exh_max" type="Temperature" unit="K" value="950.0"/>
-    <parameter name="T_alarm_shift" type="Temperature" unit="K" value="0.9"/>
-    <parameter name="T_alarm_band" type="Temperature" unit="K" value="0.05"/>
-    <parameter name="T_dom_scale" type="Temperature" unit="K" value="2.0"/>
-    <parameter name="W_dom_scale" type="Power" unit="W" value="1.0e6"/>
-    <parameter name="s_dom_scale" type="EntropyRate" unit="W/K" value="100.0"/>
-    <variable name="aud_Q_fuel_in" type="Power" unit="W" initial="7.6e8"/>
-    <variable name="aud_Q_air_in" type="Power" unit="W" initial="0.0"/>
-    <variable name="aud_Q_comb_loss_in" type="Power" unit="W" initial="3.8e6"/>
-    <variable name="aud_Q_exhaust_in" type="Power" unit="W" initial="4.60e8"/>
-    <variable name="aud_W_turb_in" type="Power" unit="W" initial="5.66e8"/>
-    <variable name="aud_W_comp_in" type="Power" unit="W" initial="2.70e8"/>
-    <variable name="aud_W_shaft_net_in" type="Power" unit="W" initial="2.96e8"/>
-    <variable name="aud_P_elec_in" type="Power" unit="W" initial="2.915e8"/>
-    <variable name="aud_T_amb_in" type="Temperature" unit="K" initial="288.15"/>
-    <variable name="T_tit" type="Temperature" unit="K" initial="1650.0"/>
-    <variable name="T_exh" type="Temperature" unit="K" initial="899.0"/>
-    <variable name="aud_s_gen_comp_in" type="EntropyRate" unit="W/K" initial="3.7e4"/>
-    <variable name="aud_s_gen_turb_in" type="EntropyRate" unit="W/K" initial="7.2e4"/>
-    <variable name="dom_comp" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dom_comb" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dom_turb" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dom_gen" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="bwr" type="Dimensionless" unit="1" initial="0.478"/>
-    <variable name="eta_cycle" type="Dimensionless" unit="1" initial="0.389"/>
-    <variable name="eta_elec" type="Dimensionless" unit="1" initial="0.384"/>
-    <variable name="eta_carnot" type="Dimensionless" unit="1" initial="0.825"/>
-    <variable name="s_gen_turbomachinery" type="EntropyRate" unit="W/K" initial="1.09e5"/>
-    <variable name="first_law_err" type="Power" unit="W" initial="0.0"/>
-    <variable name="tit_margin" type="Temperature" unit="K" initial="73.0"/>
-    <variable name="exhaust_margin" type="Temperature" unit="K" initial="51.0"/>
-    <variable name="tit_overtemp_alarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="exhaust_overtemp_alarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="dom_viol_score" type="Dimensionless" unit="1" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Dimensionless" unit="1" initial="0.0"/>
-    <!-- 压气机耗功比（回功比）、循环热效率、机组发电净效率与卡诺上限 -->
-    <equation name="eq_bwr">bwr = aud_W_comp_in / (aud_W_turb_in + 1.0e-6 * W_dom_scale)</equation>
-    <equation name="eq_eta_cyc">eta_cycle = aud_W_shaft_net_in / (aud_Q_fuel_in + 1.0e-6 * W_dom_scale)</equation>
-    <equation name="eq_eta_el">eta_elec = aud_P_elec_in / (aud_Q_fuel_in + 1.0e-6 * W_dom_scale)</equation>
-    <equation name="eq_carnot">eta_carnot = 1.0 - aud_T_amb_in / (T_tit + 1.0e-3 * T_dom_scale)</equation>
-    <!-- 真实叶轮机械不可逆总熵产率（严格 > 0，非恒等式） -->
-    <equation name="eq_sgen_tot">s_gen_turbomachinery = aud_s_gen_comp_in + aud_s_gen_turb_in</equation>
-    <!-- 全机热力学第一定律能量守恒代数闭合审计残差（含任意环温进气显热流 aud_Q_air_in，理论值严格为 0.0 W） -->
-    <equation name="eq_first_law">first_law_err = (aud_Q_fuel_in + aud_Q_air_in) - (aud_W_shaft_net_in + aud_Q_exhaust_in + aud_Q_comb_loss_in)</equation>
-    <!-- 安全裕度与三项 sat30 告警 -->
-    <equation name="eq_tit_m">tit_margin = T_tit_max - T_tit</equation>
-    <equation name="eq_exh_m">exhaust_margin = T_exh_max - T_exh</equation>
-    <equation name="eq_tit_a">tit_overtemp_alarm = 1.0 / (1.0 + exp(30.0 * ((tit_margin + T_alarm_shift) / T_alarm_band) / (((tit_margin + T_alarm_shift) / T_alarm_band)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_exh_a">exhaust_overtemp_alarm = 1.0 / (1.0 + exp(30.0 * ((exhaust_margin + T_alarm_shift) / T_alarm_band) / (((exhaust_margin + T_alarm_shift) / T_alarm_band)^2.0 + 900.0)^0.5))</equation>
-    <equation name="eq_dom_s">dom_viol_score = dom_comp + dom_comb + dom_turb + dom_gen + 0.5 * ((-tit_margin) / T_dom_scale + (((-tit_margin) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-exhaust_margin) / T_dom_scale + (((-exhaust_margin) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-aud_W_shaft_net_in) / W_dom_scale + (((-aud_W_shaft_net_in) / W_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-s_gen_turbomachinery) / s_dom_scale + (((-s_gen_turbomachinery) / s_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_cycle - eta_carnot) / 0.01 + (((eta_cycle - eta_carnot) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_a">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-  </model>
-  <system name="BraytonSimpleCyclePlant">
-    <instance name="comp" modelRef="AxialCompressor"/>
-    <instance name="comb" modelRef="CombustionChamber"/>
-    <instance name="turb" modelRef="GasTurbine"/>
-    <instance name="gen" modelRef="SynchronousGenerator"/>
-    <instance name="audit" modelRef="BraytonCycleAuditor"/>
-    <!-- 压气机 -> 燃烧室 -> 燃气透平工质流耦合 -->
-    <connection name="c_comp_comb_m" from="comp.comp_out_m" to="comb.comb_in_m"/>
-    <connection name="c_comp_comb_p" from="comp.comp_out_p" to="comb.comb_in_p"/>
-    <connection name="c_comp_comb_h" from="comp.comp_out_h" to="comb.comb_in_h"/>
-    <connection name="c_comb_turb_m" from="comb.comb_out_m" to="turb.turb_in_m"/>
-    <connection name="c_comb_turb_p" from="comb.comb_out_p" to="turb.turb_in_p"/>
-    <connection name="c_comb_turb_T" from="comb.comb_out_T" to="turb.turb_in_T"/>
-    <connection name="c_comb_turb_h" from="comb.comb_out_h" to="turb.turb_in_h"/>
-    <!-- 轴系功率耦合：燃气透平 + 压气机 -> 发电机 -->
-    <connection name="c_turb_gen_w" from="turb.W_turb" to="gen.gen_W_turb_in"/>
-    <connection name="c_comp_gen_w" from="comp.W_comp" to="gen.gen_W_comp_in"/>
-    <!-- 全厂热力性能、第一/第二定律与全组件域守卫汇总连接 -->
-    <connection name="c_aud_qf" from="comb.Q_fuel" to="audit.aud_Q_fuel_in"/>
-    <connection name="c_aud_qin" from="comp.Q_air_in" to="audit.aud_Q_air_in"/>
-    <connection name="c_aud_ql" from="comb.Q_comb_loss" to="audit.aud_Q_comb_loss_in"/>
-    <connection name="c_aud_qe" from="turb.Q_exhaust" to="audit.aud_Q_exhaust_in"/>
-    <connection name="c_aud_wt" from="turb.W_turb" to="audit.aud_W_turb_in"/>
-    <connection name="c_aud_wc" from="comp.W_comp" to="audit.aud_W_comp_in"/>
-    <connection name="c_aud_wn" from="gen.W_shaft_net" to="audit.aud_W_shaft_net_in"/>
-    <connection name="c_aud_pe" from="gen.P_elec" to="audit.aud_P_elec_in"/>
-    <connection name="c_aud_ta" from="comp.T_amb_safe" to="audit.aud_T_amb_in"/>
-    <connection name="c_aud_tit" from="comb.comb_out_T" to="audit.T_tit"/>
-    <connection name="c_aud_tex" from="turb.turb_out_T" to="audit.T_exh"/>
-    <connection name="c_aud_sgc" from="comp.s_gen_comp" to="audit.aud_s_gen_comp_in"/>
-    <connection name="c_aud_sgt" from="turb.s_gen_turb" to="audit.aud_s_gen_turb_in"/>
-    <connection name="c_aud_dc" from="comp.comp_dom_score" to="audit.dom_comp"/>
-    <connection name="c_aud_db" from="comb.comb_dom_score" to="audit.dom_comb"/>
-    <connection name="c_aud_dt" from="turb.turb_dom_score" to="audit.dom_turb"/>
-    <connection name="c_aud_dg" from="gen.gen_dom_score" to="audit.dom_gen"/>
-  </system>
-  <!-- 工况 1（ISO 15 degC 额定设计工况）：净发电 291.3 MW、净效率 38.33%、叶轮机械熵产 > 0、三项告警全 < 1e-6 -->
-  <task name="verify_steady" kind="steady" system="BraytonSimpleCyclePlant">
-    <observable path="comp.comp_out_T"/>
-    <observable path="comp.W_comp"/>
-    <observable path="comp.s_gen_comp"/>
-    <observable path="comb.comb_out_T"/>
-    <observable path="comb.Q_fuel"/>
-    <observable path="turb.turb_out_T"/>
-    <observable path="turb.W_turb"/>
-    <observable path="turb.Q_exhaust"/>
-    <observable path="turb.s_gen_turb"/>
-    <observable path="gen.W_shaft_net"/>
-    <observable path="gen.P_elec"/>
-    <observable path="audit.bwr"/>
-    <observable path="audit.eta_cycle"/>
-    <observable path="audit.eta_elec"/>
-    <observable path="audit.eta_carnot"/>
-    <observable path="audit.s_gen_turbomachinery"/>
-    <observable path="audit.tit_overtemp_alarm"/>
-    <observable path="audit.exhaust_overtemp_alarm"/>
-    <observable path="audit.domain_violation_alarm"/>
-    <observable path="audit.first_law_err"/>
-  </task>
-  <!-- 工况 2（40 degC 夏季热环境非设计工况，任意环温第一定律闭合）：T_amb = 313.15 K，进气显热流 Q_air_in 精确计入，first_law_err = 0 W、告警全 < 1e-6 -->
-  <task name="verify_hot_ambient_offdesign_steady" kind="steady" system="BraytonSimpleCyclePlant">
-    <observable path="comp.Q_air_in"/>
-    <observable path="comp.comp_out_T"/>
-    <observable path="comp.W_comp"/>
-    <observable path="comb.comb_out_T"/>
-    <observable path="turb.turb_out_T"/>
-    <observable path="gen.P_elec"/>
-    <observable path="audit.eta_elec"/>
-    <observable path="audit.s_gen_turbomachinery"/>
-    <observable path="audit.tit_overtemp_alarm"/>
-    <observable path="audit.exhaust_overtemp_alarm"/>
-    <observable path="audit.domain_violation_alarm"/>
-    <observable path="audit.first_law_err"/>
-  </task>
-  <!-- 工况 3（过燃 TIT 超温越限工况）：燃料量增至 17.5 kg/s，透平前初温突破 1723.15 K 红线，置位 tit_overtemp_alarm = 1.0 与 domain_violation_alarm = 1.0 -->
-  <task name="verify_overfiring_tit_violation_steady" kind="steady" system="BraytonSimpleCyclePlant">
-    <observable path="comb.comb_out_T"/>
-    <observable path="turb.turb_out_T"/>
-    <observable path="gen.P_elec"/>
-    <observable path="audit.tit_margin"/>
-    <observable path="audit.exhaust_margin"/>
-    <observable path="audit.tit_overtemp_alarm"/>
-    <observable path="audit.exhaust_overtemp_alarm"/>
-    <observable path="audit.domain_violation_alarm"/>
-    <observable path="audit.first_law_err"/>
-  </task>
-  <!-- 工况 4（超 1 效率与负流量越域护栏回归）：eta_c = 1.76 / eta_t = 1.80 / m_air = -100 / pi_c = 0.5，显式输出全部 *_safe 护栏值，验证效率严守 (0, 1)、熵产 > 0、闭合残差 = 0 且 domain_violation_alarm = 1.0 -->
-  <task name="verify_invalid_param_guard_steady" kind="steady" system="BraytonSimpleCyclePlant">
-    <observable path="comp.eta_c_safe"/>
-    <observable path="comp.m_safe"/>
-    <observable path="comp.pi_c_safe"/>
-    <observable path="turb.turb_eta_safe"/>
-    <observable path="comp.W_comp"/>
-    <observable path="turb.W_turb"/>
-    <observable path="gen.W_shaft_net"/>
-    <observable path="audit.eta_cycle"/>
-    <observable path="audit.eta_carnot"/>
-    <observable path="audit.s_gen_turbomachinery"/>
-    <observable path="audit.domain_violation_alarm"/>
-    <observable path="audit.first_law_err"/>
-  </task>
+  <models>
+    <model name="AxialCompressor" discipline="thermal">
+      <description>重型燃机多级轴流压气机标准组件（D23）：采用 ISO 2314 统一基准温度 comp_T_ref = 288.15 K 定义空气显焓 comp_in_h = cp_air*(T_amb - comp_T_ref) 与 comp_out_h = cp_air*(comp_out_T - comp_T_ref)，无论环境温度是否偏离 15 degC 均严格满足轴功 W_comp = m_air*(comp_out_h - comp_in_h) 并同步输出进气显热流 Q_air_in；实时核算真实绝热压缩不可逆熵产 s_gen_comp &gt; 0。声明适用域：空气流量 200–1200 kg/s、大气压 70–110 kPa、环温 233.15–323.15 K、压比 8.0–30.0、等熵效率 0.78–0.92、比热比 1.35–1.42、定压比热 990–1060 J/(kg*K)。</description>
+      <parameters>
+        <parameter name="m_air" type="MassFlow" default="640.0" unit="kg/s"/>
+        <parameter name="p_amb" type="Pressure" default="101325.0" unit="Pa"/>
+        <parameter name="T_amb" type="Temperature" default="288.15" unit="K"/>
+        <parameter name="pi_c" type="Dimensionless" default="18.0" unit="1"/>
+        <parameter name="eta_c" type="Dimensionless" default="0.88" unit="1"/>
+        <parameter name="gamma_air" type="Dimensionless" default="1.4" unit="1"/>
+        <parameter name="cp_air" type="SpecificHeatCapacity" default="1005.0" unit="J/(kg*K)"/>
+        <parameter name="comp_T_ref" type="Temperature" default="288.15" unit="K"/>
+        <parameter name="m_min_lim" type="MassFlow" default="200.0" unit="kg/s"/>
+        <parameter name="m_max_lim" type="MassFlow" default="1200.0" unit="kg/s"/>
+        <parameter name="p_min_lim" type="Pressure" default="70000.0" unit="Pa"/>
+        <parameter name="p_max_lim" type="Pressure" default="110000.0" unit="Pa"/>
+        <parameter name="T_min_lim" type="Temperature" default="233.15" unit="K"/>
+        <parameter name="T_max_lim" type="Temperature" default="323.15" unit="K"/>
+        <parameter name="comp_cp_min_lim" type="SpecificHeatCapacity" default="990.0" unit="J/(kg*K)"/>
+        <parameter name="comp_cp_max_lim" type="SpecificHeatCapacity" default="1060.0" unit="J/(kg*K)"/>
+        <parameter name="m_scale" type="MassFlow" default="10.0" unit="kg/s"/>
+        <parameter name="comp_p_scale" type="Pressure" default="1000.0" unit="Pa"/>
+        <parameter name="comp_T_scale" type="Temperature" default="1.0" unit="K"/>
+        <parameter name="comp_cp_scale" type="SpecificHeatCapacity" default="5.0" unit="J/(kg*K)"/>
+      </parameters>
+      <variables>
+        <variable name="m_safe" type="MassFlow" unit="kg/s" initial="640.0"/>
+        <variable name="p_amb_safe" type="Pressure" unit="Pa" initial="101325.0"/>
+        <variable name="T_amb_safe" type="Temperature" unit="K" initial="288.15"/>
+        <variable name="pi_c_safe" type="Dimensionless" unit="1" initial="18.0"/>
+        <variable name="eta_c_lo" type="Dimensionless" unit="1" initial="0.88"/>
+        <variable name="eta_c_safe" type="Dimensionless" unit="1" initial="0.88"/>
+        <variable name="comp_gam_lo" type="Dimensionless" unit="1" initial="1.4"/>
+        <variable name="comp_gam_safe" type="Dimensionless" unit="1" initial="1.4"/>
+        <variable name="comp_cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1005.0"/>
+        <variable name="r_air" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="287.14"/>
+        <variable name="comp_out_m" type="MassFlow" unit="kg/s" initial="640.0"/>
+        <variable name="comp_out_p" type="Pressure" unit="Pa" initial="1.82385e6"/>
+        <variable name="T_2s" type="Temperature" unit="K" initial="658.0"/>
+        <variable name="comp_out_T" type="Temperature" unit="K" initial="709.0"/>
+        <variable name="comp_in_h" type="SpecificEnthalpy" unit="J/kg" initial="0.0"/>
+        <variable name="comp_out_h" type="SpecificEnthalpy" unit="J/kg" initial="4.23e5"/>
+        <variable name="Q_air_in" type="Power" unit="W" initial="0.0"/>
+        <variable name="W_comp" type="Power" unit="W" initial="2.70e8"/>
+        <variable name="s_gen_comp" type="EntropyRate" unit="W/K" initial="3.7e4"/>
+        <variable name="comp_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_m_sf">m_safe = 1.0 * m_scale + 0.5 * ((m_air - 1.0 * m_scale) + ((m_air - 1.0 * m_scale)^2.0 + 1.0e-4 * m_scale^2.0)^0.5)</equation>
+        <equation name="eq_p_sf">p_amb_safe = 20.0 * comp_p_scale + 0.5 * ((p_amb - 20.0 * comp_p_scale) + ((p_amb - 20.0 * comp_p_scale)^2.0 + 1.0e-4 * comp_p_scale^2.0)^0.5)</equation>
+        <equation name="eq_T_sf">T_amb_safe = 200.0 * comp_T_scale + 0.5 * ((T_amb - 200.0 * comp_T_scale) + ((T_amb - 200.0 * comp_T_scale)^2.0 + 1.0e-4 * comp_T_scale^2.0)^0.5)</equation>
+        <equation name="eq_pi_sf">pi_c_safe = 1.1 + 0.5 * ((pi_c - 1.1) + ((pi_c - 1.1)^2.0 + 1.0e-6)^0.5)</equation>
+        <equation name="eq_et_lo">eta_c_lo = 0.25 + 0.5 * ((eta_c - 0.25) + ((eta_c - 0.25)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_et_sf">eta_c_safe = 0.96 - 0.5 * ((0.96 - eta_c_lo) + ((0.96 - eta_c_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ga_lo">comp_gam_lo = 1.15 + 0.5 * ((gamma_air - 1.15) + ((gamma_air - 1.15)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ga_sf">comp_gam_safe = 1.67 - 0.5 * ((1.67 - comp_gam_lo) + ((1.67 - comp_gam_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_cp_sf">comp_cp_safe = 40.0 * comp_cp_scale + 0.5 * ((cp_air - 40.0 * comp_cp_scale) + ((cp_air - 40.0 * comp_cp_scale)^2.0 + 1.0e-4 * comp_cp_scale^2.0)^0.5)</equation>
+        <equation name="eq_rair">r_air = comp_cp_safe * (comp_gam_safe - 1.0) / comp_gam_safe</equation>
+        <equation name="eq_m_out">comp_out_m = m_safe</equation>
+        <equation name="eq_p_out">comp_out_p = pi_c_safe * p_amb_safe</equation>
+        <equation name="eq_T2s">T_2s = T_amb_safe * pi_c_safe^((comp_gam_safe - 1.0) / comp_gam_safe)</equation>
+        <equation name="eq_T_out">comp_out_T = T_amb_safe + (T_2s - T_amb_safe) / eta_c_safe</equation>
+        <equation name="eq_h_in">comp_in_h = comp_cp_safe * (T_amb_safe - comp_T_ref)</equation>
+        <equation name="eq_h_out">comp_out_h = comp_cp_safe * (comp_out_T - comp_T_ref)</equation>
+        <equation name="eq_q_in">Q_air_in = comp_out_m * comp_in_h</equation>
+        <equation name="eq_W_comp">W_comp = comp_out_m * (comp_out_h - comp_in_h)</equation>
+        <equation name="eq_sgen">s_gen_comp = comp_out_m * (comp_cp_safe * ln(comp_out_T / T_amb_safe) - r_air * ln(pi_c_safe))</equation>
+        <equation name="eq_dom">comp_dom_score = 0.5 * ((m_min_lim - m_air) / m_scale + (((m_min_lim - m_air) / m_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_air - m_max_lim) / m_scale + (((m_air - m_max_lim) / m_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_min_lim - p_amb) / comp_p_scale + (((p_min_lim - p_amb) / comp_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_amb - p_max_lim) / comp_p_scale + (((p_amb - p_max_lim) / comp_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_min_lim - T_amb) / comp_T_scale + (((T_min_lim - T_amb) / comp_T_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((T_amb - T_max_lim) / comp_T_scale + (((T_amb - T_max_lim) / comp_T_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((8.0 - pi_c) / 0.5 + (((8.0 - pi_c) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pi_c - 30.0) / 0.5 + (((pi_c - 30.0) / 0.5)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.78 - eta_c) / 0.02 + (((0.78 - eta_c) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_c - 0.92) / 0.02 + (((eta_c - 0.92) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.35 - gamma_air) / 0.01 + (((1.35 - gamma_air) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gamma_air - 1.42) / 0.01 + (((gamma_air - 1.42) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comp_cp_min_lim - cp_air) / comp_cp_scale + (((comp_cp_min_lim - cp_air) / comp_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cp_air - comp_cp_max_lim) / comp_cp_scale + (((cp_air - comp_cp_max_lim) / comp_cp_scale)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="CombustionChamber" discipline="thermal">
+      <description>燃气轮机环形燃烧室标准组件（D23）：按 ISO 2314 统一参考温度 comb_T_ref = 288.15 K 执行控制体能量平衡 comb_out_m*comb_out_h = comb_in_m*comb_in_h + eta_comb*m_fuel*lhv_gas，再由高温燃气自 comb_T_ref 至 TIT 的平均比热 comb_cp_gas = 1150 J/(kg*K) 反算透平前初温 comb_out_T = comb_T_ref + comb_out_h/comb_cp_safe。声明适用域：燃料流量 4.0–30.0 kg/s、低位热值 35–55 MJ/kg、燃烧效率 0.96–0.999、相对压损 0.01–0.08、燃气比热 1080–1260 J/(kg*K)。</description>
+      <parameters>
+        <parameter name="m_fuel" type="MassFlow" default="15.2" unit="kg/s"/>
+        <parameter name="lhv_gas" type="SpecificEnthalpy" default="5.0e7" unit="J/kg"/>
+        <parameter name="eta_comb" type="Dimensionless" default="0.995" unit="1"/>
+        <parameter name="dp_rel" type="Dimensionless" default="0.03" unit="1"/>
+        <parameter name="comb_T_ref" type="Temperature" default="288.15" unit="K"/>
+        <parameter name="comb_cp_gas" type="SpecificHeatCapacity" default="1150.0" unit="J/(kg*K)"/>
+        <parameter name="mf_min_lim" type="MassFlow" default="4.0" unit="kg/s"/>
+        <parameter name="mf_max_lim" type="MassFlow" default="30.0" unit="kg/s"/>
+        <parameter name="lhv_min_lim" type="SpecificEnthalpy" default="3.5e7" unit="J/kg"/>
+        <parameter name="lhv_max_lim" type="SpecificEnthalpy" default="5.5e7" unit="J/kg"/>
+        <parameter name="comb_cp_min_lim" type="SpecificHeatCapacity" default="1080.0" unit="J/(kg*K)"/>
+        <parameter name="comb_cp_max_lim" type="SpecificHeatCapacity" default="1260.0" unit="J/(kg*K)"/>
+        <parameter name="mf_scale" type="MassFlow" default="0.5" unit="kg/s"/>
+        <parameter name="lhv_scale" type="SpecificEnthalpy" default="5.0e5" unit="J/kg"/>
+        <parameter name="comb_cp_scale" type="SpecificHeatCapacity" default="5.0" unit="J/(kg*K)"/>
+      </parameters>
+      <variables>
+        <variable name="mf_safe" type="MassFlow" unit="kg/s" initial="15.2"/>
+        <variable name="lhv_safe" type="SpecificEnthalpy" unit="J/kg" initial="5.0e7"/>
+        <variable name="comb_eta_lo" type="Dimensionless" unit="1" initial="0.995"/>
+        <variable name="comb_eta_safe" type="Dimensionless" unit="1" initial="0.995"/>
+        <variable name="dp_lo" type="Dimensionless" unit="1" initial="0.03"/>
+        <variable name="dp_safe" type="Dimensionless" unit="1" initial="0.03"/>
+        <variable name="comb_cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1150.0"/>
+        <variable name="comb_in_m" type="MassFlow" unit="kg/s" initial="640.0"/>
+        <variable name="comb_in_p" type="Pressure" unit="Pa" initial="1.82385e6"/>
+        <variable name="comb_in_h" type="SpecificEnthalpy" unit="J/kg" initial="4.23e5"/>
+        <variable name="comb_out_m" type="MassFlow" unit="kg/s" initial="655.2"/>
+        <variable name="comb_out_p" type="Pressure" unit="Pa" initial="1.769e6"/>
+        <variable name="comb_out_h" type="SpecificEnthalpy" unit="J/kg" initial="1.567e6"/>
+        <variable name="comb_out_T" type="Temperature" unit="K" initial="1650.0"/>
+        <variable name="Q_fuel" type="Power" unit="W" initial="7.6e8"/>
+        <variable name="Q_comb" type="Power" unit="W" initial="7.562e8"/>
+        <variable name="Q_comb_loss" type="Power" unit="W" initial="3.8e6"/>
+        <variable name="comb_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_mf_sf">mf_safe = 0.1 * mf_scale + 0.5 * ((m_fuel - 0.1 * mf_scale) + ((m_fuel - 0.1 * mf_scale)^2.0 + 1.0e-4 * mf_scale^2.0)^0.5)</equation>
+        <equation name="eq_lhv_sf">lhv_safe = 2.0 * lhv_scale + 0.5 * ((lhv_gas - 2.0 * lhv_scale) + ((lhv_gas - 2.0 * lhv_scale)^2.0 + 1.0e-4 * lhv_scale^2.0)^0.5)</equation>
+        <equation name="eq_ec_lo">comb_eta_lo = 0.50 + 0.5 * ((eta_comb - 0.50) + ((eta_comb - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ec_sf">comb_eta_safe = 0.9995 - 0.5 * ((0.9995 - comb_eta_lo) + ((0.9995 - comb_eta_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_dp_lo">dp_lo = 0.5 * (dp_rel + (dp_rel^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_dp_sf">dp_safe = 0.30 - 0.5 * ((0.30 - dp_lo) + ((0.30 - dp_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_cp_sf">comb_cp_safe = 40.0 * comb_cp_scale + 0.5 * ((comb_cp_gas - 40.0 * comb_cp_scale) + ((comb_cp_gas - 40.0 * comb_cp_scale)^2.0 + 1.0e-4 * comb_cp_scale^2.0)^0.5)</equation>
+        <equation name="eq_m_out">comb_out_m = comb_in_m + mf_safe</equation>
+        <equation name="eq_p_out">comb_out_p = (1.0 - dp_safe) * comb_in_p</equation>
+        <equation name="eq_Q_fuel">Q_fuel = mf_safe * lhv_safe</equation>
+        <equation name="eq_Q_comb">Q_comb = comb_eta_safe * Q_fuel</equation>
+        <equation name="eq_Q_loss">Q_comb_loss = (1.0 - comb_eta_safe) * Q_fuel</equation>
+        <equation name="eq_h_out">comb_out_m * comb_out_h = comb_in_m * comb_in_h + Q_comb</equation>
+        <equation name="eq_T_out">comb_out_T = comb_T_ref + comb_out_h / comb_cp_safe</equation>
+        <equation name="eq_dom">comb_dom_score = 0.5 * ((mf_min_lim - m_fuel) / mf_scale + (((mf_min_lim - m_fuel) / mf_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((m_fuel - mf_max_lim) / mf_scale + (((m_fuel - mf_max_lim) / mf_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhv_min_lim - lhv_gas) / lhv_scale + (((lhv_min_lim - lhv_gas) / lhv_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((lhv_gas - lhv_max_lim) / lhv_scale + (((lhv_gas - lhv_max_lim) / lhv_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.96 - eta_comb) / 0.005 + (((0.96 - eta_comb) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_comb - 0.999) / 0.005 + (((eta_comb - 0.999) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.01 - dp_rel) / 0.005 + (((0.01 - dp_rel) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dp_rel - 0.08) / 0.005 + (((dp_rel - 0.08) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comb_cp_min_lim - comb_cp_gas) / comb_cp_scale + (((comb_cp_min_lim - comb_cp_gas) / comb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((comb_cp_gas - comb_cp_max_lim) / comb_cp_scale + (((comb_cp_gas - comb_cp_max_lim) / comb_cp_scale)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="GasTurbine" discipline="thermal">
+      <description>重型燃机燃气透平标准组件（D23）：按统一参考温度 turb_T_ref = 288.15 K 计算膨胀轴功与排气显热，严限等熵效率位于 [0.25, 0.97]，实时输出透平绝热膨胀不可逆熵产率 s_gen_turb &gt; 0。声明适用域：排气背压 75–120 kPa、等熵效率 0.82–0.94、燃气比热比 1.28–1.38、燃气比热 1080–1260 J/(kg*K)。</description>
+      <parameters>
+        <parameter name="p_exhaust" type="Pressure" default="103325.0" unit="Pa"/>
+        <parameter name="eta_t" type="Dimensionless" default="0.9" unit="1"/>
+        <parameter name="gamma_gas" type="Dimensionless" default="1.33" unit="1"/>
+        <parameter name="turb_T_ref" type="Temperature" default="288.15" unit="K"/>
+        <parameter name="turb_cp_gas" type="SpecificHeatCapacity" default="1150.0" unit="J/(kg*K)"/>
+        <parameter name="pe_min_lim" type="Pressure" default="75000.0" unit="Pa"/>
+        <parameter name="pe_max_lim" type="Pressure" default="120000.0" unit="Pa"/>
+        <parameter name="turb_cp_min_lim" type="SpecificHeatCapacity" default="1080.0" unit="J/(kg*K)"/>
+        <parameter name="turb_cp_max_lim" type="SpecificHeatCapacity" default="1260.0" unit="J/(kg*K)"/>
+        <parameter name="turb_p_scale" type="Pressure" default="1000.0" unit="Pa"/>
+        <parameter name="turb_cp_scale" type="SpecificHeatCapacity" default="5.0" unit="J/(kg*K)"/>
+        <parameter name="turb_T_scale" type="Temperature" default="1.0" unit="K"/>
+      </parameters>
+      <variables>
+        <variable name="pe_lo" type="Pressure" unit="Pa" initial="103325.0"/>
+        <variable name="pe_safe" type="Pressure" unit="Pa" initial="103325.0"/>
+        <variable name="turb_eta_lo" type="Dimensionless" unit="1" initial="0.9"/>
+        <variable name="turb_eta_safe" type="Dimensionless" unit="1" initial="0.9"/>
+        <variable name="turb_gam_lo" type="Dimensionless" unit="1" initial="1.33"/>
+        <variable name="turb_gam_safe" type="Dimensionless" unit="1" initial="1.33"/>
+        <variable name="turb_cp_safe" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="1150.0"/>
+        <variable name="r_gas" type="SpecificHeatCapacity" unit="J/(kg*K)" initial="285.34"/>
+        <variable name="turb_in_m" type="MassFlow" unit="kg/s" initial="655.2"/>
+        <variable name="turb_in_p" type="Pressure" unit="Pa" initial="1.769e6"/>
+        <variable name="turb_in_T" type="Temperature" unit="K" initial="1650.0"/>
+        <variable name="turb_in_h" type="SpecificEnthalpy" unit="J/kg" initial="1.567e6"/>
+        <variable name="in_T_safe" type="Temperature" unit="K" initial="1650.0"/>
+        <variable name="turb_out_m" type="MassFlow" unit="kg/s" initial="655.2"/>
+        <variable name="turb_out_p" type="Pressure" unit="Pa" initial="103325.0"/>
+        <variable name="T_4s" type="Temperature" unit="K" initial="815.0"/>
+        <variable name="turb_out_T" type="Temperature" unit="K" initial="899.0"/>
+        <variable name="turb_out_h" type="SpecificEnthalpy" unit="J/kg" initial="7.02e5"/>
+        <variable name="W_turb" type="Power" unit="W" initial="5.66e8"/>
+        <variable name="Q_exhaust" type="Power" unit="W" initial="4.60e8"/>
+        <variable name="s_gen_turb" type="EntropyRate" unit="W/K" initial="7.2e4"/>
+        <variable name="turb_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_pe_lo">pe_lo = 20.0 * turb_p_scale + 0.5 * ((p_exhaust - 20.0 * turb_p_scale) + ((p_exhaust - 20.0 * turb_p_scale)^2.0 + 1.0e-4 * turb_p_scale^2.0)^0.5)</equation>
+        <equation name="eq_pe_sf">pe_safe = (0.95 * turb_in_p) - 0.5 * (((0.95 * turb_in_p) - pe_lo) + (((0.95 * turb_in_p) - pe_lo)^2.0 + 1.0e-4 * turb_p_scale^2.0)^0.5)</equation>
+        <equation name="eq_et_lo">turb_eta_lo = 0.25 + 0.5 * ((eta_t - 0.25) + ((eta_t - 0.25)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_et_sf">turb_eta_safe = 0.97 - 0.5 * ((0.97 - turb_eta_lo) + ((0.97 - turb_eta_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ga_lo">turb_gam_lo = 1.15 + 0.5 * ((gamma_gas - 1.15) + ((gamma_gas - 1.15)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_ga_sf">turb_gam_safe = 1.60 - 0.5 * ((1.60 - turb_gam_lo) + ((1.60 - turb_gam_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_cp_sf">turb_cp_safe = 40.0 * turb_cp_scale + 0.5 * ((turb_cp_gas - 40.0 * turb_cp_scale) + ((turb_cp_gas - 40.0 * turb_cp_scale)^2.0 + 1.0e-4 * turb_cp_scale^2.0)^0.5)</equation>
+        <equation name="eq_rgas">r_gas = turb_cp_safe * (turb_gam_safe - 1.0) / turb_gam_safe</equation>
+        <equation name="eq_t_sf">in_T_safe = 300.0 * turb_T_scale + 0.5 * ((turb_in_T - 300.0 * turb_T_scale) + ((turb_in_T - 300.0 * turb_T_scale)^2.0 + 1.0e-4 * turb_T_scale^2.0)^0.5)</equation>
+        <equation name="eq_m_out">turb_out_m = turb_in_m</equation>
+        <equation name="eq_p_out">turb_out_p = pe_safe</equation>
+        <equation name="eq_T4s">T_4s = in_T_safe * (turb_out_p / turb_in_p)^((turb_gam_safe - 1.0) / turb_gam_safe)</equation>
+        <equation name="eq_T_out">turb_out_T = in_T_safe - turb_eta_safe * (in_T_safe - T_4s)</equation>
+        <equation name="eq_h_out">turb_out_h = turb_cp_safe * (turb_out_T - turb_T_ref)</equation>
+        <equation name="eq_W_turb">W_turb = turb_out_m * (turb_in_h - turb_out_h)</equation>
+        <equation name="eq_Q_exh">Q_exhaust = turb_out_m * turb_out_h</equation>
+        <equation name="eq_sgen">s_gen_turb = turb_out_m * (turb_cp_safe * ln(turb_out_T / in_T_safe) - r_gas * ln(turb_out_p / turb_in_p))</equation>
+        <equation name="eq_dom">turb_dom_score = 0.5 * ((pe_min_lim - p_exhaust) / turb_p_scale + (((pe_min_lim - p_exhaust) / turb_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_exhaust - pe_max_lim) / turb_p_scale + (((p_exhaust - pe_max_lim) / turb_p_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((0.82 - eta_t) / 0.02 + (((0.82 - eta_t) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_t - 0.94) / 0.02 + (((eta_t - 0.94) / 0.02)^2.0 + 1.0e-10)^0.5) + 0.5 * ((1.28 - gamma_gas) / 0.01 + (((1.28 - gamma_gas) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((gamma_gas - 1.38) / 0.01 + (((gamma_gas - 1.38) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((turb_cp_min_lim - turb_cp_gas) / turb_cp_scale + (((turb_cp_min_lim - turb_cp_gas) / turb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((turb_cp_gas - turb_cp_max_lim) / turb_cp_scale + (((turb_cp_gas - turb_cp_max_lim) / turb_cp_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((p_exhaust - 0.95 * turb_in_p) / turb_p_scale + (((p_exhaust - 0.95 * turb_in_p) / turb_p_scale)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="SynchronousGenerator" discipline="electrical">
+      <description>单轴燃气轮机同步发电机标准组件（D23）：发电综合效率严限 [0.50, 0.998]，声明适用域 [0.96, 0.995]。</description>
+      <parameters>
+        <parameter name="eta_gen" type="Dimensionless" default="0.985" unit="1"/>
+      </parameters>
+      <variables>
+        <variable name="gen_eta_lo" type="Dimensionless" unit="1" initial="0.985"/>
+        <variable name="gen_eta_safe" type="Dimensionless" unit="1" initial="0.985"/>
+        <variable name="gen_W_turb_in" type="Power" unit="W" initial="5.66e8"/>
+        <variable name="gen_W_comp_in" type="Power" unit="W" initial="2.70e8"/>
+        <variable name="W_shaft_net" type="Power" unit="W" initial="2.96e8"/>
+        <variable name="P_elec" type="Power" unit="W" initial="2.915e8"/>
+        <variable name="Q_gen_loss" type="Power" unit="W" initial="4.44e6"/>
+        <variable name="gen_dom_score" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_eg_lo">gen_eta_lo = 0.50 + 0.5 * ((eta_gen - 0.50) + ((eta_gen - 0.50)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_eg_sf">gen_eta_safe = 0.998 - 0.5 * ((0.998 - gen_eta_lo) + ((0.998 - gen_eta_lo)^2.0 + 1.0e-8)^0.5)</equation>
+        <equation name="eq_W_net">W_shaft_net = gen_W_turb_in - gen_W_comp_in</equation>
+        <equation name="eq_P_elec">P_elec = gen_eta_safe * W_shaft_net</equation>
+        <equation name="eq_Q_loss">Q_gen_loss = (1.0 - gen_eta_safe) * W_shaft_net</equation>
+        <equation name="eq_dom">gen_dom_score = 0.5 * ((0.96 - eta_gen) / 0.005 + (((0.96 - eta_gen) / 0.005)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_gen - 0.995) / 0.005 + (((eta_gen - 0.995) / 0.005)^2.0 + 1.0e-10)^0.5)</equation>
+      </equations>
+    </model>
+    <model name="BraytonCycleAuditor" discipline="thermal">
+      <description>重型燃气轮机简单布雷顿循环热力性能、能量守恒审计与安全/适用域守卫审计器（D23）：包含任意环境温度进气显热流 aud_Q_air_in 的全机第一定律代数闭合审计残差 first_law_err = (aud_Q_fuel_in + aud_Q_air_in) - (aud_W_shaft_net_in + aud_Q_exhaust_in + aud_Q_comb_loss_in)（理论值严格 0 W），输出真实叶轮机械不可逆总熵产率 s_gen_turbomachinery &gt; 0（非恒等式），并输出三项 sat30 安全告警：tit_overtemp_alarm（透平前初温 &gt; 1723.15 K = 1450 degC）、exhaust_overtemp_alarm（排烟温度 &gt; 950.0 K）及覆盖全 5 组件全部声明参数、效率 (0,1) 红线、正净功与 TIT 红线的 domain_violation_alarm（闭域全角点 &lt; 1e-6，越界 -&gt; 1.0）。</description>
+      <parameters>
+        <parameter name="T_tit_max" type="Temperature" default="1723.15" unit="K"/>
+        <parameter name="T_exh_max" type="Temperature" default="950.0" unit="K"/>
+        <parameter name="T_alarm_shift" type="Temperature" default="0.9" unit="K"/>
+        <parameter name="T_alarm_band" type="Temperature" default="0.05" unit="K"/>
+        <parameter name="T_dom_scale" type="Temperature" default="2.0" unit="K"/>
+        <parameter name="W_dom_scale" type="Power" default="1.0e6" unit="W"/>
+        <parameter name="s_dom_scale" type="EntropyRate" default="100.0" unit="W/K"/>
+      </parameters>
+      <variables>
+        <variable name="aud_Q_fuel_in" type="Power" unit="W" initial="7.6e8"/>
+        <variable name="aud_Q_air_in" type="Power" unit="W" initial="0.0"/>
+        <variable name="aud_Q_comb_loss_in" type="Power" unit="W" initial="3.8e6"/>
+        <variable name="aud_Q_exhaust_in" type="Power" unit="W" initial="4.60e8"/>
+        <variable name="aud_W_turb_in" type="Power" unit="W" initial="5.66e8"/>
+        <variable name="aud_W_comp_in" type="Power" unit="W" initial="2.70e8"/>
+        <variable name="aud_W_shaft_net_in" type="Power" unit="W" initial="2.96e8"/>
+        <variable name="aud_P_elec_in" type="Power" unit="W" initial="2.915e8"/>
+        <variable name="aud_T_amb_in" type="Temperature" unit="K" initial="288.15"/>
+        <variable name="T_tit" type="Temperature" unit="K" initial="1650.0"/>
+        <variable name="T_exh" type="Temperature" unit="K" initial="899.0"/>
+        <variable name="aud_s_gen_comp_in" type="EntropyRate" unit="W/K" initial="3.7e4"/>
+        <variable name="aud_s_gen_turb_in" type="EntropyRate" unit="W/K" initial="7.2e4"/>
+        <variable name="dom_comp" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dom_comb" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dom_turb" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dom_gen" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="bwr" type="Dimensionless" unit="1" initial="0.478"/>
+        <variable name="eta_cycle" type="Dimensionless" unit="1" initial="0.389"/>
+        <variable name="eta_elec" type="Dimensionless" unit="1" initial="0.384"/>
+        <variable name="eta_carnot" type="Dimensionless" unit="1" initial="0.825"/>
+        <variable name="s_gen_turbomachinery" type="EntropyRate" unit="W/K" initial="1.09e5"/>
+        <variable name="first_law_err" type="Power" unit="W" initial="0.0"/>
+        <variable name="tit_margin" type="Temperature" unit="K" initial="73.0"/>
+        <variable name="exhaust_margin" type="Temperature" unit="K" initial="51.0"/>
+        <variable name="tit_overtemp_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="exhaust_overtemp_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="dom_viol_score" type="Dimensionless" unit="1" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Dimensionless" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_bwr">bwr = aud_W_comp_in / (aud_W_turb_in + 1.0e-6 * W_dom_scale)</equation>
+        <equation name="eq_eta_cyc">eta_cycle = aud_W_shaft_net_in / (aud_Q_fuel_in + 1.0e-6 * W_dom_scale)</equation>
+        <equation name="eq_eta_el">eta_elec = aud_P_elec_in / (aud_Q_fuel_in + 1.0e-6 * W_dom_scale)</equation>
+        <equation name="eq_carnot">eta_carnot = 1.0 - aud_T_amb_in / (T_tit + 1.0e-3 * T_dom_scale)</equation>
+        <equation name="eq_sgen_tot">s_gen_turbomachinery = aud_s_gen_comp_in + aud_s_gen_turb_in</equation>
+        <equation name="eq_first_law">first_law_err = (aud_Q_fuel_in + aud_Q_air_in) - (aud_W_shaft_net_in + aud_Q_exhaust_in + aud_Q_comb_loss_in)</equation>
+        <equation name="eq_tit_m">tit_margin = T_tit_max - T_tit</equation>
+        <equation name="eq_exh_m">exhaust_margin = T_exh_max - T_exh</equation>
+        <equation name="eq_tit_a">tit_overtemp_alarm = 1.0 / (1.0 + exp(30.0 * ((tit_margin + T_alarm_shift) / T_alarm_band) / (((tit_margin + T_alarm_shift) / T_alarm_band)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_exh_a">exhaust_overtemp_alarm = 1.0 / (1.0 + exp(30.0 * ((exhaust_margin + T_alarm_shift) / T_alarm_band) / (((exhaust_margin + T_alarm_shift) / T_alarm_band)^2.0 + 900.0)^0.5))</equation>
+        <equation name="eq_dom_s">dom_viol_score = dom_comp + dom_comb + dom_turb + dom_gen + 0.5 * ((-tit_margin) / T_dom_scale + (((-tit_margin) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-exhaust_margin) / T_dom_scale + (((-exhaust_margin) / T_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-aud_W_shaft_net_in) / W_dom_scale + (((-aud_W_shaft_net_in) / W_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((-s_gen_turbomachinery) / s_dom_scale + (((-s_gen_turbomachinery) / s_dom_scale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((eta_cycle - eta_carnot) / 0.01 + (((eta_cycle - eta_carnot) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_a">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / (((dom_viol_score - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="BraytonSimpleCyclePlant">
+      <instances>
+        <instance name="comp" model="AxialCompressor"/>
+        <instance name="comb" model="CombustionChamber"/>
+        <instance name="turb" model="GasTurbine"/>
+        <instance name="gen" model="SynchronousGenerator"/>
+        <instance name="audit" model="BraytonCycleAuditor"/>
+      </instances>
+      <connections>
+        <connection name="c_comp_comb_m" from="comp.comp_out_m" to="comb.comb_in_m"/>
+        <connection name="c_comp_comb_p" from="comp.comp_out_p" to="comb.comb_in_p"/>
+        <connection name="c_comp_comb_h" from="comp.comp_out_h" to="comb.comb_in_h"/>
+        <connection name="c_comb_turb_m" from="comb.comb_out_m" to="turb.turb_in_m"/>
+        <connection name="c_comb_turb_p" from="comb.comb_out_p" to="turb.turb_in_p"/>
+        <connection name="c_comb_turb_T" from="comb.comb_out_T" to="turb.turb_in_T"/>
+        <connection name="c_comb_turb_h" from="comb.comb_out_h" to="turb.turb_in_h"/>
+        <connection name="c_turb_gen_w" from="turb.W_turb" to="gen.gen_W_turb_in"/>
+        <connection name="c_comp_gen_w" from="comp.W_comp" to="gen.gen_W_comp_in"/>
+        <connection name="c_aud_qf" from="comb.Q_fuel" to="audit.aud_Q_fuel_in"/>
+        <connection name="c_aud_qin" from="comp.Q_air_in" to="audit.aud_Q_air_in"/>
+        <connection name="c_aud_ql" from="comb.Q_comb_loss" to="audit.aud_Q_comb_loss_in"/>
+        <connection name="c_aud_qe" from="turb.Q_exhaust" to="audit.aud_Q_exhaust_in"/>
+        <connection name="c_aud_wt" from="turb.W_turb" to="audit.aud_W_turb_in"/>
+        <connection name="c_aud_wc" from="comp.W_comp" to="audit.aud_W_comp_in"/>
+        <connection name="c_aud_wn" from="gen.W_shaft_net" to="audit.aud_W_shaft_net_in"/>
+        <connection name="c_aud_pe" from="gen.P_elec" to="audit.aud_P_elec_in"/>
+        <connection name="c_aud_ta" from="comp.T_amb_safe" to="audit.aud_T_amb_in"/>
+        <connection name="c_aud_tit" from="comb.comb_out_T" to="audit.T_tit"/>
+        <connection name="c_aud_tex" from="turb.turb_out_T" to="audit.T_exh"/>
+        <connection name="c_aud_sgc" from="comp.s_gen_comp" to="audit.aud_s_gen_comp_in"/>
+        <connection name="c_aud_sgt" from="turb.s_gen_turb" to="audit.aud_s_gen_turb_in"/>
+        <connection name="c_aud_dc" from="comp.comp_dom_score" to="audit.dom_comp"/>
+        <connection name="c_aud_db" from="comb.comb_dom_score" to="audit.dom_comb"/>
+        <connection name="c_aud_dt" from="turb.turb_dom_score" to="audit.dom_turb"/>
+        <connection name="c_aud_dg" from="gen.gen_dom_score" to="audit.dom_gen"/>
+      </connections>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_steady" kind="steady" system="BraytonSimpleCyclePlant">
+      <observables>
+        <observable path="comp.comp_out_T"/>
+        <observable path="comp.W_comp"/>
+        <observable path="comp.s_gen_comp"/>
+        <observable path="comb.comb_out_T"/>
+        <observable path="comb.Q_fuel"/>
+        <observable path="turb.turb_out_T"/>
+        <observable path="turb.W_turb"/>
+        <observable path="turb.Q_exhaust"/>
+        <observable path="turb.s_gen_turb"/>
+        <observable path="gen.W_shaft_net"/>
+        <observable path="gen.P_elec"/>
+        <observable path="audit.bwr"/>
+        <observable path="audit.eta_cycle"/>
+        <observable path="audit.eta_elec"/>
+        <observable path="audit.eta_carnot"/>
+        <observable path="audit.s_gen_turbomachinery"/>
+        <observable path="audit.tit_overtemp_alarm"/>
+        <observable path="audit.exhaust_overtemp_alarm"/>
+        <observable path="audit.domain_violation_alarm"/>
+        <observable path="audit.first_law_err"/>
+      </observables>
+    </task>
+    <task name="verify_hot_ambient_offdesign_steady" kind="steady" system="BraytonSimpleCyclePlant">
+      <overrides>
+        <override path="comp.T_amb" value="313.15"/>
+      </overrides>
+      <observables>
+        <observable path="comp.Q_air_in"/>
+        <observable path="comp.comp_out_T"/>
+        <observable path="comp.W_comp"/>
+        <observable path="comb.comb_out_T"/>
+        <observable path="turb.turb_out_T"/>
+        <observable path="gen.P_elec"/>
+        <observable path="audit.eta_elec"/>
+        <observable path="audit.s_gen_turbomachinery"/>
+        <observable path="audit.tit_overtemp_alarm"/>
+        <observable path="audit.exhaust_overtemp_alarm"/>
+        <observable path="audit.domain_violation_alarm"/>
+        <observable path="audit.first_law_err"/>
+      </observables>
+    </task>
+    <task name="verify_overfiring_tit_violation_steady" kind="steady" system="BraytonSimpleCyclePlant">
+      <overrides>
+        <override path="comb.m_fuel" value="17.5"/>
+      </overrides>
+      <observables>
+        <observable path="comb.comb_out_T"/>
+        <observable path="turb.turb_out_T"/>
+        <observable path="gen.P_elec"/>
+        <observable path="audit.tit_margin"/>
+        <observable path="audit.exhaust_margin"/>
+        <observable path="audit.tit_overtemp_alarm"/>
+        <observable path="audit.exhaust_overtemp_alarm"/>
+        <observable path="audit.domain_violation_alarm"/>
+        <observable path="audit.first_law_err"/>
+      </observables>
+    </task>
+    <task name="verify_invalid_param_guard_steady" kind="steady" system="BraytonSimpleCyclePlant">
+      <overrides>
+        <override path="comp.eta_c" value="1.76"/>
+        <override path="turb.eta_t" value="1.80"/>
+        <override path="comp.m_air" value="-100.0"/>
+        <override path="comp.pi_c" value="0.5"/>
+      </overrides>
+      <observables>
+        <observable path="comp.eta_c_safe"/>
+        <observable path="comp.m_safe"/>
+        <observable path="comp.pi_c_safe"/>
+        <observable path="turb.turb_eta_safe"/>
+        <observable path="comp.W_comp"/>
+        <observable path="turb.W_turb"/>
+        <observable path="gen.W_shaft_net"/>
+        <observable path="audit.eta_cycle"/>
+        <observable path="audit.eta_carnot"/>
+        <observable path="audit.s_gen_turbomachinery"/>
+        <observable path="audit.domain_violation_alarm"/>
+        <observable path="audit.first_law_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

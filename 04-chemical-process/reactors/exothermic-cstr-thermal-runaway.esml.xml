@@ -9,7 +9,7 @@
 <!-- （含高温防溢出平滑夹钳）、计入夹套热反馈耦合的有效 Semenov 热失控敏感度指标（dQ_gen/dT vs F*rho*cp + UA_eff）、 -->
 <!-- 紧急切断进料安全联锁（ESD 不可逆锁存）、低温熄火告警、完整三维适用域越界守卫、安全仿真时长守卫，以及 -->
 <!-- ODE 离散积分物种与能量收支一致性审计。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ChemicalExothermicCstrRunaway" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="ChemicalExothermicCstrRunaway" version="3.0.1">
   <metadata>
     <description>连续釜式放热反应器（CSTR）与夹套冷却动态热失控及紧急切断（ESD）模型（ESML v3.0.1）：真实唯一高温稳态、夹套耦合 Semenov 稳定性判据、初值参数接线、全维域守卫与四工况验证。</description>
   </metadata>
@@ -26,203 +26,225 @@
     <type name="MolarAmount" unit="mol"/>
     <type name="HeatCapacity" unit="J/K"/>
   </types>
-  <model name="ExothermicCstrJacketReactor">
-    <description>化工一级不可逆放热反应（A -&gt; B，k_0 = 1.5e7 1/s，E_a = 62 kJ/mol，反应热 160 kJ/mol，绝热温升 120.3 K）连续搅拌釜式反应器（V_r = 2.0 m^3，额定进料 0.0020 m^3/s，平均停留时间 1000 s，进料浓度 2500 mol/m^3，进料温度 298.15 K）耦合冷却夹套（容积 0.40 m^3，传热导纳 UA_j = 14.5 kW/K，额定冷却水 4.2 kg/s / 293.15 K，夹套耦合有效导纳 UA_eff = UA_j*C_cw/(UA_j+C_cw) = 7.94 kW/K）动态安全标准组件。设计稳态与分岔裕度：全温区（290-440 K）存在唯一全局吸引稳态 C_A = 444.0 mol/m^3、T_r = 340.52 K（67.37 degC，距 365 K 飞温红线余量 24.5 K）、T_j = 314.58 K、转化率 X_A = 82.24%，计入夹套正反馈后的有效 Semenov 导数比 dQ_gen/dT / (F*rho*cp + UA_eff) = 0.515 &lt;&lt; 1.0（远离点火/熄火鞍结分岔点）；从低初温（310 K）或高初温（355 K）出发均收敛至同一稳态，1800 s 与 3600 s 末态逐位不变，冷却水流量在 3.4-5.0 kg/s（+/-20%）内均稳态运行于 336.3-345.6 K 安全区，四重告警全灭。初值参数接线：通过偏移状态量 dC_A / dT_r / dT_j 使 override C_A_init / T_init / T_j_init 真实改变系统初始轨迹并保持收支审计闭合。适用域与安全仿真时长上限（G.25）：1) 模型计算有效域：液相常压连续反应 T_r in [278, 430] K、进料流率 F_in_nom in [5.0e-4, 4.0e-3] m^3/s、冷却水流量 m_cw in [0.2, 20.0] kg/s（三项均接入域外 &gt;= 14 倍带宽偏置守卫 domain_violation_alarm，域端点无误报，负流保护防非物理值）；2) 达标运行窗口：T_r &lt;= 365 K、转化率 X_A &gt;= 25%、冷却水 3.0-6.0 kg/s、UA_j 12.0-18.0 kW/K；3) 最快特征时间常数为夹套热弛豫 tau_j ~ 52.2 s（ESD 锁存 tau_esd = 18 s），在固定 200 步显式 RK2 下最大安全仿真时长上限 t_safe_max = 3600 s（dt &lt;= 18 s；1800 s 算例 dt = 9 s，超限触发 horizon_alarm）。残差口径：N_A_bal_err 与 E_rx_bal_err 为反应釜 ODE 固定步长离散积分物种与能量一致性残差（非独立守恒）。已知失效模式与不适用情形：1) 冷却水泵故障流量骤降至 0.4 kg/s 且无 ESD 联锁时发生放热飞温热失控（T_r 飙升至 387.2 K &gt; 365 K，runaway_alarm = 1）；2) 投入超温 ESD 紧急切断进料联锁（enable_esd = 1，触发阈值 350 K，tau_esd = 18 s）可在冷却失效后迅速切断进料并锁存停机（esd_latch -&gt; 1），将峰值釜温钳制在 359.5 K &lt; 365 K 安全红线以内；3) 低温过冷（进料 280.15 K、冷却水 278.15 K、流量 10.0 kg/s，2400 s）引发反应熄火（转化率跌破 25% 触发 extinction_alarm = 1）；本集总零维理想混合模型不含釜内局部热点、气相沸腾超压泄放及副反应分解动力学，严禁替代法定反应热风险评估（DSC/ARC）与 SIL 联锁设计。</description>
-    <!-- 反应釜与冷却夹套几何、进料边界及热物性参数 -->
-    <parameter name="V_r" type="Volume" unit="m^3" value="2.0"/>
-    <parameter name="F_in_nom" type="VolumeFlow" unit="m^3/s" value="0.0020"/>
-    <parameter name="C_A_in" type="MolarConcentration" unit="mol/m^3" value="2500.0"/>
-    <parameter name="T_in" type="Temperature" unit="K" value="298.15"/>
-    <parameter name="rho_r" type="Density" unit="kg/m^3" value="950.0"/>
-    <parameter name="cp_r" type="SpecificHeatCapacity" unit="J/(kg*K)" value="3500.0"/>
-    <parameter name="V_j" type="Volume" unit="m^3" value="0.40"/>
-    <parameter name="rho_cw" type="Density" unit="kg/m^3" value="1000.0"/>
-    <parameter name="cp_cw" type="SpecificHeatCapacity" unit="J/(kg*K)" value="4180.0"/>
-    <parameter name="m_cw" type="MassFlow" unit="kg/s" value="4.2"/>
-    <parameter name="T_cw_in" type="Temperature" unit="K" value="293.15"/>
-    <parameter name="UA_j" type="ThermalConductance" unit="W/K" value="14500.0"/>
-    <!-- Arrhenius 一级放热动力学与高温防溢出夹钳参数 -->
-    <parameter name="k_0" type="Frequency" unit="1/s" value="1.5e7"/>
-    <parameter name="E_a" type="MolarEnergy" unit="J/mol" value="6.2e4"/>
-    <parameter name="R_u" type="MolarGasConst" unit="J/(mol*K)" value="8.314462618"/>
-    <parameter name="dH_rxn" type="MolarEnergy" unit="J/mol" value="1.60e5"/>
-    <parameter name="T_cap_hi" type="Temperature" unit="K" value="450.0"/>
-    <parameter name="T_cap_lo" type="Temperature" unit="K" value="270.0"/>
-    <parameter name="T_cap_eps" type="Temperature" unit="K" value="0.5"/>
-    <!-- 初始状态（精确对齐唯一高温稳态并经偏移状态变量真实接线）、安全红线、ESD 联锁与三维适用域参数 -->
-    <parameter name="C_A_init" type="MolarConcentration" unit="mol/m^3" value="443.9717"/>
-    <parameter name="T_init" type="Temperature" unit="K" value="340.5197"/>
-    <parameter name="T_j_init" type="Temperature" unit="K" value="314.5769"/>
-    <parameter name="T_runaway_max" type="Temperature" unit="K" value="365.0"/>
-    <parameter name="T_esd_trip" type="Temperature" unit="K" value="350.0"/>
-    <parameter name="T_alarm_band" type="Temperature" unit="K" value="1.5"/>
-    <parameter name="enable_esd" type="Real" value="0.0"/>
-    <parameter name="tau_esd" type="Time" unit="s" value="18.0"/>
-    <parameter name="tau_peak" type="Time" unit="s" value="18.0"/>
-    <parameter name="X_extinct_min" type="Real" value="0.25"/>
-    <parameter name="T_dom_min" type="Temperature" unit="K" value="278.0"/>
-    <parameter name="T_dom_max" type="Temperature" unit="K" value="430.0"/>
-    <parameter name="F_dom_min" type="VolumeFlow" unit="m^3/s" value="5.0e-4"/>
-    <parameter name="F_dom_max" type="VolumeFlow" unit="m^3/s" value="4.0e-3"/>
-    <parameter name="m_cw_dom_min" type="MassFlow" unit="kg/s" value="0.2"/>
-    <parameter name="m_cw_dom_max" type="MassFlow" unit="kg/s" value="20.0"/>
-    <parameter name="F_pos_eps" type="VolumeFlow" unit="m^3/s" value="1.0e-6"/>
-    <parameter name="m_pos_eps" type="MassFlow" unit="kg/s" value="1.0e-4"/>
-    <parameter name="t_safe_max" type="Time" unit="s" value="3600.0"/>
-    <parameter name="t_alarm_band" type="Time" unit="s" value="60.0"/>
-    <!-- 动态状态变量（初值偏移浓度/釜温/夹套温、峰值包络偏移、ESD 锁存、时钟及物种/能量累计收支） -->
-    <variable name="dC_A" type="MolarConcentration" role="state" unit="mol/m^3" initial="0.0"/>
-    <variable name="dT_r" type="Temperature" role="state" unit="K" initial="0.0"/>
-    <variable name="dT_j" type="Temperature" role="state" unit="K" initial="0.0"/>
-    <variable name="dT_peak" type="Temperature" role="state" unit="K" initial="0.0"/>
-    <variable name="esd_latch" type="Real" role="state" initial="0.0"/>
-    <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
-    <variable name="N_A_in_cum" type="MolarAmount" role="state" unit="mol" initial="0.0"/>
-    <variable name="N_A_out_cum" type="MolarAmount" role="state" unit="mol" initial="0.0"/>
-    <variable name="N_A_rxn_cum" type="MolarAmount" role="state" unit="mol" initial="0.0"/>
-    <variable name="E_flow_cum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="E_rxn_cum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="E_jac_cum" type="Energy" role="state" unit="J" initial="0.0"/>
-    <!-- 物理状态重构量、动力学、传热、夹套耦合 Semenov 稳定性判据、告警与 ODE 一致性残差变量 -->
-    <variable name="C_A" type="MolarConcentration" unit="mol/m^3" initial="443.9717"/>
-    <variable name="T_r" type="Temperature" unit="K" initial="340.5197"/>
-    <variable name="T_j" type="Temperature" unit="K" initial="314.5769"/>
-    <variable name="T_r_peak" type="Temperature" unit="K" initial="340.5197"/>
-    <variable name="F_in_pos" type="VolumeFlow" unit="m^3/s" initial="0.0020"/>
-    <variable name="m_cw_pos" type="MassFlow" unit="kg/s" initial="4.2"/>
-    <variable name="F_in_eff" type="VolumeFlow" unit="m^3/s" initial="0.0020"/>
-    <variable name="T_lo_clamped" type="Temperature" unit="K" initial="340.5197"/>
-    <variable name="T_arrh" type="Temperature" unit="K" initial="340.5197"/>
-    <variable name="k_rxn" type="Frequency" unit="1/s" initial="4.63e-3"/>
-    <variable name="r_A" type="ReactionRate" unit="mol/(m^3*s)" initial="2.06"/>
-    <variable name="conv_X_A" type="Real" initial="0.8224"/>
-    <variable name="Q_rxn" type="Power" unit="W" initial="6.58e5"/>
-    <variable name="Q_flow" type="Power" unit="W" initial="-2.97e5"/>
-    <variable name="Q_jac" type="Power" unit="W" initial="3.76e5"/>
-    <variable name="C_th_r" type="HeatCapacity" unit="J/K" initial="6.65e6"/>
-    <variable name="C_th_j" type="HeatCapacity" unit="J/K" initial="1.672e6"/>
-    <variable name="C_cw_rate" type="ThermalConductance" unit="W/K" initial="1.7556e4"/>
-    <variable name="UA_eff" type="ThermalConductance" unit="W/K" initial="7941.0"/>
-    <variable name="dQgen_dT" type="ThermalConductance" unit="W/K" initial="7700.0"/>
-    <variable name="dQrem_dT" type="ThermalConductance" unit="W/K" initial="1.494e4"/>
-    <variable name="semenov_ratio" type="Real" initial="0.515"/>
-    <variable name="esd_trip_sig" type="Real" initial="0.0"/>
-    <variable name="runaway_alarm" type="Real" initial="0.0"/>
-    <variable name="extinction_alarm" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="horizon_alarm" type="Real" initial="0.0"/>
-    <variable name="N_A_bal_err" type="MolarAmount" unit="mol" initial="0.0"/>
-    <variable name="E_rx_bal_err" type="Energy" unit="J" initial="0.0"/>
-    <!-- 1. 偏移状态重构、非负流量保护、ESD 紧急切断进料门控与高温防溢出平滑温度夹钳 -->
-    <equation name="eq_ca_def">C_A = C_A_init + dC_A</equation>
-    <equation name="eq_tr_def">T_r = T_init + dT_r</equation>
-    <equation name="eq_tj_def">T_j = T_j_init + dT_j</equation>
-    <equation name="eq_tpk_def">T_r_peak = T_init + dT_peak</equation>
-    <equation name="eq_fpos">F_in_pos = 0.5 * (F_in_nom + sqrt(F_in_nom * F_in_nom + F_pos_eps * F_pos_eps))</equation>
-    <equation name="eq_mpos">m_cw_pos = 0.5 * (m_cw + sqrt(m_cw * m_cw + m_pos_eps * m_pos_eps))</equation>
-    <equation name="eq_esdsig">esd_trip_sig = enable_esd / (1.0 + exp((T_esd_trip - T_r) / T_alarm_band))</equation>
-    <equation name="eq_fineff">F_in_eff = F_in_pos * (1.0 - esd_latch)</equation>
-    <equation name="eq_tlo">T_lo_clamped = T_cap_lo + 0.5 * ((T_r - T_cap_lo) + sqrt((T_r - T_cap_lo) * (T_r - T_cap_lo) + T_cap_eps * T_cap_eps))</equation>
-    <equation name="eq_tarrh">T_arrh = T_cap_hi - 0.5 * ((T_cap_hi - T_lo_clamped) + sqrt((T_cap_hi - T_lo_clamped) * (T_cap_hi - T_lo_clamped) + T_cap_eps * T_cap_eps))</equation>
-    <!-- 2. Arrhenius 反应速率、转化率、产热/进出流带热/夹套撤热及计入夹套正反馈耦合的 Semenov 热稳定性判据 -->
-    <equation name="eq_krxn">k_rxn = k_0 * exp(-E_a / (R_u * T_arrh))</equation>
-    <equation name="eq_ra">r_A = k_rxn * C_A</equation>
-    <equation name="eq_xa">conv_X_A = 1.0 - C_A / C_A_in</equation>
-    <equation name="eq_qrxn">Q_rxn = V_r * r_A * dH_rxn</equation>
-    <equation name="eq_qflw">Q_flow = F_in_eff * rho_r * cp_r * (T_in - T_r)</equation>
-    <equation name="eq_qjac">Q_jac = UA_j * (T_r - T_j)</equation>
-    <equation name="eq_cthr">C_th_r = V_r * rho_r * cp_r</equation>
-    <equation name="eq_cthj">C_th_j = V_j * rho_cw * cp_cw</equation>
-    <equation name="eq_ccwr">C_cw_rate = m_cw_pos * cp_cw</equation>
-    <equation name="eq_uaeff">UA_eff = (UA_j * C_cw_rate) / (UA_j + C_cw_rate)</equation>
-    <equation name="eq_dqg">dQgen_dT = Q_rxn * (1.0 - conv_X_A) * (E_a / (R_u * T_arrh * T_arrh))</equation>
-    <equation name="eq_dqr">dQrem_dT = F_in_eff * rho_r * cp_r + UA_eff</equation>
-    <equation name="eq_sem">semenov_ratio = dQgen_dT / dQrem_dT</equation>
-    <!-- 3. 反应物浓度、釜温、夹套水温、峰值温度包络、ESD 不可逆锁存及积分审计显式微分方程组 -->
-    <equation name="eq_dca">der(dC_A) = (F_in_eff / V_r) * (C_A_in - C_A) - r_A</equation>
-    <equation name="eq_dtr">der(dT_r) = (Q_flow + Q_rxn - Q_jac) / C_th_r</equation>
-    <equation name="eq_dtj">der(dT_j) = (C_cw_rate * (T_cw_in - T_j) + Q_jac) / C_th_j</equation>
-    <equation name="eq_dtpk">der(dT_peak) = 0.5 * ((T_r - T_r_peak) + sqrt((T_r - T_r_peak) * (T_r - T_r_peak) + 1.0e-6 * T_cap_eps * T_cap_eps)) / tau_peak</equation>
-    <equation name="eq_desd">der(esd_latch) = esd_trip_sig * (1.0 - esd_latch) / tau_esd</equation>
-    <equation name="eq_tsim">der(t_sim) = 1.0</equation>
-    <equation name="eq_nain">der(N_A_in_cum) = F_in_eff * C_A_in</equation>
-    <equation name="eq_naout">der(N_A_out_cum) = F_in_eff * C_A</equation>
-    <equation name="eq_narxn">der(N_A_rxn_cum) = V_r * r_A</equation>
-    <equation name="eq_eflw">der(E_flow_cum) = Q_flow</equation>
-    <equation name="eq_erxn">der(E_rxn_cum) = Q_rxn</equation>
-    <equation name="eq_ejac">der(E_jac_cum) = Q_jac</equation>
-    <!-- 4. 热失控、低温熄火、三维域外 >=14 带宽偏置适用域告警、安全时长告警及 ODE 离散积分一致性残差 -->
-    <equation name="eq_runalm">runaway_alarm = 1.0 / (1.0 + exp((T_runaway_max - T_r_peak) / T_alarm_band))</equation>
-    <equation name="eq_extalm">extinction_alarm = 1.0 / (1.0 + exp((conv_X_A - X_extinct_min) / 0.005))</equation>
-    <equation name="eq_domalm">domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp(((T_dom_min - 7.0 * T_alarm_band) - T_r) / (0.5 * T_alarm_band)))) * (1.0 / (1.0 + exp((T_r - (T_dom_max + 7.0 * T_alarm_band)) / (0.5 * T_alarm_band)))) * (1.0 / (1.0 + exp(((F_dom_min - 7.0e-5 * (F_pos_eps / 1.0e-6)) - F_in_nom) / (5.0e-6 * (F_pos_eps / 1.0e-6))))) * (1.0 / (1.0 + exp((F_in_nom - (F_dom_max + 1.4e-4 * (F_pos_eps / 1.0e-6))) / (1.0e-5 * (F_pos_eps / 1.0e-6))))) * (1.0 / (1.0 + exp(((m_cw_dom_min - 0.07 * (m_pos_eps / 1.0e-4)) - m_cw) / (0.005 * (m_pos_eps / 1.0e-4))))) * (1.0 / (1.0 + exp((m_cw - (m_cw_dom_max + 0.7 * (m_pos_eps / 1.0e-4))) / (0.05 * (m_pos_eps / 1.0e-4)))))</equation>
-    <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 14.0 * t_alarm_band) - t_sim) / t_alarm_band))</equation>
-    <equation name="eq_naerr">N_A_bal_err = V_r * dC_A - (N_A_in_cum - N_A_out_cum - N_A_rxn_cum)</equation>
-    <equation name="eq_eerr">E_rx_bal_err = C_th_r * dT_r - (E_flow_cum + E_rxn_cum - E_jac_cum)</equation>
-  </model>
-  <system name="ExothermicCstrSkid">
-    <instance name="cstr" modelRef="ExothermicCstrJacketReactor"/>
-  </system>
-  <!-- 工况 1（1800 s 额定安全运行稳态设计工况）：精确锁定唯一稳态 T_r = 340.52 K、X_A = 82.24%、夹套耦合 Semenov = 0.515 << 1，四重告警全灭 -->
-  <task name="verify_cstr_design_safe_steady_1800s" kind="simulate" system="ExothermicCstrSkid">
-    <tspan start="0s" end="1800s"/>
-    <observable path="cstr.C_A"/>
-    <observable path="cstr.conv_X_A"/>
-    <observable path="cstr.T_r"/>
-    <observable path="cstr.T_j"/>
-    <observable path="cstr.T_r_peak"/>
-    <observable path="cstr.Q_rxn"/>
-    <observable path="cstr.Q_jac"/>
-    <observable path="cstr.UA_eff"/>
-    <observable path="cstr.semenov_ratio"/>
-    <observable path="cstr.runaway_alarm"/>
-    <observable path="cstr.extinction_alarm"/>
-    <observable path="cstr.domain_violation_alarm"/>
-    <observable path="cstr.horizon_alarm"/>
-    <observable path="cstr.N_A_bal_err"/>
-    <observable path="cstr.E_rx_bal_err"/>
-  </task>
-  <!-- 工况 2（非设计冷却水泵失效热失控飞温工况，无 ESD）：冷却水流量骤降至 0.4 kg/s，验证釜温指数飞温冲破 365 K 红线触发 runaway_alarm = 1 -->
-  <task name="verify_cstr_offdesign_cooling_loss_runaway" kind="simulate" system="ExothermicCstrSkid">
-    <tspan start="0s" end="1800s"/>
-    <observable path="cstr.C_A"/>
-    <observable path="cstr.conv_X_A"/>
-    <observable path="cstr.T_r"/>
-    <observable path="cstr.T_j"/>
-    <observable path="cstr.T_r_peak"/>
-    <observable path="cstr.Q_rxn"/>
-    <observable path="cstr.Q_jac"/>
-    <observable path="cstr.semenov_ratio"/>
-    <observable path="cstr.runaway_alarm"/>
-    <observable path="cstr.domain_violation_alarm"/>
-    <observable path="cstr.N_A_bal_err"/>
-    <observable path="cstr.E_rx_bal_err"/>
-  </task>
-  <!-- 工况 3（非设计冷却失效叠加 ESD 超温紧急切断联锁保护工况）：投入 enable_esd = 1.0，验证超温自动切断进料锁存（esd_latch -> 1）将峰值釜温钳制于 365 K 红线以内 -->
-  <task name="verify_cstr_offdesign_cooling_loss_esd_quench" kind="simulate" system="ExothermicCstrSkid">
-    <tspan start="0s" end="1800s"/>
-    <observable path="cstr.C_A"/>
-    <observable path="cstr.F_in_eff"/>
-    <observable path="cstr.T_r"/>
-    <observable path="cstr.T_j"/>
-    <observable path="cstr.T_r_peak"/>
-    <observable path="cstr.esd_latch"/>
-    <observable path="cstr.runaway_alarm"/>
-    <observable path="cstr.N_A_bal_err"/>
-    <observable path="cstr.E_rx_bal_err"/>
-  </task>
-  <!-- 工况 4（非设计低温进料与过冷夹套引发反应熄火工况）：进料降至 280.15 K、冷却水 278.15 K / 10.0 kg/s，验证转化率跌破 25% 触发 extinction_alarm = 1 -->
-  <task name="verify_cstr_offdesign_cold_extinction" kind="simulate" system="ExothermicCstrSkid">
-    <tspan start="0s" end="2400s"/>
-    <observable path="cstr.C_A"/>
-    <observable path="cstr.conv_X_A"/>
-    <observable path="cstr.T_r"/>
-    <observable path="cstr.T_j"/>
-    <observable path="cstr.Q_rxn"/>
-    <observable path="cstr.extinction_alarm"/>
-    <observable path="cstr.runaway_alarm"/>
-    <observable path="cstr.domain_violation_alarm"/>
-    <observable path="cstr.N_A_bal_err"/>
-  </task>
+  <models>
+    <model name="ExothermicCstrJacketReactor">
+      <description>化工一级不可逆放热反应（A -&gt; B，k_0 = 1.5e7 1/s，E_a = 62 kJ/mol，反应热 160 kJ/mol，绝热温升 120.3 K）连续搅拌釜式反应器（V_r = 2.0 m^3，额定进料 0.0020 m^3/s，平均停留时间 1000 s，进料浓度 2500 mol/m^3，进料温度 298.15 K）耦合冷却夹套（容积 0.40 m^3，传热导纳 UA_j = 14.5 kW/K，额定冷却水 4.2 kg/s / 293.15 K，夹套耦合有效导纳 UA_eff = UA_j*C_cw/(UA_j+C_cw) = 7.94 kW/K）动态安全标准组件。设计稳态与分岔裕度：全温区（290-440 K）存在唯一全局吸引稳态 C_A = 444.0 mol/m^3、T_r = 340.52 K（67.37 degC，距 365 K 飞温红线余量 24.5 K）、T_j = 314.58 K、转化率 X_A = 82.24%，计入夹套正反馈后的有效 Semenov 导数比 dQ_gen/dT / (F*rho*cp + UA_eff) = 0.515 &lt;&lt; 1.0（远离点火/熄火鞍结分岔点）；从低初温（310 K）或高初温（355 K）出发均收敛至同一稳态，1800 s 与 3600 s 末态逐位不变，冷却水流量在 3.4-5.0 kg/s（+/-20%）内均稳态运行于 336.3-345.6 K 安全区，四重告警全灭。初值参数接线：通过偏移状态量 dC_A / dT_r / dT_j 使 override C_A_init / T_init / T_j_init 真实改变系统初始轨迹并保持收支审计闭合。适用域与安全仿真时长上限（G.25）：1) 模型计算有效域：液相常压连续反应 T_r in [278, 430] K、进料流率 F_in_nom in [5.0e-4, 4.0e-3] m^3/s、冷却水流量 m_cw in [0.2, 20.0] kg/s（三项均接入域外 &gt;= 14 倍带宽偏置守卫 domain_violation_alarm，域端点无误报，负流保护防非物理值）；2) 达标运行窗口：T_r &lt;= 365 K、转化率 X_A &gt;= 25%、冷却水 3.0-6.0 kg/s、UA_j 12.0-18.0 kW/K；3) 最快特征时间常数为夹套热弛豫 tau_j ~ 52.2 s（ESD 锁存 tau_esd = 18 s），在固定 200 步显式 RK2 下最大安全仿真时长上限 t_safe_max = 3600 s（dt &lt;= 18 s；1800 s 算例 dt = 9 s，超限触发 horizon_alarm）。残差口径：N_A_bal_err 与 E_rx_bal_err 为反应釜 ODE 固定步长离散积分物种与能量一致性残差（非独立守恒）。已知失效模式与不适用情形：1) 冷却水泵故障流量骤降至 0.4 kg/s 且无 ESD 联锁时发生放热飞温热失控（T_r 飙升至 387.2 K &gt; 365 K，runaway_alarm = 1）；2) 投入超温 ESD 紧急切断进料联锁（enable_esd = 1，触发阈值 350 K，tau_esd = 18 s）可在冷却失效后迅速切断进料并锁存停机（esd_latch -&gt; 1），将峰值釜温钳制在 359.5 K &lt; 365 K 安全红线以内；3) 低温过冷（进料 280.15 K、冷却水 278.15 K、流量 10.0 kg/s，2400 s）引发反应熄火（转化率跌破 25% 触发 extinction_alarm = 1）；本集总零维理想混合模型不含釜内局部热点、气相沸腾超压泄放及副反应分解动力学，严禁替代法定反应热风险评估（DSC/ARC）与 SIL 联锁设计。</description>
+      <parameters>
+        <parameter name="V_r" type="Volume" default="2.0" unit="m^3"/>
+        <parameter name="F_in_nom" type="VolumeFlow" default="0.0020" unit="m^3/s"/>
+        <parameter name="C_A_in" type="MolarConcentration" default="2500.0" unit="mol/m^3"/>
+        <parameter name="T_in" type="Temperature" default="298.15" unit="K"/>
+        <parameter name="rho_r" type="Density" default="950.0" unit="kg/m^3"/>
+        <parameter name="cp_r" type="SpecificHeatCapacity" default="3500.0" unit="J/(kg*K)"/>
+        <parameter name="V_j" type="Volume" default="0.40" unit="m^3"/>
+        <parameter name="rho_cw" type="Density" default="1000.0" unit="kg/m^3"/>
+        <parameter name="cp_cw" type="SpecificHeatCapacity" default="4180.0" unit="J/(kg*K)"/>
+        <parameter name="m_cw" type="MassFlow" default="4.2" unit="kg/s"/>
+        <parameter name="T_cw_in" type="Temperature" default="293.15" unit="K"/>
+        <parameter name="UA_j" type="ThermalConductance" default="14500.0" unit="W/K"/>
+        <parameter name="k_0" type="Frequency" default="1.5e7" unit="1/s"/>
+        <parameter name="E_a" type="MolarEnergy" default="6.2e4" unit="J/mol"/>
+        <parameter name="R_u" type="MolarGasConst" default="8.314462618" unit="J/(mol*K)"/>
+        <parameter name="dH_rxn" type="MolarEnergy" default="1.60e5" unit="J/mol"/>
+        <parameter name="T_cap_hi" type="Temperature" default="450.0" unit="K"/>
+        <parameter name="T_cap_lo" type="Temperature" default="270.0" unit="K"/>
+        <parameter name="T_cap_eps" type="Temperature" default="0.5" unit="K"/>
+        <parameter name="C_A_init" type="MolarConcentration" default="443.9717" unit="mol/m^3"/>
+        <parameter name="T_init" type="Temperature" default="340.5197" unit="K"/>
+        <parameter name="T_j_init" type="Temperature" default="314.5769" unit="K"/>
+        <parameter name="T_runaway_max" type="Temperature" default="365.0" unit="K"/>
+        <parameter name="T_esd_trip" type="Temperature" default="350.0" unit="K"/>
+        <parameter name="T_alarm_band" type="Temperature" default="1.5" unit="K"/>
+        <parameter name="enable_esd" type="Real" default="0.0"/>
+        <parameter name="tau_esd" type="Time" default="18.0" unit="s"/>
+        <parameter name="tau_peak" type="Time" default="18.0" unit="s"/>
+        <parameter name="X_extinct_min" type="Real" default="0.25"/>
+        <parameter name="T_dom_min" type="Temperature" default="278.0" unit="K"/>
+        <parameter name="T_dom_max" type="Temperature" default="430.0" unit="K"/>
+        <parameter name="F_dom_min" type="VolumeFlow" default="5.0e-4" unit="m^3/s"/>
+        <parameter name="F_dom_max" type="VolumeFlow" default="4.0e-3" unit="m^3/s"/>
+        <parameter name="m_cw_dom_min" type="MassFlow" default="0.2" unit="kg/s"/>
+        <parameter name="m_cw_dom_max" type="MassFlow" default="20.0" unit="kg/s"/>
+        <parameter name="F_pos_eps" type="VolumeFlow" default="1.0e-6" unit="m^3/s"/>
+        <parameter name="m_pos_eps" type="MassFlow" default="1.0e-4" unit="kg/s"/>
+        <parameter name="t_safe_max" type="Time" default="3600.0" unit="s"/>
+        <parameter name="t_alarm_band" type="Time" default="60.0" unit="s"/>
+      </parameters>
+      <variables>
+        <variable name="dC_A" type="MolarConcentration" role="state" unit="mol/m^3" initial="0.0"/>
+        <variable name="dT_r" type="Temperature" role="state" unit="K" initial="0.0"/>
+        <variable name="dT_j" type="Temperature" role="state" unit="K" initial="0.0"/>
+        <variable name="dT_peak" type="Temperature" role="state" unit="K" initial="0.0"/>
+        <variable name="esd_latch" type="Real" role="state" initial="0.0"/>
+        <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="N_A_in_cum" type="MolarAmount" role="state" unit="mol" initial="0.0"/>
+        <variable name="N_A_out_cum" type="MolarAmount" role="state" unit="mol" initial="0.0"/>
+        <variable name="N_A_rxn_cum" type="MolarAmount" role="state" unit="mol" initial="0.0"/>
+        <variable name="E_flow_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="E_rxn_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="E_jac_cum" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="C_A" type="MolarConcentration" unit="mol/m^3" initial="443.9717"/>
+        <variable name="T_r" type="Temperature" unit="K" initial="340.5197"/>
+        <variable name="T_j" type="Temperature" unit="K" initial="314.5769"/>
+        <variable name="T_r_peak" type="Temperature" unit="K" initial="340.5197"/>
+        <variable name="F_in_pos" type="VolumeFlow" unit="m^3/s" initial="0.0020"/>
+        <variable name="m_cw_pos" type="MassFlow" unit="kg/s" initial="4.2"/>
+        <variable name="F_in_eff" type="VolumeFlow" unit="m^3/s" initial="0.0020"/>
+        <variable name="T_lo_clamped" type="Temperature" unit="K" initial="340.5197"/>
+        <variable name="T_arrh" type="Temperature" unit="K" initial="340.5197"/>
+        <variable name="k_rxn" type="Frequency" unit="1/s" initial="4.63e-3"/>
+        <variable name="r_A" type="ReactionRate" unit="mol/(m^3*s)" initial="2.06"/>
+        <variable name="conv_X_A" type="Real" initial="0.8224"/>
+        <variable name="Q_rxn" type="Power" unit="W" initial="6.58e5"/>
+        <variable name="Q_flow" type="Power" unit="W" initial="-2.97e5"/>
+        <variable name="Q_jac" type="Power" unit="W" initial="3.76e5"/>
+        <variable name="C_th_r" type="HeatCapacity" unit="J/K" initial="6.65e6"/>
+        <variable name="C_th_j" type="HeatCapacity" unit="J/K" initial="1.672e6"/>
+        <variable name="C_cw_rate" type="ThermalConductance" unit="W/K" initial="1.7556e4"/>
+        <variable name="UA_eff" type="ThermalConductance" unit="W/K" initial="7941.0"/>
+        <variable name="dQgen_dT" type="ThermalConductance" unit="W/K" initial="7700.0"/>
+        <variable name="dQrem_dT" type="ThermalConductance" unit="W/K" initial="1.494e4"/>
+        <variable name="semenov_ratio" type="Real" initial="0.515"/>
+        <variable name="esd_trip_sig" type="Real" initial="0.0"/>
+        <variable name="runaway_alarm" type="Real" initial="0.0"/>
+        <variable name="extinction_alarm" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="horizon_alarm" type="Real" initial="0.0"/>
+        <variable name="N_A_bal_err" type="MolarAmount" unit="mol" initial="0.0"/>
+        <variable name="E_rx_bal_err" type="Energy" unit="J" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_ca_def">C_A = C_A_init + dC_A</equation>
+        <equation name="eq_tr_def">T_r = T_init + dT_r</equation>
+        <equation name="eq_tj_def">T_j = T_j_init + dT_j</equation>
+        <equation name="eq_tpk_def">T_r_peak = T_init + dT_peak</equation>
+        <equation name="eq_fpos">F_in_pos = 0.5 * (F_in_nom + sqrt(F_in_nom * F_in_nom + F_pos_eps * F_pos_eps))</equation>
+        <equation name="eq_mpos">m_cw_pos = 0.5 * (m_cw + sqrt(m_cw * m_cw + m_pos_eps * m_pos_eps))</equation>
+        <equation name="eq_esdsig">esd_trip_sig = enable_esd / (1.0 + exp((T_esd_trip - T_r) / T_alarm_band))</equation>
+        <equation name="eq_fineff">F_in_eff = F_in_pos * (1.0 - esd_latch)</equation>
+        <equation name="eq_tlo">T_lo_clamped = T_cap_lo + 0.5 * ((T_r - T_cap_lo) + sqrt((T_r - T_cap_lo) * (T_r - T_cap_lo) + T_cap_eps * T_cap_eps))</equation>
+        <equation name="eq_tarrh">T_arrh = T_cap_hi - 0.5 * ((T_cap_hi - T_lo_clamped) + sqrt((T_cap_hi - T_lo_clamped) * (T_cap_hi - T_lo_clamped) + T_cap_eps * T_cap_eps))</equation>
+        <equation name="eq_krxn">k_rxn = k_0 * exp(-E_a / (R_u * T_arrh))</equation>
+        <equation name="eq_ra">r_A = k_rxn * C_A</equation>
+        <equation name="eq_xa">conv_X_A = 1.0 - C_A / C_A_in</equation>
+        <equation name="eq_qrxn">Q_rxn = V_r * r_A * dH_rxn</equation>
+        <equation name="eq_qflw">Q_flow = F_in_eff * rho_r * cp_r * (T_in - T_r)</equation>
+        <equation name="eq_qjac">Q_jac = UA_j * (T_r - T_j)</equation>
+        <equation name="eq_cthr">C_th_r = V_r * rho_r * cp_r</equation>
+        <equation name="eq_cthj">C_th_j = V_j * rho_cw * cp_cw</equation>
+        <equation name="eq_ccwr">C_cw_rate = m_cw_pos * cp_cw</equation>
+        <equation name="eq_uaeff">UA_eff = (UA_j * C_cw_rate) / (UA_j + C_cw_rate)</equation>
+        <equation name="eq_dqg">dQgen_dT = Q_rxn * (1.0 - conv_X_A) * (E_a / (R_u * T_arrh * T_arrh))</equation>
+        <equation name="eq_dqr">dQrem_dT = F_in_eff * rho_r * cp_r + UA_eff</equation>
+        <equation name="eq_sem">semenov_ratio = dQgen_dT / dQrem_dT</equation>
+        <equation name="eq_dca">der(dC_A) = (F_in_eff / V_r) * (C_A_in - C_A) - r_A</equation>
+        <equation name="eq_dtr">der(dT_r) = (Q_flow + Q_rxn - Q_jac) / C_th_r</equation>
+        <equation name="eq_dtj">der(dT_j) = (C_cw_rate * (T_cw_in - T_j) + Q_jac) / C_th_j</equation>
+        <equation name="eq_dtpk">der(dT_peak) = 0.5 * ((T_r - T_r_peak) + sqrt((T_r - T_r_peak) * (T_r - T_r_peak) + 1.0e-6 * T_cap_eps * T_cap_eps)) / tau_peak</equation>
+        <equation name="eq_desd">der(esd_latch) = esd_trip_sig * (1.0 - esd_latch) / tau_esd</equation>
+        <equation name="eq_tsim">der(t_sim) = 1.0</equation>
+        <equation name="eq_nain">der(N_A_in_cum) = F_in_eff * C_A_in</equation>
+        <equation name="eq_naout">der(N_A_out_cum) = F_in_eff * C_A</equation>
+        <equation name="eq_narxn">der(N_A_rxn_cum) = V_r * r_A</equation>
+        <equation name="eq_eflw">der(E_flow_cum) = Q_flow</equation>
+        <equation name="eq_erxn">der(E_rxn_cum) = Q_rxn</equation>
+        <equation name="eq_ejac">der(E_jac_cum) = Q_jac</equation>
+        <equation name="eq_runalm">runaway_alarm = 1.0 / (1.0 + exp((T_runaway_max - T_r_peak) / T_alarm_band))</equation>
+        <equation name="eq_extalm">extinction_alarm = 1.0 / (1.0 + exp((conv_X_A - X_extinct_min) / 0.005))</equation>
+        <equation name="eq_domalm">domain_violation_alarm = 1.0 - (1.0 / (1.0 + exp(((T_dom_min - 7.0 * T_alarm_band) - T_r) / (0.5 * T_alarm_band)))) * (1.0 / (1.0 + exp((T_r - (T_dom_max + 7.0 * T_alarm_band)) / (0.5 * T_alarm_band)))) * (1.0 / (1.0 + exp(((F_dom_min - 7.0e-5 * (F_pos_eps / 1.0e-6)) - F_in_nom) / (5.0e-6 * (F_pos_eps / 1.0e-6))))) * (1.0 / (1.0 + exp((F_in_nom - (F_dom_max + 1.4e-4 * (F_pos_eps / 1.0e-6))) / (1.0e-5 * (F_pos_eps / 1.0e-6))))) * (1.0 / (1.0 + exp(((m_cw_dom_min - 0.07 * (m_pos_eps / 1.0e-4)) - m_cw) / (0.005 * (m_pos_eps / 1.0e-4))))) * (1.0 / (1.0 + exp((m_cw - (m_cw_dom_max + 0.7 * (m_pos_eps / 1.0e-4))) / (0.05 * (m_pos_eps / 1.0e-4)))))</equation>
+        <equation name="eq_halm">horizon_alarm = 1.0 / (1.0 + exp(((t_safe_max + 14.0 * t_alarm_band) - t_sim) / t_alarm_band))</equation>
+        <equation name="eq_naerr">N_A_bal_err = V_r * dC_A - (N_A_in_cum - N_A_out_cum - N_A_rxn_cum)</equation>
+        <equation name="eq_eerr">E_rx_bal_err = C_th_r * dT_r - (E_flow_cum + E_rxn_cum - E_jac_cum)</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="ExothermicCstrSkid">
+      <instances>
+        <instance name="cstr" model="ExothermicCstrJacketReactor"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_cstr_design_safe_steady_1800s" kind="simulate" system="ExothermicCstrSkid">
+      <tspan start="0s" end="1800s"/>
+      <observables>
+        <observable path="cstr.C_A"/>
+        <observable path="cstr.conv_X_A"/>
+        <observable path="cstr.T_r"/>
+        <observable path="cstr.T_j"/>
+        <observable path="cstr.T_r_peak"/>
+        <observable path="cstr.Q_rxn"/>
+        <observable path="cstr.Q_jac"/>
+        <observable path="cstr.UA_eff"/>
+        <observable path="cstr.semenov_ratio"/>
+        <observable path="cstr.runaway_alarm"/>
+        <observable path="cstr.extinction_alarm"/>
+        <observable path="cstr.domain_violation_alarm"/>
+        <observable path="cstr.horizon_alarm"/>
+        <observable path="cstr.N_A_bal_err"/>
+        <observable path="cstr.E_rx_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_cstr_offdesign_cooling_loss_runaway" kind="simulate" system="ExothermicCstrSkid">
+      <tspan start="0s" end="1800s"/>
+      <overrides>
+        <override path="cstr.m_cw" value="0.4"/>
+        <override path="cstr.enable_esd" value="0.0"/>
+      </overrides>
+      <observables>
+        <observable path="cstr.C_A"/>
+        <observable path="cstr.conv_X_A"/>
+        <observable path="cstr.T_r"/>
+        <observable path="cstr.T_j"/>
+        <observable path="cstr.T_r_peak"/>
+        <observable path="cstr.Q_rxn"/>
+        <observable path="cstr.Q_jac"/>
+        <observable path="cstr.semenov_ratio"/>
+        <observable path="cstr.runaway_alarm"/>
+        <observable path="cstr.domain_violation_alarm"/>
+        <observable path="cstr.N_A_bal_err"/>
+        <observable path="cstr.E_rx_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_cstr_offdesign_cooling_loss_esd_quench" kind="simulate" system="ExothermicCstrSkid">
+      <tspan start="0s" end="1800s"/>
+      <overrides>
+        <override path="cstr.m_cw" value="0.4"/>
+        <override path="cstr.enable_esd" value="1.0"/>
+      </overrides>
+      <observables>
+        <observable path="cstr.C_A"/>
+        <observable path="cstr.F_in_eff"/>
+        <observable path="cstr.T_r"/>
+        <observable path="cstr.T_j"/>
+        <observable path="cstr.T_r_peak"/>
+        <observable path="cstr.esd_latch"/>
+        <observable path="cstr.runaway_alarm"/>
+        <observable path="cstr.N_A_bal_err"/>
+        <observable path="cstr.E_rx_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_cstr_offdesign_cold_extinction" kind="simulate" system="ExothermicCstrSkid">
+      <tspan start="0s" end="2400s"/>
+      <overrides>
+        <override path="cstr.T_in" value="280.15"/>
+        <override path="cstr.T_cw_in" value="278.15"/>
+        <override path="cstr.m_cw" value="10.0"/>
+      </overrides>
+      <observables>
+        <observable path="cstr.C_A"/>
+        <observable path="cstr.conv_X_A"/>
+        <observable path="cstr.T_r"/>
+        <observable path="cstr.T_j"/>
+        <observable path="cstr.Q_rxn"/>
+        <observable path="cstr.extinction_alarm"/>
+        <observable path="cstr.runaway_alarm"/>
+        <observable path="cstr.domain_violation_alarm"/>
+        <observable path="cstr.N_A_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

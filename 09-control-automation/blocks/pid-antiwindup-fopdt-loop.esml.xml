@@ -6,7 +6,7 @@
 <!-- 机理说明：联立比例-积分控制器、反计算（Back-Calculation）抗积分饱和跟踪、C2 解析光滑双侧执行器限幅、 -->
 <!-- 一阶热容被控对象（采用偏移状态 dT_proc 真实接线初始温度 T_init）、IAE 控制性能积分、四重工程安全告警 -->
 <!-- （执行器饱和/跟踪超差/超安全时长/统一汇总域守卫）与热力对象能量守恒校核，严格 SI 量纲自洽。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="ControlPidAntiwindupFopdt" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="ControlPidAntiwindupFopdt" version="3.0.1">
   <metadata>
     <description>纯 SI 反计算抗积分饱和 PI 温度控制与一阶热容对象闭环标准模型（ESML v3.0.1）：含偏移初值接线、C2 光滑限幅、四重安全告警与统一域守卫及三工况验证。</description>
   </metadata>
@@ -15,136 +15,150 @@
     <type name="ThermalConductance" unit="W/K"/>
     <type name="IntegralError" unit="K*s"/>
   </types>
-  <model name="PidAntiWindupThermalLoop">
-    <description>反计算抗积分饱和 PI 温度控制闭环标准组件：冷态启动触发执行器满功率饱和并经反计算跟踪无超调退饱和，验证稳态零静差与能量守恒。初值接线与安全时长上限：采用零初值偏移状态 dT_proc 使 T_proc = T_init + dT_proc，单独覆写 T_init 即真实改变升温/降温轨迹且能量守恒闭合；适用域涵盖 T_set in [280, 420] K、T_amb in [250, 340] K、T_init in [260, 420] K、C_plant in [5e3, 2e5] J/K、G_loss in [50, 1000] W/K、K_p in [50, 3000] W/K、T_i in [5, 300] s、T_t in [5, 100] s、u_max &gt; u_min；闭环控制与抗饱和跟踪最快时间常数 tau_fast ~ 12 s，在固定 200 步显式 RK2 下最大安全仿真时长上限 t_safe_max = 1200 s（dt &lt;= 6.0 s；交付 600 s 算例 dt = 3.0 s，双步长同刻偏差 &lt; 0.05%）。全部输入施加 C2 正定保护并经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 &lt; 1e-6，设计 600 s 末态四重告警全灭）。</description>
-    <!-- 设定值、环境与一阶热容被控对象物理参数（时间常数 C_plant/G_loss = 120 s，含 -2 kW 外部负载扰动） -->
-    <parameter name="T_set" type="Temperature" unit="K" value="360.0"/>
-    <parameter name="T_amb" type="Temperature" unit="K" value="300.0"/>
-    <parameter name="T_init" type="Temperature" unit="K" value="315.0"/>
-    <parameter name="C_plant" type="HeatCapacity" unit="J/K" value="3.0e4"/>
-    <parameter name="G_loss" type="ThermalConductance" unit="W/K" value="250.0"/>
-    <parameter name="Q_dist" type="Power" unit="W" value="-2000.0"/>
-    <!-- 反计算抗饱和 PI 控制器与 C2 光滑执行器限幅参数（0 .. 30 kW 电加热器） -->
-    <parameter name="K_p" type="ThermalConductance" unit="W/K" value="600.0"/>
-    <parameter name="T_i" type="Time" unit="s" value="45.0"/>
-    <parameter name="T_t" type="Time" unit="s" value="12.0"/>
-    <parameter name="u_min" type="Power" unit="W" value="0.0"/>
-    <parameter name="u_max" type="Power" unit="W" value="3.0e4"/>
-    <parameter name="u_eps" type="Power" unit="W" value="10.0"/>
-    <parameter name="err_eps" type="Temperature" unit="K" value="1.0e-3"/>
-    <!-- 安全边界告警与域守卫尺度参数 -->
-    <parameter name="err_warn_lim" type="Temperature" unit="K" value="2.0"/>
-    <parameter name="err_alarm_band" type="Temperature" unit="K" value="0.10"/>
-    <parameter name="sat_warn_lim" type="Power" unit="W" value="500.0"/>
-    <parameter name="sat_alarm_band" type="Power" unit="W" value="25.0"/>
-    <parameter name="t_safe_max" type="Time" unit="s" value="1200.0"/>
-    <parameter name="t_alarm_band" type="Time" unit="s" value="20.0"/>
-    <parameter name="T_unit" type="Temperature" unit="K" value="1.0"/>
-    <parameter name="C_unit" type="HeatCapacity" unit="J/K" value="1.0e3"/>
-    <parameter name="G_unit" type="ThermalConductance" unit="W/K" value="1.0"/>
-    <parameter name="t_unit" type="Time" unit="s" value="1.0"/>
-    <parameter name="P_unit" type="Power" unit="W" value="1.0e3"/>
-    <!-- 零初值偏移动态状态变量（确保 T_init 覆写 100% 驱动真实初温）、PI 积分器、IAE、能量累计与时钟 -->
-    <variable name="dT_proc" type="Temperature" role="state" unit="K" initial="0.0"/>
-    <variable name="u_int" type="Power" role="state" unit="W" initial="5000.0"/>
-    <variable name="iae" type="IntegralError" role="state" unit="K*s" initial="0.0"/>
-    <variable name="E_in" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="E_loss" type="Energy" role="state" unit="J" initial="0.0"/>
-    <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
-    <!-- 正定保护变量、温度、控制偏差、限幅控制量、四重安全告警与能量守恒校核变量 -->
-    <variable name="C_plant_safe" type="HeatCapacity" unit="J/K" initial="3.0e4"/>
-    <variable name="G_loss_safe" type="ThermalConductance" unit="W/K" initial="250.0"/>
-    <variable name="K_p_safe" type="ThermalConductance" unit="W/K" initial="600.0"/>
-    <variable name="T_i_safe" type="Time" unit="s" initial="45.0"/>
-    <variable name="T_t_safe" type="Time" unit="s" initial="12.0"/>
-    <variable name="T_proc" type="Temperature" unit="K" initial="315.0"/>
-    <variable name="err_T" type="Temperature" unit="K" initial="45.0"/>
-    <variable name="abs_err_T" type="Temperature" unit="K" initial="45.0"/>
-    <variable name="u_raw" type="Power" unit="W" initial="3.2e4"/>
-    <variable name="u_sat" type="Power" unit="W" initial="3.0e4"/>
-    <variable name="sat_excess" type="Power" unit="W" initial="2000.0"/>
-    <variable name="Q_loss" type="Power" unit="W" initial="3750.0"/>
-    <variable name="E_stored" type="Energy" unit="J" initial="0.0"/>
-    <variable name="E_balance_err" type="Energy" unit="J" initial="0.0"/>
-    <variable name="actuator_sat_alarm" type="Real" initial="0.0"/>
-    <variable name="tracking_err_alarm" type="Real" initial="0.0"/>
-    <variable name="horizon_alarm" type="Real" initial="0.0"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <!-- 0. 偏移初值重组与全输入 C2 正定护栏 -->
-    <equation name="eq_tsim">der(t_sim) = 1.0</equation>
-    <equation name="eq_csf">C_plant_safe = 2.0 * C_unit + 0.5 * ((C_plant - 2.0 * C_unit) + sqrt((C_plant - 2.0 * C_unit) * (C_plant - 2.0 * C_unit) + 1.0e-4 * C_unit * C_unit))</equation>
-    <equation name="eq_gsf">G_loss_safe = 10.0 * G_unit + 0.5 * ((G_loss - 10.0 * G_unit) + sqrt((G_loss - 10.0 * G_unit) * (G_loss - 10.0 * G_unit) + 1.0e-2 * G_unit * G_unit))</equation>
-    <equation name="eq_kpsf">K_p_safe = 0.5 * (K_p + sqrt(K_p * K_p + 1.0e-2 * G_unit * G_unit))</equation>
-    <equation name="eq_tisf">T_i_safe = 2.0 * t_unit + 0.5 * ((T_i - 2.0 * t_unit) + sqrt((T_i - 2.0 * t_unit) * (T_i - 2.0 * t_unit) + 1.0e-4 * t_unit * t_unit))</equation>
-    <equation name="eq_ttsf">T_t_safe = 2.0 * t_unit + 0.5 * ((T_t - 2.0 * t_unit) + sqrt((T_t - 2.0 * t_unit) * (T_t - 2.0 * t_unit) + 1.0e-4 * t_unit * t_unit))</equation>
-    <equation name="eq_tproc">T_proc = T_init + dT_proc</equation>
-    <!-- 1. 温度跟踪偏差与未限幅 PI 控制律 -->
-    <equation name="eq_err">err_T = T_set - T_proc</equation>
-    <equation name="eq_aerr">abs_err_T = sqrt(err_T * err_T + err_eps * err_eps)</equation>
-    <equation name="eq_uraw">u_raw = K_p_safe * err_T + u_int</equation>
-    <!-- 2. C2 解析光滑双侧执行器限幅 [u_min, u_max]（消除 min/max 尖点） -->
-    <equation name="eq_usat">u_sat = 0.5 * (u_min + u_max + sqrt((u_raw - u_min) * (u_raw - u_min) + u_eps * u_eps) - sqrt((u_raw - u_max) * (u_raw - u_max) + u_eps * u_eps))</equation>
-    <equation name="eq_sexc">sat_excess = sqrt((u_raw - u_sat) * (u_raw - u_sat) + u_eps * u_eps)</equation>
-    <!-- 3. 反计算抗积分饱和显式微分方程（当 u_sat < u_raw 时快速抑制积分风卷） -->
-    <equation name="eq_uint">der(u_int) = (K_p_safe / T_i_safe) * err_T + (u_sat - u_raw) / T_t_safe</equation>
-    <!-- 4. 一阶热容对象显式能量平衡方程 -->
-    <equation name="eq_qloss">Q_loss = G_loss_safe * (T_proc - T_amb)</equation>
-    <equation name="eq_plant">der(dT_proc) = (u_sat + Q_dist - Q_loss) / C_plant_safe</equation>
-    <!-- 5. 平滑 IAE 控制指标、对象整机能量守恒在线校核、四重安全告警与统一汇总域守卫 -->
-    <equation name="eq_iae">der(iae) = abs_err_T</equation>
-    <equation name="eq_ein">der(E_in) = u_sat + Q_dist</equation>
-    <equation name="eq_eloss">der(E_loss) = Q_loss</equation>
-    <equation name="eq_estored">E_stored = C_plant_safe * dT_proc</equation>
-    <equation name="eq_ebal">E_balance_err = E_in - E_loss - E_stored</equation>
-    <equation name="eq_salm">actuator_sat_alarm = 1.0 / (1.0 + exp((sat_warn_lim - sat_excess) / sat_alarm_band))</equation>
-    <equation name="eq_talm">tracking_err_alarm = 1.0 / (1.0 + exp((err_warn_lim - abs_err_T) / err_alarm_band))</equation>
-    <equation name="eq_hzon">horizon_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) / sqrt(((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) + 900.0)))</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((280.0 * T_unit - T_set) / (2.0 * T_unit) + sqrt(((280.0 * T_unit - T_set) / (2.0 * T_unit)) * ((280.0 * T_unit - T_set) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_set - 420.0 * T_unit) / (2.0 * T_unit) + sqrt(((T_set - 420.0 * T_unit) / (2.0 * T_unit)) * ((T_set - 420.0 * T_unit) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((250.0 * T_unit - T_amb) / (2.0 * T_unit) + sqrt(((250.0 * T_unit - T_amb) / (2.0 * T_unit)) * ((250.0 * T_unit - T_amb) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_amb - 340.0 * T_unit) / (2.0 * T_unit) + sqrt(((T_amb - 340.0 * T_unit) / (2.0 * T_unit)) * ((T_amb - 340.0 * T_unit) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((260.0 * T_unit - T_init) / (2.0 * T_unit) + sqrt(((260.0 * T_unit - T_init) / (2.0 * T_unit)) * ((260.0 * T_unit - T_init) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_init - 420.0 * T_unit) / (2.0 * T_unit) + sqrt(((T_init - 420.0 * T_unit) / (2.0 * T_unit)) * ((T_init - 420.0 * T_unit) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((5.0 * C_unit - C_plant) / (1.0 * C_unit) + sqrt(((5.0 * C_unit - C_plant) / (1.0 * C_unit)) * ((5.0 * C_unit - C_plant) / (1.0 * C_unit)) + 1.0e-10)) + 0.5 * ((C_plant - 200.0 * C_unit) / (5.0 * C_unit) + sqrt(((C_plant - 200.0 * C_unit) / (5.0 * C_unit)) * ((C_plant - 200.0 * C_unit) / (5.0 * C_unit)) + 1.0e-10)) + 0.5 * ((50.0 * G_unit - G_loss) / (5.0 * G_unit) + sqrt(((50.0 * G_unit - G_loss) / (5.0 * G_unit)) * ((50.0 * G_unit - G_loss) / (5.0 * G_unit)) + 1.0e-10)) + 0.5 * ((G_loss - 1000.0 * G_unit) / (20.0 * G_unit) + sqrt(((G_loss - 1000.0 * G_unit) / (20.0 * G_unit)) * ((G_loss - 1000.0 * G_unit) / (20.0 * G_unit)) + 1.0e-10)) + 0.5 * ((50.0 * G_unit - K_p) / (10.0 * G_unit) + sqrt(((50.0 * G_unit - K_p) / (10.0 * G_unit)) * ((50.0 * G_unit - K_p) / (10.0 * G_unit)) + 1.0e-10)) + 0.5 * ((K_p - 3000.0 * G_unit) / (50.0 * G_unit) + sqrt(((K_p - 3000.0 * G_unit) / (50.0 * G_unit)) * ((K_p - 3000.0 * G_unit) / (50.0 * G_unit)) + 1.0e-10)) + 0.5 * ((5.0 * t_unit - T_i) / (1.0 * t_unit) + sqrt(((5.0 * t_unit - T_i) / (1.0 * t_unit)) * ((5.0 * t_unit - T_i) / (1.0 * t_unit)) + 1.0e-10)) + 0.5 * ((T_i - 300.0 * t_unit) / (10.0 * t_unit) + sqrt(((T_i - 300.0 * t_unit) / (10.0 * t_unit)) * ((T_i - 300.0 * t_unit) / (10.0 * t_unit)) + 1.0e-10)) + 0.5 * ((5.0 * t_unit - T_t) / (1.0 * t_unit) + sqrt(((5.0 * t_unit - T_t) / (1.0 * t_unit)) * ((5.0 * t_unit - T_t) / (1.0 * t_unit)) + 1.0e-10)) + 0.5 * ((T_t - 100.0 * t_unit) / (5.0 * t_unit) + sqrt(((T_t - 100.0 * t_unit) / (5.0 * t_unit)) * ((T_t - 100.0 * t_unit) / (5.0 * t_unit)) + 1.0e-10)) + 0.5 * ((u_min + 1.0 * P_unit - u_max) / (0.5 * P_unit) + sqrt(((u_min + 1.0 * P_unit - u_max) / (0.5 * P_unit)) * ((u_min + 1.0 * P_unit - u_max) / (0.5 * P_unit)) + 1.0e-10)) + 0.5 * ((t_sim - t_safe_max) / t_alarm_band + sqrt(((t_sim - t_safe_max) / t_alarm_band) * ((t_sim - t_safe_max) / t_alarm_band) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-  </model>
-  <system name="ThermalControlLoop">
-    <instance name="loop" modelRef="PidAntiWindupThermalLoop"/>
-  </system>
-  <!-- 工况 1（冷态 315 K 升温至 360 K 抗饱和验证）：稳态零静差、能量守恒闭合、末态四重告警全灭 -->
-  <task name="pid_coldstart_600s" kind="simulate" system="ThermalControlLoop">
-    <tspan start="0s" end="600s"/>
-    <observable path="loop.T_proc"/>
-    <observable path="loop.err_T"/>
-    <observable path="loop.u_raw"/>
-    <observable path="loop.u_sat"/>
-    <observable path="loop.u_int"/>
-    <observable path="loop.Q_loss"/>
-    <observable path="loop.iae"/>
-    <observable path="loop.E_in"/>
-    <observable path="loop.E_loss"/>
-    <observable path="loop.E_stored"/>
-    <observable path="loop.E_balance_err"/>
-    <observable path="loop.actuator_sat_alarm"/>
-    <observable path="loop.tracking_err_alarm"/>
-    <observable path="loop.horizon_alarm"/>
-    <observable path="loop.domain_violation_alarm"/>
-  </task>
-  <!-- 工况 2（非设计超载扰动执行器持续饱和告警）：强负扰动 -20 kW 致加热器 30 kW 满载仍无法达标，触发饱和与跟踪超差双告警 -->
-  <task name="pid_offdesign_overload_sat" kind="simulate" system="ThermalControlLoop">
-    <tspan start="0s" end="600s"/>
-    <observable path="loop.T_proc"/>
-    <observable path="loop.err_T"/>
-    <observable path="loop.u_raw"/>
-    <observable path="loop.u_sat"/>
-    <observable path="loop.actuator_sat_alarm"/>
-    <observable path="loop.tracking_err_alarm"/>
-    <observable path="loop.domain_violation_alarm"/>
-    <observable path="loop.E_balance_err"/>
-  </task>
-  <!-- 工况 3（初温覆写与负参数越域护栏回归）：覆写 T_init = 390 K 降温且 T_set = 460 K 越域、C_plant = -1e4 时保持有界能量守恒且 domain_violation_alarm = 1.0 -->
-  <task name="pid_offdesign_domain_guard" kind="simulate" system="ThermalControlLoop">
-    <tspan start="0s" end="600s"/>
-    <observable path="loop.C_plant_safe"/>
-    <observable path="loop.T_proc"/>
-    <observable path="loop.E_balance_err"/>
-    <observable path="loop.domain_violation_alarm"/>
-  </task>
+  <models>
+    <model name="PidAntiWindupThermalLoop">
+      <description>反计算抗积分饱和 PI 温度控制闭环标准组件：冷态启动触发执行器满功率饱和并经反计算跟踪无超调退饱和，验证稳态零静差与能量守恒。初值接线与安全时长上限：采用零初值偏移状态 dT_proc 使 T_proc = T_init + dT_proc，单独覆写 T_init 即真实改变升温/降温轨迹且能量守恒闭合；适用域涵盖 T_set in [280, 420] K、T_amb in [250, 340] K、T_init in [260, 420] K、C_plant in [5e3, 2e5] J/K、G_loss in [50, 1000] W/K、K_p in [50, 3000] W/K、T_i in [5, 300] s、T_t in [5, 100] s、u_max &gt; u_min；闭环控制与抗饱和跟踪最快时间常数 tau_fast ~ 12 s，在固定 200 步显式 RK2 下最大安全仿真时长上限 t_safe_max = 1200 s（dt &lt;= 6.0 s；交付 600 s 算例 dt = 3.0 s，双步长同刻偏差 &lt; 0.05%）。全部输入施加 C2 正定保护并经统一无量纲偏离汇总门 dom_viol_score + sat30 驱动 domain_violation_alarm（全维盒角点 &lt; 1e-6，设计 600 s 末态四重告警全灭）。</description>
+      <parameters>
+        <parameter name="T_set" type="Temperature" default="360.0" unit="K"/>
+        <parameter name="T_amb" type="Temperature" default="300.0" unit="K"/>
+        <parameter name="T_init" type="Temperature" default="315.0" unit="K"/>
+        <parameter name="C_plant" type="HeatCapacity" default="3.0e4" unit="J/K"/>
+        <parameter name="G_loss" type="ThermalConductance" default="250.0" unit="W/K"/>
+        <parameter name="Q_dist" type="Power" default="-2000.0" unit="W"/>
+        <parameter name="K_p" type="ThermalConductance" default="600.0" unit="W/K"/>
+        <parameter name="T_i" type="Time" default="45.0" unit="s"/>
+        <parameter name="T_t" type="Time" default="12.0" unit="s"/>
+        <parameter name="u_min" type="Power" default="0.0" unit="W"/>
+        <parameter name="u_max" type="Power" default="3.0e4" unit="W"/>
+        <parameter name="u_eps" type="Power" default="10.0" unit="W"/>
+        <parameter name="err_eps" type="Temperature" default="1.0e-3" unit="K"/>
+        <parameter name="err_warn_lim" type="Temperature" default="2.0" unit="K"/>
+        <parameter name="err_alarm_band" type="Temperature" default="0.10" unit="K"/>
+        <parameter name="sat_warn_lim" type="Power" default="500.0" unit="W"/>
+        <parameter name="sat_alarm_band" type="Power" default="25.0" unit="W"/>
+        <parameter name="t_safe_max" type="Time" default="1200.0" unit="s"/>
+        <parameter name="t_alarm_band" type="Time" default="20.0" unit="s"/>
+        <parameter name="T_unit" type="Temperature" default="1.0" unit="K"/>
+        <parameter name="C_unit" type="HeatCapacity" default="1.0e3" unit="J/K"/>
+        <parameter name="G_unit" type="ThermalConductance" default="1.0" unit="W/K"/>
+        <parameter name="t_unit" type="Time" default="1.0" unit="s"/>
+        <parameter name="P_unit" type="Power" default="1.0e3" unit="W"/>
+      </parameters>
+      <variables>
+        <variable name="dT_proc" type="Temperature" role="state" unit="K" initial="0.0"/>
+        <variable name="u_int" type="Power" role="state" unit="W" initial="5000.0"/>
+        <variable name="iae" type="IntegralError" role="state" unit="K*s" initial="0.0"/>
+        <variable name="E_in" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="E_loss" type="Energy" role="state" unit="J" initial="0.0"/>
+        <variable name="t_sim" type="Time" role="state" unit="s" initial="0.0"/>
+        <variable name="C_plant_safe" type="HeatCapacity" unit="J/K" initial="3.0e4"/>
+        <variable name="G_loss_safe" type="ThermalConductance" unit="W/K" initial="250.0"/>
+        <variable name="K_p_safe" type="ThermalConductance" unit="W/K" initial="600.0"/>
+        <variable name="T_i_safe" type="Time" unit="s" initial="45.0"/>
+        <variable name="T_t_safe" type="Time" unit="s" initial="12.0"/>
+        <variable name="T_proc" type="Temperature" unit="K" initial="315.0"/>
+        <variable name="err_T" type="Temperature" unit="K" initial="45.0"/>
+        <variable name="abs_err_T" type="Temperature" unit="K" initial="45.0"/>
+        <variable name="u_raw" type="Power" unit="W" initial="3.2e4"/>
+        <variable name="u_sat" type="Power" unit="W" initial="3.0e4"/>
+        <variable name="sat_excess" type="Power" unit="W" initial="2000.0"/>
+        <variable name="Q_loss" type="Power" unit="W" initial="3750.0"/>
+        <variable name="E_stored" type="Energy" unit="J" initial="0.0"/>
+        <variable name="E_balance_err" type="Energy" unit="J" initial="0.0"/>
+        <variable name="actuator_sat_alarm" type="Real" initial="0.0"/>
+        <variable name="tracking_err_alarm" type="Real" initial="0.0"/>
+        <variable name="horizon_alarm" type="Real" initial="0.0"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_tsim">der(t_sim) = 1.0</equation>
+        <equation name="eq_csf">C_plant_safe = 2.0 * C_unit + 0.5 * ((C_plant - 2.0 * C_unit) + sqrt((C_plant - 2.0 * C_unit) * (C_plant - 2.0 * C_unit) + 1.0e-4 * C_unit * C_unit))</equation>
+        <equation name="eq_gsf">G_loss_safe = 10.0 * G_unit + 0.5 * ((G_loss - 10.0 * G_unit) + sqrt((G_loss - 10.0 * G_unit) * (G_loss - 10.0 * G_unit) + 1.0e-2 * G_unit * G_unit))</equation>
+        <equation name="eq_kpsf">K_p_safe = 0.5 * (K_p + sqrt(K_p * K_p + 1.0e-2 * G_unit * G_unit))</equation>
+        <equation name="eq_tisf">T_i_safe = 2.0 * t_unit + 0.5 * ((T_i - 2.0 * t_unit) + sqrt((T_i - 2.0 * t_unit) * (T_i - 2.0 * t_unit) + 1.0e-4 * t_unit * t_unit))</equation>
+        <equation name="eq_ttsf">T_t_safe = 2.0 * t_unit + 0.5 * ((T_t - 2.0 * t_unit) + sqrt((T_t - 2.0 * t_unit) * (T_t - 2.0 * t_unit) + 1.0e-4 * t_unit * t_unit))</equation>
+        <equation name="eq_tproc">T_proc = T_init + dT_proc</equation>
+        <equation name="eq_err">err_T = T_set - T_proc</equation>
+        <equation name="eq_aerr">abs_err_T = sqrt(err_T * err_T + err_eps * err_eps)</equation>
+        <equation name="eq_uraw">u_raw = K_p_safe * err_T + u_int</equation>
+        <equation name="eq_usat">u_sat = 0.5 * (u_min + u_max + sqrt((u_raw - u_min) * (u_raw - u_min) + u_eps * u_eps) - sqrt((u_raw - u_max) * (u_raw - u_max) + u_eps * u_eps))</equation>
+        <equation name="eq_sexc">sat_excess = sqrt((u_raw - u_sat) * (u_raw - u_sat) + u_eps * u_eps)</equation>
+        <equation name="eq_uint">der(u_int) = (K_p_safe / T_i_safe) * err_T + (u_sat - u_raw) / T_t_safe</equation>
+        <equation name="eq_qloss">Q_loss = G_loss_safe * (T_proc - T_amb)</equation>
+        <equation name="eq_plant">der(dT_proc) = (u_sat + Q_dist - Q_loss) / C_plant_safe</equation>
+        <equation name="eq_iae">der(iae) = abs_err_T</equation>
+        <equation name="eq_ein">der(E_in) = u_sat + Q_dist</equation>
+        <equation name="eq_eloss">der(E_loss) = Q_loss</equation>
+        <equation name="eq_estored">E_stored = C_plant_safe * dT_proc</equation>
+        <equation name="eq_ebal">E_balance_err = E_in - E_loss - E_stored</equation>
+        <equation name="eq_salm">actuator_sat_alarm = 1.0 / (1.0 + exp((sat_warn_lim - sat_excess) / sat_alarm_band))</equation>
+        <equation name="eq_talm">tracking_err_alarm = 1.0 / (1.0 + exp((err_warn_lim - abs_err_T) / err_alarm_band))</equation>
+        <equation name="eq_hzon">horizon_alarm = 1.0 / (1.0 + exp(-30.0 * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) / sqrt(((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) * ((t_sim - (t_safe_max + 18.0 * t_alarm_band)) / t_alarm_band) + 900.0)))</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((280.0 * T_unit - T_set) / (2.0 * T_unit) + sqrt(((280.0 * T_unit - T_set) / (2.0 * T_unit)) * ((280.0 * T_unit - T_set) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_set - 420.0 * T_unit) / (2.0 * T_unit) + sqrt(((T_set - 420.0 * T_unit) / (2.0 * T_unit)) * ((T_set - 420.0 * T_unit) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((250.0 * T_unit - T_amb) / (2.0 * T_unit) + sqrt(((250.0 * T_unit - T_amb) / (2.0 * T_unit)) * ((250.0 * T_unit - T_amb) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_amb - 340.0 * T_unit) / (2.0 * T_unit) + sqrt(((T_amb - 340.0 * T_unit) / (2.0 * T_unit)) * ((T_amb - 340.0 * T_unit) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((260.0 * T_unit - T_init) / (2.0 * T_unit) + sqrt(((260.0 * T_unit - T_init) / (2.0 * T_unit)) * ((260.0 * T_unit - T_init) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((T_init - 420.0 * T_unit) / (2.0 * T_unit) + sqrt(((T_init - 420.0 * T_unit) / (2.0 * T_unit)) * ((T_init - 420.0 * T_unit) / (2.0 * T_unit)) + 1.0e-10)) + 0.5 * ((5.0 * C_unit - C_plant) / (1.0 * C_unit) + sqrt(((5.0 * C_unit - C_plant) / (1.0 * C_unit)) * ((5.0 * C_unit - C_plant) / (1.0 * C_unit)) + 1.0e-10)) + 0.5 * ((C_plant - 200.0 * C_unit) / (5.0 * C_unit) + sqrt(((C_plant - 200.0 * C_unit) / (5.0 * C_unit)) * ((C_plant - 200.0 * C_unit) / (5.0 * C_unit)) + 1.0e-10)) + 0.5 * ((50.0 * G_unit - G_loss) / (5.0 * G_unit) + sqrt(((50.0 * G_unit - G_loss) / (5.0 * G_unit)) * ((50.0 * G_unit - G_loss) / (5.0 * G_unit)) + 1.0e-10)) + 0.5 * ((G_loss - 1000.0 * G_unit) / (20.0 * G_unit) + sqrt(((G_loss - 1000.0 * G_unit) / (20.0 * G_unit)) * ((G_loss - 1000.0 * G_unit) / (20.0 * G_unit)) + 1.0e-10)) + 0.5 * ((50.0 * G_unit - K_p) / (10.0 * G_unit) + sqrt(((50.0 * G_unit - K_p) / (10.0 * G_unit)) * ((50.0 * G_unit - K_p) / (10.0 * G_unit)) + 1.0e-10)) + 0.5 * ((K_p - 3000.0 * G_unit) / (50.0 * G_unit) + sqrt(((K_p - 3000.0 * G_unit) / (50.0 * G_unit)) * ((K_p - 3000.0 * G_unit) / (50.0 * G_unit)) + 1.0e-10)) + 0.5 * ((5.0 * t_unit - T_i) / (1.0 * t_unit) + sqrt(((5.0 * t_unit - T_i) / (1.0 * t_unit)) * ((5.0 * t_unit - T_i) / (1.0 * t_unit)) + 1.0e-10)) + 0.5 * ((T_i - 300.0 * t_unit) / (10.0 * t_unit) + sqrt(((T_i - 300.0 * t_unit) / (10.0 * t_unit)) * ((T_i - 300.0 * t_unit) / (10.0 * t_unit)) + 1.0e-10)) + 0.5 * ((5.0 * t_unit - T_t) / (1.0 * t_unit) + sqrt(((5.0 * t_unit - T_t) / (1.0 * t_unit)) * ((5.0 * t_unit - T_t) / (1.0 * t_unit)) + 1.0e-10)) + 0.5 * ((T_t - 100.0 * t_unit) / (5.0 * t_unit) + sqrt(((T_t - 100.0 * t_unit) / (5.0 * t_unit)) * ((T_t - 100.0 * t_unit) / (5.0 * t_unit)) + 1.0e-10)) + 0.5 * ((u_min + 1.0 * P_unit - u_max) / (0.5 * P_unit) + sqrt(((u_min + 1.0 * P_unit - u_max) / (0.5 * P_unit)) * ((u_min + 1.0 * P_unit - u_max) / (0.5 * P_unit)) + 1.0e-10)) + 0.5 * ((t_sim - t_safe_max) / t_alarm_band + sqrt(((t_sim - t_safe_max) / t_alarm_band) * ((t_sim - t_safe_max) / t_alarm_band) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="ThermalControlLoop">
+      <instances>
+        <instance name="loop" model="PidAntiWindupThermalLoop"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="pid_coldstart_600s" kind="simulate" system="ThermalControlLoop">
+      <tspan start="0s" end="600s"/>
+      <observables>
+        <observable path="loop.T_proc"/>
+        <observable path="loop.err_T"/>
+        <observable path="loop.u_raw"/>
+        <observable path="loop.u_sat"/>
+        <observable path="loop.u_int"/>
+        <observable path="loop.Q_loss"/>
+        <observable path="loop.iae"/>
+        <observable path="loop.E_in"/>
+        <observable path="loop.E_loss"/>
+        <observable path="loop.E_stored"/>
+        <observable path="loop.E_balance_err"/>
+        <observable path="loop.actuator_sat_alarm"/>
+        <observable path="loop.tracking_err_alarm"/>
+        <observable path="loop.horizon_alarm"/>
+        <observable path="loop.domain_violation_alarm"/>
+      </observables>
+    </task>
+    <task name="pid_offdesign_overload_sat" kind="simulate" system="ThermalControlLoop">
+      <tspan start="0s" end="600s"/>
+      <overrides>
+        <override path="loop.Q_dist" value="-2.0e4"/>
+      </overrides>
+      <observables>
+        <observable path="loop.T_proc"/>
+        <observable path="loop.err_T"/>
+        <observable path="loop.u_raw"/>
+        <observable path="loop.u_sat"/>
+        <observable path="loop.actuator_sat_alarm"/>
+        <observable path="loop.tracking_err_alarm"/>
+        <observable path="loop.domain_violation_alarm"/>
+        <observable path="loop.E_balance_err"/>
+      </observables>
+    </task>
+    <task name="pid_offdesign_domain_guard" kind="simulate" system="ThermalControlLoop">
+      <tspan start="0s" end="600s"/>
+      <overrides>
+        <override path="loop.T_init" value="390.0"/>
+        <override path="loop.T_set" value="460.0"/>
+        <override path="loop.C_plant" value="-1.0e4"/>
+      </overrides>
+      <observables>
+        <observable path="loop.C_plant_safe"/>
+        <observable path="loop.T_proc"/>
+        <observable path="loop.E_balance_err"/>
+        <observable path="loop.domain_violation_alarm"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

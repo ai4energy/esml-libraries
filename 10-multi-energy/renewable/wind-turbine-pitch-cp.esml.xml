@@ -3,265 +3,261 @@
 <!-- Copyright (c) 2026-2027 Ai4Energy -->
 <!-- ESML v3.0.1 开源社区标准组件 · 域：10-multi-energy -->
 <!-- 物理契约：C2 解析光滑 · IEC 61400-12-1 变速变桨风电机组四区功率曲线 · 宽叶尖速比无失速崩塌单峰 Cp_0(lambda) 与全局严格单调 III 区变桨控制 · 真实理想气体海拔空气密度修正 · 贝茨极限与暴风切出保护 · 机电效率 (0, 1) 与全参数 C2 护栏 + 统一 sat30 domainViolationAlarm · 纯 SI 量纲 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="WindTurbinePitchCp" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="WindTurbinePitchCp" version="3.0.1">
   <metadata>
     <description>3.0 MW 变速变桨水平轴风电机组全工况功率曲线与变桨限功率控制标准组件（community 级）：采用宽叶尖速比无低速比崩塌单峰气动曲线 Cp_0(lambda) = Cp_max*(lambda/lambda_opt)^p_aero*exp(p_aero*(1 - lambda/lambda_opt)) 耦合全局严格单调指数-线性变桨衰减因子与理想气体海拔/温度空气密度修正，确保 III 区全段（11.4–24.8 m/s）桨距角 betaDeg 随风速严格单调递增、净电出力平稳恒定 3.00 MW 无切出前崩塌，切出门控与 stormCutoutAlarm 在 25.0 m/s 同步精准切换；内置机电效率 etaDrive 严格 (0, 1) 钳位、最大风能利用系数 cpMax &lt; 贝茨极限保护与全参数 C2 正定护栏及统一 sat30 domainViolationAlarm，附 4 项气动运行工况及 1 项越域效率/参数护栏回归验证。</description>
   </metadata>
   <types>
-    <!-- 扫风面积 [m^2] -->
     <type name="Area" unit="m^2"/>
-    <!-- 风轮角速度 [rad/s] -->
     <type name="AngularVelocity" unit="rad/s"/>
-    <!-- 主轴气动机械转矩 [N*m] -->
     <type name="Torque" unit="N*m"/>
-    <!-- 空气理想气体常数 [J/(kg*K)] -->
     <type name="SpecificGasConstant" unit="J/(kg*K)"/>
-    <!-- 无量纲叶尖速比、风能利用系数、角度与告警标志 [1] -->
     <type name="Ratio" unit="1"/>
-    <!-- 传动链与发电机综合效率 [1] -->
     <type name="Efficiency" unit="1"/>
   </types>
-  <!-- 3.0 MW 变速变桨水平轴风电机组气动与变桨限功率规范组件 -->
-  <model name="WindTurbineAeroRotor" discipline="multi">
-    <description>3.0 MW 陆上变速变桨水平轴风电机组（D = 112 m，扫风面积 9852 m^2）准稳态气动功率曲线组件（参考 IEC 61400-12-1 功率特性测试边界）。【工程用途声明】本模型适用于风电场发电量方案估算、多能互补园区源荷平衡与高海拔空气密度折减分析，不替代风机制造厂保证功率曲线、叶素动量（BEM）载荷认证或疲劳极限强度校核。物理机理：① 真实海拔/温度空气密度：按理想气体状态方程 rhoAir = pAtmSafe / (rAir * tAmbSafe) 实时修正（海平面 15 degC 为 1.225 kg/m^3，海拔 2500 m 低气压 75 kPa 时自动折减）；② 无低叶尖速比失速崩塌的宽域单峰气动曲线与严格单调变桨：零桨距采用平滑宽域单峰曲线 Cp_0(lambda) = cpMaxSafe * (lambda/lambdaOpt)^pAero * exp(pAero * (1 - lambda/lambdaOpt))（在 lambda_opt = 8.1 处精确达峰 cpMax = 0.480 &lt; 贝茨极限 16/27 = 0.5926）；顺桨减载采用全局严格单调递减的指数-线性变桨因子，使 III 区全风速段（11.4–24.9 m/s）桨距角 betaDeg 严格单调递增且电出力稳守 &gt;= 99.8% 额定（3.00 MW）；③ 同步精准暴风切出保护：将变桨控制方程中气动项归一化至 O(1) 并统一收紧切出门带宽 dvGate = 0.025 m/s，使 24.9 m/s 仍稳发 &gt;= 2.99 MW 且 stormCutoutAlarm &lt; 0.001，25.0 m/s 同步进入切出过渡，25.1 m/s 即完全顺桨至 ~88 deg 且 stormCutoutAlarm &gt; 0.999；④ 全参数 C2 护栏与统一适用域守卫：对 etaDrive 施加严格 (0.50, 0.99) 钳位（杜绝 etaDrive &gt; 1 导致负传动损耗与虚高电出力）、对 cpMax 施加 (0.10, 0.59) 贝茨极限护栏、对 vWind/pAtm/tAmb/dRotor/pElecRated 施加 C2 正定保护，并通过统一 sat30 domainViolationAlarm 监测全声明适用域（闭域端点与角点严格 &lt; 1e-6），在越域回归任务中显式输出全部 *_Safe 护栏替换值。注：powerBalErr 为机械-电气代数闭合一致性审计量。适用域：vWind in [0.5, 40.0] m/s、tAmb in [233.15, 323.15] K、pAtm in [60, 108] kPa、dRotor in [40, 240] m、pElecRated in [0.5, 15.0] MW、etaDrive in [0.85, 0.97]、cpMax in [0.30, 0.55]。</description>
-    <!-- 外部气象与风速工况边界（支持原生 task override 切换多工况） -->
-    <!-- 轮毂高度来流风速 [0.5, 40.0] m/s，II 区额定验证点取 8.5 m/s -->
-    <parameter name="vWind" type="Velocity" unit="m/s" value="8.5"/>
-    <!-- 轮毂高度当地大气压 [60000, 108000] Pa，ISA 海平面 101325.0 Pa -->
-    <parameter name="pAtm" type="Pressure" unit="Pa" value="101325.0"/>
-    <!-- 轮毂高度环境干球温度 [233.15, 323.15] K，ISA 海平面 288.15 K (15.0 degC) -->
-    <parameter name="tAmb" type="Temperature" unit="K" value="288.15"/>
-    <!-- 机组几何与机电铭牌参数 -->
-    <!-- 风轮直径 [40.0, 240.0] m，3.0 MW 陆上主流机型取 112.0 m -->
-    <parameter name="dRotor" type="Length" unit="m" value="112.0"/>
-    <!-- 额定并网有功电功率 [5.0e5, 1.5e7] W，额定 3.0e6 W (3.0 MW) -->
-    <parameter name="pElecRated" type="Power" unit="W" value="3.0e6"/>
-    <!-- 齿轮箱-发电机-变流器综合机电传动效率 [0.85, 0.97]，额定 0.93 -->
-    <parameter name="etaDrive" type="Efficiency" unit="1" value="0.93"/>
-    <!-- 切入风速与暴风切出风速边界 -->
-    <parameter name="vCutIn" type="Velocity" unit="m/s" value="3.0"/>
-    <parameter name="vCutOut" type="Velocity" unit="m/s" value="25.0"/>
-    <!-- 风轮允许运行转速上下限 [rad/s]（约 7.2–15.8 rpm） -->
-    <parameter name="omegaMin" type="AngularVelocity" unit="rad/s" value="0.75"/>
-    <parameter name="omegaMax" type="AngularVelocity" unit="rad/s" value="1.65"/>
-    <!-- 最优叶尖速比与顺桨停机桨距角 [deg] -->
-    <parameter name="lambdaOpt" type="Ratio" unit="1" value="8.1"/>
-    <parameter name="betaFeather" type="Ratio" unit="1" value="88.0"/>
-    <!-- 干空气理想气体常数 [J/(kg*K)] -->
-    <parameter name="rAir" type="SpecificGasConstant" unit="J/(kg*K)" value="287.058"/>
-    <!-- 宽域无低速比崩塌单峰气动曲线参数（lambda_opt = 8.1 处精确达峰 cpMax = 0.480 < 贝茨极限 16/27） -->
-    <parameter name="cpMax" type="Ratio" unit="1" value="0.480"/>
-    <parameter name="pAero" type="Ratio" unit="1" value="1.60"/>
-    <!-- 变桨指数衰减与线性阻尼系数（标定至 3 MW 典型严格单调变桨曲线：16 m/s ~ 16.4 deg，20 m/s ~ 22.8 deg，24 m/s ~ 26.8 deg） -->
-    <parameter name="kPitch" type="Ratio" unit="1" value="0.062"/>
-    <parameter name="cPitchLin" type="Ratio" unit="1" value="0.0015"/>
-    <!-- C2 光滑正则化尺度（收紧 dvGate = 0.025 m/s 并归一化变桨方程使 24.9 m/s >= 99.8% 满发且与 25.0 m/s 切出告警同步） -->
-    <parameter name="dvGate" type="Velocity" unit="m/s" value="0.025"/>
-    <parameter name="epsOmega" type="AngularVelocity" unit="rad/s" value="0.02"/>
-    <parameter name="epsV" type="Velocity" unit="m/s" value="0.05"/>
-    <parameter name="epsCp" type="Ratio" unit="1" value="1.0e-5"/>
-    <parameter name="epsP" type="Power" unit="W" value="5000.0"/>
-    <!-- 全参数适用域边界与 C2 护栏尺度（纯 SI 单位） -->
-    <parameter name="vWindMinDom" type="Velocity" unit="m/s" value="0.5"/>
-    <parameter name="vWindMaxDom" type="Velocity" unit="m/s" value="40.0"/>
-    <parameter name="pAtmMinDom" type="Pressure" unit="Pa" value="6.0e4"/>
-    <parameter name="pAtmMaxDom" type="Pressure" unit="Pa" value="1.08e5"/>
-    <parameter name="tAmbMinDom" type="Temperature" unit="K" value="233.15"/>
-    <parameter name="tAmbMaxDom" type="Temperature" unit="K" value="323.15"/>
-    <parameter name="dRotorMinDom" type="Length" unit="m" value="40.0"/>
-    <parameter name="dRotorMaxDom" type="Length" unit="m" value="240.0"/>
-    <parameter name="pRatedMinDom" type="Power" unit="W" value="5.0e5"/>
-    <parameter name="pRatedMaxDom" type="Power" unit="W" value="1.5e7"/>
-    <parameter name="etaMinDom" type="Efficiency" unit="1" value="0.85"/>
-    <parameter name="etaMaxDom" type="Efficiency" unit="1" value="0.97"/>
-    <parameter name="cpMaxMinDom" type="Ratio" unit="1" value="0.30"/>
-    <parameter name="cpMaxMaxDom" type="Ratio" unit="1" value="0.55"/>
-    <parameter name="vDomScale" type="Velocity" unit="m/s" value="0.5"/>
-    <parameter name="pAtmDomScale" type="Pressure" unit="Pa" value="1000.0"/>
-    <parameter name="tDomScale" type="Temperature" unit="K" value="1.0"/>
-    <parameter name="dDomScale" type="Length" unit="m" value="2.0"/>
-    <parameter name="pDomScale" type="Power" unit="W" value="1.0e5"/>
-    <parameter name="pAtmFloor" type="Pressure" unit="Pa" value="1.0e4"/>
-    <parameter name="tAmbFloor" type="Temperature" unit="K" value="180.0"/>
-    <parameter name="dRotorFloor" type="Length" unit="m" value="5.0"/>
-    <parameter name="pRatedFloor" type="Power" unit="W" value="1.0e4"/>
-    <parameter name="epsVGuard" type="Velocity" unit="m/s" value="1.0e-3"/>
-    <parameter name="epsPAtmGuard" type="Pressure" unit="Pa" value="10.0"/>
-    <parameter name="epsTGuard" type="Temperature" unit="K" value="0.05"/>
-    <parameter name="epsDGuard" type="Length" unit="m" value="0.05"/>
-    <parameter name="epsPRatedGuard" type="Power" unit="W" value="100.0"/>
-    <!-- 0) C2 物理有界护栏变量（显式可观测） -->
-    <variable name="vWindSafe" type="Velocity" unit="m/s" initial="8.5"/>
-    <variable name="pAtmSafe" type="Pressure" unit="Pa" initial="101325.0"/>
-    <variable name="tAmbSafe" type="Temperature" unit="K" initial="288.15"/>
-    <variable name="dRotorSafe" type="Length" unit="m" initial="112.0"/>
-    <variable name="pElecRatedSafe" type="Power" unit="W" initial="3.0e6"/>
-    <variable name="etaDriveLo" type="Efficiency" unit="1" initial="0.93"/>
-    <variable name="etaDriveSafe" type="Efficiency" unit="1" initial="0.93"/>
-    <variable name="cpMaxLo" type="Ratio" unit="1" initial="0.48"/>
-    <variable name="cpMaxSafe" type="Ratio" unit="1" initial="0.48"/>
-    <!-- 空气密度、风能通量、运行区段门与转速观测量 -->
-    <variable name="rhoAir" type="Density" unit="kg/m^3" initial="1.225"/>
-    <variable name="areaSwept" type="Area" unit="m^2" initial="9852.0"/>
-    <variable name="pWind" type="Power" unit="W" initial="3.70e6"/>
-    <variable name="cutInGate" type="Ratio" unit="1" initial="1.0"/>
-    <variable name="cutOutGate" type="Ratio" unit="1" initial="1.0"/>
-    <variable name="opGate" type="Ratio" unit="1" initial="1.0"/>
-    <variable name="omegaOpt" type="AngularVelocity" unit="rad/s" initial="1.23"/>
-    <variable name="omegaLow" type="AngularVelocity" unit="rad/s" initial="1.23"/>
-    <variable name="omegaRotor" type="AngularVelocity" unit="rad/s" initial="1.23"/>
-    <variable name="lambda" type="Ratio" unit="1" initial="8.1"/>
-    <!-- 零桨距可用风能利用系数与额定限幅目标 -->
-    <variable name="lamRatio" type="Ratio" unit="1" initial="1.0"/>
-    <variable name="cpZeroRaw" type="Ratio" unit="1" initial="0.48"/>
-    <variable name="cpZero" type="Ratio" unit="1" initial="0.48"/>
-    <variable name="pMechRated" type="Power" unit="W" initial="3.2258e6"/>
-    <variable name="pMechAvail" type="Power" unit="W" initial="1.78e6"/>
-    <variable name="pMechTarget" type="Power" unit="W" initial="1.78e6"/>
-    <variable name="cpReq" type="Ratio" unit="1" initial="0.48"/>
-    <!-- 闭环变桨角（deg，无量纲数值）与实际气动/机电输出 -->
-    <variable name="betaDeg" type="Ratio" unit="1" initial="2.0"/>
-    <variable name="cpRaw" type="Ratio" unit="1" initial="0.48"/>
-    <variable name="cp" type="Ratio" unit="1" initial="0.48"/>
-    <variable name="pMech" type="Power" unit="W" initial="1.78e6"/>
-    <variable name="tauShaft" type="Torque" unit="N*m" initial="1.45e6"/>
-    <variable name="pElec" type="Power" unit="W" initial="1.65e6"/>
-    <variable name="pLossDrive" type="Power" unit="W" initial="1.25e5"/>
-    <variable name="capFactor" type="Ratio" unit="1" initial="0.55"/>
-    <!-- 物理边界裕度、告警与独立功率守恒残差 -->
-    <variable name="betzMargin" type="Ratio" unit="1" initial="0.1126"/>
-    <variable name="cutoutMargin" type="Velocity" unit="m/s" initial="16.5"/>
-    <variable name="stormCutoutAlarm" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="pitchActiveFlag" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="powerBalErr" type="Power" unit="W" initial="0.0"/>
-    <variable name="domViolScore" type="Ratio" unit="1" initial="0.0"/>
-    <variable name="domainViolationAlarm" type="Ratio" unit="1" initial="0.0"/>
-    <!-- === 0. 全参数正定与 (0, 1) 效率/贝茨极限 C2 物理护栏 === -->
-    <equation name="eq_vw_sf">vWindSafe = 0.5 * (vWind + (vWind^2.0 + epsVGuard^2.0)^0.5)</equation>
-    <equation name="eq_pa_sf">pAtmSafe = pAtmFloor + 0.5 * ((pAtm - pAtmFloor) + ((pAtm - pAtmFloor)^2.0 + epsPAtmGuard^2.0)^0.5)</equation>
-    <equation name="eq_ta_sf">tAmbSafe = tAmbFloor + 0.5 * ((tAmb - tAmbFloor) + ((tAmb - tAmbFloor)^2.0 + epsTGuard^2.0)^0.5)</equation>
-    <equation name="eq_dr_sf">dRotorSafe = dRotorFloor + 0.5 * ((dRotor - dRotorFloor) + ((dRotor - dRotorFloor)^2.0 + epsDGuard^2.0)^0.5)</equation>
-    <equation name="eq_pr_sf">pElecRatedSafe = pRatedFloor + 0.5 * ((pElecRated - pRatedFloor) + ((pElecRated - pRatedFloor)^2.0 + epsPRatedGuard^2.0)^0.5)</equation>
-    <equation name="eq_eta_lo">etaDriveLo = 0.50 + 0.5 * ((etaDrive - 0.50) + ((etaDrive - 0.50)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_eta_sf">etaDriveSafe = 0.99 - 0.5 * ((0.99 - etaDriveLo) + ((0.99 - etaDriveLo)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_cpm_lo">cpMaxLo = 0.10 + 0.5 * ((cpMax - 0.10) + ((cpMax - 0.10)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_cpm_sf">cpMaxSafe = 0.59 - 0.5 * ((0.59 - cpMaxLo) + ((0.59 - cpMaxLo)^2.0 + 1.0e-10)^0.5)</equation>
-    <!-- === 1. 理想气体海拔空气密度与风轮扫风面来流风功率 === -->
-    <equation name="eq_rho">rhoAir = pAtmSafe / (rAir * tAmbSafe)</equation>
-    <equation name="eq_area">areaSwept = 0.25 * 3.141592653589793 * dRotorSafe * dRotorSafe</equation>
-    <equation name="eq_pwind">pWind = 0.5 * rhoAir * areaSwept * vWindSafe^3.0</equation>
-    <!-- === 2. C2 光滑切入与暴风切出运行门 === -->
-    <equation name="eq_cin">cutInGate = 1.0 / (1.0 + exp(-2.0 * (vWindSafe - vCutIn) / dvGate))</equation>
-    <equation name="eq_cout">cutOutGate = 1.0 / (1.0 + exp(2.0 * (vWindSafe - vCutOut) / dvGate))</equation>
-    <equation name="eq_op">opGate = cutInGate * cutOutGate</equation>
-    <!-- === 3. 变速 MPPT 转速调度（钳制于 [omegaMin, omegaMax]）与实时叶尖速比 === -->
-    <equation name="eq_wopt">omegaOpt = 2.0 * lambdaOpt * vWindSafe / dRotorSafe</equation>
-    <equation name="eq_wlow">omegaLow = omegaMin + 0.5 * ((omegaOpt - omegaMin) + ((omegaOpt - omegaMin)^2.0 + epsOmega^2.0)^0.5)</equation>
-    <equation name="eq_wrot">omegaRotor = 0.5 * (omegaLow + omegaMax - ((omegaLow - omegaMax)^2.0 + epsOmega^2.0)^0.5)</equation>
-    <equation name="eq_lam">lambda = 0.5 * omegaRotor * dRotorSafe / (vWindSafe + epsV)</equation>
-    <!-- === 4. 宽域单峰零桨距可用风能利用系数与 III 区恒功率机械上限=== -->
-    <equation name="eq_lamr">lamRatio = lambda / lambdaOpt</equation>
-    <equation name="eq_cp0_raw">cpZeroRaw = cpMaxSafe * (lamRatio^pAero) * exp(pAero * (1.0 - lamRatio))</equation>
-    <equation name="eq_cp0">cpZero = 0.5 * (cpZeroRaw + (cpZeroRaw^2.0 + epsCp^2.0)^0.5)</equation>
-    <equation name="eq_pm_rated">pMechRated = pElecRatedSafe / etaDriveSafe</equation>
-    <equation name="eq_pm_avail">pMechAvail = cpZero * pWind</equation>
-    <equation name="eq_pm_tgt">pMechTarget = 0.5 * (pMechAvail + pMechRated - ((pMechAvail - pMechRated)^2.0 + epsP^2.0)^0.5)</equation>
-    <equation name="eq_cpreq">cpReq = pMechTarget / (pWind + epsP)</equation>
-    <!-- === 5. 实际变桨角 betaDeg 隐式闭环求解（两项导数同为正、全局严格单调、由介值定理保证全风速域唯一根严格落于 [0, 88] deg）=== -->
-    <equation name="eq_cp_raw">cpRaw = cpZero * exp(-kPitch * betaDeg) - cPitchLin * betaDeg</equation>
-    <equation name="eq_cp">cp = 0.5 * (cpRaw + (cpRaw^2.0 + epsCp^2.0)^0.5)</equation>
-    <equation name="eq_pitch_ctrl">opGate * ((cpReq - cp) / (cpReq + 0.005)) + (1.0 - opGate) * ((betaDeg - betaFeather) / betaFeather) = 0.0</equation>
-    <!-- === 6. 主轴转矩、发电功率、独立能量平衡与安全边界裕度 === -->
-    <equation name="eq_pmech">pMech = opGate * cp * pWind</equation>
-    <equation name="eq_tau">tauShaft * omegaRotor = pMech</equation>
-    <equation name="eq_pelec">pElec = etaDriveSafe * pMech</equation>
-    <equation name="eq_ploss">pLossDrive = (1.0 - etaDriveSafe) * pMech</equation>
-    <equation name="eq_cf">capFactor = pElec / pElecRatedSafe</equation>
-    <!-- 贝茨极限裕度（严格 < 16/27 = 0.592593）、暴风切出裕度与告警 -->
-    <equation name="eq_betz">betzMargin = (16.0 / 27.0) - cp</equation>
-    <equation name="eq_cmarg">cutoutMargin = vCutOut - vWindSafe</equation>
-    <equation name="eq_storm">stormCutoutAlarm = 1.0 - cutOutGate</equation>
-    <equation name="eq_pflag">pitchActiveFlag = 1.0 / (1.0 + exp(-2.0 * (betaDeg - 1.0) / 0.5))</equation>
-    <!-- 独立轴机械功（转矩*角速度）与（净电出力 + 传动损耗）守恒残差 -->
-    <equation name="eq_pbal">powerBalErr = tauShaft * omegaRotor - (pElec + pLossDrive)</equation>
-    <!-- === 7. 统一 sat30 全参数适用域守卫（闭域端点与角点严格 < 1e-6，越域置位 1.0）=== -->
-    <equation name="eq_dom_s">domViolScore = 0.5 * ((vWindMinDom - vWind) / vDomScale + (((vWindMinDom - vWind) / vDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((vWind - vWindMaxDom) / vDomScale + (((vWind - vWindMaxDom) / vDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtmMinDom - pAtm) / pAtmDomScale + (((pAtmMinDom - pAtm) / pAtmDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtm - pAtmMaxDom) / pAtmDomScale + (((pAtm - pAtmMaxDom) / pAtmDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmbMinDom - tAmb) / tDomScale + (((tAmbMinDom - tAmb) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmb - tAmbMaxDom) / tDomScale + (((tAmb - tAmbMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dRotorMinDom - dRotor) / dDomScale + (((dRotorMinDom - dRotor) / dDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dRotor - dRotorMaxDom) / dDomScale + (((dRotor - dRotorMaxDom) / dDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pRatedMinDom - pElecRated) / pDomScale + (((pRatedMinDom - pElecRated) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pElecRated - pRatedMaxDom) / pDomScale + (((pElecRated - pRatedMaxDom) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaMinDom - etaDrive) / 0.01 + (((etaMinDom - etaDrive) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaDrive - etaMaxDom) / 0.01 + (((etaDrive - etaMaxDom) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cpMaxMinDom - cpMax) / 0.01 + (((cpMaxMinDom - cpMax) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cpMax - cpMaxMaxDom) / 0.01 + (((cpMax - cpMaxMaxDom) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
-    <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
-  </model>
-  <system name="WindTurbineSystem">
-    <instance name="wt" modelRef="WindTurbineAeroRotor"/>
-  </system>
-  <!-- 工况 1（II 区最大风能追踪 MPPT 设计点）：海平面 8.5 m/s，验证 betaDeg ~ 0、Cp ~ 0.480 < 贝茨极限 0.5926 -->
-  <task name="verify_mppt_region2_steady" kind="steady" system="WindTurbineSystem">
-    <observable path="wt.rhoAir"/>
-    <observable path="wt.omegaRotor"/>
-    <observable path="wt.lambda"/>
-    <observable path="wt.betaDeg"/>
-    <observable path="wt.cp"/>
-    <observable path="wt.betzMargin"/>
-    <observable path="wt.pWind"/>
-    <observable path="wt.pMech"/>
-    <observable path="wt.pElec"/>
-    <observable path="wt.tauShaft"/>
-    <observable path="wt.capFactor"/>
-    <observable path="wt.pitchActiveFlag"/>
-    <observable path="wt.stormCutoutAlarm"/>
-    <observable path="wt.domainViolationAlarm"/>
-    <observable path="wt.powerBalErr"/>
-  </task>
-  <!-- 工况 2（III 区额定恒功率自动变桨控制）：16.0 m/s 强风，验证转速钳制于 1.65 rad/s、变桨角自动增大限功率并稳守 3.0 MW 额定电出力 -->
-  <task name="verify_rated_region3_pitch_steady" kind="steady" system="WindTurbineSystem">
-    <observable path="wt.omegaRotor"/>
-    <observable path="wt.lambda"/>
-    <observable path="wt.betaDeg"/>
-    <observable path="wt.cp"/>
-    <observable path="wt.betzMargin"/>
-    <observable path="wt.pMech"/>
-    <observable path="wt.pElec"/>
-    <observable path="wt.tauShaft"/>
-    <observable path="wt.capFactor"/>
-    <observable path="wt.pitchActiveFlag"/>
-    <observable path="wt.stormCutoutAlarm"/>
-    <observable path="wt.domainViolationAlarm"/>
-    <observable path="wt.powerBalErr"/>
-  </task>
-  <!-- 工况 3（非设计高海拔空气密度衰减工况）：海拔 ~2500 m 低气压 75 kPa、-5 degC、8.5 m/s，验证空气密度下降 ~20% 导致气动发电量同步折减 -->
-  <task name="verify_high_altitude_derating_steady" kind="steady" system="WindTurbineSystem">
-    <observable path="wt.rhoAir"/>
-    <observable path="wt.lambda"/>
-    <observable path="wt.betaDeg"/>
-    <observable path="wt.cp"/>
-    <observable path="wt.pWind"/>
-    <observable path="wt.pElec"/>
-    <observable path="wt.capFactor"/>
-    <observable path="wt.domainViolationAlarm"/>
-    <observable path="wt.powerBalErr"/>
-  </task>
-  <!-- 工况 4（IV 区暴风切出保护越限探针）：28.0 m/s > 25.0 m/s 切出红线，验证自动顺桨至 88 deg、发电功率安全归零并触发 stormCutoutAlarm = 1.0 -->
-  <task name="verify_storm_cutout_violation_steady" kind="steady" system="WindTurbineSystem">
-    <observable path="wt.betaDeg"/>
-    <observable path="wt.cp"/>
-    <observable path="wt.pMech"/>
-    <observable path="wt.pElec"/>
-    <observable path="wt.cutoutMargin"/>
-    <observable path="wt.stormCutoutAlarm"/>
-    <observable path="wt.domainViolationAlarm"/>
-    <observable path="wt.pitchActiveFlag"/>
-    <observable path="wt.powerBalErr"/>
-  </task>
-  <!-- 越域回归任务 5（超 1 传动效率与超贝茨极限越域护栏回归）：注入 etaDrive = 1.65、cpMax = 0.80、pAtm = 20 kPa，验证全部 *_Safe 替换值可见、pLossDrive > 0、betzMargin > 0 且 domainViolationAlarm = 1.0 -->
-  <task name="verify_offdesign_domain_eff_guard_steady" kind="steady" system="WindTurbineSystem">
-    <observable path="wt.etaDriveSafe"/>
-    <observable path="wt.cpMaxSafe"/>
-    <observable path="wt.pAtmSafe"/>
-    <observable path="wt.cp"/>
-    <observable path="wt.betzMargin"/>
-    <observable path="wt.pMech"/>
-    <observable path="wt.pElec"/>
-    <observable path="wt.pLossDrive"/>
-    <observable path="wt.domainViolationAlarm"/>
-    <observable path="wt.powerBalErr"/>
-  </task>
+  <models>
+    <model name="WindTurbineAeroRotor" discipline="multi">
+      <description>3.0 MW 陆上变速变桨水平轴风电机组（D = 112 m，扫风面积 9852 m^2）准稳态气动功率曲线组件（参考 IEC 61400-12-1 功率特性测试边界）。【工程用途声明】本模型适用于风电场发电量方案估算、多能互补园区源荷平衡与高海拔空气密度折减分析，不替代风机制造厂保证功率曲线、叶素动量（BEM）载荷认证或疲劳极限强度校核。物理机理：① 真实海拔/温度空气密度：按理想气体状态方程 rhoAir = pAtmSafe / (rAir * tAmbSafe) 实时修正（海平面 15 degC 为 1.225 kg/m^3，海拔 2500 m 低气压 75 kPa 时自动折减）；② 无低叶尖速比失速崩塌的宽域单峰气动曲线与严格单调变桨：零桨距采用平滑宽域单峰曲线 Cp_0(lambda) = cpMaxSafe * (lambda/lambdaOpt)^pAero * exp(pAero * (1 - lambda/lambdaOpt))（在 lambda_opt = 8.1 处精确达峰 cpMax = 0.480 &lt; 贝茨极限 16/27 = 0.5926）；顺桨减载采用全局严格单调递减的指数-线性变桨因子，使 III 区全风速段（11.4–24.9 m/s）桨距角 betaDeg 严格单调递增且电出力稳守 &gt;= 99.8% 额定（3.00 MW）；③ 同步精准暴风切出保护：将变桨控制方程中气动项归一化至 O(1) 并统一收紧切出门带宽 dvGate = 0.025 m/s，使 24.9 m/s 仍稳发 &gt;= 2.99 MW 且 stormCutoutAlarm &lt; 0.001，25.0 m/s 同步进入切出过渡，25.1 m/s 即完全顺桨至 ~88 deg 且 stormCutoutAlarm &gt; 0.999；④ 全参数 C2 护栏与统一适用域守卫：对 etaDrive 施加严格 (0.50, 0.99) 钳位（杜绝 etaDrive &gt; 1 导致负传动损耗与虚高电出力）、对 cpMax 施加 (0.10, 0.59) 贝茨极限护栏、对 vWind/pAtm/tAmb/dRotor/pElecRated 施加 C2 正定保护，并通过统一 sat30 domainViolationAlarm 监测全声明适用域（闭域端点与角点严格 &lt; 1e-6），在越域回归任务中显式输出全部 *_Safe 护栏替换值。注：powerBalErr 为机械-电气代数闭合一致性审计量。适用域：vWind in [0.5, 40.0] m/s、tAmb in [233.15, 323.15] K、pAtm in [60, 108] kPa、dRotor in [40, 240] m、pElecRated in [0.5, 15.0] MW、etaDrive in [0.85, 0.97]、cpMax in [0.30, 0.55]。</description>
+      <parameters>
+        <parameter name="vWind" type="Velocity" default="8.5" unit="m/s"/>
+        <parameter name="pAtm" type="Pressure" default="101325.0" unit="Pa"/>
+        <parameter name="tAmb" type="Temperature" default="288.15" unit="K"/>
+        <parameter name="dRotor" type="Length" default="112.0" unit="m"/>
+        <parameter name="pElecRated" type="Power" default="3.0e6" unit="W"/>
+        <parameter name="etaDrive" type="Efficiency" default="0.93" unit="1"/>
+        <parameter name="vCutIn" type="Velocity" default="3.0" unit="m/s"/>
+        <parameter name="vCutOut" type="Velocity" default="25.0" unit="m/s"/>
+        <parameter name="omegaMin" type="AngularVelocity" default="0.75" unit="rad/s"/>
+        <parameter name="omegaMax" type="AngularVelocity" default="1.65" unit="rad/s"/>
+        <parameter name="lambdaOpt" type="Ratio" default="8.1" unit="1"/>
+        <parameter name="betaFeather" type="Ratio" default="88.0" unit="1"/>
+        <parameter name="rAir" type="SpecificGasConstant" default="287.058" unit="J/(kg*K)"/>
+        <parameter name="cpMax" type="Ratio" default="0.480" unit="1"/>
+        <parameter name="pAero" type="Ratio" default="1.60" unit="1"/>
+        <parameter name="kPitch" type="Ratio" default="0.062" unit="1"/>
+        <parameter name="cPitchLin" type="Ratio" default="0.0015" unit="1"/>
+        <parameter name="dvGate" type="Velocity" default="0.025" unit="m/s"/>
+        <parameter name="epsOmega" type="AngularVelocity" default="0.02" unit="rad/s"/>
+        <parameter name="epsV" type="Velocity" default="0.05" unit="m/s"/>
+        <parameter name="epsCp" type="Ratio" default="1.0e-5" unit="1"/>
+        <parameter name="epsP" type="Power" default="5000.0" unit="W"/>
+        <parameter name="vWindMinDom" type="Velocity" default="0.5" unit="m/s"/>
+        <parameter name="vWindMaxDom" type="Velocity" default="40.0" unit="m/s"/>
+        <parameter name="pAtmMinDom" type="Pressure" default="6.0e4" unit="Pa"/>
+        <parameter name="pAtmMaxDom" type="Pressure" default="1.08e5" unit="Pa"/>
+        <parameter name="tAmbMinDom" type="Temperature" default="233.15" unit="K"/>
+        <parameter name="tAmbMaxDom" type="Temperature" default="323.15" unit="K"/>
+        <parameter name="dRotorMinDom" type="Length" default="40.0" unit="m"/>
+        <parameter name="dRotorMaxDom" type="Length" default="240.0" unit="m"/>
+        <parameter name="pRatedMinDom" type="Power" default="5.0e5" unit="W"/>
+        <parameter name="pRatedMaxDom" type="Power" default="1.5e7" unit="W"/>
+        <parameter name="etaMinDom" type="Efficiency" default="0.85" unit="1"/>
+        <parameter name="etaMaxDom" type="Efficiency" default="0.97" unit="1"/>
+        <parameter name="cpMaxMinDom" type="Ratio" default="0.30" unit="1"/>
+        <parameter name="cpMaxMaxDom" type="Ratio" default="0.55" unit="1"/>
+        <parameter name="vDomScale" type="Velocity" default="0.5" unit="m/s"/>
+        <parameter name="pAtmDomScale" type="Pressure" default="1000.0" unit="Pa"/>
+        <parameter name="tDomScale" type="Temperature" default="1.0" unit="K"/>
+        <parameter name="dDomScale" type="Length" default="2.0" unit="m"/>
+        <parameter name="pDomScale" type="Power" default="1.0e5" unit="W"/>
+        <parameter name="pAtmFloor" type="Pressure" default="1.0e4" unit="Pa"/>
+        <parameter name="tAmbFloor" type="Temperature" default="180.0" unit="K"/>
+        <parameter name="dRotorFloor" type="Length" default="5.0" unit="m"/>
+        <parameter name="pRatedFloor" type="Power" default="1.0e4" unit="W"/>
+        <parameter name="epsVGuard" type="Velocity" default="1.0e-3" unit="m/s"/>
+        <parameter name="epsPAtmGuard" type="Pressure" default="10.0" unit="Pa"/>
+        <parameter name="epsTGuard" type="Temperature" default="0.05" unit="K"/>
+        <parameter name="epsDGuard" type="Length" default="0.05" unit="m"/>
+        <parameter name="epsPRatedGuard" type="Power" default="100.0" unit="W"/>
+      </parameters>
+      <variables>
+        <variable name="vWindSafe" type="Velocity" unit="m/s" initial="8.5"/>
+        <variable name="pAtmSafe" type="Pressure" unit="Pa" initial="101325.0"/>
+        <variable name="tAmbSafe" type="Temperature" unit="K" initial="288.15"/>
+        <variable name="dRotorSafe" type="Length" unit="m" initial="112.0"/>
+        <variable name="pElecRatedSafe" type="Power" unit="W" initial="3.0e6"/>
+        <variable name="etaDriveLo" type="Efficiency" unit="1" initial="0.93"/>
+        <variable name="etaDriveSafe" type="Efficiency" unit="1" initial="0.93"/>
+        <variable name="cpMaxLo" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="cpMaxSafe" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="rhoAir" type="Density" unit="kg/m^3" initial="1.225"/>
+        <variable name="areaSwept" type="Area" unit="m^2" initial="9852.0"/>
+        <variable name="pWind" type="Power" unit="W" initial="3.70e6"/>
+        <variable name="cutInGate" type="Ratio" unit="1" initial="1.0"/>
+        <variable name="cutOutGate" type="Ratio" unit="1" initial="1.0"/>
+        <variable name="opGate" type="Ratio" unit="1" initial="1.0"/>
+        <variable name="omegaOpt" type="AngularVelocity" unit="rad/s" initial="1.23"/>
+        <variable name="omegaLow" type="AngularVelocity" unit="rad/s" initial="1.23"/>
+        <variable name="omegaRotor" type="AngularVelocity" unit="rad/s" initial="1.23"/>
+        <variable name="lambda" type="Ratio" unit="1" initial="8.1"/>
+        <variable name="lamRatio" type="Ratio" unit="1" initial="1.0"/>
+        <variable name="cpZeroRaw" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="cpZero" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="pMechRated" type="Power" unit="W" initial="3.2258e6"/>
+        <variable name="pMechAvail" type="Power" unit="W" initial="1.78e6"/>
+        <variable name="pMechTarget" type="Power" unit="W" initial="1.78e6"/>
+        <variable name="cpReq" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="betaDeg" type="Ratio" unit="1" initial="2.0"/>
+        <variable name="cpRaw" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="cp" type="Ratio" unit="1" initial="0.48"/>
+        <variable name="pMech" type="Power" unit="W" initial="1.78e6"/>
+        <variable name="tauShaft" type="Torque" unit="N*m" initial="1.45e6"/>
+        <variable name="pElec" type="Power" unit="W" initial="1.65e6"/>
+        <variable name="pLossDrive" type="Power" unit="W" initial="1.25e5"/>
+        <variable name="capFactor" type="Ratio" unit="1" initial="0.55"/>
+        <variable name="betzMargin" type="Ratio" unit="1" initial="0.1126"/>
+        <variable name="cutoutMargin" type="Velocity" unit="m/s" initial="16.5"/>
+        <variable name="stormCutoutAlarm" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="pitchActiveFlag" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="powerBalErr" type="Power" unit="W" initial="0.0"/>
+        <variable name="domViolScore" type="Ratio" unit="1" initial="0.0"/>
+        <variable name="domainViolationAlarm" type="Ratio" unit="1" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_vw_sf">vWindSafe = 0.5 * (vWind + (vWind^2.0 + epsVGuard^2.0)^0.5)</equation>
+        <equation name="eq_pa_sf">pAtmSafe = pAtmFloor + 0.5 * ((pAtm - pAtmFloor) + ((pAtm - pAtmFloor)^2.0 + epsPAtmGuard^2.0)^0.5)</equation>
+        <equation name="eq_ta_sf">tAmbSafe = tAmbFloor + 0.5 * ((tAmb - tAmbFloor) + ((tAmb - tAmbFloor)^2.0 + epsTGuard^2.0)^0.5)</equation>
+        <equation name="eq_dr_sf">dRotorSafe = dRotorFloor + 0.5 * ((dRotor - dRotorFloor) + ((dRotor - dRotorFloor)^2.0 + epsDGuard^2.0)^0.5)</equation>
+        <equation name="eq_pr_sf">pElecRatedSafe = pRatedFloor + 0.5 * ((pElecRated - pRatedFloor) + ((pElecRated - pRatedFloor)^2.0 + epsPRatedGuard^2.0)^0.5)</equation>
+        <equation name="eq_eta_lo">etaDriveLo = 0.50 + 0.5 * ((etaDrive - 0.50) + ((etaDrive - 0.50)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_eta_sf">etaDriveSafe = 0.99 - 0.5 * ((0.99 - etaDriveLo) + ((0.99 - etaDriveLo)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_cpm_lo">cpMaxLo = 0.10 + 0.5 * ((cpMax - 0.10) + ((cpMax - 0.10)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_cpm_sf">cpMaxSafe = 0.59 - 0.5 * ((0.59 - cpMaxLo) + ((0.59 - cpMaxLo)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_rho">rhoAir = pAtmSafe / (rAir * tAmbSafe)</equation>
+        <equation name="eq_area">areaSwept = 0.25 * 3.141592653589793 * dRotorSafe * dRotorSafe</equation>
+        <equation name="eq_pwind">pWind = 0.5 * rhoAir * areaSwept * vWindSafe^3.0</equation>
+        <equation name="eq_cin">cutInGate = 1.0 / (1.0 + exp(-2.0 * (vWindSafe - vCutIn) / dvGate))</equation>
+        <equation name="eq_cout">cutOutGate = 1.0 / (1.0 + exp(2.0 * (vWindSafe - vCutOut) / dvGate))</equation>
+        <equation name="eq_op">opGate = cutInGate * cutOutGate</equation>
+        <equation name="eq_wopt">omegaOpt = 2.0 * lambdaOpt * vWindSafe / dRotorSafe</equation>
+        <equation name="eq_wlow">omegaLow = omegaMin + 0.5 * ((omegaOpt - omegaMin) + ((omegaOpt - omegaMin)^2.0 + epsOmega^2.0)^0.5)</equation>
+        <equation name="eq_wrot">omegaRotor = 0.5 * (omegaLow + omegaMax - ((omegaLow - omegaMax)^2.0 + epsOmega^2.0)^0.5)</equation>
+        <equation name="eq_lam">lambda = 0.5 * omegaRotor * dRotorSafe / (vWindSafe + epsV)</equation>
+        <equation name="eq_lamr">lamRatio = lambda / lambdaOpt</equation>
+        <equation name="eq_cp0_raw">cpZeroRaw = cpMaxSafe * (lamRatio^pAero) * exp(pAero * (1.0 - lamRatio))</equation>
+        <equation name="eq_cp0">cpZero = 0.5 * (cpZeroRaw + (cpZeroRaw^2.0 + epsCp^2.0)^0.5)</equation>
+        <equation name="eq_pm_rated">pMechRated = pElecRatedSafe / etaDriveSafe</equation>
+        <equation name="eq_pm_avail">pMechAvail = cpZero * pWind</equation>
+        <equation name="eq_pm_tgt">pMechTarget = 0.5 * (pMechAvail + pMechRated - ((pMechAvail - pMechRated)^2.0 + epsP^2.0)^0.5)</equation>
+        <equation name="eq_cpreq">cpReq = pMechTarget / (pWind + epsP)</equation>
+        <equation name="eq_cp_raw">cpRaw = cpZero * exp(-kPitch * betaDeg) - cPitchLin * betaDeg</equation>
+        <equation name="eq_cp">cp = 0.5 * (cpRaw + (cpRaw^2.0 + epsCp^2.0)^0.5)</equation>
+        <equation name="eq_pitch_ctrl">opGate * ((cpReq - cp) / (cpReq + 0.005)) + (1.0 - opGate) * ((betaDeg - betaFeather) / betaFeather) = 0.0</equation>
+        <equation name="eq_pmech">pMech = opGate * cp * pWind</equation>
+        <equation name="eq_tau">tauShaft * omegaRotor = pMech</equation>
+        <equation name="eq_pelec">pElec = etaDriveSafe * pMech</equation>
+        <equation name="eq_ploss">pLossDrive = (1.0 - etaDriveSafe) * pMech</equation>
+        <equation name="eq_cf">capFactor = pElec / pElecRatedSafe</equation>
+        <equation name="eq_betz">betzMargin = (16.0 / 27.0) - cp</equation>
+        <equation name="eq_cmarg">cutoutMargin = vCutOut - vWindSafe</equation>
+        <equation name="eq_storm">stormCutoutAlarm = 1.0 - cutOutGate</equation>
+        <equation name="eq_pflag">pitchActiveFlag = 1.0 / (1.0 + exp(-2.0 * (betaDeg - 1.0) / 0.5))</equation>
+        <equation name="eq_pbal">powerBalErr = tauShaft * omegaRotor - (pElec + pLossDrive)</equation>
+        <equation name="eq_dom_s">domViolScore = 0.5 * ((vWindMinDom - vWind) / vDomScale + (((vWindMinDom - vWind) / vDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((vWind - vWindMaxDom) / vDomScale + (((vWind - vWindMaxDom) / vDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtmMinDom - pAtm) / pAtmDomScale + (((pAtmMinDom - pAtm) / pAtmDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pAtm - pAtmMaxDom) / pAtmDomScale + (((pAtm - pAtmMaxDom) / pAtmDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmbMinDom - tAmb) / tDomScale + (((tAmbMinDom - tAmb) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((tAmb - tAmbMaxDom) / tDomScale + (((tAmb - tAmbMaxDom) / tDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dRotorMinDom - dRotor) / dDomScale + (((dRotorMinDom - dRotor) / dDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((dRotor - dRotorMaxDom) / dDomScale + (((dRotor - dRotorMaxDom) / dDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pRatedMinDom - pElecRated) / pDomScale + (((pRatedMinDom - pElecRated) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((pElecRated - pRatedMaxDom) / pDomScale + (((pElecRated - pRatedMaxDom) / pDomScale)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaMinDom - etaDrive) / 0.01 + (((etaMinDom - etaDrive) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((etaDrive - etaMaxDom) / 0.01 + (((etaDrive - etaMaxDom) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cpMaxMinDom - cpMax) / 0.01 + (((cpMaxMinDom - cpMax) / 0.01)^2.0 + 1.0e-10)^0.5) + 0.5 * ((cpMax - cpMaxMaxDom) / 0.01 + (((cpMax - cpMaxMaxDom) / 0.01)^2.0 + 1.0e-10)^0.5)</equation>
+        <equation name="eq_dom_a">domainViolationAlarm = 1.0 / (1.0 + exp(-30.0 * ((domViolScore - 0.05) / 0.0025) / (((domViolScore - 0.05) / 0.0025)^2.0 + 900.0)^0.5))</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="WindTurbineSystem">
+      <instances>
+        <instance name="wt" model="WindTurbineAeroRotor"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_mppt_region2_steady" kind="steady" system="WindTurbineSystem">
+      <observables>
+        <observable path="wt.rhoAir"/>
+        <observable path="wt.omegaRotor"/>
+        <observable path="wt.lambda"/>
+        <observable path="wt.betaDeg"/>
+        <observable path="wt.cp"/>
+        <observable path="wt.betzMargin"/>
+        <observable path="wt.pWind"/>
+        <observable path="wt.pMech"/>
+        <observable path="wt.pElec"/>
+        <observable path="wt.tauShaft"/>
+        <observable path="wt.capFactor"/>
+        <observable path="wt.pitchActiveFlag"/>
+        <observable path="wt.stormCutoutAlarm"/>
+        <observable path="wt.domainViolationAlarm"/>
+        <observable path="wt.powerBalErr"/>
+      </observables>
+    </task>
+    <task name="verify_rated_region3_pitch_steady" kind="steady" system="WindTurbineSystem">
+      <overrides>
+        <override path="wt.vWind" value="16.0"/>
+      </overrides>
+      <observables>
+        <observable path="wt.omegaRotor"/>
+        <observable path="wt.lambda"/>
+        <observable path="wt.betaDeg"/>
+        <observable path="wt.cp"/>
+        <observable path="wt.betzMargin"/>
+        <observable path="wt.pMech"/>
+        <observable path="wt.pElec"/>
+        <observable path="wt.tauShaft"/>
+        <observable path="wt.capFactor"/>
+        <observable path="wt.pitchActiveFlag"/>
+        <observable path="wt.stormCutoutAlarm"/>
+        <observable path="wt.domainViolationAlarm"/>
+        <observable path="wt.powerBalErr"/>
+      </observables>
+    </task>
+    <task name="verify_high_altitude_derating_steady" kind="steady" system="WindTurbineSystem">
+      <overrides>
+        <override path="wt.pAtm" value="75000.0"/>
+        <override path="wt.tAmb" value="268.15"/>
+      </overrides>
+      <observables>
+        <observable path="wt.rhoAir"/>
+        <observable path="wt.lambda"/>
+        <observable path="wt.betaDeg"/>
+        <observable path="wt.cp"/>
+        <observable path="wt.pWind"/>
+        <observable path="wt.pElec"/>
+        <observable path="wt.capFactor"/>
+        <observable path="wt.domainViolationAlarm"/>
+        <observable path="wt.powerBalErr"/>
+      </observables>
+    </task>
+    <task name="verify_storm_cutout_violation_steady" kind="steady" system="WindTurbineSystem">
+      <overrides>
+        <override path="wt.vWind" value="28.0"/>
+      </overrides>
+      <observables>
+        <observable path="wt.betaDeg"/>
+        <observable path="wt.cp"/>
+        <observable path="wt.pMech"/>
+        <observable path="wt.pElec"/>
+        <observable path="wt.cutoutMargin"/>
+        <observable path="wt.stormCutoutAlarm"/>
+        <observable path="wt.domainViolationAlarm"/>
+        <observable path="wt.pitchActiveFlag"/>
+        <observable path="wt.powerBalErr"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_domain_eff_guard_steady" kind="steady" system="WindTurbineSystem">
+      <overrides>
+        <override path="wt.etaDrive" value="1.65"/>
+        <override path="wt.cpMax" value="0.80"/>
+        <override path="wt.pAtm" value="20000.0"/>
+      </overrides>
+      <observables>
+        <observable path="wt.etaDriveSafe"/>
+        <observable path="wt.cpMaxSafe"/>
+        <observable path="wt.pAtmSafe"/>
+        <observable path="wt.cp"/>
+        <observable path="wt.betzMargin"/>
+        <observable path="wt.pMech"/>
+        <observable path="wt.pElec"/>
+        <observable path="wt.pLossDrive"/>
+        <observable path="wt.domainViolationAlarm"/>
+        <observable path="wt.powerBalErr"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy

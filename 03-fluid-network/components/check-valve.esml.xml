@@ -6,7 +6,7 @@
 <!-- 机理说明：采用带严格开启死区（dP_crack=2500 Pa、窄过渡带 dP_band=150 Pa、微平滑 dP_smooth=10 Pa）的 -->
 <!-- C2 光滑单向阀瓣启闭模型，正向高压差下按孔口流量系数输出稳定单向流量；零压差（dP=0）与下游反压下 -->
 <!-- 均严密密封（Q < 1e-9 m^3/s），并引入独立水力压降功-动能耗散交叉守恒核验，严格 SI 量纲自洽。 -->
-<esml xmlns="https://www.ai4energy.cn/esml/v3" name="FluidUnidirectionalCheckValve" version="3.0.1">
+<esml xmlns="https://www.ai4energy.cn/esml/v3" schema="esml/v3" name="FluidUnidirectionalCheckValve" version="3.0.1">
   <metadata>
     <description>工业单向止回阀标准组件（ESML v3.0.1）：含严格开启死区零压差密封、C2 光滑单向阻断、独立耗散校核及正流/反压/零压差/微开四工况验证。</description>
   </metadata>
@@ -15,187 +15,213 @@
     <type name="VolumeFlow" unit="m^3/s"/>
     <type name="Acceleration" unit="m/s^2"/>
   </types>
-  <model name="UnidirectionalCheckValve">
-    <description>工业旋启/弹簧式单向止回阀标准组件（DN150 额定，PN16 压力等级，按 ESML v3.0.1 规范全新重构替代历史遗留旧版单向阀模型）。设计工况：20 degC 清水，P_in=0.400 MPa、P_out=0.388 MPa（dP=12 kPa）、弹簧开启死区压差 dP_crack=2.5 kPa、50% 升程中心压差 dP_open_half=3.25 kPa、窄过渡带 150 Pa。适用域与汽蚀守卫：单相不可压缩牛顿流体，密度 600-1400 kg/m^3，饱和蒸气压 P_vap in [600, 1e5] Pa，端口压力 0.10-1.60 MPa，公称通径 D_valve &gt;= 0.015 m，且须满足非闪蒸条件 P_out &gt;= P_vap；全部边界（含 P_vap 上下限与 P_out &gt;= P_vap 汽蚀红线）统一经 dom_viol_score + sat30 接入 domain_violation_alarm（声明闭域端点 &lt; 1e-6），并同步输出显式 cavitation_alarm（P_vap &gt;= P_out 时 cavitation_alarm = domain_violation_alarm = 1.0）。开启死区与反压密封特性：阀瓣光滑启闭曲线以 dP_open_half = dP_crack + 5*dP_band = 3.25 kPa 为 50% 升程中心，使得 dP &lt; dP_crack = 2.5 kPa（如工况 4 的 2.4 kPa）时阀门保持关闭/微渗态（open_frac &lt; 0.005、Q &lt; 1e-4 m^3/s、reverse_blocked_flag &gt; 0.995），零压差（dP=0）与反压下 Q &lt; 1e-11 m^3/s、reverse_blocked_flag &gt; 0.999999999。已知失效模式与不适用情形：不适用于两相闪蒸/空化严重介质、可压缩气体临界壅塞流或水锤动态撞击瞬态；本模型为单件稳态水力计算组件，仅用于工艺水力计算与教学分析，不替代 API 594 / ASME B16.34 安全与压力容器法定认证。</description>
-    <!-- 介质物性与重力参数（20 degC 工业水；rho 范围 [600, 1400] kg/m^3，P_vap 范围 [600, 1e5] Pa） -->
-    <parameter name="rho" type="Density" unit="kg/m^3" value="998.0"/>
-    <parameter name="g" type="Acceleration" unit="m/s^2" value="9.80665"/>
-    <parameter name="P_vap" type="Pressure" unit="Pa" value="2338.0"/>
-    <!-- 阀门铭牌几何、水力与窄带死区启闭参数（DN150；dP_crack=2500 Pa；dP_band=150 Pa；dP_smooth=10 Pa） -->
-    <parameter name="D_valve" type="Length" unit="m" value="0.15"/>
-    <parameter name="Cd_full" type="Real" value="0.68"/>
-    <parameter name="dP_crack" type="Pressure" unit="Pa" value="2500.0"/>
-    <parameter name="dP_open_half" type="Pressure" unit="Pa" value="3250.0"/>
-    <parameter name="dP_band" type="Pressure" unit="Pa" value="150.0"/>
-    <parameter name="dP_smooth" type="Pressure" unit="Pa" value="10.0"/>
-    <parameter name="z_cap" type="Real" value="35.0"/>
-    <parameter name="pi_quarter" type="Real" value="0.7853981633974483"/>
-    <!-- 铭牌安全边界与端口运行压力（P_rating PN16 = 1.60 MPa；v_max = 4.5 m/s；设计 P_in=0.400 MPa -> P_out=0.388 MPa） -->
-    <parameter name="P_rating" type="Pressure" unit="Pa" value="1.6e6"/>
-    <parameter name="v_max" type="Velocity" unit="m/s" value="4.5"/>
-    <parameter name="v_ref" type="Velocity" unit="m/s" value="1.0"/>
-    <parameter name="P_in" type="Pressure" unit="Pa" value="4.0e5"/>
-    <parameter name="P_out" type="Pressure" unit="Pa" value="3.88e5"/>
-    <parameter name="rho_min_dom" type="Density" unit="kg/m^3" value="600.0"/>
-    <parameter name="rho_max_dom" type="Density" unit="kg/m^3" value="1400.0"/>
-    <parameter name="rho_dom_band" type="Density" unit="kg/m^3" value="10.0"/>
-    <parameter name="P_min_dom" type="Pressure" unit="Pa" value="1.0e5"/>
-    <parameter name="P_dom_band" type="Pressure" unit="Pa" value="2.0e3"/>
-    <parameter name="P_vap_min_dom" type="Pressure" unit="Pa" value="600.0"/>
-    <parameter name="P_vap_max_dom" type="Pressure" unit="Pa" value="1.0e5"/>
-    <parameter name="P_vap_lo_band" type="Pressure" unit="Pa" value="50.0"/>
-    <parameter name="P_vap_hi_band" type="Pressure" unit="Pa" value="2.0e3"/>
-    <parameter name="D_min_dom" type="Length" unit="m" value="0.015"/>
-    <parameter name="D_dom_band" type="Length" unit="m" value="0.0005"/>
-    <parameter name="D_pos_eps" type="Length" unit="m" value="1.0e-4"/>
-    <parameter name="rho_pos_eps" type="Density" unit="kg/m^3" value="1.0"/>
-    <parameter name="rho_floor" type="Density" unit="kg/m^3" value="100.0"/>
-    <parameter name="D_floor" type="Length" unit="m" value="0.01"/>
-    <!-- 内部水力、启闭状态、流量与独立能量耗散守恒及安全边界可观测变量 -->
-    <variable name="rho_pos" type="Density" unit="kg/m^3" initial="998.0"/>
-    <variable name="D_valve_pos" type="Length" unit="m" initial="0.15"/>
-    <variable name="A_valve" type="Area" unit="m^2" initial="0.01767"/>
-    <variable name="dP" type="Pressure" unit="Pa" initial="1.2e4"/>
-    <variable name="dP_abs_s" type="Pressure" unit="Pa" initial="1.2e4"/>
-    <variable name="dP_pos" type="Pressure" unit="Pa" initial="1.2e4"/>
-    <variable name="reverse_dp" type="Pressure" unit="Pa" initial="0.0"/>
-    <variable name="z_raw" type="Real" initial="63.0"/>
-    <variable name="z_sat" type="Real" initial="30.6"/>
-    <variable name="open_frac" type="Real" initial="1.0"/>
-    <variable name="reverse_blocked_flag" type="Real" initial="0.0"/>
-    <variable name="Cd_eff" type="Real" initial="0.68"/>
-    <variable name="v_ideal" type="Velocity" unit="m/s" initial="4.9"/>
-    <variable name="m_dot" type="MassFlow" unit="kg/s" initial="58.8"/>
-    <variable name="Q_in" type="VolumeFlow" unit="m^3/s" initial="0.059"/>
-    <variable name="Q_out" type="VolumeFlow" unit="m^3/s" initial="0.059"/>
-    <variable name="v_throat" type="Velocity" unit="m/s" initial="3.33"/>
-    <variable name="dH_loss" type="Length" unit="m" initial="1.23"/>
-    <variable name="P_diss" type="Power" unit="W" initial="708.0"/>
-    <variable name="P_kin_diss" type="Power" unit="W" initial="708.0"/>
-    <variable name="P_max_port" type="Pressure" unit="Pa" initial="4.0e5"/>
-    <variable name="overpressure_margin" type="Pressure" unit="Pa" initial="1.2e6"/>
-    <variable name="cavitation_margin" type="Pressure" unit="Pa" initial="3.85e5"/>
-    <variable name="cavitation_alarm" type="Real" initial="0.0"/>
-    <variable name="vel_margin" type="Velocity" unit="m/s" initial="1.17"/>
-    <variable name="dom_viol_score" type="Real" initial="0.0"/>
-    <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
-    <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
-    <!-- 1. 阀座通径截面积（C2 正定保护）与进出口压差分解（正向压差 dP_pos 与反向承压 reverse_dp） -->
-    <equation name="eq_rhop">rho_pos = rho_floor + 0.5 * ((rho - rho_floor) + sqrt((rho - rho_floor) * (rho - rho_floor) + rho_pos_eps * rho_pos_eps))</equation>
-    <equation name="eq_dvp">D_valve_pos = D_floor + 0.5 * ((D_valve - D_floor) + sqrt((D_valve - D_floor) * (D_valve - D_floor) + D_pos_eps * D_pos_eps))</equation>
-    <equation name="eq_area">A_valve = pi_quarter * D_valve_pos * D_valve_pos</equation>
-    <equation name="eq_dp">dP = P_in - P_out</equation>
-    <equation name="eq_dp_abs">dP_abs_s = dP_smooth * sqrt((dP / dP_smooth) * (dP / dP_smooth) + 1.0)</equation>
-    <equation name="eq_dp_pos">dP_pos = 0.5 * (dP + dP_abs_s)</equation>
-    <equation name="eq_dp_rev">reverse_dp = 0.5 * (-dP + dP_abs_s)</equation>
-    <!-- 2. C2 光滑窄带死区单向阀瓣启闭特性（dP < dP_crack 时严守关闭态 < 0.5%，dP_open_half 为 50% 升程，零压差/反压无倒流） -->
-    <equation name="eq_zraw">z_raw = (dP - dP_open_half) / dP_band</equation>
-    <equation name="eq_zsat">z_sat = z_raw / sqrt(1.0 + (z_raw / z_cap) * (z_raw / z_cap))</equation>
-    <equation name="eq_open">open_frac = 1.0 / (1.0 + exp(-z_sat))</equation>
-    <equation name="eq_revflag">reverse_blocked_flag = 1.0 - open_frac</equation>
-    <equation name="eq_cdeff">Cd_eff = Cd_full * open_frac</equation>
-    <!-- 3. 正向单向孔口流量、流速、水头损失与两路独立机械能耗散核验 -->
-    <equation name="eq_videal">v_ideal = v_ref * sqrt((2.0 * dP_pos / rho_pos) / (v_ref * v_ref))</equation>
-    <equation name="eq_qin">Q_in = Cd_eff * A_valve * v_ideal</equation>
-    <equation name="eq_mdot">m_dot = rho_pos * Q_in</equation>
-    <equation name="eq_qout">Q_out = m_dot / rho_pos</equation>
-    <equation name="eq_vel">v_throat = Q_in / A_valve</equation>
-    <equation name="eq_dh">dH_loss = dP_pos / (rho_pos * g)</equation>
-    <equation name="eq_pdiss">P_diss = rho_pos * g * dH_loss * Q_out</equation>
-    <equation name="eq_pkin">P_kin_diss = 0.5 * m_dot * v_ideal * v_ideal</equation>
-    <!-- 4. 承压等级、汽蚀、流速安全边界、>=18 带宽域外守卫与水力势能损失-射流动能耗散代数一致性审计残差 -->
-    <equation name="eq_pmax">P_max_port = 0.5 * (P_in + P_out + dP_abs_s)</equation>
-    <equation name="eq_pmarg">overpressure_margin = P_rating - P_max_port</equation>
-    <equation name="eq_cavm">cavitation_margin = P_out - P_vap</equation>
-    <equation name="eq_cava">cavitation_alarm = 1.0 / (1.0 + exp(cavitation_margin / P_dom_band))</equation>
-    <equation name="eq_vmarg">vel_margin = v_max - v_throat</equation>
-    <equation name="eq_doms">dom_viol_score = 0.5 * ((rho_min_dom - rho) / rho_dom_band + sqrt(((rho_min_dom - rho) / rho_dom_band) * ((rho_min_dom - rho) / rho_dom_band) + 1.0e-10)) + 0.5 * ((rho - rho_max_dom) / rho_dom_band + sqrt(((rho - rho_max_dom) / rho_dom_band) * ((rho - rho_max_dom) / rho_dom_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / P_dom_band + sqrt(((P_min_dom - P_in) / P_dom_band) * ((P_min_dom - P_in) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_in - P_rating) / P_dom_band + sqrt(((P_in - P_rating) / P_dom_band) * ((P_in - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_out) / P_dom_band + sqrt(((P_min_dom - P_out) / P_dom_band) * ((P_min_dom - P_out) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_out - P_rating) / P_dom_band + sqrt(((P_out - P_rating) / P_dom_band) * ((P_out - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((D_min_dom - D_valve) / D_dom_band + sqrt(((D_min_dom - D_valve) / D_dom_band) * ((D_min_dom - D_valve) / D_dom_band) + 1.0e-10)) + 0.5 * ((P_vap_min_dom - P_vap) / P_vap_lo_band + sqrt(((P_vap_min_dom - P_vap) / P_vap_lo_band) * ((P_vap_min_dom - P_vap) / P_vap_lo_band) + 1.0e-10)) + 0.5 * ((P_vap - P_vap_max_dom) / P_vap_hi_band + sqrt(((P_vap - P_vap_max_dom) / P_vap_hi_band) * ((P_vap - P_vap_max_dom) / P_vap_hi_band) + 1.0e-10)) + 0.5 * ((P_vap - P_out) / P_dom_band + sqrt(((P_vap - P_out) / P_dom_band) * ((P_vap - P_out) / P_dom_band) + 1.0e-10))</equation>
-    <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
-    <equation name="eq_eerr">energy_bal_err = P_diss - P_kin_diss</equation>
-  </model>
-  <system name="CheckValveTestBench">
-    <instance name="cv" modelRef="UnidirectionalCheckValve"/>
-  </system>
-  <!-- 工况 1（设计正流）：P_in = 0.400 MPa -> P_out = 0.388 MPa（dP = 12 kPa），阀瓣全开单向通流 -->
-  <task name="verify_forward_design" kind="steady" system="CheckValveTestBench">
-    <observable path="cv.dP"/>
-    <observable path="cv.dP_pos"/>
-    <observable path="cv.reverse_dp"/>
-    <observable path="cv.open_frac"/>
-    <observable path="cv.reverse_blocked_flag"/>
-    <observable path="cv.Cd_eff"/>
-    <observable path="cv.Q_in"/>
-    <observable path="cv.Q_out"/>
-    <observable path="cv.v_throat"/>
-    <observable path="cv.dH_loss"/>
-    <observable path="cv.P_diss"/>
-    <observable path="cv.overpressure_margin"/>
-    <observable path="cv.cavitation_margin"/>
-    <observable path="cv.cavitation_alarm"/>
-    <observable path="cv.vel_margin"/>
-    <observable path="cv.domain_violation_alarm"/>
-    <observable path="cv.energy_bal_err"/>
-  </task>
-  <!-- 工况 2（关键反压阻断验证）：下游 0.45 MPa > 上游 0.15 MPa，证明阀瓣严密关闭、倒流为 0 -->
-  <task name="verify_reverse_blocked" kind="steady" system="CheckValveTestBench">
-    <observable path="cv.dP"/>
-    <observable path="cv.dP_pos"/>
-    <observable path="cv.reverse_dp"/>
-    <observable path="cv.open_frac"/>
-    <observable path="cv.reverse_blocked_flag"/>
-    <observable path="cv.Cd_eff"/>
-    <observable path="cv.Q_in"/>
-    <observable path="cv.Q_out"/>
-    <observable path="cv.v_throat"/>
-    <observable path="cv.dH_loss"/>
-    <observable path="cv.P_diss"/>
-    <observable path="cv.overpressure_margin"/>
-    <observable path="cv.cavitation_margin"/>
-    <observable path="cv.cavitation_alarm"/>
-    <observable path="cv.vel_margin"/>
-    <observable path="cv.domain_violation_alarm"/>
-    <observable path="cv.energy_bal_err"/>
-  </task>
-  <!-- 工况 3（PH-21 零压差密封验证）：P_in = P_out = 0.30 MPa（dP = 0），验证零压差下严密关闭（Q < 1e-9 m^3/s） -->
-  <task name="verify_zero_dp_sealed" kind="steady" system="CheckValveTestBench">
-    <observable path="cv.dP"/>
-    <observable path="cv.dP_pos"/>
-    <observable path="cv.open_frac"/>
-    <observable path="cv.reverse_blocked_flag"/>
-    <observable path="cv.Q_in"/>
-    <observable path="cv.Q_out"/>
-    <observable path="cv.P_diss"/>
-    <observable path="cv.energy_bal_err"/>
-  </task>
-  <!-- 工况 4（低于弹簧开启压差死区密封验证）：dP = 2.4 kPa < dP_crack = 2.5 kPa，验证阀瓣保持关闭/微渗态（open_frac < 0.005、reverse_blocked_flag > 0.995） -->
-  <task name="verify_offdesign_cracking" kind="steady" system="CheckValveTestBench">
-    <observable path="cv.dP"/>
-    <observable path="cv.dP_pos"/>
-    <observable path="cv.reverse_dp"/>
-    <observable path="cv.open_frac"/>
-    <observable path="cv.reverse_blocked_flag"/>
-    <observable path="cv.Cd_eff"/>
-    <observable path="cv.Q_in"/>
-    <observable path="cv.Q_out"/>
-    <observable path="cv.v_throat"/>
-    <observable path="cv.dH_loss"/>
-    <observable path="cv.P_diss"/>
-    <observable path="cv.overpressure_margin"/>
-    <observable path="cv.cavitation_margin"/>
-    <observable path="cv.cavitation_alarm"/>
-    <observable path="cv.vel_margin"/>
-    <observable path="cv.domain_violation_alarm"/>
-    <observable path="cv.energy_bal_err"/>
-  </task>
-  <!-- 工况 5（高饱和蒸气压越域与汽蚀告警回归）：P_vap = 10 MPa >> P_out，验证 cavitation_alarm = domain_violation_alarm = 1.0 -->
-  <task name="verify_offdesign_high_pvap_cavitation_guard" kind="steady" system="CheckValveTestBench">
-    <observable path="cv.P_out"/>
-    <observable path="cv.cavitation_margin"/>
-    <observable path="cv.cavitation_alarm"/>
-    <observable path="cv.Q_in"/>
-    <observable path="cv.domain_violation_alarm"/>
-    <observable path="cv.energy_bal_err"/>
-  </task>
+  <models>
+    <model name="UnidirectionalCheckValve">
+      <description>工业旋启/弹簧式单向止回阀标准组件（DN150 额定，PN16 压力等级，按 ESML v3.0.1 规范全新重构替代历史遗留旧版单向阀模型）。设计工况：20 degC 清水，P_in=0.400 MPa、P_out=0.388 MPa（dP=12 kPa）、弹簧开启死区压差 dP_crack=2.5 kPa、50% 升程中心压差 dP_open_half=3.25 kPa、窄过渡带 150 Pa。适用域与汽蚀守卫：单相不可压缩牛顿流体，密度 600-1400 kg/m^3，饱和蒸气压 P_vap in [600, 1e5] Pa，端口压力 0.10-1.60 MPa，公称通径 D_valve &gt;= 0.015 m，且须满足非闪蒸条件 P_out &gt;= P_vap；全部边界（含 P_vap 上下限与 P_out &gt;= P_vap 汽蚀红线）统一经 dom_viol_score + sat30 接入 domain_violation_alarm（声明闭域端点 &lt; 1e-6），并同步输出显式 cavitation_alarm（P_vap &gt;= P_out 时 cavitation_alarm = domain_violation_alarm = 1.0）。开启死区与反压密封特性：阀瓣光滑启闭曲线以 dP_open_half = dP_crack + 5*dP_band = 3.25 kPa 为 50% 升程中心，使得 dP &lt; dP_crack = 2.5 kPa（如工况 4 的 2.4 kPa）时阀门保持关闭/微渗态（open_frac &lt; 0.005、Q &lt; 1e-4 m^3/s、reverse_blocked_flag &gt; 0.995），零压差（dP=0）与反压下 Q &lt; 1e-11 m^3/s、reverse_blocked_flag &gt; 0.999999999。已知失效模式与不适用情形：不适用于两相闪蒸/空化严重介质、可压缩气体临界壅塞流或水锤动态撞击瞬态；本模型为单件稳态水力计算组件，仅用于工艺水力计算与教学分析，不替代 API 594 / ASME B16.34 安全与压力容器法定认证。</description>
+      <parameters>
+        <parameter name="rho" type="Density" default="998.0" unit="kg/m^3"/>
+        <parameter name="g" type="Acceleration" default="9.80665" unit="m/s^2"/>
+        <parameter name="P_vap" type="Pressure" default="2338.0" unit="Pa"/>
+        <parameter name="D_valve" type="Length" default="0.15" unit="m"/>
+        <parameter name="Cd_full" type="Real" default="0.68"/>
+        <parameter name="dP_crack" type="Pressure" default="2500.0" unit="Pa"/>
+        <parameter name="dP_open_half" type="Pressure" default="3250.0" unit="Pa"/>
+        <parameter name="dP_band" type="Pressure" default="150.0" unit="Pa"/>
+        <parameter name="dP_smooth" type="Pressure" default="10.0" unit="Pa"/>
+        <parameter name="z_cap" type="Real" default="35.0"/>
+        <parameter name="pi_quarter" type="Real" default="0.7853981633974483"/>
+        <parameter name="P_rating" type="Pressure" default="1.6e6" unit="Pa"/>
+        <parameter name="v_max" type="Velocity" default="4.5" unit="m/s"/>
+        <parameter name="v_ref" type="Velocity" default="1.0" unit="m/s"/>
+        <parameter name="P_in" type="Pressure" default="4.0e5" unit="Pa"/>
+        <parameter name="P_out" type="Pressure" default="3.88e5" unit="Pa"/>
+        <parameter name="rho_min_dom" type="Density" default="600.0" unit="kg/m^3"/>
+        <parameter name="rho_max_dom" type="Density" default="1400.0" unit="kg/m^3"/>
+        <parameter name="rho_dom_band" type="Density" default="10.0" unit="kg/m^3"/>
+        <parameter name="P_min_dom" type="Pressure" default="1.0e5" unit="Pa"/>
+        <parameter name="P_dom_band" type="Pressure" default="2.0e3" unit="Pa"/>
+        <parameter name="P_vap_min_dom" type="Pressure" default="600.0" unit="Pa"/>
+        <parameter name="P_vap_max_dom" type="Pressure" default="1.0e5" unit="Pa"/>
+        <parameter name="P_vap_lo_band" type="Pressure" default="50.0" unit="Pa"/>
+        <parameter name="P_vap_hi_band" type="Pressure" default="2.0e3" unit="Pa"/>
+        <parameter name="D_min_dom" type="Length" default="0.015" unit="m"/>
+        <parameter name="D_dom_band" type="Length" default="0.0005" unit="m"/>
+        <parameter name="D_pos_eps" type="Length" default="1.0e-4" unit="m"/>
+        <parameter name="rho_pos_eps" type="Density" default="1.0" unit="kg/m^3"/>
+        <parameter name="rho_floor" type="Density" default="100.0" unit="kg/m^3"/>
+        <parameter name="D_floor" type="Length" default="0.01" unit="m"/>
+      </parameters>
+      <variables>
+        <variable name="rho_pos" type="Density" unit="kg/m^3" initial="998.0"/>
+        <variable name="D_valve_pos" type="Length" unit="m" initial="0.15"/>
+        <variable name="A_valve" type="Area" unit="m^2" initial="0.01767"/>
+        <variable name="dP" type="Pressure" unit="Pa" initial="1.2e4"/>
+        <variable name="dP_abs_s" type="Pressure" unit="Pa" initial="1.2e4"/>
+        <variable name="dP_pos" type="Pressure" unit="Pa" initial="1.2e4"/>
+        <variable name="reverse_dp" type="Pressure" unit="Pa" initial="0.0"/>
+        <variable name="z_raw" type="Real" initial="63.0"/>
+        <variable name="z_sat" type="Real" initial="30.6"/>
+        <variable name="open_frac" type="Real" initial="1.0"/>
+        <variable name="reverse_blocked_flag" type="Real" initial="0.0"/>
+        <variable name="Cd_eff" type="Real" initial="0.68"/>
+        <variable name="v_ideal" type="Velocity" unit="m/s" initial="4.9"/>
+        <variable name="m_dot" type="MassFlow" unit="kg/s" initial="58.8"/>
+        <variable name="Q_in" type="VolumeFlow" unit="m^3/s" initial="0.059"/>
+        <variable name="Q_out" type="VolumeFlow" unit="m^3/s" initial="0.059"/>
+        <variable name="v_throat" type="Velocity" unit="m/s" initial="3.33"/>
+        <variable name="dH_loss" type="Length" unit="m" initial="1.23"/>
+        <variable name="P_diss" type="Power" unit="W" initial="708.0"/>
+        <variable name="P_kin_diss" type="Power" unit="W" initial="708.0"/>
+        <variable name="P_max_port" type="Pressure" unit="Pa" initial="4.0e5"/>
+        <variable name="overpressure_margin" type="Pressure" unit="Pa" initial="1.2e6"/>
+        <variable name="cavitation_margin" type="Pressure" unit="Pa" initial="3.85e5"/>
+        <variable name="cavitation_alarm" type="Real" initial="0.0"/>
+        <variable name="vel_margin" type="Velocity" unit="m/s" initial="1.17"/>
+        <variable name="dom_viol_score" type="Real" initial="0.0"/>
+        <variable name="domain_violation_alarm" type="Real" initial="0.0"/>
+        <variable name="energy_bal_err" type="Power" unit="W" initial="0.0"/>
+      </variables>
+      <equations>
+        <equation name="eq_rhop">rho_pos = rho_floor + 0.5 * ((rho - rho_floor) + sqrt((rho - rho_floor) * (rho - rho_floor) + rho_pos_eps * rho_pos_eps))</equation>
+        <equation name="eq_dvp">D_valve_pos = D_floor + 0.5 * ((D_valve - D_floor) + sqrt((D_valve - D_floor) * (D_valve - D_floor) + D_pos_eps * D_pos_eps))</equation>
+        <equation name="eq_area">A_valve = pi_quarter * D_valve_pos * D_valve_pos</equation>
+        <equation name="eq_dp">dP = P_in - P_out</equation>
+        <equation name="eq_dp_abs">dP_abs_s = dP_smooth * sqrt((dP / dP_smooth) * (dP / dP_smooth) + 1.0)</equation>
+        <equation name="eq_dp_pos">dP_pos = 0.5 * (dP + dP_abs_s)</equation>
+        <equation name="eq_dp_rev">reverse_dp = 0.5 * (-dP + dP_abs_s)</equation>
+        <equation name="eq_zraw">z_raw = (dP - dP_open_half) / dP_band</equation>
+        <equation name="eq_zsat">z_sat = z_raw / sqrt(1.0 + (z_raw / z_cap) * (z_raw / z_cap))</equation>
+        <equation name="eq_open">open_frac = 1.0 / (1.0 + exp(-z_sat))</equation>
+        <equation name="eq_revflag">reverse_blocked_flag = 1.0 - open_frac</equation>
+        <equation name="eq_cdeff">Cd_eff = Cd_full * open_frac</equation>
+        <equation name="eq_videal">v_ideal = v_ref * sqrt((2.0 * dP_pos / rho_pos) / (v_ref * v_ref))</equation>
+        <equation name="eq_qin">Q_in = Cd_eff * A_valve * v_ideal</equation>
+        <equation name="eq_mdot">m_dot = rho_pos * Q_in</equation>
+        <equation name="eq_qout">Q_out = m_dot / rho_pos</equation>
+        <equation name="eq_vel">v_throat = Q_in / A_valve</equation>
+        <equation name="eq_dh">dH_loss = dP_pos / (rho_pos * g)</equation>
+        <equation name="eq_pdiss">P_diss = rho_pos * g * dH_loss * Q_out</equation>
+        <equation name="eq_pkin">P_kin_diss = 0.5 * m_dot * v_ideal * v_ideal</equation>
+        <equation name="eq_pmax">P_max_port = 0.5 * (P_in + P_out + dP_abs_s)</equation>
+        <equation name="eq_pmarg">overpressure_margin = P_rating - P_max_port</equation>
+        <equation name="eq_cavm">cavitation_margin = P_out - P_vap</equation>
+        <equation name="eq_cava">cavitation_alarm = 1.0 / (1.0 + exp(cavitation_margin / P_dom_band))</equation>
+        <equation name="eq_vmarg">vel_margin = v_max - v_throat</equation>
+        <equation name="eq_doms">dom_viol_score = 0.5 * ((rho_min_dom - rho) / rho_dom_band + sqrt(((rho_min_dom - rho) / rho_dom_band) * ((rho_min_dom - rho) / rho_dom_band) + 1.0e-10)) + 0.5 * ((rho - rho_max_dom) / rho_dom_band + sqrt(((rho - rho_max_dom) / rho_dom_band) * ((rho - rho_max_dom) / rho_dom_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_in) / P_dom_band + sqrt(((P_min_dom - P_in) / P_dom_band) * ((P_min_dom - P_in) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_in - P_rating) / P_dom_band + sqrt(((P_in - P_rating) / P_dom_band) * ((P_in - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_min_dom - P_out) / P_dom_band + sqrt(((P_min_dom - P_out) / P_dom_band) * ((P_min_dom - P_out) / P_dom_band) + 1.0e-10)) + 0.5 * ((P_out - P_rating) / P_dom_band + sqrt(((P_out - P_rating) / P_dom_band) * ((P_out - P_rating) / P_dom_band) + 1.0e-10)) + 0.5 * ((D_min_dom - D_valve) / D_dom_band + sqrt(((D_min_dom - D_valve) / D_dom_band) * ((D_min_dom - D_valve) / D_dom_band) + 1.0e-10)) + 0.5 * ((P_vap_min_dom - P_vap) / P_vap_lo_band + sqrt(((P_vap_min_dom - P_vap) / P_vap_lo_band) * ((P_vap_min_dom - P_vap) / P_vap_lo_band) + 1.0e-10)) + 0.5 * ((P_vap - P_vap_max_dom) / P_vap_hi_band + sqrt(((P_vap - P_vap_max_dom) / P_vap_hi_band) * ((P_vap - P_vap_max_dom) / P_vap_hi_band) + 1.0e-10)) + 0.5 * ((P_vap - P_out) / P_dom_band + sqrt(((P_vap - P_out) / P_dom_band) * ((P_vap - P_out) / P_dom_band) + 1.0e-10))</equation>
+        <equation name="eq_dom">domain_violation_alarm = 1.0 / (1.0 + exp(-30.0 * ((dom_viol_score - 0.05) / 0.0025) / sqrt(((dom_viol_score - 0.05) / 0.0025) * ((dom_viol_score - 0.05) / 0.0025) + 900.0)))</equation>
+        <equation name="eq_eerr">energy_bal_err = P_diss - P_kin_diss</equation>
+      </equations>
+    </model>
+  </models>
+  <systems>
+    <system name="CheckValveTestBench">
+      <instances>
+        <instance name="cv" model="UnidirectionalCheckValve"/>
+      </instances>
+    </system>
+  </systems>
+  <tasks>
+    <task name="verify_forward_design" kind="steady" system="CheckValveTestBench">
+      <observables>
+        <observable path="cv.dP"/>
+        <observable path="cv.dP_pos"/>
+        <observable path="cv.reverse_dp"/>
+        <observable path="cv.open_frac"/>
+        <observable path="cv.reverse_blocked_flag"/>
+        <observable path="cv.Cd_eff"/>
+        <observable path="cv.Q_in"/>
+        <observable path="cv.Q_out"/>
+        <observable path="cv.v_throat"/>
+        <observable path="cv.dH_loss"/>
+        <observable path="cv.P_diss"/>
+        <observable path="cv.overpressure_margin"/>
+        <observable path="cv.cavitation_margin"/>
+        <observable path="cv.cavitation_alarm"/>
+        <observable path="cv.vel_margin"/>
+        <observable path="cv.domain_violation_alarm"/>
+        <observable path="cv.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_reverse_blocked" kind="steady" system="CheckValveTestBench">
+      <overrides>
+        <override path="cv.P_in" value="1.5e5"/>
+        <override path="cv.P_out" value="4.5e5"/>
+      </overrides>
+      <observables>
+        <observable path="cv.dP"/>
+        <observable path="cv.dP_pos"/>
+        <observable path="cv.reverse_dp"/>
+        <observable path="cv.open_frac"/>
+        <observable path="cv.reverse_blocked_flag"/>
+        <observable path="cv.Cd_eff"/>
+        <observable path="cv.Q_in"/>
+        <observable path="cv.Q_out"/>
+        <observable path="cv.v_throat"/>
+        <observable path="cv.dH_loss"/>
+        <observable path="cv.P_diss"/>
+        <observable path="cv.overpressure_margin"/>
+        <observable path="cv.cavitation_margin"/>
+        <observable path="cv.cavitation_alarm"/>
+        <observable path="cv.vel_margin"/>
+        <observable path="cv.domain_violation_alarm"/>
+        <observable path="cv.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_zero_dp_sealed" kind="steady" system="CheckValveTestBench">
+      <overrides>
+        <override path="cv.P_in" value="3.0e5"/>
+        <override path="cv.P_out" value="3.0e5"/>
+      </overrides>
+      <observables>
+        <observable path="cv.dP"/>
+        <observable path="cv.dP_pos"/>
+        <observable path="cv.open_frac"/>
+        <observable path="cv.reverse_blocked_flag"/>
+        <observable path="cv.Q_in"/>
+        <observable path="cv.Q_out"/>
+        <observable path="cv.P_diss"/>
+        <observable path="cv.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_cracking" kind="steady" system="CheckValveTestBench">
+      <overrides>
+        <override path="cv.P_in" value="3.024e5"/>
+        <override path="cv.P_out" value="3.000e5"/>
+      </overrides>
+      <observables>
+        <observable path="cv.dP"/>
+        <observable path="cv.dP_pos"/>
+        <observable path="cv.reverse_dp"/>
+        <observable path="cv.open_frac"/>
+        <observable path="cv.reverse_blocked_flag"/>
+        <observable path="cv.Cd_eff"/>
+        <observable path="cv.Q_in"/>
+        <observable path="cv.Q_out"/>
+        <observable path="cv.v_throat"/>
+        <observable path="cv.dH_loss"/>
+        <observable path="cv.P_diss"/>
+        <observable path="cv.overpressure_margin"/>
+        <observable path="cv.cavitation_margin"/>
+        <observable path="cv.cavitation_alarm"/>
+        <observable path="cv.vel_margin"/>
+        <observable path="cv.domain_violation_alarm"/>
+        <observable path="cv.energy_bal_err"/>
+      </observables>
+    </task>
+    <task name="verify_offdesign_high_pvap_cavitation_guard" kind="steady" system="CheckValveTestBench">
+      <overrides>
+        <override path="cv.P_vap" value="1.0e7"/>
+      </overrides>
+      <observables>
+        <observable path="cv.P_out"/>
+        <observable path="cv.cavitation_margin"/>
+        <observable path="cv.cavitation_alarm"/>
+        <observable path="cv.Q_in"/>
+        <observable path="cv.domain_violation_alarm"/>
+        <observable path="cv.energy_bal_err"/>
+      </observables>
+    </task>
+  </tasks>
   <?esml-t-canonical
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026-2027 Ai4Energy
