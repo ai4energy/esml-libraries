@@ -11,6 +11,8 @@ library.fetch("3.0.1")
 hits = library.search("冷水机组", discipline="hvac")
 comp = library.load("06-buildings-hvac/hvac/electric-eir:ElectricEirChiller")
 res = comp.run(task="verify_steady", backend="auto")
+# 返回字典键：ok / backend / observables / objective / details / raw
+print(res["ok"], res["backend"], res["observables"])
 ```
 
 ### Julia（`Lura.jl`）
@@ -48,11 +50,13 @@ const entry = toStudioCatalogEntry(comp);
 | 覆盖标准域 | **12** 个编号域 |
 | 开源社区标准组件 | **36** 个（100% 本地社区内核可运行） |
 | 验证任务总数 | **157** 个（`steady` + `simulate` 全收敛） |
-| 钉死运行库 SHA-256 | `d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef` |
+| 钉死运行库 SHA-256（Linux x86_64 `.so`） | `d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef` |
+| 钉死运行库 SHA-256（Windows x86_64 `.dll`） | `e00f9e0bcb0b4c0921e6d9153325cfcf70adf53222b3fb8d2673cec32026a649` |
 
-本地一键自检（需先安装 `pylura` 与对应版本的 `libesml_public`）：
+本地一键自检（需先安装 `pylura>=0.2.0`、对应平台的 `libesml_public` 运行库以及校验依赖 `jsonschema`；`tools/run_all.py` 会按当前操作系统自动匹配上述 Linux/Windows SHA-256，亦可通过环境变量 `ESML_PUBLIC_SHA256` 覆写）：
 
 ```bash
+pip install -r tools/requirements.txt   # 安装 jsonschema
 python3 tools/run_all.py
 python3 tools/validate_visual.py
 ```

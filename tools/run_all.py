@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ESML v3.0.1 开源社区标准库全量验证脚本（check / fmt 四向往返 / 全任务实跑 / 跨壳一致性夹具）。
 
-本脚本独立运行于开源社区库根目录，不依赖任何外部私有仓库文件。
+本脚本独立运行于开源社区库根目录，仅使用 ``pylura`` 官方公共 API，支持 Linux 与 Windows 跨平台运行。
 """
 
 from __future__ import annotations
@@ -18,79 +18,125 @@ import sys
 import time
 from typing import Any, Optional
 
-import jsonschema
-
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_ESML_PUBLIC_SHA256 = (
-    "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef"
-)
 
-_WORKER_NATIVE: Any = None
+#: 官方 v3.0.1 社区运行库发布物按平台钉死的 SHA-256 指纹
+RUNTIME_SHA256_BY_PLATFORM: dict[str, str] = {
+    "linux": "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef",
+    "win32": "e00f9e0bcb0b4c0921e6d9153325cfcf70adf53222b3fb8d2673cec32026a649",
+}
+DEFAULT_ESML_PUBLIC_SHA256 = RUNTIME_SHA256_BY_PLATFORM["linux"]
 
-
-def _sha256_file(path: str | os.PathLike[str]) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest().lower()
+_WORKER_READY: bool = False
 
 
-def _load_pinned_native(expected_sha256: Optional[str] = None) -> tuple[Any, str, str, int]:
+def _import_jsonschema() -> Any:
+    """按需导入 jsonschema，缺失时输出清晰中文安装提示并退出。"""
     try:
-        from esml import runtime as esml_runtime  # type: ignore
+        import jsonschema  # type: ignore
+    except ImportError:
+        print(
+            "[LURA-LIB-005] 缺少校验依赖 `jsonschema`，无法校验 catalog.json 与 DOMAIN_MANIFEST.json。\n"
+            "  请先安装后再重新运行：\n"
+            "    pip install jsonschema\n"
+            "  或在本仓库根目录执行：\n"
+            "    pip install -r tools/requirements.txt",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    return jsonschema
+
+
+def _resolve_expected_sha256(
+    expected_sha256: Optional[str] = None,
+    *,
+    platform_name: Optional[str] = None,
+) -> str:
+    """按优先级解析期望的社区运行库 SHA-256：显式参数 -> ESML_PUBLIC_SHA256 -> 按 sys.platform 自动匹配。"""
+    if expected_sha256 is not None and expected_sha256.strip():
+        return expected_sha256.strip().lower()
+
+    env_sha = os.environ.get("ESML_PUBLIC_SHA256", "").strip()
+    if env_sha:
+        return env_sha.lower()
+
+    plat = (platform_name or sys.platform).lower()
+    if plat.startswith("win"):
+        return RUNTIME_SHA256_BY_PLATFORM["win32"]
+    if plat.startswith("linux"):
+        return RUNTIME_SHA256_BY_PLATFORM["linux"]
+
+    try:
+        from pylura.stdlib import DEFAULT_RUNTIME_SHA256 as pylura_default_sha
+    except Exception:
+        pylura_default_sha = ""
+    return str(pylura_default_sha or "").strip().lower()
+
+
+def _verify_pinned_runtime(
+    expected_sha256: Optional[str] = None,
+) -> tuple[str, str, int]:
+    """仅通过 pylura 公共 API 校验本地社区运行库 SHA-256 并返回 (sha256, version, abi_version)。"""
+    try:
+        import pylura
+        from pylura import EsmlError
+        from pylura.stdlib import LibraryError, verify_runtime_sha256
     except Exception as exc:
         print(
-            f"[LURA-LIB-004] 无法导入 esml.runtime，请先安装 pylura 或配置 PYTHONPATH：{exc}",
+            "[LURA-LIB-004] 无法导入 pylura 公共 API，请先安装 pylura (>=0.2.0) 或配置 PYTHONPATH：\n"
+            f"  详情：{exc}\n"
+            "  安装示例：pip install pylura",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+    expected = _resolve_expected_sha256(expected_sha256)
+    if not expected:
+        print(
+            f"[LURA-LIB-004] 当前平台 ({sys.platform}) 无内置默认运行库 SHA-256，"
+            "请显式设置环境变量 ESML_PUBLIC_SHA256 后重试。",
             file=sys.stderr,
         )
         sys.exit(2)
 
     try:
-        native = esml_runtime._get_native(None)
+        actual_sha = verify_runtime_sha256(expected_sha256=expected)
+    except (LibraryError, EsmlError) as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(2)
     except Exception as exc:
-        print(f"[LURA-LIB-004] 加载本地 libesml_public 运行库失败：{exc}", file=sys.stderr)
+        print(f"[LURA-LIB-004] 校验本地社区运行库失败：{exc}", file=sys.stderr)
         sys.exit(2)
 
-    if native is None:
-        print(
-            "[LURA-LIB-004] 未找到本地 libesml_public 运行库；请安装运行库或设置 ESML_PUBLIC_LIB。",
-            file=sys.stderr,
-        )
-        sys.exit(2)
+    rt_ver = f"pylura-{getattr(pylura, '__version__', 'unknown')}"
+    rt_abi = 3
+    runtime_info_fn = getattr(pylura, "runtime_info", None)
+    if callable(runtime_info_fn):
+        try:
+            info = runtime_info_fn()
+            rt_ver = str(info.get("version") or rt_ver)
+            rt_abi = int(info.get("abi_version") or rt_abi)
+        except Exception as exc:
+            print(f"[LURA-LIB-004] 读取本地社区运行库元信息失败：{exc}", file=sys.stderr)
+            sys.exit(2)
 
-    so_path = str(pathlib.Path(native.path).resolve())
-    expected = (
-        expected_sha256
-        if expected_sha256 is not None
-        else os.environ.get("ESML_PUBLIC_SHA256", DEFAULT_ESML_PUBLIC_SHA256)
-    ).strip().lower()
-    actual = _sha256_file(so_path)
-    if not expected or actual != expected:
-        print(
-            "[LURA-LIB-004] 运行库 SHA-256 校验不符，已拒绝执行：\n"
-            f"  文件：{so_path}\n"
-            f"  期望：{expected or '(空)'}\n"
-            f"  实际：{actual}",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-
-    return native, actual, str(native.version()), int(native.abi_version())
+    return actual_sha, rt_ver, rt_abi
 
 
 def _init_worker(expected_sha256: str) -> None:
-    global _WORKER_NATIVE
-    _WORKER_NATIVE, _, _, _ = _load_pinned_native(expected_sha256=expected_sha256)
+    global _WORKER_READY
+    _verify_pinned_runtime(expected_sha256=expected_sha256)
+    _WORKER_READY = True
 
 
 def _eval_component(
     args: tuple[str, dict[str, Any]],
 ) -> tuple[dict[str, Any], dict[str, dict[str, float]]]:
     repo_root_str, comp = args
-    native = _WORKER_NATIVE
-    if native is None:
-        native, _, _, _ = _load_pinned_native()
+    if not _WORKER_READY:
+        _verify_pinned_runtime()
+
+    from pylura import EsmlError, load_esml, load_xml
 
     root = pathlib.Path(repo_root_str)
     cid = str(comp["component_id"])
@@ -102,10 +148,26 @@ def _eval_component(
 
     if not esml_file.is_file():
         errors.append(f"缺少 ESML 源文件：{esml_rel}")
-        return {"component_id": cid, "ok": False, "errors": errors, "tasks_pass": 0, "tasks_total": len(comp.get("tasks", []))}, {}
+        return {
+            "component_id": cid,
+            "check_ok": False,
+            "fmt_ok": False,
+            "ok": False,
+            "errors": errors,
+            "tasks_pass": 0,
+            "tasks_total": len(comp.get("tasks", [])),
+        }, {}
     if not xml_file.is_file():
         errors.append(f"缺少配对 XML 文件：{xml_rel}")
-        return {"component_id": cid, "ok": False, "errors": errors, "tasks_pass": 0, "tasks_total": len(comp.get("tasks", []))}, {}
+        return {
+            "component_id": cid,
+            "check_ok": False,
+            "fmt_ok": False,
+            "ok": False,
+            "errors": errors,
+            "tasks_pass": 0,
+            "tasks_total": len(comp.get("tasks", [])),
+        }, {}
 
     esml_bytes = esml_file.read_bytes()
     xml_bytes = xml_file.read_bytes()
@@ -121,51 +183,73 @@ def _eval_component(
     if hashlib.sha256(xml_bytes).hexdigest().lower() != comp.get("sha256_xml"):
         errors.append("sha256_xml 与 catalog.json 不一致")
 
-    # 1) check 语法/类型/量纲
-    chk = native.check(src)
-    check_ok = bool(chk.get("ok"))
-    if not check_ok:
-        errors.append(f"check 失败：{chk.get('code')} {chk.get('message')}")
-    elif int(chk.get("variables", -1)) != int(comp.get("variables", -2)):
-        errors.append(
-            f"实测变量数 {chk.get('variables')} 与 catalog.json 声明 {comp.get('variables')} 不一致"
-        )
+    doc = load_esml(src)
 
-    # 2) fmt 四向往返
+    # 1) check 语法/类型/量纲（纯 pylura 公共 API）
+    check_ok = False
+    try:
+        chk = doc.check()
+        check_ok = bool(chk.get("ok"))
+        if not check_ok:
+            errors.append(f"check 失败：{chk.get('code')} {chk.get('message')}")
+        elif int(chk.get("variables", -1)) != int(comp.get("variables", -2)):
+            check_ok = False
+            errors.append(
+                f"实测变量数 {chk.get('variables')} 与 catalog.json 声明 {comp.get('variables')} 不一致"
+            )
+    except EsmlError as exc:
+        errors.append(f"check 失败：{exc.code} {exc}")
+
+    # 2) fmt 四向往返（纯 pylura 公共 API）
     fmt_ok = True
-    r_canon = native.fmt(src, to_xml=False)
-    if not (r_canon.get("ok") and str(r_canon["text"]) == src):
-        fmt_ok = False
-        errors.append("fmt(文本→规范文本) 与源文件不一致")
-
-    r_xml = native.fmt(src, to_xml=True)
-    if not (r_xml.get("ok") and str(r_xml["text"]) == xml_disk):
-        fmt_ok = False
-        errors.append("fmt(文本→XML) 与磁盘 .esml.xml 存在字节差异")
-    else:
-        r_rt = native.fmt(str(r_xml["text"]), to_xml=False)
-        if not (r_rt.get("ok") and str(r_rt["text"]) == src):
+    try:
+        canon_text = doc.to_esml()
+        if canon_text != src:
             fmt_ok = False
-            errors.append("fmt(文本→XML→文本) 未达到不动点")
-
-    r_back = native.fmt(xml_disk, to_xml=False)
-    if not (r_back.get("ok") and str(r_back["text"]) == src):
+            errors.append("fmt(文本->规范文本) 与源文件不一致")
+    except EsmlError as exc:
         fmt_ok = False
-        errors.append("fmt(磁盘XML→文本) 与源 .esml 不一致")
+        errors.append(f"fmt(文本->规范文本) 失败：{exc.code} {exc}")
 
-    # 3) 全任务实跑
+    try:
+        xml_text = doc.to_xml()
+        if xml_text != xml_disk:
+            fmt_ok = False
+            errors.append("fmt(文本->XML) 与磁盘 .esml.xml 存在字节差异")
+        else:
+            rt_text = load_xml(xml_text).to_esml()
+            if rt_text != src:
+                fmt_ok = False
+                errors.append("fmt(文本->XML->文本) 未达到不动点")
+    except EsmlError as exc:
+        fmt_ok = False
+        errors.append(f"fmt(文本->XML) 失败：{exc.code} {exc}")
+
+    try:
+        back_text = load_xml(xml_disk).to_esml()
+        if back_text != src:
+            fmt_ok = False
+            errors.append("fmt(磁盘XML->文本) 与源 .esml 不一致")
+    except EsmlError as exc:
+        fmt_ok = False
+        errors.append(f"fmt(磁盘XML->文本) 失败：{exc.code} {exc}")
+
+    # 3) 全任务实跑（纯 pylura 公共 API）
     tasks = comp.get("tasks", [])
     tasks_pass = 0
     obs_map: dict[str, dict[str, float]] = {}
     for t in tasks:
         tname = str(t["name"])
-        run_res = native.run(src, tname)
-        if run_res.get("ok"):
-            tasks_pass += 1
-            raw_obs = run_res.get("observables") or {}
-            obs_map[f"{cid}::{tname}"] = {str(k): float(v) for k, v in raw_obs.items()}
-        else:
-            errors.append(f"任务 {tname} 运行失败：{run_res.get('code')} {run_res.get('message')}")
+        try:
+            run_res = doc.run(task=tname)
+            if run_res.get("ok"):
+                tasks_pass += 1
+                raw_obs = run_res.get("observables") or {}
+                obs_map[f"{cid}::{tname}"] = {str(k): float(v) for k, v in raw_obs.items()}
+            else:
+                errors.append(f"任务 {tname} 运行失败：{run_res}")
+        except EsmlError as exc:
+            errors.append(f"任务 {tname} 运行失败：{exc.code} {exc}")
 
     return (
         {
@@ -181,7 +265,7 @@ def _eval_component(
     )
 
 
-def _validate_structure(repo_root: pathlib.Path) -> tuple[dict[str, Any], list[str]]:
+def _validate_structure(repo_root: pathlib.Path, jsonschema_mod: Any) -> tuple[dict[str, Any], list[str]]:
     errors: list[str] = []
     lic_path = repo_root / "LICENSE"
     if not lic_path.is_file() or "Apache License" not in lic_path.read_text(encoding="utf-8").splitlines()[0]:
@@ -194,7 +278,7 @@ def _validate_structure(repo_root: pathlib.Path) -> tuple[dict[str, Any], list[s
 
     cat_schema_path = repo_root / "schemas" / "catalog.v1.schema.json"
     if cat_schema_path.is_file():
-        jsonschema.validate(instance=catalog, schema=json.loads(cat_schema_path.read_text(encoding="utf-8")))
+        jsonschema_mod.validate(instance=catalog, schema=json.loads(cat_schema_path.read_text(encoding="utf-8")))
     else:
         errors.append("缺少 schemas/catalog.v1.schema.json")
 
@@ -211,7 +295,7 @@ def _validate_structure(repo_root: pathlib.Path) -> tuple[dict[str, Any], list[s
         mf_path = pathlib.Path(mf_str)
         mf_data = json.loads(mf_path.read_text(encoding="utf-8"))
         if mf_schema is not None:
-            jsonschema.validate(instance=mf_data, schema=mf_schema)
+            jsonschema_mod.validate(instance=mf_data, schema=mf_schema)
         if "license_sku" in mf_data:
             errors.append(f"{mf_path.relative_to(repo_root)}: 开源仓清单不得包含 license_sku")
         for c in mf_data.get("components", []):
@@ -298,13 +382,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         default=min(8, os.cpu_count() or 1),
         help="并发进程数（默认 min(8, CPU 核数)）",
     )
+    parser.add_argument(
+        "--sha256",
+        default=None,
+        help="可选：显式指定期望的社区运行库 SHA-256（优先级高于 ESML_PUBLIC_SHA256 与按平台自动匹配）",
+    )
     args = parser.parse_args(argv)
 
+    jsonschema_mod = _import_jsonschema()
+
     t0 = time.monotonic()
-    _, rt_sha, rt_ver, rt_abi = _load_pinned_native()
+    rt_sha, rt_ver, rt_abi = _verify_pinned_runtime(expected_sha256=args.sha256)
 
     repo_root = pathlib.Path(args.repo).resolve()
-    catalog, struct_errors = _validate_structure(repo_root)
+    catalog, struct_errors = _validate_structure(repo_root, jsonschema_mod)
     if struct_errors:
         for e in struct_errors:
             print(f"  [FAIL] {e}", file=sys.stderr)
@@ -347,7 +438,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     dt = time.monotonic() - t0
     print(
-        f"[run_all] 运行库 {rt_ver} (ABI {rt_abi}, {rt_sha[:8]}…) | "
+        f"[run_all] 运行库 {rt_ver} (ABI {rt_abi}, {rt_sha[:8]}...) | "
         f"check {check_pass}/{len(components)} | fmt四向 {fmt_pass}/{len(components)} | "
         f"实跑 {tasks_pass}/{tasks_total} | 一致性夹具 {conf_count} 项 | 耗时 {dt:.2f}s"
     )
