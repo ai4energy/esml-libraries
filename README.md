@@ -50,8 +50,8 @@ const entry = toStudioCatalogEntry(comp);
 | 覆盖标准域 | **12** 个编号域 |
 | 开源社区标准组件 | **36** 个（100% 本地社区内核可运行） |
 | 验证任务总数 | **157** 个（`steady` + `simulate` 全收敛） |
-| 钉死运行库 SHA-256（Linux x86_64 `.so`） | `c6cf3c04db3ba6052f267d02596720ff2e9ebe8c8e46f0c5a9a72b4b3d4f7e33` |
-| 钉死运行库 SHA-256（Windows x86_64 `.dll`） | `46f88bb30874206f358261668152b86a2c918cd0042a65b2c3532141acbb6741` |
+| 钉死运行库 SHA-256（Linux x86_64 `.so`） | `eb6ede4dd6d21df8b22d2b5949350545e5544bca2556f7b3bffb8f356749b3a3` |
+| 钉死运行库 SHA-256（Windows x86_64 `.dll`） | `2d7c17ab5c12375e679b8f7dde8be2ef0a948c7d123153fe5794e27d84758151` |
 
 本地一键自检（需先安装 `pylura>=0.2.0`、对应平台的 `libesml_public` 运行库以及校验依赖 `jsonschema`；`tools/run_all.py` 会按当前操作系统自动匹配上述 Linux/Windows SHA-256，亦可通过环境变量 `ESML_PUBLIC_SHA256` 覆写）：
 

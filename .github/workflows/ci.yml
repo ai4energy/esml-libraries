@@ -12,8 +12,8 @@ jobs:
       # 官方分发地址（运行库位于 <ESML_DIST_URL>/runtime/）；文件名统一采用“版本-日期”标签
       ESML_DIST_URL: "https://www.ai4energy.cn/esml/v3"
       ESML_RUNTIME_TAG: "v3.0.1-runtime"
-      ESML_RUNTIME_ASSET: "libesml-3.0.1-20261231-linux-x86_64.so"
-      ESML_PUBLIC_SHA256: "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef"
+      ESML_RUNTIME_ASSET: "libesml-3.0.1-20270102-linux-x86_64.so"
+      ESML_PUBLIC_SHA256: "eb6ede4dd6d21df8b22d2b5949350545e5544bca2556f7b3bffb8f356749b3a3"
     steps:
       - name: Checkout esml-libraries
         uses: actions/checkout@v4
