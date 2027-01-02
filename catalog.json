@@ -1,7 +1,7 @@
 {
   "schema": "esml.library-catalog/v1",
   "esml_version": "3.0.1",
-  "runtime_sha256": "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef",
+  "runtime_sha256": "27108b1c9d1a5b1ad9c7ad0d1aab455b064c846ea779a6568f0f2b41c18382e5",
   "counts": {
     "total": 36,
     "community": 36,

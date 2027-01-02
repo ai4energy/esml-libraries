@@ -22,8 +22,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 #: 官方 v3.0.1 社区运行库发布物按平台钉死的 SHA-256 指纹
 RUNTIME_SHA256_BY_PLATFORM: dict[str, str] = {
-    "linux": "d31147fd50dde923f77925f7a50bfef26a4e2514db5f0f8219eb1d54b508cfef",
-    "win32": "e00f9e0bcb0b4c0921e6d9153325cfcf70adf53222b3fb8d2673cec32026a649",
+    "linux": "27108b1c9d1a5b1ad9c7ad0d1aab455b064c846ea779a6568f0f2b41c18382e5",
+    "win32": "0b99b3c051de7270a740c166ac7ed33f1afa1549bfc44613863c4fb6c09e71a6",
 }
 DEFAULT_ESML_PUBLIC_SHA256 = RUNTIME_SHA256_BY_PLATFORM["linux"]
 
